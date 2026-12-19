@@ -404,7 +404,7 @@ class SuiteCatchesFaults(unittest.TestCase):
             def handle_any(self, method):
                 if self.path.endswith("/v1/apps/"):
                     self.send_response(301)
-                    self.send_header("Location", self.path.rstrip("/"))
+                    self.send_header("Location", self.path.rstrip("/").replace("\r", "").replace("\n", ""))
                     self.send_header("Content-Length", "0")
                     self.end_headers()
                     return

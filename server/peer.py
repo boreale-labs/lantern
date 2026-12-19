@@ -55,6 +55,11 @@ SLOTS = 2
 RATE = (10, 1.0)        # requests per address, per second
 
 
+def header_value(value):
+    """A header's value on one line: no CR or LF from a client's data can end the header and start another."""
+    return str(value).replace("\r", "").replace("\n", "")
+
+
 def local(address):
     """An address of this device's networks: loopback, private or link-local, never a global one."""
     try:
@@ -95,7 +100,7 @@ class PeerHandler(BaseHTTPRequestHandler):
         self.send_response(status)
         for k, v in {**(headers or {}), "Content-Type": "application/problem+json", "Content-Length": str(len(body)),
                      "Cache-Control": "no-store", "Content-Language": doc["language"]}.items():
-            self.send_header(k, v)
+            self.send_header(k, header_value(v))
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
@@ -148,7 +153,7 @@ class PeerHandler(BaseHTTPRequestHandler):
         if status == 206:
             headers["Content-Range"] = f"bytes {start}-{end}/{size}"
         for k, v in headers.items():
-            self.send_header(k, v)
+            self.send_header(k, header_value(v))
         self.end_headers()
         if self.command == "HEAD" or not length:
             return
@@ -303,11 +308,14 @@ def main(argv=None):
         p.error("--slots is 1 to 8")
     seed = base64.b64decode(Path(args.key).read_text().strip()) if args.key else None
     context = ssl.create_default_context(cafile=args.cafile) if args.server.startswith("https:") else None
+    if context is not None:
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
     uid, key, wanted = server_files(args.server, args.token, seed, context)
     files = held_files(args.folder, wanted)
     tls = None
     if args.tls_cert:
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        tls.minimum_version = ssl.TLSVersion.TLSv1_2     # SPEC.md § 2: nothing older
         tls.load_cert_chain(args.tls_cert, args.tls_key)
     try:
         peer = Peer((args.host, args.port), files, {uid: key}, args.slots, args.name, tls=tls, quiet=args.quiet)

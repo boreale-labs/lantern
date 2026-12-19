@@ -500,6 +500,7 @@ class Sweep:
                 sock = socket.create_connection((u.hostname, u.port or 80), timeout=10)
                 if u.scheme == "https":
                     ctx = ssl.create_default_context()
+                    ctx.minimum_version = ssl.TLSVersion.TLSv1_2     # a peer's floor is TLS 1.2 (SPEC.md § 2)
                     ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
                     sock = ctx.wrap_socket(sock, server_hostname=u.hostname)
                 held.append(sock)
