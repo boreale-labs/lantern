@@ -336,7 +336,20 @@ Q_LIMIT = 256           # a listing's q, in bytes (SPEC.md § 6.2)
 CHEAT_LIMIT = 1 << 20   # SPEC.md § 10
 CHEAT_BODY = 3 << 20    # a cheat set's document: its text, escaped in JSON
 CHEAT_SOURCE = re.compile(r"^[^\W_](?:[^\W_]|[ .'()-]){0,63}(?<! )$")   # a source, a file's name: no "_", "/" or "."-first
-CHEAT_LINE = re.compile(r"^\s*(?:\[[^\]]{0,255}\]|\{[^}]{0,255}\}|[0-9A-Fa-f]{8}(?:\s+[0-9A-Fa-f]{8})*)?\s*$")
+HEX_DIGITS = frozenset("0123456789abcdefABCDEF")
+B64URL_CHARS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-")
+def cheat_line_ok(line):
+    """A line of a cheat set (Annex A): empty, a [name] or {name} of 255 characters at most, or words of 8 hex digits.
+    Plain string tests rather than one regular expression: a line is user data."""
+    line = line.strip()
+    if not line:
+        return True
+    for opening, closing in ("[]", "{}"):
+        if line[0] == opening:
+            return line[-1] == closing and len(line) <= 257 and closing not in line[1:-1]
+    return all(len(word) == 8 and HEX_DIGITS.issuperset(word) for word in line.split())
+
+
 CHEAT_HEX = ("switch", "3ds")   # Atmosphère's and Luma3DS's formats: names in brackets, hex words (Annex A)
 REQUESTS_OPEN = 1000    # open requests per account
 MANIFEST_LIMIT = 4096   # SPEC.md § 8.2
@@ -886,9 +899,11 @@ def make_grant(seed, uid, sha256, size, exp):
 def read_grant(grant, keys, now=None):
     """The payload of a grant that verifies by the key of the server it names, among `keys` ({uid: the public
     key's 32 bytes}), and is not expired (SPEC.md § 19.4); None otherwise."""
-    if not (isinstance(grant, str) and len(grant) <= 1024 and re.fullmatch(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{86}", grant)):
+    if not (isinstance(grant, str) and len(grant) <= 1024 and grant.count(".") == 1):
         return None
     payload_b64, sig_b64 = grant.split(".")
+    if not (payload_b64 and len(sig_b64) == 86 and B64URL_CHARS.issuperset(payload_b64 + sig_b64)):
+        return None
     try:
         payload, signature = unb64url(payload_b64), unb64url(sig_b64)
         doc = json.loads(payload.decode("utf-8"))
@@ -3870,7 +3885,7 @@ class Handler(BaseHTTPRequestHandler):
         if any(ord(c) < 32 and c not in "\t\r\n" or ord(c) == 127 for c in text):
             raise bad_request("text has a control character.")
         if platform in CHEAT_HEX:
-            bad = next((n for n, line in enumerate(text.splitlines(), 1) if not CHEAT_LINE.match(line)), None)
+            bad = next((n for n, line in enumerate(text.splitlines(), 1) if not cheat_line_ok(line)), None)
             if bad is not None:
                 raise bad_request(f"line {bad} is neither a [name] nor words of 8 hex digits (Annex A).")
         fields = {"platform": platform, "title_id": title_id, "build_id": build_id, "source": source,
@@ -4643,15 +4658,19 @@ def too_deep(doc, depth=1):
 
 def parse_range(header, size):
     """(start, end) of a single byte range, "unsatisfiable", or None to ignore it (RFC 9110 § 14)."""
-    m = re.fullmatch(r"\s*bytes\s*=\s*(\d*)\s*-\s*(\d*)\s*", header)
-    if not m or (m.group(1) == "" and m.group(2) == ""):
+    unit, equals, spec = header.partition("=")
+    first, dash, last = spec.partition("-")
+    first, last = first.strip(), last.strip()
+    if (unit.strip() != "bytes" or not equals or not dash or len(first) > 1000 or len(last) > 1000
+            or not (first.isascii() and last.isascii() and (first or last))
+            or not (first == "" or first.isdigit()) or not (last == "" or last.isdigit())):
         return None  # another unit, several ranges or nonsense: the whole file
-    if m.group(1) == "":
-        n = int(m.group(2))
+    if first == "":
+        n = int(last)
         return (max(0, size - n), size - 1) if n and size else "unsatisfiable"
-    start = int(m.group(1))
-    end = int(m.group(2)) if m.group(2) else size - 1
-    if m.group(2) and end < start:
+    start = int(first)
+    end = int(last) if last else size - 1
+    if last and end < start:
         return None  # invalid: ignored
     if start >= size:
         return "unsatisfiable"

@@ -893,6 +893,15 @@ class Server(unittest.TestCase):
         self.assertIsNone(ls.parse_range("bytes=0-1,5-6", 100))
         self.assertIsNone(ls.parse_range("items=0-1", 100))
         self.assertIsNone(ls.parse_range("bytes=9-3", 100))
+        self.assertEqual(ls.parse_range("  bytes = 0 - 9  ", 100), (0, 9))
+        for odd in ("bytes", "bytes=", "bytes=-", "bytes=5", "bytes=a-b", "bytes=1-2-3", "bytes=" + " " * 5000 + "-"):
+            self.assertIsNone(ls.parse_range(odd, 100), odd)
+
+    def test_cheat_lines(self):
+        for good in ("", "  ", "[Infinite HP]", " {Name} ", "0123ABCD", "0123abcd 89ABCDEF  00000000"):
+            self.assertTrue(ls.cheat_line_ok(good), good)
+        for bad in ("[open", "[a]b", "{a}]", "0123ABC", "0123ABCDE", "zzzzzzzz", "text", "[" + "x" * 256 + "]"):
+            self.assertFalse(ls.cheat_line_ok(bad), bad)
 
     def test_passwords(self):
         stored = ls.hash_password("frost-lantern", 1000)

@@ -218,14 +218,18 @@
   const result = document.getElementById('check-result');
   const root = document.body.dataset.root || '';
   const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, k) => values[k]);
-  const cache = {};
+  const cache = new Map();
+  // A schema's name is what the page's own list holds or a $ref names: letters, digits and hyphens, never a path.
+  const SCHEMA_NAME = /^[A-Za-z0-9-]{1,64}$/;
 
   async function load(name) {
-    if (cache[name]) return;
-    const response = await fetch(root + 'schemas/v1/' + name + '.json', { credentials: 'omit' });
+    if (typeof name !== 'string' || !SCHEMA_NAME.test(name)) throw new Error('schema name: ' + name);
+    if (cache.has(name)) return;
+    const response = await fetch(root + 'schemas/v1/' + encodeURIComponent(name) + '.json', { credentials: 'omit' });
     if (!response.ok) throw new Error(name + ': ' + response.status);
-    cache[name] = await response.json();
-    await Promise.all([...window.LanternCheck.referred(cache[name])].map(load));
+    const schema = await response.json();
+    cache.set(name, schema);
+    await Promise.all([...window.LanternCheck.referred(schema)].map(load));
   }
   const say = (cls, ...nodes) => {
     result.className = 'check-result ' + cls;
@@ -292,7 +296,7 @@
     remember();
     try {
       await load(name);
-      const problems = window.LanternCheck.validator(cache).validate(name, value);
+      const problems = window.LanternCheck.validator(Object.fromEntries(cache)).validate(name, value);
       const newer = value && typeof value === 'object' && typeof value.schema === 'number' && value.schema > 1;
       const nodes = [];
       if (newer) nodes.push(text('p', T.newer, 'note'));
