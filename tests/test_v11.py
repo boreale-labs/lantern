@@ -65,13 +65,13 @@ class SuiteAgainstReference(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("openssl"), "openssl makes the certificate")
     def test_over_tls_the_suite_sees_the_floor_and_hsts(self):
-        """L-2-10 and L-2-11: the checks pass over TLS, or the first skips where this machine's library cannot
-        offer TLS 1.1 to try it; and the server says Strict-Transport-Security."""
+        """L-2-10 and L-2-11: the checks pass over TLS, the first with a TLS 1.0 hello written by hand, so no machine
+        skips it for want of a library that offers TLS 1.1; and the server says Strict-Transport-Security."""
         srv = Running(tls=True)
         self.addCleanup(srv.close)
         code, report = run_suite(srv.url, "--cafile", srv.cafile)
         self.assertEqual(code, 0, report)
-        self.assertRegex(report, r"(PASS|SKIP)  § \S+\s+transport.tls ", report)
+        self.assertRegex(report, r"PASS  § \S+\s+transport.tls ", report)    # a hand-written hello: nothing here to skip
         self.assertRegex(report, r"PASS  § \S+\s+transport.hsts ", report)
         self.assertNotRegex(report, r"FAIL.*transport\.tls")
 
