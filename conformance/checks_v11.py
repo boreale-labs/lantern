@@ -8,16 +8,35 @@ What a server shows decides what the suite can see: the TLS and HSTS checks need
 plain HTTP; the lifetime check needs a library whose files carry chunk indexes (§ 22.1). The rule that a client
 offers no protocol older than TLS 1.2 is one only a client keeps, on run.py's list of what the suite cannot see.
 """
+import os
 import re
 import socket
-import ssl
 
 # run.py's own (bind() sets them).
 Fail = Skip = Blind = Warn = problem_detail = None
 
 UID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[47][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")   # RFC 9562 § 4, versions 4 and 7
 HSTS_MIN = 15552000                                                                          # six months, § 2
-REFUSED = ("PROTOCOL_VERSION", "HANDSHAKE_FAILURE", "WRONG_VERSION", "NO_PROTOCOLS", "UNSUPPORTED_PROTOCOL")
+
+
+def old_client_hello():
+    """A ClientHello of TLS 1.0 (RFC 2246 § 7.4.1.2), written by hand: it offers what a client older than TLS 1.2
+    would, which this machine's TLS library may refuse to do, and which the suite itself must not ask of a library."""
+    suites = bytes.fromhex("c014c013c00ac0090035002f000a")
+    hello = (b"\x03\x01" + os.urandom(32) + b"\x00" + len(suites).to_bytes(2, "big") + suites + b"\x01\x00")
+    handshake = b"\x01" + len(hello).to_bytes(3, "big") + hello
+    return b"\x16\x03\x01" + len(handshake).to_bytes(2, "big") + handshake
+
+
+def read_exactly(sock, n):
+    """`n` bytes from `sock`, or None when it closes first."""
+    data = b""
+    while len(data) < n:
+        chunk = sock.recv(n - len(data))
+        if not chunk:
+            return None
+        data += chunk
+    return data
 
 
 def bind(**names):
@@ -35,25 +54,25 @@ class Eleven:
     def c_tls_floor(self):
         if self.origin.scheme != "https":
             raise Skip("plain HTTP: no TLS to look at")
-        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-        ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
-        try:
-            ctx.minimum_version, ctx.maximum_version = ssl.TLSVersion.TLSv1, ssl.TLSVersion.TLSv1_1
-            ctx.set_ciphers("ALL:@SECLEVEL=0")
-        except (ValueError, ssl.SSLError, AttributeError):
-            raise Skip("this machine's TLS library cannot offer TLS 1.1 or older") from None
         host, port = self.origin.hostname, self.origin.port or 443
         try:
             with socket.create_connection((host, port), timeout=self.args.timeout) as raw:
-                with ctx.wrap_socket(raw, server_hostname=host) as tls:
-                    raise Fail(f"the server negotiated {tls.version()}: TLS 1.2 is the oldest it may use")
-        except ssl.SSLError as e:
-            text = str(e).upper()
-            if any(word in text for word in REFUSED):
-                return "TLS 1.1 and older refused"
-            raise Skip(f"this machine could not tell a refusal from its own limits: {e}") from None
-        except ConnectionResetError:
+                raw.settimeout(self.args.timeout)
+                raw.sendall(old_client_hello())
+                head = read_exactly(raw, 5)
+                if head and head[0] == 0x16:    # a handshake: the server answered the hello of TLS 1.0
+                    body = read_exactly(raw, int.from_bytes(head[3:5], "big"))
+                    if body and body[0] == 2 and len(body) >= 6:    # a ServerHello
+                        raise Fail(f"the server negotiated TLS {body[4]}.{body[5] - 1}: TLS 1.2 is the oldest it may use")
+                if head and head[0] != 0x15:
+                    raise Skip(f"the answer to a TLS 1.0 hello is a record of type {head[0]}, not a refusal")
+        except (ConnectionResetError, BrokenPipeError):
             return "TLS 1.1 and older refused (connection closed)"
+        except TimeoutError:
+            raise Skip("no answer to a TLS 1.0 hello in time") from None
+        except OSError as e:
+            raise Skip(f"this machine could not reach the server: {e}") from None
+        return "TLS 1.1 and older refused" if head else "TLS 1.1 and older refused (connection closed)"
 
     def c_hsts(self):
         if self.origin.scheme != "https":
