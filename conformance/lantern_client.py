@@ -753,6 +753,26 @@ def grant_payload(uid, sha256, size, exp):
     return (f'{{"exp":{exp},"purpose":"lantern-grant-1","sha256":"{sha256}","size":{size},"uid":"{uid}"}}').encode()
 
 
+PEER_STATES_THAT_ASK = ("unpinnable", "changed", "downgraded", "unprotected")
+
+
+def peer_state(pin, tls, announced, presented):
+    """The state of a peer's connection (SPEC.md § 19.6). `pin` is None, {"mode": "plain"} or {"mode": "tls",
+    "spki": hex}; `tls` whether the peer answers HTTPS; `announced` the `spki` of its reply (or None);
+    `presented` the fingerprint of the certificate of the connection (None over plain HTTP)."""
+    if not tls:
+        if pin is None:
+            return "unprotected"
+        return "known" if pin["mode"] == "plain" else "downgraded"
+    if pin is not None and pin["mode"] == "tls":
+        if presented != pin["spki"] or announced not in (None, pin["spki"]):
+            return "changed"
+        return "known"
+    if announced is None or presented != announced:
+        return "unpinnable"
+    return "first sight"
+
+
 def _unb64url(text):
     return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
 

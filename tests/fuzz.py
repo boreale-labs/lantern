@@ -293,6 +293,7 @@ def t_mdns(rng):
 
 def t_peer_datagram(rng):
     p = peer.Peer.__new__(peer.Peer)
+    p.spki = None
     p.uid, p.name, p.base, p.tls, p.slots, p.keys = Server.uid, "Fuzz", "/lantern", False, 2, {Server.uid: b"k" * 32}
     p.server_address = ("127.0.0.1", 47116)
     data = mutate(rng, b'{"schema":1,"lantern":"discover","peers":true}')

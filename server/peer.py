@@ -173,7 +173,7 @@ class Peer(ThreadingHTTPServer):
     key's 32 bytes} of the servers it paired with."""
     daemon_threads = True
 
-    def __init__(self, address, files, keys, slots=SLOTS, name="Lantern peer", base=BASE, tls=None, quiet=True,
+    def __init__(self, address, files, keys, slots=SLOTS, name="Lantern peer", base=BASE, tls=None, spki=None, quiet=True,
                  uid=None):
         if tls is None and not local(address[0]) and address[0] not in ("0.0.0.0", "::"):
             raise ValueError("plain HTTP only on a loopback or private address: give --tls-cert and --tls-key")
@@ -184,6 +184,7 @@ class Peer(ThreadingHTTPServer):
             self.socket = tls.wrap_socket(self.socket, server_side=True, do_handshake_on_connect=False)
         self.files, self.keys, self.slots, self.name, self.base = files, keys, slots, name, base
         self.tls, self.quiet, self.uid = tls is not None, quiet, uid or str(uuid.uuid4())
+        self.spki = spki if tls is not None else None   # SPEC.md § 19.5: the certificate's fingerprint, announced
         self.active, self.lock = 0, threading.Lock()
         self.limiter = ls.Limiter(*RATE)
 
@@ -212,6 +213,8 @@ class Peer(ThreadingHTTPServer):
         reply = {"schema": 1, "lantern": "peer", "uid": self.uid, "name": ls.clip(self.name, 256),
                  "port": self.server_address[1], "base": self.base, "tls": self.tls, "slots": self.slots,
                  "servers": sorted(self.keys)[:16]}
+        if self.spki:
+            reply["spki"] = self.spki
         return json.dumps(reply, ensure_ascii=False, separators=(",", ":")).encode()
 
     def discovery(self, port=ls.DISCOVERY_PORT):
@@ -318,7 +321,8 @@ def main(argv=None):
         tls.minimum_version = ssl.TLSVersion.TLSv1_2     # SPEC.md § 2: nothing older
         tls.load_cert_chain(args.tls_cert, args.tls_key)
     try:
-        peer = Peer((args.host, args.port), files, {uid: key}, args.slots, args.name, tls=tls, quiet=args.quiet)
+        spki = ls.spki_sha256(Path(args.tls_cert).read_text(encoding="ascii")) if tls else None
+        peer = Peer((args.host, args.port), files, {uid: key}, args.slots, args.name, tls=tls, spki=spki, quiet=args.quiet)
     except ValueError as e:
         p.error(str(e))
     if args.discovery:
@@ -326,7 +330,8 @@ def main(argv=None):
     if args.dns_sd:
         try:
             mdns.Responder("_lantern-peer._tcp", args.name, peer.server_address[1],
-                           {"servers": uid, "path": BASE, "v": "1", "tls": "1" if tls else "0"},
+                           {"servers": uid, "path": BASE, "v": "1", "tls": "1" if tls else "0",
+                            **({"spki": spki} if spki else {})},
                            "lantern-peer-" + peer.uid[:8]).serve()
         except OSError as e:
             ls.log(f"peer: DNS-SD not available ({e})")
