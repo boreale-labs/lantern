@@ -797,6 +797,36 @@ def peer_state(pin, tls, announced, presented):
     return "first sight"
 
 
+_UID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[47][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+
+
+def peer_uid(txt_uid, reply_uid=None):
+    """The `uid` of a peer found by DNS-SD (SPEC.md § 19.5): the TXT key `uid`, or that of a reply from the same
+    address, never the instance name. None when there is none, it is not a UUID of § 4.2's form, or the two
+    differ: the peer cannot be identified and has no pin."""
+    known = [u for u in (txt_uid, reply_uid) if u is not None]
+    if not known or any(not isinstance(u, str) or not _UID_RE.fullmatch(u) for u in known) or len(set(known)) > 1:
+        return None
+    return known[0]
+
+
+def peer_choices(uid, state):
+    """What a client offers its user in `state` (SPEC.md § 19.6): trust once, pin, refuse (refuse by default);
+    a peer with no `uid` cannot be pinned, and is in a state that asks."""
+    if uid is None:
+        return ["trust-once", "refuse"]
+    return ["trust-once", "pin", "refuse"] if state in PEER_STATES_THAT_ASK else []
+
+
+def peer_state_for(uid, pin, tls, announced, presented):
+    """peer_state() for a peer that may have no `uid`: without one there is no pin, and a peer that would be in
+    First sight is Unpinnable (SPEC.md § 19.6, L-19.6-10)."""
+    if uid is None:
+        state = peer_state(None, tls, announced, presented)
+        return "unpinnable" if state == "first sight" else state
+    return peer_state(pin, tls, announced, presented)
+
+
 def _unb64url(text):
     return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
 

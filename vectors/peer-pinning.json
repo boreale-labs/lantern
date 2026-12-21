@@ -2,7 +2,7 @@
  "schema": 1,
  "about": "Lantern test vectors (https://lantern.boreale.dev/spec/). Fictional keys, tokens and names; MIT.",
  "vectors": "peer-pinning",
- "description": "A peer's connection (SPEC.md § 19.6): what a client holds for the peer (`pin`), whether the peer answers HTTPS (`tls`), the `spki` its discovery reply announces and the fingerprint of the certificate of the connection, and the state that follows; four states ask the user (trust once, pin, refuse; refuse by default), the others never do. The fingerprints are those of vectors/spki.json (`ec-p256` is a, `ed25519` is b).",
+ "description": "A peer's connection (SPEC.md § 19.6): what a client holds for the peer (`pin`), whether the peer answers HTTPS (`tls`), the `spki` its discovery reply announces and the fingerprint of the certificate of the connection, and the state that follows; four states ask the user (trust once, pin, refuse; refuse by default), the others never do. The fingerprints are those of vectors/spki.json (`ec-p256` is a, `ed25519` is b). `identity`: the `uid` of a peer found by DNS-SD (§ 19.5) from its record's `uid` and the `uid` of a reply from its address, never from the instance name; null when there is none or they differ. `no_uid`: a peer with no `uid` has no pin, always asks, and cannot be pinned (§ 19.6).",
  "a": "79315e024cf7f6e0f2553884fd098ac59df2e2a72f139d8e03b6ee62a2d13fd0",
  "b": "6e0867eabff3e70661c74d0ef1d5946514a977724f33429bf4b6c704766fd71a",
  "cases": [
@@ -201,6 +201,115 @@
    "choices": [
     "trust-once",
     "pin",
+    "refuse"
+   ],
+   "default": "refuse"
+  }
+ ],
+ "identity": [
+  {
+   "name": "DNS-SD: the TXT record gives the uid",
+   "instance": "Lea's Switch",
+   "txt_uid": "0b6f1d4e-52a7-4c1b-9e30-7d2c8a41f6b3",
+   "reply_uid": null,
+   "uid": "0b6f1d4e-52a7-4c1b-9e30-7d2c8a41f6b3"
+  },
+  {
+   "name": "DNS-SD: the record and a reply from the address agree",
+   "instance": "Lea's Switch",
+   "txt_uid": "0b6f1d4e-52a7-4c1b-9e30-7d2c8a41f6b3",
+   "reply_uid": "0b6f1d4e-52a7-4c1b-9e30-7d2c8a41f6b3",
+   "uid": "0b6f1d4e-52a7-4c1b-9e30-7d2c8a41f6b3"
+  },
+  {
+   "name": "DNS-SD: the record and a reply from the address differ",
+   "instance": "Lea's Switch",
+   "txt_uid": "0b6f1d4e-52a7-4c1b-9e30-7d2c8a41f6b3",
+   "reply_uid": "5e9a3c70-81d4-4f26-b7a5-3c0e9d12a8f4",
+   "uid": null
+  },
+  {
+   "name": "DNS-SD: an older peer, no uid in the record (the instance name is no uid)",
+   "instance": "Lea's Switch",
+   "txt_uid": null,
+   "reply_uid": null,
+   "uid": null
+  },
+  {
+   "name": "DNS-SD: an older peer, the reply of its address gives the uid",
+   "instance": "Lea's Switch",
+   "txt_uid": null,
+   "reply_uid": "5e9a3c70-81d4-4f26-b7a5-3c0e9d12a8f4",
+   "uid": "5e9a3c70-81d4-4f26-b7a5-3c0e9d12a8f4"
+  },
+  {
+   "name": "DNS-SD: the uid is not a UUID",
+   "instance": "Lea's Switch",
+   "txt_uid": "lea-switch",
+   "reply_uid": null,
+   "uid": null
+  },
+  {
+   "name": "DNS-SD: the instance name is a uid, the record gives none",
+   "instance": "0b6f1d4e-52a7-4c1b-9e30-7d2c8a41f6b3",
+   "txt_uid": null,
+   "reply_uid": null,
+   "uid": null
+  }
+ ],
+ "no_uid": [
+  {
+   "name": "No uid, HTTPS, the certificate is the announced one (not First sight: nothing to pin)",
+   "pin": null,
+   "tls": true,
+   "announced_spki": "79315e024cf7f6e0f2553884fd098ac59df2e2a72f139d8e03b6ee62a2d13fd0",
+   "presented_spki": "79315e024cf7f6e0f2553884fd098ac59df2e2a72f139d8e03b6ee62a2d13fd0",
+   "state": "unpinnable",
+   "asks": true,
+   "choices": [
+    "trust-once",
+    "refuse"
+   ],
+   "default": "refuse"
+  },
+  {
+   "name": "No uid, HTTPS, no announcement",
+   "pin": null,
+   "tls": true,
+   "announced_spki": null,
+   "presented_spki": "79315e024cf7f6e0f2553884fd098ac59df2e2a72f139d8e03b6ee62a2d13fd0",
+   "state": "unpinnable",
+   "asks": true,
+   "choices": [
+    "trust-once",
+    "refuse"
+   ],
+   "default": "refuse"
+  },
+  {
+   "name": "No uid, HTTPS, the certificate is not the announced one",
+   "pin": null,
+   "tls": true,
+   "announced_spki": "79315e024cf7f6e0f2553884fd098ac59df2e2a72f139d8e03b6ee62a2d13fd0",
+   "presented_spki": "6e0867eabff3e70661c74d0ef1d5946514a977724f33429bf4b6c704766fd71a",
+   "state": "unpinnable",
+   "asks": true,
+   "choices": [
+    "trust-once",
+    "refuse"
+   ],
+   "default": "refuse"
+  },
+  {
+   "name": "No uid, plain HTTP",
+   "pin": null,
+   "tls": false,
+   "announced_spki": null,
+   "presented_spki": null,
+   "state": "unprotected",
+   "asks": true,
+   "choices": [
+    "trust-once",
     "refuse"
    ],
    "default": "refuse"

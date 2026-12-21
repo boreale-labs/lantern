@@ -309,7 +309,9 @@ CLIENT_RULES = [
     ("19.2", ["L-19.2-1"], "A mirror over plain HTTP only on a private network"),
     ("19.4", ["L-19.4-6"], "A grant over plain HTTP only on a private network"),
     ("19.5", ["L-19.5-2"], "Peers looked for at most once a minute, 2 at once"),
-    ("19.6", ["L-19.6-1", "L-19.6-2", "L-19.6-3", "L-19.6-4", "L-19.6-5", "L-19.6-6", "L-19.6-9"],
+    ("19.5", ["L-19.5-4", "L-19.5-5", "L-19.5-6"],
+     "A peer's uid is the one of its TXT record or its reply, never the instance name; none, no pin"),
+    ("19.6", ["L-19.6-1", "L-19.6-2", "L-19.6-3", "L-19.6-4", "L-19.6-5", "L-19.6-6", "L-19.6-9", "L-19.6-10"],
      "A peer's certificate is pinned per peer; a missing, changed or downgraded protection, or plain HTTP, "
      "asks the user (trust once, pin, refuse), never silently"),
     ("19.6", ["L-19.6-7", "L-19.6-8"], "A peer shows its fingerprint; a client lets its user forget a pin"),
