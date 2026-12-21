@@ -1,0 +1,209 @@
+{
+ "schema": 1,
+ "about": "Lantern test vectors (https://lantern.boreale.dev/spec/). Fictional keys, tokens and names; MIT.",
+ "vectors": "peer-pinning",
+ "description": "A peer's connection (SPEC.md § 19.6): what a client holds for the peer (`pin`), whether the peer answers HTTPS (`tls`), the `spki` its discovery reply announces and the fingerprint of the certificate of the connection, and the state that follows; four states ask the user (trust once, pin, refuse; refuse by default), the others never do. The fingerprints are those of vectors/spki.json (`ec-p256` is a, `ed25519` is b).",
+ "a": "79315e024cf7f6e0f2553884fd098ac59df2e2a72f139d8e03b6ee62a2d13fd0",
+ "b": "6e0867eabff3e70661c74d0ef1d5946514a977724f33429bf4b6c704766fd71a",
+ "cases": [
+  {
+   "name": "No pin, HTTPS, the certificate is the announced one",
+   "pin": null,
+   "tls": true,
+   "announced_spki": "79315e024cf7f6e0f2553884fd098ac59df2e2a72f139d8e03b6ee62a2d13fd0",
+   "presented_spki": "79315e024cf7f6e0f2553884fd098ac59df2e2a72f139d8e03b6ee62a2d13fd0",
+   "state": "first sight",
+   "asks": false,
+   "choices": [],
+   "default": null
+  },
+  {
+   "name": "A pin, the same certificate and announcement",
+   "pin": {
+    "mode": "tls",
+    "spki": "79315e024cf7f6e0f2553884fd098ac59df2e2a72f139d8e03b6ee62a2d13fd0"
+   },
+   "tls": true,
+   "announced_spki": "79315e024cf7f6e0f2553884fd098ac59df2e2a72f139d8e03b6ee62a2d13fd0",
+   "presented_spki": "79315e024cf7f6e0f2553884fd098ac59df2e2a72f139d8e03b6ee62a2d13fd0",
+   "state": "known",
+   "asks": false,
+   "choices": [],
+   "default": null
+  },
+  {
+   "name": "A pin, the same certificate, no announcement (not a change)",
+   "pin": {
+    "mode": "tls",
+    "spki": "79315e024cf7f6e0f2553884fd098ac59df2e2a72f139d8e03b6ee62a2d13fd0"
+   },
+   "tls": true,
+   "announced_spki": null,
+   "presented_spki": "79315e024cf7f6e0f2553884fd098ac59df2e2a72f139d8e03b6ee62a2d13fd0",
+   "state": "known",
+   "asks": false,
+   "choices": [],
+   "default": null
+  },
+  {
+   "name": "No pin, HTTPS, no announcement (an older peer)",
+   "pin": null,
+   "tls": true,
+   "announced_spki": null,
+   "presented_spki": "79315e024cf7f6e0f2553884fd098ac59df2e2a72f139d8e03b6ee62a2d13fd0",
+   "state": "unpinnable",
+   "asks": true,
+   "choices": [
+    "trust-once",
+    "pin",
+    "refuse"
+   ],
+   "default": "refuse"
+  },
+  {
+   "name": "No pin, HTTPS, the certificate is not the announced one",
+   "pin": null,
+   "tls": true,
+   "announced_spki": "79315e024cf7f6e0f2553884fd098ac59df2e2a72f139d8e03b6ee62a2d13fd0",
+   "presented_spki": "6e0867eabff3e70661c74d0ef1d5946514a977724f33429bf4b6c704766fd71a",
+   "state": "unpinnable",
+   "asks": true,
+   "choices": [
+    "trust-once",
+    "pin",
+    "refuse"
+   ],
+   "default": "refuse"
+  },
+  {
+   "name": "A pin, another certificate, announced too (a renewed key)",
+   "pin": {
+    "mode": "tls",
+    "spki": "79315e024cf7f6e0f2553884fd098ac59df2e2a72f139d8e03b6ee62a2d13fd0"
+   },
+   "tls": true,
+   "announced_spki": "6e0867eabff3e70661c74d0ef1d5946514a977724f33429bf4b6c704766fd71a",
+   "presented_spki": "6e0867eabff3e70661c74d0ef1d5946514a977724f33429bf4b6c704766fd71a",
+   "state": "changed",
+   "asks": true,
+   "choices": [
+    "trust-once",
+    "pin",
+    "refuse"
+   ],
+   "default": "refuse"
+  },
+  {
+   "name": "A pin, another certificate, the old fingerprint announced (an impostor)",
+   "pin": {
+    "mode": "tls",
+    "spki": "79315e024cf7f6e0f2553884fd098ac59df2e2a72f139d8e03b6ee62a2d13fd0"
+   },
+   "tls": true,
+   "announced_spki": "79315e024cf7f6e0f2553884fd098ac59df2e2a72f139d8e03b6ee62a2d13fd0",
+   "presented_spki": "6e0867eabff3e70661c74d0ef1d5946514a977724f33429bf4b6c704766fd71a",
+   "state": "changed",
+   "asks": true,
+   "choices": [
+    "trust-once",
+    "pin",
+    "refuse"
+   ],
+   "default": "refuse"
+  },
+  {
+   "name": "A pin, the same certificate, another fingerprint announced",
+   "pin": {
+    "mode": "tls",
+    "spki": "79315e024cf7f6e0f2553884fd098ac59df2e2a72f139d8e03b6ee62a2d13fd0"
+   },
+   "tls": true,
+   "announced_spki": "6e0867eabff3e70661c74d0ef1d5946514a977724f33429bf4b6c704766fd71a",
+   "presented_spki": "79315e024cf7f6e0f2553884fd098ac59df2e2a72f139d8e03b6ee62a2d13fd0",
+   "state": "changed",
+   "asks": true,
+   "choices": [
+    "trust-once",
+    "pin",
+    "refuse"
+   ],
+   "default": "refuse"
+  },
+  {
+   "name": "A pin, the peer now answers plain HTTP",
+   "pin": {
+    "mode": "tls",
+    "spki": "79315e024cf7f6e0f2553884fd098ac59df2e2a72f139d8e03b6ee62a2d13fd0"
+   },
+   "tls": false,
+   "announced_spki": null,
+   "presented_spki": null,
+   "state": "downgraded",
+   "asks": true,
+   "choices": [
+    "trust-once",
+    "pin",
+    "refuse"
+   ],
+   "default": "refuse"
+  },
+  {
+   "name": "No pin, plain HTTP",
+   "pin": null,
+   "tls": false,
+   "announced_spki": null,
+   "presented_spki": null,
+   "state": "unprotected",
+   "asks": true,
+   "choices": [
+    "trust-once",
+    "pin",
+    "refuse"
+   ],
+   "default": "refuse"
+  },
+  {
+   "name": "A plain pin, plain HTTP",
+   "pin": {
+    "mode": "plain"
+   },
+   "tls": false,
+   "announced_spki": null,
+   "presented_spki": null,
+   "state": "known",
+   "asks": false,
+   "choices": [],
+   "default": null
+  },
+  {
+   "name": "A plain pin, the peer now speaks HTTPS and announces its certificate",
+   "pin": {
+    "mode": "plain"
+   },
+   "tls": true,
+   "announced_spki": "79315e024cf7f6e0f2553884fd098ac59df2e2a72f139d8e03b6ee62a2d13fd0",
+   "presented_spki": "79315e024cf7f6e0f2553884fd098ac59df2e2a72f139d8e03b6ee62a2d13fd0",
+   "state": "first sight",
+   "asks": false,
+   "choices": [],
+   "default": null
+  },
+  {
+   "name": "A plain pin, the peer now speaks HTTPS with no announcement",
+   "pin": {
+    "mode": "plain"
+   },
+   "tls": true,
+   "announced_spki": null,
+   "presented_spki": "79315e024cf7f6e0f2553884fd098ac59df2e2a72f139d8e03b6ee62a2d13fd0",
+   "state": "unpinnable",
+   "asks": true,
+   "choices": [
+    "trust-once",
+    "pin",
+    "refuse"
+   ],
+   "default": "refuse"
+  }
+ ]
+}

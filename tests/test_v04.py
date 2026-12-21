@@ -108,6 +108,18 @@ class Vectors(unittest.TestCase):
             self.assertEqual(conformance.spki_of(ssl.PEM_cert_to_DER_cert(c["pem"])), c["spki_sha256"])
             self.assertEqual(ls.short_fingerprint(c["spki_sha256"]), c["short"])
 
+    def test_peer_pinning(self):
+        """L-19.6-1 to L-19.6-5: the state of a peer's connection, and when it asks the user."""
+        v = vector("peer-pinning")
+        states = set()
+        for c in v["cases"]:
+            state = client.peer_state(c["pin"], c["tls"], c["announced_spki"], c["presented_spki"])
+            self.assertEqual(state, c["state"], c["name"])
+            self.assertEqual(c["asks"], state in ("unpinnable", "changed", "downgraded", "unprotected"), c["name"])
+            self.assertEqual(c["choices"], ["trust-once", "pin", "refuse"] if c["asks"] else [], c["name"])
+            states.add(state)
+        self.assertEqual(states, {"known", "first sight", "unpinnable", "changed", "downgraded", "unprotected"})
+
     def test_paths(self):
         """L-8.2-4: the server serves only what a client accepts."""
         v = vector("paths")

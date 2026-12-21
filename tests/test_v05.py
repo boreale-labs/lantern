@@ -396,6 +396,10 @@ class Peers(Live):
         self.assertIsNone(p.reply(b'{"schema":1,"lantern":"discover"}', "127.0.0.1", limiter))
         reply = json.loads(p.reply(b'{"schema":1,"lantern":"discover","peers":true}', "127.0.0.1", limiter))
         self.assertEqual((reply["lantern"], reply["servers"], reply["slots"]), ("peer", [uid], 1))
+        self.assertNotIn("spki", reply)                                         # plain HTTP: no certificate (§ 19.5)
+        p.spki = "0" * 64
+        self.assertEqual(json.loads(p.reply(b'{"schema":1,"lantern":"discover","peers":true}', "127.0.0.1", ls.Limiter(5, 1.0)))["spki"], "0" * 64)
+        p.spki = None
         self.assertIsNone(p.reply(b'{"schema":1,"lantern":"discover","peers":true}', "203.0.113.9", limiter))
         self.assertFalse(peer.local("203.0.113.9"))
         self.assertTrue(peer.local("192.168.1.20") and peer.local("fe80::1") and peer.local("127.0.0.1"))

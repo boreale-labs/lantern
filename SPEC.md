@@ -400,7 +400,8 @@ Lantern has its own discovery, on UDP port **47115**:
   [L-4.1-4] The reference server does, with the standard library alone; a
   client that cannot read multicast DNS uses the datagram.
 - A datagram with `"peers": true` also asks the consoles that share files
-  (§ 19.5); a server answers it as any other.
+  (§ 19.5); a server answers it as any other. A peer's reply carries the
+  fingerprint of its certificate, which a client pins (§ 19.6).
 - Discovery is a hint: it finds an address and a name, nothing more. A
   reply proves nothing, and a client MUST trust a server only through TLS
   and pairing (§ 5). [L-4.1-5]
@@ -707,6 +708,15 @@ realm="lantern", error="invalid_token"`) with the code given: [L-5.4-6]
 
 A body that does not match its `Content-Digest` gives `422`
 `digest_mismatch`, as in § 9.2.
+
+`Content-Digest` is there for integrity: it binds the body to the signature
+and protects no secret. Its SHA-256 is public (it travels in a header), fast
+and deterministic by design, so a slow, salted password hash does not belong
+there. No request body carries a reusable secret: no password goes through a
+device (§ 5.2) and an invitation is a one-time code (§ 5.5). A secret is not
+to be put in a body on the strength of the digest. A server that stores
+passwords hashes them apart, with a memory-hard function (Argon2id, RFC
+9106, or scrypt), never with this digest.
 
 - **Clock.** `auth.skew` is 300 seconds, unless a server announces another,
   between 60 and 900. Every response of a server MUST carry `Date` (RFC
@@ -1942,9 +1952,12 @@ DNS answer or discovery reply, someone recording the traffic).
   and signatures sent only to the server's origin (§ 2); requests signed
   with a nonce and a time, so that one recorded is never taken twice
   (§ 5.4); every file checked against its SHA-256, the same in the
-  document and in `Repr-Digest` (§ 6.6).
+  document and in `Repr-Digest` (§ 6.6); a peer's certificate pinned, and
+  the user asked, never a silent connection, when a peer shows none, shows
+  another, or does not encrypt (§ 19.6).
 - Not protected: a first pairing where the user does not compare the
-  fingerprints; what the sizes and times of the traffic tell (which game
+  fingerprints; the first use of a peer, whose announced fingerprint a
+  forged reply can also give, unless the user compares it (§ 19.6); what the sizes and times of the traffic tell (which game
   was downloaded); a network that cuts the connection.
 
 **A malicious or compromised server.**
@@ -2401,10 +2414,12 @@ A peer MUST:
   `WWW-Authenticate`: a peer takes no token. [L-19.4-5]
 
 A peer speaks plain HTTP on a private network (§ 19.2's addresses), or
-HTTPS with a certificate of its own that nobody pins: what it serves is
-checked by its hash, and nothing secret goes to it but a grant, worth one
-file for a few minutes. A client MUST NOT send a grant over plain HTTP to
-an address outside a private network. [L-19.4-6]
+HTTPS with a certificate of its own, which no authority vouches for and
+which a client pins as § 19.6 says. What it serves is checked by its hash,
+and nothing secret goes to it but a grant, worth one file for a few
+minutes; but a connection nobody checks hides nothing from the network, and
+a grant sent to an impostor is a grant read by it. A client MUST NOT send a
+grant over plain HTTP to an address outside a private network. [L-19.4-6]
 
 ### 19.5 Finding peers
 
@@ -2413,18 +2428,85 @@ an address outside a private network. [L-19.4-6]
   `{"schema":1, "lantern":"peer", "uid":"<the peer's own uid>",
   "name":"Lea's Switch", "port":47116, "base":"/lantern", "tls":false,
   "slots":2, "servers":["6f1c2a8e-…"]}`: `servers` are the uids of the
-  servers whose grants it takes, and `tls` whether it speaks HTTPS. Its
+  servers whose grants it takes, and `tls` whether it speaks HTTPS; a peer
+  that does adds `"spki":"<hex>"`, the fingerprint of its certificate
+  (§ 19.6). Its
   reply MUST be of this form, within § 4.1's limits, and only from a
   peer that is on. [L-19.5-1] A client older than this version ignores a
   reply whose `lantern` is not `server`.
 - A peer MAY also advertise itself with DNS-SD as `_lantern-peer._tcp`,
   with the TXT keys `servers=<uid>,…`, `path=<base>`, `v=1` and `tls=0` or
-  `1`.
+  `1`, and `spki=<hex>` when `tls=1`.
+- A peer that speaks HTTPS MUST give `spki` in its reply and in its TXT
+  record: the SHA-256 of the DER `SubjectPublicKeyInfo` of the certificate
+  it serves (§ 5.3), 64 digits of lower-case hex. A peer that speaks plain
+  HTTP gives none. [L-19.5-3]
 - A client asks the peers whose `servers` hold its server's `uid`; it MAY
   ask a peer `HEAD` first, to see whether it holds the file. A reply is a
   hint, as discovery is (§ 4.1).
 - A client SHOULD look for peers at most once a minute, and read a file
   from at most 2 peers at once. [L-19.5-2]
+
+### 19.6 Trusting a peer's connection
+
+A peer's certificate is its own, so no authority can vouch for it; a
+client pins it instead, as it pins its server's (§ 5.3), and asks its user
+when it cannot. What a peer serves stays checked by its hash (§ 19.1): this
+section protects what the hash cannot, the grant a client sends and who
+reads it, and that the connection is not one an impostor of the LAN opened.
+
+A client keeps, per console profile, a **peer pin** for each peer `uid` its
+user let it use: `tls` with the fingerprint (`spki`) of the certificate, or
+`plain`. The client reads the peer's reply (§ 19.5) and, over HTTPS, the
+certificate of the connection it will use, and puts the peer in one state:
+
+| State | When | What the client does |
+|---|---|---|
+| **Known** | A pin exists and matches: for `tls`, the certificate's fingerprint is the pin's, and the reply's `spki`, when it gives one, too (a reply with none does not change it); for `plain`, the peer answers plain HTTP. | Goes on. |
+| **First sight** | No pin, or a `plain` one; the peer speaks HTTPS, announces `spki` and its certificate has that fingerprint. | Pins it, shows its short form (§ 5.3) in its list of peers, goes on. |
+| **Unpinnable** | No pin, or a `plain` one; the peer speaks HTTPS and announces no `spki` (an older peer), or its certificate is not the one it announces. | Asks. |
+| **Changed** | A `tls` pin exists and the peer's certificate, or its announced `spki`, is another. | Asks. |
+| **Downgraded** | A `tls` pin exists and the peer now answers plain HTTP (a `plain` pin, and a peer that now speaks HTTPS, are the first two rows above). | Asks. |
+| **Unprotected** | No pin; the peer speaks plain HTTP. | Asks. |
+
+- A client MUST decide this before it sends a peer a grant or anything but
+  the TLS handshake, over the very connection it then uses, and MUST NOT
+  send the grant in the states that ask until its user chose. [L-19.6-1]
+  It computes the fingerprint from the certificate that connection
+  presents, in the way § 5.3 says; it ignores the certificate's dates,
+  names and chain, which no one vouches for, and still offers no protocol
+  older than TLS 1.2 (§ 2). [L-19.6-2]
+- In a state that asks, a client MUST say what is wrong in words its user
+  reads: a peer that shows no fingerprint, a certificate that is not the one
+  it announces, a certificate or a protection that changed since the peer was
+  last used, a peer that does not encrypt (its grant and the file cross the
+  network in the clear, to anyone who listens). [L-19.6-3]
+- It MUST offer three choices, the third being the default: **trust once**
+  (this transfer only, nothing kept), **pin** (keep what the peer shows now,
+  `tls` with the fingerprint it presents or `plain`, in place of any former
+  pin, for this peer from now on) and **refuse** (the file comes from its
+  server or another source, § 19.1). [L-19.6-4]
+- A client MUST NOT choose for its user: it does not trust once or pin on
+  its own, not after a time, not for a peer that was used before, and not
+  because the peer's reply asks it. A client that has no one to ask (a
+  transfer in the background) refuses. [L-19.6-5]
+- A client MUST NOT use a pin of one `uid` for another, and a pin belongs to
+  a peer, not to an address: a peer that moves to another address keeps it,
+  and an address that answers with another `uid` has none. [L-19.6-6]
+- A client SHOULD let its user see the peers it pinned and forget one,
+  which puts it back in **First sight** or **Unprotected**. [L-19.6-7]
+- A peer that speaks HTTPS SHOULD show the short form of its fingerprint
+  (§ 5.3) where its user turns sharing on, so that the user can compare it
+  with the one a client shows. [L-19.6-8]
+
+A pin protects every use after the first. The first, **First sight**, rests
+on the reply of a datagram, which proves nothing (§ 4.1): an impostor that
+answers before the real peer is pinned by a client that never saw it.
+Comparing the short form, as the last rule above lets a user do, closes
+that, and a client can ask for the comparison before it pins. A peer whose
+certificate is renewed shows up as **Changed**:
+
+- A peer SHOULD keep its key when it renews its certificate. [L-19.6-9]
 
 ## 20. Sync (feature `sync`)
 
@@ -3816,6 +3898,14 @@ None. The well-known URI suffix `lantern` (§ 4.2) and the `Lantern-*` request a
     (`X25519MLKEM768`) is impossible; a key pinned is not a secret exchange.
   - Signatures (§ 5.4, `L-5.4-13` to `L-5.4-16`): a registry of `alg` values, `ed25519` the only one,
     open to a later signature algorithm; an unknown `alg` is refused, never guessed. The suite checks the pairing.
+- Next (not numbered yet), peers: a peer pins its certificate. Additions only:
+  `schema` stays 1.
+  - A peer that speaks HTTPS announces `spki`, the SHA-256 of its certificate's
+    key, in its discovery reply and its DNS-SD record (§ 19.5, `L-19.5-3`).
+  - A client pins it per peer `uid` (§ 19.6, `L-19.6-1` to `L-19.6-9`) and,
+    for a peer with no fingerprint, a changed certificate, a downgrade or a
+    peer on plain HTTP, tells its user and offers to trust once, pin or
+    refuse, never connecting silently. Vectors: `vectors/peer-pinning.json`.
 - Next (not numbered yet): a package a launcher runs from the SD card, for the
   Switch. Additions only: `schema` stays 1.
   - Format `nup` and the token `requires: sd-launcher` (Annex A.1): the

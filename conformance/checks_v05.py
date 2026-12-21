@@ -569,6 +569,14 @@ class NewFamilies:
         expect(mine, f"no peer's reply gives the port {want} of --peer")
         expect(self.hello["uid"] in mine[0]["servers"], "the peer's servers do not hold this server's uid")
         self.peer_slots = mine[0]["slots"]
+        if mine[0]["tls"]:     # SPEC.md § 19.5: it announces the fingerprint of the certificate it serves
+            expect(mine[0].get("spki"), "a peer that speaks HTTPS announces no spki")
+            peer = self.peer_client()
+            peer.request("GET", self.peer_path("0" * 64), auth="none", raw=True)
+            expect(peer.peer_spki == mine[0]["spki"],
+                   f"the peer announces the key {mine[0]['spki']}, its certificate carries {peer.peer_spki}")
+        else:
+            expect("spki" not in mine[0], "a peer that speaks plain HTTP announces an spki")
         quiet = [d for d, _ in self.datagrams({"schema": 1, "lantern": "discover"}, port) if d.get("lantern") == "peer"]
         expect(not quiet, "a peer answered a datagram that does not ask for peers")
         return f"{mine[0]['name']}: slots {mine[0]['slots']}, tls {mine[0]['tls']}"

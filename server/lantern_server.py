@@ -188,10 +188,14 @@ Accounts (SPEC.md § 5): without --users, the server is public, every caller
 reads the library anonymously, and nobody pairs. With --users FILE:
 
     {"schema": 1, "public": false, "users": [
-      {"name": "lea", "password": "pbkdf2-sha256$600000$<salt>$<hash>",
+      {"name": "lea", "password": "scrypt$131072$8$1$<salt>$<hash>",
        "scopes": ["library", "saves", "cheats"], "state": "active"}]}
 
-`python3 -m server --hash-password` prints a password's hash. `state` is
+`python3 -m server --hash-password` prints a password's hash (scrypt, the
+strongest memory-hard function the standard library has; a production server
+would use Argon2id). A `pbkdf2-sha256$…` hash from an older version still
+verifies, and the server logs that it should be made again: it only reads
+this file, so it cannot replace it itself. `state` is
 `active` or `frozen`. A password is only ever typed on the server's own
 page, /pair: a console gets a token by pairing (SPEC.md § 5.2), which the
 user approves there, signed in, with the code the console shows (or that
@@ -452,7 +456,7 @@ RATING_AGES = {
     "GRAC": {"ALL": 0, "12": 12, "15": 15, "18": 18},
 }
 # check_password() against this when the name is unknown, so that it takes as long.
-NO_USER = "pbkdf2-sha256$600000$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+NO_USER = "scrypt$131072$8$1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 
 
 def log(msg):
@@ -2329,17 +2333,33 @@ def encryption_header(header):
 
 # --- Accounts -----------------------------------------------------------
 
-def hash_password(password, iterations=600000):
+SCRYPT_N = 2 ** 17      # OWASP's scrypt setting: 128 MiB, about a quarter of a second
+
+
+def _scrypt(password, salt, n, r, p):
+    return hashlib.scrypt(password.encode(), salt=salt, n=n, r=r, p=p, dklen=32, maxmem=256 * 1024 * 1024 + 128 * n * r)
+
+
+def hash_password(password, n=SCRYPT_N):
     salt = secrets.token_bytes(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, iterations)
-    return f"pbkdf2-sha256${iterations}${b64url(salt)}${b64url(digest)}"
+    return f"scrypt${n}${8}${1}${b64url(salt)}${b64url(_scrypt(password, salt, n, 8, 1))}"
 
 
 def check_password(password, stored):
+    """True when `password` is the one `stored` hashes: `scrypt$n$r$p$salt$hash`, or the `pbkdf2-sha256$…` of
+    older versions (read only, until the file is made again with --hash-password)."""
     try:
-        algo, iterations, salt, digest = stored.split("$")
-        assert algo == "pbkdf2-sha256"
-        got = hashlib.pbkdf2_hmac("sha256", password.encode(), unb64url(salt), int(iterations))
+        parts = stored.split("$")
+        if parts[0] == "scrypt":
+            _, n, r, p, salt, digest = parts
+            n, r, p = int(n), int(r), int(p)
+            if not (2 <= n <= 2 ** 20 and n & (n - 1) == 0 and 1 <= r <= 16 and 1 <= p <= 16):
+                return False
+            got = _scrypt(password, unb64url(salt), n, r, p)
+        else:
+            algo, iterations, salt, digest = parts
+            assert algo == "pbkdf2-sha256"
+            got = hashlib.pbkdf2_hmac("sha256", password.encode(), unb64url(salt), int(iterations))
         return hmac.compare_digest(got, unb64url(digest))
     except (ValueError, AssertionError):
         return False
@@ -2407,6 +2427,8 @@ class Accounts:
         """The user, when the password is theirs; None otherwise."""
         user = self.users.get(name)
         ok = check_password(password, user["password"] if user else NO_USER)
+        if ok and user and user["password"].startswith("pbkdf2-"):
+            log(f"the hash of {name} is an old pbkdf2 one: make it again with --hash-password")
         return self.get(name) if ok and user else None
 
     def create(self, name, scopes, state="active"):
