@@ -1,0 +1,238 @@
+{
+ "schema": 1,
+ "about": "Lantern test vectors (https://lantern.boreale.dev/spec/). Fictional keys, tokens and names; MIT.",
+ "vectors": "min-system",
+ "description": "The system version a package asks of the device (SPEC.md § 6.1, Annex A.1). `packing`: a Switch `RequiredSystemVersion` and the dotted version it reads as (null: none). `cases`: an app, the device's system version (null when the client cannot read it) and the decision: `ok` (nothing to say), `warn` (say so before the download; a floor, never refused) or `refusable` (say so; an exact version, which the client may refuse). `says` is the text of a reference client.",
+ "packing": [
+  {
+   "value": 0,
+   "version": null
+  },
+  {
+   "value": 67108864,
+   "version": "1.0.0"
+  },
+  {
+   "value": 336592896,
+   "version": "5.1.0"
+  },
+  {
+   "value": 1209008128,
+   "version": "18.1.0"
+  },
+  {
+   "value": 606273613,
+   "version": "9.2.3"
+  },
+  {
+   "value": 1409286144,
+   "version": "21.0.0"
+  },
+  {
+   "value": 65535,
+   "version": null
+  },
+  {
+   "value": 4294967296,
+   "version": null
+  }
+ ],
+ "cases": [
+  {
+   "name": "No min_system: nothing to say",
+   "app": {
+    "id": "a_sys",
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "app_id": "0100ABCD00010000",
+    "type": "base",
+    "version_code": 0,
+    "size": 100,
+    "format": "nsp"
+   },
+   "device": "17.0.0",
+   "decision": "ok",
+   "says": ""
+  },
+  {
+   "name": "An exact version the device meets",
+   "app": {
+    "id": "a_sys",
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "app_id": "0100ABCD00010000",
+    "type": "base",
+    "version_code": 0,
+    "size": 100,
+    "format": "nsp",
+    "min_system": {
+     "version": "18.1.0",
+     "exact": true
+    }
+   },
+   "device": "18.1.0",
+   "decision": "ok",
+   "says": ""
+  },
+  {
+   "name": "An exact version above the device",
+   "app": {
+    "id": "a_sys",
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "app_id": "0100ABCD00010000",
+    "type": "base",
+    "version_code": 0,
+    "size": 100,
+    "format": "nsp",
+    "min_system": {
+     "version": "18.1.0",
+     "exact": true
+    }
+   },
+   "device": "17.0.2",
+   "decision": "refusable",
+   "says": "system 18.1.0 or later; this device has 17.0.2"
+  },
+  {
+   "name": "A floor above the device: said, never refused",
+   "app": {
+    "id": "a_sys",
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "app_id": "0100ABCD00010000",
+    "type": "base",
+    "version_code": 0,
+    "size": 100,
+    "format": "nsp",
+    "min_system": {
+     "version": "18.1.0",
+     "exact": false
+    }
+   },
+   "device": "17.0.2",
+   "decision": "warn",
+   "says": "system 18.1.0 or later; this device has 17.0.2"
+  },
+  {
+   "name": "A floor the device meets",
+   "app": {
+    "id": "a_sys",
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "app_id": "0100ABCD00010000",
+    "type": "base",
+    "version_code": 0,
+    "size": 100,
+    "format": "nsp",
+    "min_system": {
+     "version": "18.1.0",
+     "exact": false
+    }
+   },
+   "device": "20.5.0",
+   "decision": "ok",
+   "says": ""
+  },
+  {
+   "name": "Parts are compared as numbers: 9 is below 18",
+   "app": {
+    "id": "a_sys",
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "app_id": "0100ABCD00010000",
+    "type": "base",
+    "version_code": 0,
+    "size": 100,
+    "format": "nsp",
+    "min_system": {
+     "version": "18.0.0",
+     "exact": true
+    }
+   },
+   "device": "9.0.0",
+   "decision": "refusable",
+   "says": "system 18.0.0 or later; this device has 9.0.0"
+  },
+  {
+   "name": "A missing part is 0",
+   "app": {
+    "id": "a_sys",
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "app_id": "0100ABCD00010000",
+    "type": "base",
+    "version_code": 0,
+    "size": 100,
+    "format": "nsp",
+    "min_system": {
+     "version": "12",
+     "exact": true
+    }
+   },
+   "device": "12.0.0",
+   "decision": "ok",
+   "says": ""
+  },
+  {
+   "name": "The device's version is unknown: nothing is said",
+   "app": {
+    "id": "a_sys",
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "app_id": "0100ABCD00010000",
+    "type": "base",
+    "version_code": 0,
+    "size": 100,
+    "format": "nsp",
+    "min_system": {
+     "version": "18.1.0",
+     "exact": true
+    }
+   },
+   "device": null,
+   "decision": "ok",
+   "says": ""
+  },
+  {
+   "name": "A version that is not dotted is ignored",
+   "app": {
+    "id": "a_sys",
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "app_id": "0100ABCD00010000",
+    "type": "base",
+    "version_code": 0,
+    "size": 100,
+    "format": "nsp",
+    "min_system": {
+     "version": "eighteen",
+     "exact": true
+    }
+   },
+   "device": "9.0.0",
+   "decision": "ok",
+   "says": ""
+  },
+  {
+   "name": "A flag that is not a boolean is ignored",
+   "app": {
+    "id": "a_sys",
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "app_id": "0100ABCD00010000",
+    "type": "base",
+    "version_code": 0,
+    "size": 100,
+    "format": "nsp",
+    "min_system": {
+     "version": "18.1.0",
+     "exact": "yes"
+    }
+   },
+   "device": "9.0.0",
+   "decision": "ok",
+   "says": ""
+  }
+ ]
+}

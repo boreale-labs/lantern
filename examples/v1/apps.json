@@ -17,6 +17,10 @@
       "file": "/api/lantern/v1/files/f_Pq02Rt",
       "atlas": "Q900001",
       "installed_size": 10737418240,
+      "min_system": {
+        "version": "12.0.0",
+        "exact": true
+      },
       "mirrors": [
         {
           "url": "https://mirror.example.org/frostline-tales-1.3.0.nsz"

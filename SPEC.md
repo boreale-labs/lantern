@@ -923,6 +923,7 @@ An app is one installable package: a base game, an update or an add-on.
  "name": "Frostline Tales",
  "size": 734003200,
  "installed_size": 1073741824,
+ "min_system": {"version": "18.1.0", "exact": true},
  "format": "nsz",
  "sha256": "3a7bd3e2…",
  "atlas": "Q900001",
@@ -966,6 +967,24 @@ An app is one installable package: a base game, an update or an add-on.
   client MUST NOT install an app of type `update` that an installed app
   `includes` at a `version_code` equal to the update's or above it. [L-6.1-5]
   Test vectors: `vectors/app-requires.json`.
+- `min_system`, optional: the oldest system version the package asks of the
+  device, `{"version": "18.1.0", "exact": true}`. `version` is a dotted
+  version (§ 8.7) in the profile's own numbering (Annex A), and `exact` a
+  boolean: `true` when the package itself states it, `false` when it is a
+  floor that the server worked out (a system older than that cannot run the
+  package, a newer one may still not). It is a warning that comes before the
+  download, never a `requires` token: an old client refuses an app that has a
+  token it does not know (`L-6.1-4`), while it ignores a field it does not
+  know (`L-3.2-2`), so the field costs the clients that predate it nothing.
+  A server MUST NOT give the system version as a `requires` token. [L-6.1-6]
+  It MUST give `exact: true` only for a version the package states.
+  [L-6.1-7] A client that reads the device's system version, and finds it
+  below `version`, MUST say so before it downloads the package, with both
+  versions. [L-6.1-8] It MAY then refuse the package when `exact` is `true`
+  or leave the choice to the user, and it MUST NOT refuse it for
+  `exact: false` alone. [L-6.1-9] A client that cannot read the device's
+  version, or does not know the profile's numbering, says nothing and
+  installs as it would without the field. Test vectors: `vectors/min-system.json`.
 - `sha256`: of the file as served, lower-case hex. A server MUST give it,
   having hashed the file before it lists it. [L-6.1-1]
 - `atlas`, optional: the game's id in [Atlas](https://atlas.boreale.dev/),
@@ -2886,6 +2905,16 @@ platforms are open: no profile yet (Annex A.8).
   formats of their own: an app says them with `requires` (below), so that
   the installable formats stay these four. `nup` is the fifth, a package that
   is placed, not installed (below).
+- **System version** (`min_system`, § 6.1). The numbers are the system's
+  own, `18.1.0`. A package states the oldest system it runs on in the
+  `RequiredSystemVersion` of its content meta (`cnmt.xml`), a 32-bit
+  integer: the major version in bits 26 to 31, the minor in bits 20 to 25,
+  the micro in bits 16 to 19, and a release step in the low 16 bits that is
+  not part of the version (`1209008128` is `18.1.0`; a number below 65536, such as `0`, asks nothing).
+  A server that reads it gives `exact: true`. When it can only read the
+  generation of the key that the package's ticket names, it may give the
+  first system that knows that generation, with `exact: false`. A client
+  reads the device's version from the system, and shows it in the same form.
 - **`requires` tokens** (§ 6.1). A package may be stored in a way the
   console reads only with help; the tokens say what it takes:
 
@@ -3470,6 +3499,7 @@ A reading aid for § 15 and § 16, from the requirements that carry the weight. 
 - signs every request that carries a bound token, and never sends its private key (`L-5.4-3`, `L-5.4-4`);
 - checks a download's SHA-256, and for a file put together from chunks, each chunk and then the whole (`L-6.6-5`, `L-22.3-2`);
 - installs an app only when it knows its `format` and every `requires` token and can satisfy them, and never an update that an installed app already includes (`L-6.1-3`, `L-6.1-4`, `L-6.1-5`);
+- warns before downloading a package whose `min_system` is above the device's system version, and refuses it only when `exact` is true (`L-6.1-8`, `L-6.1-9`);
 - places a `nup` under `/Games/`, through a `.part` file, in parts under 4 GiB on FAT32, and replaces an older version only once the new one is checked (`L-A.1-2` to `L-A.1-5`);
 - treats a mirror or a peer as untrusted and sends it no credential (`L-19.1-1`, `L-19.1-2`);
 - checks a homebrew's signature and pins its author's key (`L-8.4-2`, `L-8.4-3`);
@@ -3906,6 +3936,16 @@ None. The well-known URI suffix `lantern` (§ 4.2) and the `Lantern-*` request a
     for a peer with no fingerprint, a changed certificate, a downgrade or a
     peer on plain HTTP, tells its user and offers to trust once, pin or
     refuse, never connecting silently. Vectors: `vectors/peer-pinning.json`.
+- Next (not numbered yet): the system version a package asks for. Additions only:
+  `schema` stays 1.
+  - `min_system` on an app (§ 6.1): `{"version", "exact"}`, a warning that comes before
+    the download. It is a field and not a `requires` token, so that a client that
+    predates it, which refuses an app with a token it does not know (`L-6.1-4`), still
+    installs the game. A server never gives it as a token and gives `exact: true` only
+    for a version the package states (`L-6.1-6`, `L-6.1-7`); a client warns when the device is
+    below it, may refuse on `exact` alone and never on a floor (`L-6.1-8`, `L-6.1-9`).
+  - Annex A.1: where the Switch's number comes from (`RequiredSystemVersion`) and how it
+    is packed. Vectors: `vectors/min-system.json`.
 - Next (not numbered yet): a package a launcher runs from the SD card, for the
   Switch. Additions only: `schema` stays 1.
   - Format `nup` and the token `requires: sd-launcher` (Annex A.1): the

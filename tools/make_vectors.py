@@ -21,6 +21,8 @@ decides.
 - app-requires.json: an app's `format`, `requires` and `includes` (SPEC.md
   § 6.1, § 6.3): whether a client installs it, and what a server leaves out
   of what is missing;
+- min-system.json: the system version a package asks of the device (§ 6.1, Annex A.1): how the Switch's
+  number reads, and what a client does with `min_system` on a device;
 - rating-caps.json: ratings and caps, and whether a server hides (§ 5.6);
 - ed25519-refused.json: Ed25519 signatures a verifier refuses whatever the
   equation says (§ 8.4, § 5.4): keys and R of small order (each pair of the
@@ -421,6 +423,41 @@ def nup_vectors():
     return doc("nup-placement", "Where a client writes a `nup` and in which parts (SPEC.md Annex A.1, L-A.1-2, "
                "L-A.1-4): `files` are the paths and sizes it writes, each first as `<path>.part` (L-A.1-3). A part "
                "holds 4 294 967 295 bytes at most; every file name stays under 255 bytes.", cases=out)
+
+
+def min_system_vectors():
+    """`RequiredSystemVersion` read as a dotted version, and what a client does with `min_system` (SPEC.md § 6.1,
+    Annex A.1, L-6.1-8, L-6.1-9)."""
+    packing = [(0, None), (1 << 26, "1.0.0"), (336592896, "5.1.0"), ((18 << 26) | (1 << 20), "18.1.0"),
+               ((9 << 26) | (2 << 20) | (3 << 16) | 77, "9.2.3"), ((21 << 26) | (0 << 20), "21.0.0"),
+               (65535, None), (1 << 32, None)]
+    reads = [{"value": v, "version": client.system_version_name(v)} for v, _ in packing]
+    assert [r["version"] for r in reads] == [w for _, w in packing]
+    app = {"id": "a_sys", "platform": "switch", "title_id": "0100ABCD00010000", "app_id": "0100ABCD00010000",
+           "type": "base", "version_code": 0, "size": 100, "format": "nsp"}
+    cases = [
+        ("No min_system: nothing to say", None, "17.0.0"),
+        ("An exact version the device meets", {"version": "18.1.0", "exact": True}, "18.1.0"),
+        ("An exact version above the device", {"version": "18.1.0", "exact": True}, "17.0.2"),
+        ("A floor above the device: said, never refused", {"version": "18.1.0", "exact": False}, "17.0.2"),
+        ("A floor the device meets", {"version": "18.1.0", "exact": False}, "20.5.0"),
+        ("Parts are compared as numbers: 9 is below 18", {"version": "18.0.0", "exact": True}, "9.0.0"),
+        ("A missing part is 0", {"version": "12", "exact": True}, "12.0.0"),
+        ("The device's version is unknown: nothing is said", {"version": "18.1.0", "exact": True}, None),
+        ("A version that is not dotted is ignored", {"version": "eighteen", "exact": True}, "9.0.0"),
+        ("A flag that is not a boolean is ignored", {"version": "18.1.0", "exact": "yes"}, "9.0.0"),
+    ]
+    out = []
+    for name, low, device in cases:
+        a = dict(app) if low is None else {**app, "min_system": low}
+        decision, said = client.system_check(a, device)
+        out.append({"name": name, "app": a, "device": device, "decision": decision, "says": said})
+    return doc("min-system", "The system version a package asks of the device (SPEC.md § 6.1, Annex A.1). `packing`: "
+               "a Switch `RequiredSystemVersion` and the dotted version it reads as (null: none). `cases`: an app, the "
+               "device's system version (null when the client cannot read it) and the decision: `ok` (nothing to "
+               "say), `warn` (say so before the download; a floor, never refused) or `refusable` (say so; an exact "
+               "version, which the client may refuse). `says` is the text of a reference client.",
+               packing=reads, cases=out)
 
 
 def server_missing(library, installed, want, formats, satisfies):
@@ -827,7 +864,7 @@ def static_vectors():
 def everything():
     return {"signatures": signature_vectors(), "homebrew-signatures": homebrew_vectors(), "spki": spki_vectors(), "peer-pinning": peer_pinning_vectors(),
             "paths": path_vectors(), "version-codes": version_vectors(), "requires": requires_vectors(),
-            "app-requires": app_requires_vectors(), "nup-placement": nup_vectors(), "rating-caps": cap_vectors(), "ed25519-refused": ed25519_vectors(), "encrypted-saves": e2e_vectors(),
+            "app-requires": app_requires_vectors(), "min-system": min_system_vectors(), "nup-placement": nup_vectors(), "rating-caps": cap_vectors(), "ed25519-refused": ed25519_vectors(), "encrypted-saves": e2e_vectors(),
             "grants": grant_vectors(), "sync-merge": sync_vectors(), "static-layout": static_vectors(),
             "canonical-json": canonical_vectors(), "chunks": chunk_vectors()}
 

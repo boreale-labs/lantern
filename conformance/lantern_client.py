@@ -533,6 +533,30 @@ def install_decision(app, formats, satisfies, installed=()):
     return ("unavailable", why) if why else ("install", [])
 
 
+def system_version_name(value):
+    """The dotted system version of a Switch `RequiredSystemVersion` (SPEC.md Annex A.1), or None for a number below
+    65536 (a release step alone) or that is not 32 bits: major in bits 26-31, minor in 20-25, micro in 16-19; the
+    low 16 bits are not the version."""
+    if not isinstance(value, int) or isinstance(value, bool) or not 1 << 16 <= value < 1 << 32:
+        return None
+    return f"{value >> 26}.{(value >> 20) & 0x3F}.{(value >> 16) & 0xF}"
+
+
+def system_check(app, device):
+    """What a client does with an app's `min_system` (SPEC.md § 6.1) on a device whose system version is `device`
+    (a dotted version, or None when the client cannot read it): ("ok" | "warn" | "refusable", text). "warn" and
+    "refusable" are both told to the user before the download (L-6.1-8); only an exact version may be refused
+    (L-6.1-9), and a floor never is."""
+    low = app.get("min_system")
+    if not isinstance(low, dict) or not isinstance(low.get("version"), str) or not DOTTED.match(low["version"]) \
+            or not isinstance(low.get("exact"), bool):
+        return "ok", ""
+    if not (isinstance(device, str) and DOTTED.match(device)) or _dotted(device) >= _dotted(low["version"]):
+        return "ok", ""
+    text = f"system {low['version']} or later; this device has {device}"
+    return ("refusable" if low["exact"] else "warn"), text
+
+
 def included(app, installed):
     """Whether an app of type `update` is one that an installed app `includes` at its version or above (L-6.1-5)."""
     if app.get("type") != "update":
