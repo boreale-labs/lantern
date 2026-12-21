@@ -59,6 +59,13 @@ covers. Annex B is advice to client authors, without requirements; Annex D is a 
   but to fetch a file by its SHA-256 from a mirror or a peer on a private
   network, as § 19 allows. [L-2-2] A server MUST NOT serve Lantern in plain HTTP on one. [L-2-3]
 - A client MUST NOT offer a protocol older than TLS 1.2, [L-2-9] and a server MUST NOT negotiate one (RFC 8996). [L-2-10]
+- A client and a server SHOULD NOT narrow the key exchange groups of their TLS library, or its minimum
+  version, so far that a hybrid post-quantum exchange (`X25519MLKEM768`, ML-KEM of FIPS 203 with X25519,
+  `draft-ietf-tls-ecdhe-mlkem`) cannot be negotiated when the library offers it: an attacker who records the traffic today
+  could read it if a quantum computer comes. [L-2-12] This text names no group: the library's defaults are
+  the setting, and a client whose library has no such exchange says so in its documentation (not a
+  failure of this text). Pinning a key (§ 5.3) authenticates the server, it does not keep the
+  exchange secret: the two are not the same protection.
 - A server that browsers reach in HTTPS from the internet SHOULD send `Strict-Transport-Security` (RFC 6797) with a
   `max-age` of 15552000 seconds (six months) or more, so that a browser never tries it in plain HTTP. [L-2-11]
 - All routes live under a base path the server chooses (default
@@ -734,6 +741,27 @@ passwords hashes them apart, with a memory-hard function (Argon2id, RFC
   never verifies.
 - Revoking a device revokes its token and the binding with it; a device
   changes its key by pairing again.
+
+**Algorithms.** Every key and signature of this text names its algorithm in `alg`, so that a later
+version adds one without changing a route or a document's `schema`. The registered values:
+
+| `alg` | Public key | Signature | Defined by |
+|---|---|---|---|
+| `ed25519` | 32 bytes, in base64 | 64 bytes, in base64 | Ed25519 of RFC 8032, the `alg` of RFC 9421 § 3.3.6 |
+
+- `ed25519` is the only value registered. A server that issues tokens MUST accept it, [L-5.4-13] and a client
+  that signs MUST be able to use it, [L-5.4-14] so that two parties always have an algorithm in common.
+- A value is added to the table by a version of this text, with its key and signature encodings and the
+  document that defines it, never by an implementation on its own. An entry for a post-quantum signature
+  (ML-DSA of FIPS 204, for instance) waits for a name in RFC 9421's registry of signature algorithms, or an
+  equivalent standard: this text invents none.
+- A server MUST refuse at pairing, with `400` `bad_request`, a `key` whose `alg` it does not know, and a
+  request whose signature carries an `alg` other than its token's key (`signature_invalid`, above). [L-5.4-15]
+  A client MUST NOT treat a refusal of a key it made with an algorithm other than `ed25519` as an
+  error of the server: it pairs again with `ed25519`. [L-5.4-16]
+- A reader that finds an `alg` it does not know in a document it reads (a homebrew's `signature`,
+  § 8.4) treats it as one it cannot check: the signature is not valid, and nothing else of the document
+  changes (`L-3.2-2`).
 
 ### 5.5 Invitations
 
@@ -3865,6 +3893,11 @@ None. The well-known URI suffix `lantern` (§ 4.2) and the `Lantern-*` request a
     does so for its chunk indexes, as it did for its images.
   - Annex E: RFC 9114, 6797, 9562 and 8246; E.3 says that nothing is registered.
   - The suite checks the four rules a server shows (`conformance/checks_v11.py`).
+- Next (not numbered yet): post-quantum readiness, additions only: `schema` stays 1.
+  - Transport (§ 2, `L-2-12`): TLS libraries are not set so that a hybrid key exchange
+    (`X25519MLKEM768`) is impossible; a key pinned is not a secret exchange.
+  - Signatures (§ 5.4, `L-5.4-13` to `L-5.4-16`): a registry of `alg` values, `ed25519` the only one,
+    open to a later signature algorithm; an unknown `alg` is refused, never guessed. The suite checks the pairing.
 - Next (not numbered yet), peers: a peer pins its certificate. Additions only:
   `schema` stays 1.
   - A peer that speaks HTTPS announces `spki`, the SHA-256 of its certificate's
