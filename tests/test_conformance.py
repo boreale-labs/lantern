@@ -48,10 +48,10 @@ conformance = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(conformance)
 
 USERS = {"schema": 1, "public": False, "users": [
-    {"name": "lea", "password": ls.hash_password("frost-lantern", 1000), "scopes": ["library"], "state": "active"},
-    {"name": "noor", "password": ls.hash_password("moss-ember", 1000), "scopes": ["library"], "state": "frozen"},
-    {"name": "ines", "password": ls.hash_password("paper-comet", 1000), "scopes": ["saves"], "state": "active"},
-    {"name": "mila", "password": ls.hash_password("ember-tide", 1000), "scopes": list(ls.SCOPES), "state": "active"},
+    {"name": "lea", "password": ls.hash_password("frost-lantern", 16), "scopes": ["library"], "state": "active"},
+    {"name": "noor", "password": ls.hash_password("moss-ember", 16), "scopes": ["library"], "state": "frozen"},
+    {"name": "ines", "password": ls.hash_password("paper-comet", 16), "scopes": ["saves"], "state": "active"},
+    {"name": "mila", "password": ls.hash_password("ember-tide", 16), "scopes": list(ls.SCOPES), "state": "active"},
 ]}
 PAIRING = {"schema": 1, "device": "Lea's Switch", "scopes": ["library", "saves"]}
 EVERY_SCOPE = {"schema": 1, "device": "Mila's Switch", "scopes": list(ls.SCOPES)}
@@ -307,7 +307,7 @@ class PairForCI(unittest.TestCase):
         self.assertEqual(unsigned.exception.code, 401)
         self.assertEqual(hello["features"]["requests"], 1)
         users = json.loads((work / "users.json").read_text())
-        self.assertTrue(users["users"][0]["password"].startswith("pbkdf2-sha256$"))     # only its hash is kept
+        self.assertTrue(users["users"][0]["password"].startswith("scrypt$"))     # only its hash is kept
 
 
 class SuiteCatchesFaults(unittest.TestCase):
@@ -904,11 +904,20 @@ class Server(unittest.TestCase):
             self.assertFalse(ls.cheat_line_ok(bad), bad)
 
     def test_passwords(self):
-        stored = ls.hash_password("frost-lantern", 1000)
+        stored = ls.hash_password("frost-lantern", 16)
         self.assertTrue(ls.check_password("frost-lantern", stored))
         self.assertFalse(ls.check_password("frost-lanterns", stored))
         self.assertFalse(ls.check_password("frost-lantern", "plain"))
         self.assertFalse(ls.check_password("", ls.NO_USER))
+        self.assertTrue(stored.startswith("scrypt$16$8$1$"))
+        # a hash of an older version (PBKDF2) still verifies; hostile parameters do not
+        salt = b"0123456789abcdef"
+        old = "pbkdf2-sha256$1000$" + ls.b64url(salt) + "$" + ls.b64url(
+            hashlib.pbkdf2_hmac("sha256", b"frost-lantern", salt, 1000))
+        self.assertTrue(ls.check_password("frost-lantern", old))
+        self.assertFalse(ls.check_password("frost-lanterns", old))
+        self.assertFalse(ls.check_password("x", "scrypt$1073741824$8$1$AAAA$AAAA"))
+        self.assertFalse(ls.check_password("x", "scrypt$3$8$1$AAAA$AAAA"))
 
 
 class SuiteHelpers(unittest.TestCase):

@@ -41,7 +41,7 @@ from test_v05 import ADMIN, Live, events
 from server import lantern_server as ls
 
 # Sam may ask for games, not administer: whose requests an admin decides.
-SAM = {"name": "sam", "password": ls.hash_password("tide-lamp", 1000), "scopes": ["library", "requests"],
+SAM = {"name": "sam", "password": ls.hash_password("tide-lamp", 16), "scopes": ["library", "requests"],
        "state": "active"}
 SAM_DEVICE = {"schema": 1, "device": "Sam's Switch", "scopes": ["library", "requests"]}
 TIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$")
