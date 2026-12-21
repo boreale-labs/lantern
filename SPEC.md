@@ -702,6 +702,15 @@ realm="lantern", error="invalid_token"`) with the code given: [L-5.4-6]
 A body that does not match its `Content-Digest` gives `422`
 `digest_mismatch`, as in § 9.2.
 
+`Content-Digest` is there for integrity: it binds the body to the signature
+and protects no secret. Its SHA-256 is public (it travels in a header), fast
+and deterministic by design, so a slow, salted password hash does not belong
+there. No request body carries a reusable secret: no password goes through a
+device (§ 5.2) and an invitation is a one-time code (§ 5.5). A secret is not
+to be put in a body on the strength of the digest. A server that stores
+passwords hashes them apart, with a memory-hard function (Argon2id, RFC
+9106, or scrypt), never with this digest.
+
 - **Clock.** `auth.skew` is 300 seconds, unless a server announces another,
   between 60 and 900. Every response of a server MUST carry `Date` (RFC
   9110 § 6.6.1). [L-5.4-7] A client whose signature was refused as
