@@ -5,7 +5,8 @@
   "name": "Lea's Switch",
   "port": 47116,
   "base": "/lantern",
-  "tls": false,
+  "tls": true,
+  "spki": "79315e024cf7f6e0f2553884fd098ac59df2e2a72f139d8e03b6ee62a2d13fd0",
   "slots": 2,
   "servers": [
     "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14"

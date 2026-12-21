@@ -11,6 +11,7 @@ decides.
   requests a server refuses, with their code;
 - homebrew-signatures.json: manifests' canonical bytes and digests
   (§ 8.2), and the bytes an author signs, with their signatures (§ 8.4);
+- peer-pinning.json: a peer's pin, announcement and certificate, and the state a client puts it in (§ 19.6);
 - spki.json: certificates and their SPKI fingerprints, whole and short
   (§ 5.3);
 - paths.json: device paths accepted and refused (§ 8.2);
@@ -185,6 +186,39 @@ def homebrew_vectors():
                "the bytes an author signs and the signature (§ 8.4), by a fictional author's key; the last entry's "
                "build was changed after signing, and does not verify.",
                author_seed=AUTHOR.hex(), manifests=out, signed=entries)
+
+
+def peer_pinning_vectors():
+    certs = json.loads((OUT / "spki.json").read_text(encoding="utf-8"))["certificates"]
+    a, b = certs[0]["spki_sha256"], certs[1]["spki_sha256"]
+    tls_a, plain = {"mode": "tls", "spki": a}, {"mode": "plain"}
+    cases = [
+        ("No pin, HTTPS, the certificate is the announced one", None, True, a, a),
+        ("A pin, the same certificate and announcement", tls_a, True, a, a),
+        ("A pin, the same certificate, no announcement (not a change)", tls_a, True, None, a),
+        ("No pin, HTTPS, no announcement (an older peer)", None, True, None, a),
+        ("No pin, HTTPS, the certificate is not the announced one", None, True, a, b),
+        ("A pin, another certificate, announced too (a renewed key)", tls_a, True, b, b),
+        ("A pin, another certificate, the old fingerprint announced (an impostor)", tls_a, True, a, b),
+        ("A pin, the same certificate, another fingerprint announced", tls_a, True, b, a),
+        ("A pin, the peer now answers plain HTTP", tls_a, False, None, None),
+        ("No pin, plain HTTP", None, False, None, None),
+        ("A plain pin, plain HTTP", plain, False, None, None),
+        ("A plain pin, the peer now speaks HTTPS and announces its certificate", plain, True, a, a),
+        ("A plain pin, the peer now speaks HTTPS with no announcement", plain, True, None, a),
+    ]
+    out = []
+    for name, pin, tls, announced, presented in cases:
+        state = client.peer_state(pin, tls, announced, presented)
+        out.append({"name": name, "pin": pin, "tls": tls, "announced_spki": announced, "presented_spki": presented,
+                    "state": state, "asks": state in client.PEER_STATES_THAT_ASK,
+                    "choices": ["trust-once", "pin", "refuse"] if state in client.PEER_STATES_THAT_ASK else [],
+                    "default": "refuse" if state in client.PEER_STATES_THAT_ASK else None})
+    return doc("peer-pinning", "A peer's connection (SPEC.md § 19.6): what a client holds for the peer (`pin`), "
+               "whether the peer answers HTTPS (`tls`), the `spki` its discovery reply announces and the "
+               "fingerprint of the certificate of the connection, and the state that follows; four states ask the "
+               "user (trust once, pin, refuse; refuse by default), the others never do. The fingerprints are those "
+               "of vectors/spki.json (`ec-p256` is a, `ed25519` is b).", a=a, b=b, cases=out)
 
 
 def spki_vectors():
@@ -791,7 +825,7 @@ def static_vectors():
 
 
 def everything():
-    return {"signatures": signature_vectors(), "homebrew-signatures": homebrew_vectors(), "spki": spki_vectors(),
+    return {"signatures": signature_vectors(), "homebrew-signatures": homebrew_vectors(), "spki": spki_vectors(), "peer-pinning": peer_pinning_vectors(),
             "paths": path_vectors(), "version-codes": version_vectors(), "requires": requires_vectors(),
             "app-requires": app_requires_vectors(), "nup-placement": nup_vectors(), "rating-caps": cap_vectors(), "ed25519-refused": ed25519_vectors(), "encrypted-saves": e2e_vectors(),
             "grants": grant_vectors(), "sync-merge": sync_vectors(), "static-layout": static_vectors(),
