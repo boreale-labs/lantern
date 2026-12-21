@@ -69,6 +69,7 @@ META = {"schema": 1, "apps": [
      "mirrors": [{"url": "https://mirror.example.org/moss-and-ember-1.2.0.nsp"},     # SPEC.md § 19.2
                  {"url": "http://192.168.1.20:8000/moss-and-ember-1.2.0.nsp"}]},
     {"file": "Moss and Ember [0100EFEF00020000][v65536][LZ4].nsp", "name": "Moss & Ember", "version_name": "1.2.0",
+     "min_system": {"version": "12.0.0", "exact": False},
      "includes": [{"app_id": "0100EFEF00020800", "version_code": 131072}]},
     {"file": "Moss and Ember [0100EFEF00020800][v131072] (alt).nsz", "name": "Moss & Ember", "version_name": "1.2.0",
      "requires": ["ncz-lz4"]},

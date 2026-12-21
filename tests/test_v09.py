@@ -52,6 +52,17 @@ class Vectors(unittest.TestCase):
             decision, why = client.install_decision(c["app"], c["formats"], c["satisfies"], c["installed"])
             self.assertEqual((decision, len(why)), (c["decision"], c["reasons"]), c["name"])
 
+    def test_min_system(self):
+        """L-6.1-8, L-6.1-9, Annex A.1: a client says an older system before the download; only an exact version is refusable."""
+        v = vector("min-system")
+        for c in v["packing"]:
+            self.assertEqual(client.system_version_name(c["value"]), c["version"], c["value"])
+        for c in v["cases"]:
+            decision, said = client.system_check(c["app"], c["device"])
+            self.assertEqual((decision, said), (c["decision"], c["says"]), c["name"])
+        self.assertFalse([c for c in v["cases"] if c["app"].get("min_system", {}).get("exact") is False
+                          and c["decision"] == "refusable"])
+
     def test_variants(self):
         """Annex B.15: the fewest requires, then the smallest size."""
         v = vector("app-requires")["variants"]
