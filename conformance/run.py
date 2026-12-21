@@ -167,7 +167,7 @@ REQS = {
     "pairing.offered": ["L-5.2-1", "L-4.2-5"], "pairing.code": ["L-5.2-5", "L-5.2-6", "L-5.2-7"],
     "pairing.verify-complete": ["L-5.2-10", "L-5.2-11"], "pairing.verify-page": ["L-5.3-2"],
     "pairing.waiting": ["L-5.2-3"], "pairing.slow-down": ["L-5.2-9"], "pairing.unknown": ["L-5.2-3"],
-    "pairing.key": ["L-5.4-1", "L-5.4-11", "L-5.4-12"], "pairing.bearer-only": ["L-5.4-1"],
+    "pairing.key": ["L-5.4-1", "L-5.4-11", "L-5.4-12", "L-5.4-13", "L-5.4-15"], "pairing.bearer-only": ["L-5.4-1"],
     "apps.first-page": ["L-3.2-5"], "features": ["L-4.2-4", "L-4.2-7", "L-4.2-8"],
     "features.anonymous": ["L-4.2-4", "L-4.2-7"],
     "apps.pages": ["L-6.2-2", "L-6.2-3"], "apps.sha256": ["L-6.1-1"], "apps.platforms": ["L-4.2-2"],
@@ -258,6 +258,7 @@ CLIENT_RULES = [
     ("2", ["L-2-5", "L-2-6", "L-2-7"], "User-Agent, Accept-Language and Lantern-Platform on every call"),
     ("2", ["L-2-8"], "Tokens and signatures go to the server's origin alone"),
     ("2", ["L-2-9"], "A client offers no protocol older than TLS 1.2"),
+    ("2", ["L-2-12"], "A client leaves its TLS library able to negotiate a hybrid post-quantum exchange"),
     ("2.3", ["L-2.3-3"], "A time's fraction of 1 to 9 digits is read"),
     ("2.4", ["L-2.4-2"], "No redirect of a route is followed"),
     ("3.2", ["L-3.2-2"], "A reader ignores the fields it does not know"),
@@ -269,6 +270,7 @@ CLIENT_RULES = [
     ("5.3", ["L-5.3-1"], "The device shows the short fingerprint of the key it sees, next to the code"),
     ("5.3", ["L-5.3-3", "L-5.3-4"], "The key compared at pairing is pinned; a changed key fails"),
     ("5.4", ["L-5.4-2", "L-5.4-3"], "A key sent at pairing, and every request of its token signed"),
+    ("5.4", ["L-5.4-14", "L-5.4-16"], "A client signs with ed25519, and pairs again with it when another algorithm is refused"),
     ("5.4", ["L-5.4-4", "L-5.4-5"], "The private key stays on the device, where the system protects keys"),
     ("5.4", ["L-5.4-8"], "A stale signature is signed again once, at the server's Date"),
     ("5.7", ["L-5.7-5"], "An admin app shows each waiting pairing's code and the server's fingerprint"),
@@ -324,6 +326,7 @@ UNSEEN = {
     "L-3.1-1": "keeping an old major version needs one",
     "L-3.4-3": "a Sunset is in the future of a run", "L-3.4-4": "as is an older schema's last day",
     "L-4.1-2": "the suite asks from one network",
+    "L-2-12": "a server's TLS groups are its library's; the suite offers none of its own to try",
     "L-5.1-3": "what a server keeps is inside it",
     "L-5.2-2": "the protocol has no route for it, which is what the rule says",
     "L-5.2-14": "a code is typed on the server's own page, behind its sign-in",
@@ -2307,6 +2310,10 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
             bad = {**PAIRING, "key": {"alg": "ed25519", "public_key": public}}
             self.expect_problem(self.http.request("POST", self.api("/v1/pairing"), auth="none", body=bad), [400],
                                 {"bad_request"})
+        # A key of an algorithm the registry does not hold is refused, not guessed (SPEC.md § 5.4, L-5.4-15).
+        unknown = {**PAIRING, "key": {"alg": "ml-dsa-65", "public_key": base64.b64encode(bytes(range(1, 33))).decode()}}
+        self.expect_problem(self.http.request("POST", self.api("/v1/pairing"), auth="none", body=unknown), [400],
+                            {"bad_request"})
         seed, public = client.ed25519_keypair()
         r = self.http.request("POST", self.api("/v1/pairing"), auth="none",
                               body={**PAIRING, "key": {"alg": "ed25519", "public_key": base64.b64encode(public).decode()}})
