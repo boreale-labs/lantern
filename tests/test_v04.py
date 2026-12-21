@@ -119,6 +119,15 @@ class Vectors(unittest.TestCase):
             self.assertEqual(c["choices"], ["trust-once", "pin", "refuse"] if c["asks"] else [], c["name"])
             states.add(state)
         self.assertEqual(states, {"known", "first sight", "unpinnable", "changed", "downgraded", "unprotected"})
+        for c in v["identity"]:
+            self.assertEqual(client.peer_uid(c["txt_uid"], c["reply_uid"]), c["uid"], c["name"])
+            self.assertNotEqual(c["uid"], c["instance"], c["name"])
+        for c in v["no_uid"]:
+            state = client.peer_state_for(None, c["pin"], c["tls"], c["announced_spki"], c["presented_spki"])
+            self.assertEqual(state, c["state"], c["name"])
+            self.assertIn(state, ("unpinnable", "unprotected"), c["name"])
+            self.assertEqual(client.peer_choices(None, state), c["choices"], c["name"])
+            self.assertEqual(c["choices"], ["trust-once", "refuse"], c["name"])
 
     def test_paths(self):
         """L-8.2-4: the server serves only what a client accepts."""

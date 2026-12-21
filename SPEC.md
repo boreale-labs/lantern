@@ -2435,12 +2435,28 @@ grant over plain HTTP to an address outside a private network. [L-19.4-6]
   peer that is on. [L-19.5-1] A client older than this version ignores a
   reply whose `lantern` is not `server`.
 - A peer MAY also advertise itself with DNS-SD as `_lantern-peer._tcp`,
-  with the TXT keys `servers=<uid>,…`, `path=<base>`, `v=1` and `tls=0` or
-  `1`, and `spki=<hex>` when `tls=1`.
+  with the TXT keys `uid=<the peer's own uid>`, `servers=<uid>,…`,
+  `path=<base>`, `v=1` and `tls=0` or `1`, and `spki=<hex>` when `tls=1`.
 - A peer that speaks HTTPS MUST give `spki` in its reply and in its TXT
   record: the SHA-256 of the DER `SubjectPublicKeyInfo` of the certificate
   it serves (§ 5.3), 64 digits of lower-case hex. A peer that speaks plain
   HTTP gives none. [L-19.5-3]
+- A peer that advertises itself with DNS-SD MUST give `uid` in its TXT
+  record, the one of its reply (§ 4.2's form: a UUID in lower case). The
+  name of the DNS-SD instance is a label for the user, like `name`: anyone
+  on the network can take it, it is not unique, and it is no `uid`.
+  [L-19.5-4]
+- A client takes a peer's `uid` from the TXT key `uid`, or from the reply
+  of a datagram (§ 4.1) sent to the peer's address. It MUST NOT take the
+  instance name, `name` or the address for a `uid`. A record whose `uid` is
+  not a UUID, or that another `uid` contradicts (the record and a reply
+  from the same address, or two records of one instance), is a peer it
+  cannot identify. [L-19.5-5]
+- A record with no `uid` (a peer older than this version) leaves the
+  client with the datagram: it MAY ask that address, and uses the `uid` of
+  a reply that comes from it. Without one, it has a peer with no `uid`.
+  A client MUST NOT keep or look up a pin for a peer with no `uid`
+  (§ 19.6). [L-19.5-6]
 - A client asks the peers whose `servers` hold its server's `uid`; it MAY
   ask a peer `HEAD` first, to see whether it holds the file. A reply is a
   hint, as discovery is (§ 4.1).
@@ -2485,7 +2501,11 @@ certificate of the connection it will use, and puts the peer in one state:
   (this transfer only, nothing kept), **pin** (keep what the peer shows now,
   `tls` with the fingerprint it presents or `plain`, in place of any former
   pin, for this peer from now on) and **refuse** (the file comes from its
-  server or another source, § 19.1). [L-19.6-4]
+  server or another source, § 19.1). [L-19.6-4] For a peer with no `uid`
+  (§ 19.5), which has no pin to keep, it offers the first and the third
+  only, and the peer is in a state that asks whatever the pin table would
+  say: **Unpinnable** when it speaks HTTPS, **Unprotected** when it speaks
+  plain HTTP. [L-19.6-10]
 - A client MUST NOT choose for its user: it does not trust once or pin on
   its own, not after a time, not for a peer that was used before, and not
   because the peer's reply asks it. A client that has no one to ask (a
@@ -3906,6 +3926,13 @@ None. The well-known URI suffix `lantern` (§ 4.2) and the `Lantern-*` request a
     for a peer with no fingerprint, a changed certificate, a downgrade or a
     peer on plain HTTP, tells its user and offers to trust once, pin or
     refuse, never connecting silently. Vectors: `vectors/peer-pinning.json`.
+  - A peer's identity in DNS-SD: the pin is per `uid`, and the TXT record gave
+    none, so a pin held for an instance name would hold for any peer that took
+    the name. A peer that advertises itself gives `uid` in its TXT record
+    (§ 19.5, `L-19.5-4`); a client takes the `uid` from there or from a reply,
+    never from the instance name, `name` or an address (`L-19.5-5`); a peer with
+    no `uid` is not pinned and is asked about each time, with no choice to pin
+    (`L-19.5-6`, `L-19.6-10`). Vectors: `vectors/peer-pinning.json`, `identity`.
 - Next (not numbered yet): a package a launcher runs from the SD card, for the
   Switch. Additions only: `schema` stays 1.
   - Format `nup` and the token `requires: sd-launcher` (Annex A.1): the

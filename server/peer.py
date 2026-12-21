@@ -330,7 +330,7 @@ def main(argv=None):
     if args.dns_sd:
         try:
             mdns.Responder("_lantern-peer._tcp", args.name, peer.server_address[1],
-                           {"servers": uid, "path": BASE, "v": "1", "tls": "1" if tls else "0",
+                           {"uid": peer.uid, "servers": uid, "path": BASE, "v": "1", "tls": "1" if tls else "0",
                             **({"spki": spki} if spki else {})},
                            "lantern-peer-" + peer.uid[:8]).serve()
         except OSError as e:

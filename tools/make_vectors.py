@@ -214,11 +214,34 @@ def peer_pinning_vectors():
                     "state": state, "asks": state in client.PEER_STATES_THAT_ASK,
                     "choices": ["trust-once", "pin", "refuse"] if state in client.PEER_STATES_THAT_ASK else [],
                     "default": "refuse" if state in client.PEER_STATES_THAT_ASK else None})
+    u1, u2 = "0b6f1d4e-52a7-4c1b-9e30-7d2c8a41f6b3", "5e9a3c70-81d4-4f26-b7a5-3c0e9d12a8f4"
+    ident = [
+        ("DNS-SD: the TXT record gives the uid", "Lea's Switch", u1, None, u1),
+        ("DNS-SD: the record and a reply from the address agree", "Lea's Switch", u1, u1, u1),
+        ("DNS-SD: the record and a reply from the address differ", "Lea's Switch", u1, u2, None),
+        ("DNS-SD: an older peer, no uid in the record (the instance name is no uid)", "Lea's Switch", None, None, None),
+        ("DNS-SD: an older peer, the reply of its address gives the uid", "Lea's Switch", None, u2, u2),
+        ("DNS-SD: the uid is not a UUID", "Lea's Switch", "lea-switch", None, None),
+        ("DNS-SD: the instance name is a uid, the record gives none", u1, None, None, None),
+    ]
+    identity = [{"name": n, "instance": inst, "txt_uid": t, "reply_uid": r, "uid": uid} for n, inst, t, r, uid in ident]
+    nouid = []
+    for name, tls, announced, presented in (
+            ("No uid, HTTPS, the certificate is the announced one (not First sight: nothing to pin)", True, a, a),
+            ("No uid, HTTPS, no announcement", True, None, a),
+            ("No uid, HTTPS, the certificate is not the announced one", True, a, b),
+            ("No uid, plain HTTP", False, None, None)):
+        state = client.peer_state_for(None, None, tls, announced, presented)
+        nouid.append({"name": name, "pin": None, "tls": tls, "announced_spki": announced, "presented_spki": presented,
+                      "state": state, "asks": True, "choices": client.peer_choices(None, state), "default": "refuse"})
     return doc("peer-pinning", "A peer's connection (SPEC.md § 19.6): what a client holds for the peer (`pin`), "
                "whether the peer answers HTTPS (`tls`), the `spki` its discovery reply announces and the "
                "fingerprint of the certificate of the connection, and the state that follows; four states ask the "
                "user (trust once, pin, refuse; refuse by default), the others never do. The fingerprints are those "
-               "of vectors/spki.json (`ec-p256` is a, `ed25519` is b).", a=a, b=b, cases=out)
+               "of vectors/spki.json (`ec-p256` is a, `ed25519` is b). `identity`: the `uid` of a peer found by DNS-SD "
+               "(§ 19.5) from its record's `uid` and the `uid` of a reply from its address, never from the "
+               "instance name; null when there is none or they differ. `no_uid`: a peer with no `uid` has no pin, "
+               "always asks, and cannot be pinned (§ 19.6).", a=a, b=b, cases=out, identity=identity, no_uid=nouid)
 
 
 def spki_vectors():
