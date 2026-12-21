@@ -177,7 +177,8 @@ Sections stay at 0: their routes answer 404.
 
 library.json's and homebrew.json's entries may also give `atlas` (the
 game's Atlas id, a Wikidata item such as "Q900001", SPEC.md § 6.1),
-`installed_size` (an app's bytes once installed) and, for a homebrew,
+`installed_size` (an app's bytes once installed), `min_system` ({"version": "18.1.0", "exact": true}, the
+system version the package asks, SPEC.md § 6.1) and, for a homebrew,
 `ratings` ([{"system": "PEGI", "rating": "3"}]), which rating caps read.
 
 Deleting an account (SPEC.md § 5.7): only one the administration API made;
@@ -1213,6 +1214,10 @@ class Library:
             app["version_name"] = version_name
         if is_int(entry.get("installed_size")):
             app["installed_size"] = entry["installed_size"]
+        low = entry.get("min_system")
+        if isinstance(low, dict) and isinstance(low.get("version"), str) and DOTTED.fullmatch(low["version"]) \
+                and isinstance(low.get("exact"), bool):
+            app["min_system"] = {"version": low["version"], "exact": low["exact"]}
         if isinstance(entry.get("atlas"), str) and ATLAS.match(entry["atlas"]):
             app["atlas"] = entry["atlas"]
         requires = entry.get("requires") if "requires" in entry else \

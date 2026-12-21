@@ -247,7 +247,7 @@ REQS = {
     "apps.format": ["L-6.2-7"], "missing.formats": ["L-6.3-1", "L-6.3-3"], "missing.satisfies": ["L-6.3-1", "L-6.3-3"],
     "missing.arrays": ["L-6.3-2"], "missing.includes": ["L-6.3-4"],
     # The Switch's nup (Annex A.1).
-    "apps.nup": ["L-A.1-1"],
+    "apps.nup": ["L-A.1-1"], "apps.min-system": ["L-6.1-6"],
     # Draft 0.11 (checks_v11.py).
     "transport.tls": ["L-2-10"], "transport.hsts": ["L-2-11"], "handshake.uid": ["L-4.2-9"],
     "cache.immutable": ["L-14-5"],
@@ -278,6 +278,8 @@ CLIENT_RULES = [
     ("6.1", ["L-6.1-3", "L-6.1-4"], "An app of a format, or with a requires token, the client does not know or "
      "cannot satisfy is not installed (it may be listed as unavailable)"),
     ("6.1", ["L-6.1-5"], "An update that an installed app includes, at its version or above, is not installed"),
+    ("6.1", ["L-6.1-8", "L-6.1-9"], "A client below an app's min_system says so before downloading, and refuses only "
+     "an exact version, never a floor"),
     ("6.6", ["L-6.6-5"], "A download's SHA-256 is checked before installing"),
     ("7.1", ["L-7.1-4", "L-7.1-5"], "No token or credential is sent to an external address; a video opens on request"),
     ("8.1", ["L-8.1-1"], "A kind the client does not know is read as app"),
@@ -328,6 +330,7 @@ CLIENT_RULES = [
 # A server's rules the suite cannot see from outside, and why.
 UNSEEN = {
     "L-3.1-1": "keeping an old major version needs one",
+    "L-6.1-7": "whether a package states its system version is in its own content meta, which the suite does not read",
     "L-3.4-3": "a Sunset is in the future of a run", "L-3.4-4": "as is an older schema's last day",
     "L-4.1-2": "the suite asks from one network",
     "L-2-12": "a server's TLS groups are its library's; the suite offers none of its own to try",
@@ -708,6 +711,8 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
             self.check("missing.malformed", "12", "A malformed body gives 400 bad_request", self.c_malformed)
             self.check("apps.format", "6.2", "format filters; a format no app has gives an empty list", self.c_apps_format)
             self.check("apps.nup", "A.1", "A nup says requires sd-launcher", self.c_nup_launcher)
+            self.check("apps.min-system", "6.1", "min_system is a version and a flag, never a requires token",
+                       self.c_min_system)
             self.check("missing.formats", "6.3", "Missing with formats: only the apps of those formats",
                        self.c_missing_formats)
             self.check("missing.satisfies", "6.3", "Missing with satisfies: only the apps whose requires are provided",

@@ -197,3 +197,18 @@ class Nine:
             checked += 1
             spared += len([a for a in apps if a["type"] == "update" and (a["app_id"], a["version_code"]) in included])
         return f"{platform}: {checked} app(s) with includes, {spared} included update(s) never offered"
+
+    def c_min_system(self):
+        """SPEC.md § 6.1, L-6.1-6, L-6.1-7: min_system is a version and a flag, never a requires token (a token
+        starting with `hos-` or `system-`), and a server that cannot state a version says `exact: false`."""
+        apps = [a for a in self.library() if a.get("min_system")]
+        if not apps:
+            raise Skip("no app has min_system")
+        for a in apps:
+            low = a["min_system"]
+            expect(isinstance(low.get("exact"), bool) and re.fullmatch(r"[0-9]+(\.[0-9]+){0,3}", str(low.get("version"))),
+                   f"{a['id']}: min_system {low!r} is not {{version, exact}}")
+        tokens = [f"{a['id']} {t}" for a in self.library() for t in a.get("requires", ())
+                  if re.match(r"^(hos|system|firmware)-?[0-9]", t)]
+        expect(not tokens, f"a system version is a requires token (L-6.1-6): {', '.join(tokens[:3])}")
+        return f"{len(apps)} app(s) with min_system, none given as a requires token"
