@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "items": [
+    {
+      "id": "a_94",
+      "kind": "download",
+      "time": "2026-12-21T20:03:00Z",
+      "device": "Living room Switch",
+      "platform": "switch",
+      "name": "Frostline Tales"
+    },
+    {
+      "id": "a_93",
+      "kind": "download",
+      "time": "2026-12-21T20:01:00Z",
+      "device": "Living room Switch",
+      "platform": "switch",
+      "homebrew": "org.example.frostline",
+      "name": "Frostline Journal"
+    },
+    {
+      "id": "a_92",
+      "kind": "save",
+      "time": "2026-12-21T20:00:00Z",
+      "device": "Living room Switch",
+      "platform": "switch",
+      "title_id": "0100ABCD00010000",
+      "name": "Frostline Tales"
+    },
+    {
+      "id": "a_91",
+      "kind": "signed_in",
+      "time": "2026-12-21T19:58:00Z",
+      "device": "Living room Switch"
+    }
+  ],
+  "total": 4,
+  "next": null
+}

@@ -148,6 +148,10 @@
         "deltas": {
           "type": "integer",
           "minimum": 0
+        },
+        "account": {
+          "type": "integer",
+          "minimum": 0
         }
       },
       "additionalProperties": {
@@ -198,12 +202,18 @@
           "minimum": 1,
           "maximum": 100000,
           "description": "Items a sync collection holds at most (SPEC.md § 20.5)."
+        },
+        "activity_days": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 90,
+          "description": "Days an account's activity is kept, 0 for none (SPEC.md § 5.8)."
         }
       }
     },
     "language": {
       "$ref": "common.json#/$defs/language",
-      "description": "The language of motd (SPEC.md § 2.2)."
+      "description": "The language of motd and of about's text (SPEC.md § 2.2)."
     },
     "auth": {
       "type": "object",
@@ -261,6 +271,9 @@
         "generated",
         "page_size"
       ]
+    },
+    "about": {
+      "$ref": "common.json#/$defs/about"
     }
   },
   "required": [
@@ -299,6 +312,37 @@
               "heartbeat",
               "event_streams",
               "wait"
+            ]
+          }
+        },
+        "required": [
+          "limits"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "features": {
+            "properties": {
+              "account": {
+                "minimum": 1
+              }
+            },
+            "required": [
+              "account"
+            ]
+          }
+        },
+        "required": [
+          "features"
+        ]
+      },
+      "then": {
+        "properties": {
+          "limits": {
+            "required": [
+              "activity_days"
             ]
           }
         },
@@ -380,7 +424,15 @@
               },
               "sync": {
                 "const": 0
+              },
+              "account": {
+                "const": 0
               }
+            }
+          },
+          "about": {
+            "properties": {
+              "account_url": false
             }
           }
         }

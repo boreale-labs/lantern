@@ -20,7 +20,8 @@
     "state": "active",
     "scopes": [
       "library",
-      "saves"
+      "saves",
+      "account"
     ],
     "bound": true,
     "rating_cap": {
@@ -43,9 +44,26 @@
     "peers": 1,
     "sync": 0,
     "encrypted_saves": 1,
-    "deltas": 1
+    "deltas": 1,
+    "account": 1
   },
   "language": "en",
+  "about": {
+    "provider": "Camille",
+    "text": "The family's game shelf.",
+    "icon": {
+      "url": "/api/lantern/v1/server/icon/9f2c4b7a9f2c4b7a9f2c4b7a9f2c4b7a9f2c4b7a9f2c4b7a9f2c4b7a9f2c4b7a.png",
+      "sha256": "9f2c4b7a9f2c4b7a9f2c4b7a9f2c4b7a9f2c4b7a9f2c4b7a9f2c4b7a9f2c4b7a",
+      "type": "image/png",
+      "width": 256,
+      "size": 18234
+    },
+    "website": {
+      "url": "https://games.example.org/",
+      "external": true
+    },
+    "account_url": "https://shelf.example.org/account"
+  },
   "auth": {
     "bearer_only": true,
     "skew": 300
@@ -57,7 +75,8 @@
     "saves_kept_per_title": 10,
     "heartbeat": 15,
     "event_streams": 2,
-    "wait": 60
+    "wait": 60,
+    "activity_days": 30
   },
   "peers": {
     "key": "Uuckp2eU24qJ8WLBXUoCj1vmEl2aUvzM44GnHHWfPL4=",

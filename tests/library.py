@@ -374,6 +374,19 @@ LARGE = ("Lumen Depths [0100D1D200070000][v0].nsp", 16 << 20)
 MIRRORED = "Moss and Ember [0100EFEF00020800][v131072].nsp"
 
 
+def about(root):
+    """Who runs the server (SPEC.md § 4.2), for --about, its logo beside it, in `root`; the file's path."""
+    root = Path(root)
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "logo.png").write_bytes(png(128, 128, (0xF2, 0xA6, 0x3C)))
+    path = root / "about.json"
+    path.write_text(json.dumps({
+        "schema": 1, "provider": "Camille", "icon": "logo.png",
+        "text": {"en": "The family's game shelf.", "fr": "L’étagère de jeux de la famille."},
+        "website": "https://games.example.org/", "account_url": "https://shelf.example.org/account"}), encoding="utf-8")
+    return path
+
+
 def make(root, large=False, mirror=None):
     """The library in `root`. `large`: with LARGE besides; `mirror`: an address (http://127.0.0.1:8070/, say)
     where the folder itself is served, given as MIRRORED's only mirror, so that the suite can read it
@@ -406,6 +419,10 @@ if __name__ == "__main__":
     p.add_argument("dir")
     p.add_argument("--large", action="store_true", help=f"also a game of {LARGE[1] >> 20} MiB, to fill a peer's slots")
     p.add_argument("--mirror", metavar="URL", help="where DIR itself is served, given as a mirror of one app")
+    p.add_argument("--about", metavar="DIR", help="also write there who runs the server (about.json and its logo), "
+                                                  "for the server's own --about")
     args = p.parse_args()
+    if args.about:
+        about(args.about)
     print(f"{make(args.dir, args.large, args.mirror)}: {len(FILES) + args.large} packages, {len(HOMEBREW)} homebrew "
           f"files, {len(CHEATS)} cheat files")

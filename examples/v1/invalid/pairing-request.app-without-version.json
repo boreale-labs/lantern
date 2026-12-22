@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "device": "Lea's Switch",
+  "scopes": [
+    "library",
+    "saves",
+    "account"
+  ],
+  "key": {
+    "alg": "ed25519",
+    "public_key": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+  },
+  "app": {
+    "name": "ExampleShelf"
+  }
+}

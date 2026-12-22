@@ -41,12 +41,13 @@ jobs:
       - name: The suite against the reference server, anonymously
         run: |
           # A game large enough to hold the peer's slots, and an app whose mirror is the folder itself.
-          python3 tests/library.py "$RUNNER_TEMP/library" --large --mirror http://127.0.0.1:8070/
+          python3 tests/library.py "$RUNNER_TEMP/library" --large --mirror http://127.0.0.1:8070/ \
+            --about "$RUNNER_TEMP/about"
           python3 -m http.server 8070 --bind 127.0.0.1 --directory "$RUNNER_TEMP/library" >/dev/null 2>&1 &
           # The server needs only the standard library: the system Python runs it.
           # DNS-SD on a port of its own, so as not to meet the runner's own multicast DNS, if any.
           python3 -m server --library "$RUNNER_TEMP/library" --port 8080 --quiet --discovery --dns-sd --dns-sd-port 15353 \
-            --cors-origin https://app.example.org &
+            --cors-origin https://app.example.org --about "$RUNNER_TEMP/about/about.json" &
           for _ in $(seq 50); do
             curl -fsS http://127.0.0.1:8080/.well-known/lantern >/dev/null && break
             sleep 0.2
@@ -66,13 +67,14 @@ jobs:
         run: |
           # A fictional account, paired through /pair; the server keeps running in the background.
           token=$(python3 tools/pair_for_ci.py --library "$RUNNER_TEMP/library" --workdir "$RUNNER_TEMP/private" --port 8081 \
-            --cors-origin https://app.example.org)
+            --cors-origin https://app.example.org --about "$RUNNER_TEMP/about/about.json")
           echo "::add-mask::$token"
           "$RUNNER_TEMP/venv/bin/python" conformance/run.py http://127.0.0.1:8081/ --token "$token" \
             --key "$RUNNER_TEMP/private/device.key" --admin-writes --origin https://app.example.org
       - name: The library as a static library, against the suite
         run: |
-          python3 -m server --library "$RUNNER_TEMP/library" --export "$RUNNER_TEMP/static" --page-size 4
+          python3 -m server --library "$RUNNER_TEMP/library" --export "$RUNNER_TEMP/static" --page-size 4 \
+            --about "$RUNNER_TEMP/about/about.json"
           "$RUNNER_TEMP/venv/bin/python" conformance/run.py --static "$RUNNER_TEMP/static"
       - name: The fuzz harness, a longer run
         run: python3 tests/fuzz.py --iterations 5000 --seed "${{ github.run_id }}"

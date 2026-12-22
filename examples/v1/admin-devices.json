@@ -14,7 +14,12 @@
       "rating_cap": {
         "age": 12
       },
-      "invitation": "i_3VxQ"
+      "invitation": "i_3VxQ",
+      "app": {
+        "name": "ExampleShelf",
+        "version": "2.7.0"
+      },
+      "last_used": "2026-12-21T20:03:00Z"
     }
   ],
   "total": 1,

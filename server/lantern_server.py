@@ -172,7 +172,8 @@ not know are kept.
 
 Families offered: library, titles, changes, homebrew, cheats, saves,
 encrypted_saves, requests, admin, events, peers, sync and deltas (to an account
-with the scope), and pairing and signatures when there are accounts.
+with the scope), account (to every device paired), and pairing and signatures
+when there are accounts.
 Sections stay at 0: their routes answer 404.
 
 library.json's and homebrew.json's entries may also give `atlas` (the
@@ -183,7 +184,26 @@ system version the package asks, SPEC.md § 6.1) and, for a homebrew,
 
 Deleting an account (SPEC.md § 5.7): only one the administration API made;
 one of users.json gives 409 (remove it there). Its tokens, invitations,
-pairings waiting, backups, requests and sync data go with it.
+pairings waiting, backups, requests, sync data and activity go with it.
+
+One's own account (SPEC.md § 5.8): /v1/account and its routes, for every
+device paired; its devices and activity need the scope account, which an
+account has when users.json or the administration API gives it. The activity
+(devices signed in and out, downloads, backups, requests) is kept in the
+state file ("activity"), --activity-days days (30 by default, 90 at most, 0
+for none) and 1,000 items per account at most. A token's last use is kept to
+the minute; --revoke, another process, leaves no item.
+
+What the server says of itself (SPEC.md § 4.2): --about FILE, shown to
+whoever reaches the server, every field optional:
+
+    {"schema": 1, "provider": "Camille", "text": {"en": "…", "fr": "…"},
+     "icon": "logo.png", "website": "https://games.example.org/",
+     "account_url": "https://shelf.example.org/account"}
+
+`icon` is a file next to it: a square PNG or JPEG of 64 to 512 pixels a side
+and 256 KiB at most (server/icon.py), served at /v1/server/icon/<sha256>.<ext>
+without a token. A field that is not as § 4.2 asks is left out, and logged.
 
 Accounts (SPEC.md § 5): without --users, the server is public, every caller
 reads the library anonymously, and nobody pairs. With --users FILE:
@@ -260,10 +280,11 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 try:
-    from server import cdc, ed25519, mdns, ncz, nro, signatures, texts
+    from server import cdc, ed25519, icon, mdns, ncz, nro, signatures, texts
 except ImportError:     # run as server/lantern_server.py
     import cdc
     import ed25519
+    import icon
     import mdns
     import ncz
     import nro
@@ -278,15 +299,15 @@ except ImportError:
 VERSION = "0.11.0"
 BASE = "/api/lantern"
 FAMILIES = ("library", "titles", "changes", "sections", "homebrew", "saves", "cheats", "requests", "pairing",
-            "signatures", "admin", "events", "peers", "sync", "encrypted_saves", "deltas")
+            "signatures", "admin", "events", "peers", "sync", "encrypted_saves", "deltas", "account")
 OFFERED = {"library": 1, "titles": 1, "changes": 1, "homebrew": 1, "saves": 1, "cheats": 1,
            "requests": 1, "admin": 1, "events": 1, "peers": 1, "sync": 1, "encrypted_saves": 1,
-           "deltas": 1}  # the schema written
+           "deltas": 1, "account": 1}  # the schema written
 SCOPE_OF = {"library": "library", "titles": "library", "changes": "library", "homebrew": "library",
             "deltas": "library",
             "saves": "saves", "cheats": "cheats", "cheats.write": "cheats.write", "requests": "requests",
             "admin": "admin", "peers": "library", "sync": "sync.read", "sync.write": "sync.write",
-            "encrypted_saves": "saves"}
+            "encrypted_saves": "saves", "account.read": "account"}
 # Events (SPEC.md § 18): who may read each event, by the scope it needs; ready and shutdown go to every stream.
 EVENT_SCOPES = {"library": "library", "request": "requests", "save": "saves", "pairing": "admin", "sync": "sync.read"}
 HEARTBEAT = 15          # limits.heartbeat: seconds between two heartbeats at most (5 to 60)
@@ -297,6 +318,9 @@ RETRY_MS = 5000         # the stream's retry field
 EVENTS_LIMIT = 10000    # events kept for Last-Event-ID and long polls; older ids are gone
 # Peers (SPEC.md § 19): a grant's lifetime, at most 900 seconds; mirrors per file.
 GRANT_LIFETIME = 600
+# One's own account (SPEC.md § 5.8).
+ACTIVITY_DAYS = 30      # limits.activity_days: days an item is kept (0 to 90)
+ACTIVITY_LIMIT = 1000   # items kept per account; the oldest go first
 MIRRORS_LIMIT = 8
 PRIVATE_NETS = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7",
                                                   "fe80::/10")]
@@ -318,6 +342,7 @@ ORIGIN = re.compile(r"^https?://[A-Za-z0-9.-]+(?::[0-9]{1,5})?$|^https?://\[[0-9
 IMAGE_TYPES = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp"}
 IMAGE_LIMIT = 4 << 20
 IMAGE_CACHE = "max-age=31536000, immutable"
+ICON_EXT = {"image/png": "png", "image/jpeg": "jpg"}    # the server's own icon (SPEC.md § 4.2)
 HSTS_AGE = 31536000     # a year; SPEC.md § 2 asks for six months at least
 # Sync (SPEC.md § 20).
 SYNC_COLLECTIONS = ("wishes", "installed")
@@ -431,7 +456,7 @@ SPDX = re.compile(r"^[A-Za-z0-9.+:() -]{1,256}$")
 SAVE_KINDS = ("account", "device", "bcat", "cache", "other")
 RATING_SYSTEM = re.compile(r"^[A-Z][A-Z0-9-]{1,15}$")
 CHUNK = 1 << 20
-SCOPES = ("library", "saves", "cheats", "cheats.write", "requests", "admin", "sync.read", "sync.write")
+SCOPES = ("library", "saves", "cheats", "cheats.write", "requests", "admin", "sync.read", "sync.write", "account")
 DISCOVERY_PORT = 47115
 DATAGRAM_LIMIT = 1200   # SPEC.md § 4.1, § 13
 CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"  # 5 bits a symbol; no 0, O, 1 or I
@@ -812,6 +837,45 @@ def image(value):
     if https_url(value):
         return {"url": value, "external": True}
     return None
+
+
+def device_name(value):
+    """A device's name as its user gives it (SPEC.md § 5.2, § 5.8), or a 400."""
+    if not (isinstance(value, str) and value.strip() and len(value.encode()) <= 512
+            and not any(ord(c) < 32 or ord(c) == 127 for c in value)):
+        raise bad_request("device is the device's name, 512 bytes at most, without control characters.")
+    return value.strip()
+
+
+def client_app(value):
+    """What a client says of itself, {"name", "version"} (SPEC.md § 5.2); None without it, or a 400."""
+    if value is None:
+        return None
+    names = [value.get(k) for k in ("name", "version")] if isinstance(value, dict) else [None]
+    if not all(isinstance(v, str) and v.strip() and len(v.encode()) <= 512
+               and not any(ord(c) < 32 or ord(c) == 127 for c in v) for v in names):
+        raise bad_request("app is {name, version}, two texts of 512 bytes at most, without control characters.")
+    return {"name": names[0].strip(), "version": names[1].strip()}
+
+
+def read_about(path):
+    """What --about's file says of the server (SPEC.md § 4.2): {"provider"?, "text"?, "website"?, "account_url"?,
+    "icon"? (its bytes and what describes them)}, without the fields it may not carry."""
+    doc = read_versioned(path, "about file") or {}
+    about = {"provider": plain(doc.get("provider")), "text": localizable(doc.get("text"), 4096)}
+    for k in ("website", "account_url"):
+        about[k] = doc.get(k) if https_url(doc.get(k)) else None
+    if isinstance(doc.get("icon"), str):
+        try:
+            data = (path.parent / doc["icon"]).read_bytes()
+            kind, side = icon.describe(data)
+            about["icon"] = {"data": data, "sha256": hashlib.sha256(data).hexdigest(), "type": kind, "width": side}
+        except (OSError, ValueError) as e:
+            log(f"{path}: icon {doc['icon']}: {e}; none shown")
+    for k in ("provider", "text", "website", "account_url"):
+        if doc.get(k) is not None and about[k] is None:
+            log(f"{path}: {k} is not as SPEC.md § 4.2 asks, left out")
+    return {k: v for k, v in about.items() if v}
 
 
 def best_language(prefs):
@@ -2662,7 +2726,7 @@ class Tokens:
     """Device tokens (SPEC.md § 5.1), hashed, in the state file under "tokens":
     {sha256 of the token: {"user", "device", "scopes", "created", "expires"?,
     "key"? (the device's public key, base64: SPEC.md § 5.4), "rating_cap"?,
-    "invitation"?}}."""
+    "invitation"?, "app"? (what its client says of itself), "last_used"?}}."""
 
     def __init__(self, store):
         self.store = store      # the Library: its state, lock and state file
@@ -2673,7 +2737,7 @@ class Tokens:
             tokens = self.store.state["tokens"] = {}
         return tokens
 
-    def issue(self, user, device, scopes, lifetime=None, key=None, rating_cap=None, invitation=None):
+    def issue(self, user, device, scopes, lifetime=None, key=None, rating_cap=None, invitation=None, app=None):
         token = "et_" + secrets.token_urlsafe(32)   # 256 bits
         record = {"user": user, "device": device, "scopes": list(scopes), "created": now_utc()}
         if lifetime:
@@ -2684,6 +2748,8 @@ class Tokens:
             record["rating_cap"] = dict(rating_cap)
         if invitation:
             record["invitation"] = invitation
+        if app:
+            record["app"] = dict(app)
         with self.store.lock:
             self.store.reload_tokens()
             self.table()[token_hash(token)] = record
@@ -2715,6 +2781,21 @@ class Tokens:
         with self.store.lock:
             return [(device_id(k), r) for k, r in self.table().items() if self.live(r)]
 
+    def update(self, did, **fields):
+        """Changes fields of device `did`'s record; the record, or None when its token is gone."""
+        with self.store.lock:
+            self.store.reload_tokens()
+            record = next((r for k, r in self.table().items() if device_id(k) == did), None)
+            if record is not None and any(record.get(k) != v for k, v in fields.items()):
+                record.update(fields)
+                self.store.save_state()
+            return record
+
+    def used(self, did):
+        """Notes that a request came with device `did`'s token: to the minute, so written once a minute at most
+        (SPEC.md § 5.8)."""
+        return self.update(did, last_used=now_utc()[:-3] + "00Z")
+
     def revoke_user(self, user):
         """Revokes every token of an account (SPEC.md § 5.7, an account deleted)."""
         with self.store.lock:
@@ -2726,15 +2807,76 @@ class Tokens:
                 self.store.save_state()
 
     def revoke(self, did):
-        """Revokes the token of device `did` (SPEC.md § 5.7); False when there is none."""
+        """Revokes the token of device `did` (SPEC.md § 5.7, § 5.8): its record, or None when there is none."""
         with self.store.lock:
             self.store.reload_tokens()
-            found = [k for k in self.table() if device_id(k) == did]
-            for k in found:
-                del self.table()[k]
+            found = [self.table().pop(k) for k in list(self.table()) if device_id(k) == did]
             if found:
                 self.store.save_state()
-        return bool(found)
+        return found[0] if found else None
+
+
+class Activity:
+    """What the accounts' devices did (SPEC.md § 5.8), in the state file under "activity": {account: [{"id", "n"
+    (its order), "kind", "time", "device", "did" (the device's id), "platform"?, "title_id"? or "homebrew"?,
+    "name"?}]}. Kept `days` days, 0 for nothing."""
+
+    PUBLIC = ("id", "kind", "time", "device", "platform", "title_id", "homebrew", "name")
+
+    def __init__(self, store, days=ACTIVITY_DAYS):
+        self.store, self.days, self.purged = store, days, None
+        self.purge()
+
+    def table(self):
+        table = self.store.state.get("activity")
+        if not isinstance(table, dict):
+            table = self.store.state["activity"] = {}
+        return table
+
+    @staticmethod
+    def newer(item, seconds):
+        """Whether `item` is less than `seconds` old; times of one form compare as texts."""
+        return isinstance(item, dict) and str(item.get("time", "")) > now_utc(-seconds)
+
+    def purge(self):
+        """Erases what is older than `days`, of every account (L-5.8-12); looked at once a minute at most."""
+        now = time.monotonic()
+        if self.purged is not None and now - self.purged < 60:
+            return
+        with self.store.lock:
+            self.purged, table = now, self.table()
+            kept = {u: [i for i in items if self.newer(i, self.days * 86400)] for u, items in table.items()
+                    if isinstance(items, list)}
+            kept = {u: items for u, items in kept.items() if items}
+            if kept != table:
+                self.store.state["activity"] = kept
+                self.store.save_state()
+
+    def add(self, user, did, device, kind, **what):
+        """Keeps one item; a download already noted within a day for this device and title is the same one,
+        however many requests it takes (L-5.8-11)."""
+        if not self.days:
+            return
+        what = {k: v for k, v in what.items() if v}
+        with self.store.lock:
+            items = self.table().setdefault(user, [])
+            about = {"did": did, "kind": kind, **{k: what.get(k) for k in ("platform", "title_id", "homebrew")}}
+            if kind == "download" and any(self.newer(i, 86400) and all(i.get(k) == v for k, v in about.items())
+                                          for i in reversed(items)):
+                return
+            items.append({"id": "a_" + secrets.token_urlsafe(9), "n": items[-1]["n"] + 1 if items else 1,
+                          "kind": kind, "time": now_utc(), "device": device, "did": did, **what})
+            del items[:-ACTIVITY_LIMIT]
+            self.store.save_state()
+
+    def of(self, user):
+        with self.store.lock:
+            return [i for i in self.table().get(user, []) if self.newer(i, self.days * 86400)]
+
+    def erase(self, user):
+        with self.store.lock:
+            if self.table().pop(user, None):
+                self.store.save_state()
 
 
 class Invitations:
@@ -2818,8 +2960,10 @@ class Pairing:
     PAIR_EXPIRES seconds, a token is collected once. Each has a poll address
     (the secret), and an id for the administration API, which is not."""
 
-    def __init__(self, tokens, accounts, interval=PAIR_INTERVAL, expires=PAIR_EXPIRES, lifetime=None, announce=None):
+    def __init__(self, tokens, accounts, interval=PAIR_INTERVAL, expires=PAIR_EXPIRES, lifetime=None, announce=None,
+                 activity=None):
         self.tokens, self.accounts, self.announce = tokens, accounts, announce   # announce(entry): the event
+        self.activity = activity
         self.interval, self.expires, self.lifetime = interval, expires, lifetime
         self.pending, self.lock = {}, threading.Lock()
 
@@ -2828,7 +2972,7 @@ class Pairing:
         for pid in [p for p, e in self.pending.items() if e["until"] <= now]:
             del self.pending[pid]
 
-    def start(self, device, scopes, key=None, waiting=True):
+    def start(self, device, scopes, key=None, waiting=True, app=None):
         """A pairing waiting for its user; `waiting` False for one an invitation approves at once."""
         with self.lock:
             self.purge()
@@ -2839,7 +2983,7 @@ class Pairing:
                 pass
             pid = "p_" + secrets.token_urlsafe(24)  # 192 bits: whoever has it collects the token
             entry = {"pid": pid, "id": "pr_" + secrets.token_urlsafe(9), "code": code, "device": device,
-                     "scopes": scopes, "key": key, "state": "pending", "until": time.monotonic() + self.expires,
+                     "scopes": scopes, "key": key, "app": app, "state": "pending", "until": time.monotonic() + self.expires,
                      "created": now_utc(), "expires": now_utc(self.expires), "polled": None,
                      "interval": self.interval}
             self.pending[pid] = entry
@@ -2896,7 +3040,9 @@ class Pairing:
         user = self.accounts.get(user_name)
         granted = self.grant(entry, user, scopes)
         token = self.tokens.issue(user_name, entry["device"], granted, self.lifetime, key=entry.get("key"),
-                                  rating_cap=rating_cap, invitation=invitation)
+                                  rating_cap=rating_cap, invitation=invitation, app=entry.get("app"))
+        if self.activity:
+            self.activity.add(user_name, device_id(token_hash(token)), entry["device"], "signed_in")
         with self.lock:
             entry.update(state="approved", token=token, granted=granted, nonce=None, rating_cap=rating_cap,
                          user=user_name)
@@ -3132,6 +3278,12 @@ class Handler(BaseHTTPRequestHandler):
         ("requests", ("POST",), "requests", "request_post"),
         ("requests/{}", ("DELETE",), "requests", "request_delete"),
         ("files/{}", ("GET", "HEAD"), "library", "file"),
+        ("server/icon/{}", ("GET", "HEAD"), None, "server_icon"),
+        ("account", ("GET", "HEAD"), "account", "account_view"),
+        ("account/devices", ("GET", "HEAD"), "account.read", "account_devices"),
+        ("account/devices/current", ("PATCH",), "account", "account_rename"),
+        ("account/devices/current", ("DELETE",), None, "account_sign_out"),     # a frozen account's too (L-5.8-7)
+        ("account/activity", ("GET", "HEAD", "DELETE"), "account.read", "account_activity"),
         ("admin/users", ("GET", "HEAD", "POST"), "admin", "admin_users"),
         ("admin/users/{}", ("PATCH", "DELETE"), "admin", "admin_user"),
         ("admin/devices", ("GET", "HEAD"), "admin", "admin_devices"),
@@ -3174,6 +3326,9 @@ class Handler(BaseHTTPRequestHandler):
         self.account, self.record = self.server.accounts.resolve(self.headers.get("Authorization"),
                                                                  self.server.tokens)
         self.check_signature()
+        self.server.activity.purge()
+        if self.record is not None:
+            self.record = self.server.tokens.used(self.device()) or self.record
         if method not in methods:
             raise Problem(405, "bad_request", "Method not allowed", None, {"Allow": ", ".join(methods)})
         if family:
@@ -3251,14 +3406,18 @@ class Handler(BaseHTTPRequestHandler):
             raise not_found("This server cuts no file into chunks.")
         if family in ("sync", "sync.write") and not self.server.sync.available:
             raise not_found("Sync is unavailable on this server for now.")
-        if account["state"] == "anonymous" and (not self.server.accounts.public or family in ("admin", "sync",
-                                                                                              "sync.write")):
+        if family in ("account", "account.read") and not self.server.accounts.pairing:
+            raise not_found("This server has no accounts.")
+        if account["state"] == "anonymous" and (not self.server.accounts.public or family in (
+                "admin", "sync", "sync.write", "account", "account.read")):
             raise unauthorized(CHALLENGE, "This server asks for a token: pair this device first.")
         if account["state"] == "frozen":
             raise Problem(403, "account_frozen", "Account frozen", "This account may do nothing for now.")
         if family == "events":      # SPEC.md § 18: offered to whoever may read one kind of event
             if not set(EVENT_SCOPES.values()) & set(account["scopes"]):
                 raise Problem(403, "forbidden", "Forbidden", "This account may read no event.")
+            return
+        if family == "account":     # SPEC.md § 5.8: every device's own, whatever its scopes
             return
         if SCOPE_OF[family] not in account["scopes"]:
             raise Problem(403, "forbidden", "Forbidden", f"This account lacks the scope {SCOPE_OF[family]}.")
@@ -3314,14 +3473,53 @@ class Handler(BaseHTTPRequestHandler):
         if self.server.motd:
             doc["motd"], doc["language"] = localized(self.server.motd, self.prefs())
             doc["language"] = doc["language"] or "en"
+        about = self.about(doc.get("language"))
+        if about:
+            doc["about"], language = about
+            if language:
+                doc["language"] = language
         doc.update({"account": self.account, "features": self.features(self.account),
                     "auth": {"bearer_only": not self.server.bound_only, "skew": self.server.skew},
                     "peers": {"key": base64.b64encode(lib.grant_public).decode(), "grant_lifetime": GRANT_LIFETIME},
                     "limits": {"page_size": PAGE_LIMIT, "save_body": saves.body, "save_size": saves.size,
                                "saves_kept_per_title": saves.kept, "heartbeat": self.server.heartbeat,
                                "event_streams": self.server.event_streams, "wait": self.server.wait_limit,
-                               "sync_items": self.server.sync.limit}})
+                               "sync_items": self.server.sync.limit,
+                               "activity_days": self.server.activity.days}})
         self.send_doc(200, doc)
+
+    def about(self, language=None):
+        """(`about`, its text's language) as the handshake gives it (SPEC.md § 4.2), its text in the message's
+        `language` when there is one; None when the owner said nothing. Never of the caller (L-4.2-11)."""
+        kept = self.server.about
+        if not kept:
+            return None
+        doc = {k: kept[k] for k in ("provider", "account_url") if k in kept}
+        if "text" in kept:
+            doc["text"], spoken = localized(kept["text"], [language.lower()] if language else self.prefs())
+            language = language or spoken or "en"
+        if "icon" in kept:
+            i = kept["icon"]
+            doc["icon"] = {"url": f"{BASE}/v1/server/icon/{i['sha256']}.{ICON_EXT[i['type']]}", "sha256": i["sha256"],
+                           "type": i["type"], "width": i["width"], "size": len(i["data"])}
+        if "website" in kept:
+            doc["website"] = {"url": kept["website"], "external": True}
+        return doc, language
+
+    def server_icon(self, query, name):
+        """The server's icon, for whoever reaches it (L-4.2-14): content-addressed, for a year (L-14-5)."""
+        i = (self.server.about or {}).get("icon")
+        if i is None or name != f"{i['sha256']}.{ICON_EXT[i['type']]}":
+            raise not_found("No such image.")
+        etag = f'"{i["sha256"][:32]}"'
+        headers = {"ETag": etag, "Cache-Control": "public, " + IMAGE_CACHE}
+        if etag in [t.strip().removeprefix("W/") for t in (self.headers.get("If-None-Match") or "").split(",")]:
+            return self.send_head(304, 0, headers, encodings=False)
+        self.send_head(200, len(i["data"]), {
+            **headers, "Content-Type": i["type"],
+            "Repr-Digest": f"sha-256=:{base64.b64encode(bytes.fromhex(i['sha256'])).decode()}:"}, encodings=False)
+        if not self.head:
+            self.wfile.write(i["data"])
 
     def listing_args(self, query, sorts=("name", "added", "release")):
         sort = query.get("sort") or "name"
@@ -3798,6 +3996,7 @@ class Handler(BaseHTTPRequestHandler):
         self.server.library.emit("save", {"schema": 1, **{k: entry[k] for k in ("platform", "title_id", "save_id",
                                                                                "created", "device") if k in entry}},
                                  {"user": self.account["name"], "platform": entry["platform"]})
+        self.note_activity("save", entry["platform"], title_id=entry["title_id"])
 
     def upload_open(self, query, title_id):
         doc = self.request_document(self.body())
@@ -3942,13 +4141,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def requests_list(self, query):
         platform = self.platform(query)
+        self.send_doc(200, {"schema": 1, "requests": self.own_requests(platform)})
+
+    def own_requests(self, platform=None):
         lib = self.server.library
         with lib.lock:
             mine = [{k: r[k] for k in self.PUBLIC_REQUEST if k in r} for r in lib.requests()
                     if isinstance(r, dict) and r.get("user") == self.account["name"]
                     and (platform is None or r.get("platform") == platform)]
-        mine.sort(key=lambda r: (r.get("created", ""), r.get("id", "")), reverse=True)
-        self.send_doc(200, {"schema": 1, "requests": mine})
+        return sorted(mine, key=lambda r: (r.get("created", ""), r.get("id", "")), reverse=True)
 
     def request_post(self, query):
         doc = self.request_document(self.body())
@@ -3958,6 +4159,8 @@ class Handler(BaseHTTPRequestHandler):
         if not title_id_ok(platform, doc.get("title_id")):
             raise bad_request(f"title_id is not a title id of {platform}.")
         status, entry = self.server.library.request(self.account["name"], platform, doc["title_id"])
+        if status == 201:
+            self.note_activity("request", platform, title_id=doc["title_id"])
         self.send_doc(status, {"schema": 1, **{k: entry[k] for k in self.PUBLIC_REQUEST if k in entry}})
 
     def request_delete(self, query, rid):
@@ -4133,6 +4336,101 @@ class Handler(BaseHTTPRequestHandler):
         user = self.server.accounts.update(name, state, None if scopes is None else self.scopes_field(scopes))
         self.send_doc(200, {"schema": 1, **self.user_doc(user)})
 
+    # One's own account (SPEC.md § 5.8).
+
+    def note_activity(self, kind, platform, title_id=None, homebrew=None):
+        """Notes in the account's activity what this device did."""
+        if self.record is None:
+            return
+        lib = self.server.library
+        with lib.lock:
+            name = (lib.titles.get(f"{platform}/{title_id}") or {}).get("name") if title_id else \
+                (lib.homebrew.get((platform, homebrew)) or {}).get("doc", {}).get("name")
+        self.server.activity.add(self.record["user"], self.device(), self.record.get("device") or "?", kind,
+                                 platform=platform, title_id=title_id, homebrew=homebrew, name=name)
+
+    def own_device(self, did, record):
+        """A device of the caller's account, for its user: no key, no address (L-5.8-4)."""
+        mine = self.server.accounts.scopes(self.server.accounts.get(record["user"]))
+        doc = {"id": did, "device": record.get("device") or "?",
+               "scopes": [x for x in SCOPES if x in record.get("scopes", []) and x in mine],
+               "bound": bool(record.get("key")), "created": record.get("created") or now_utc()}
+        if did == self.device():
+            doc["current"] = True
+        doc.update({k: record[k] for k in ("app", "last_used", "expires", "rating_cap") if record.get(k)})
+        return doc
+
+    def own_devices(self):
+        return [(did, r) for did, r in self.server.tokens.devices() if r["user"] == self.record["user"]]
+
+    def account_view(self, query):
+        user, name = self.server.accounts.get(self.record["user"]), self.account["name"]
+        doc = {"schema": 1, "name": name, "state": self.account["state"]}
+        if isinstance(user.get("created"), str):
+            doc["created"] = user["created"]
+        totals = {}     # what the token may list, and nothing else (L-5.8-2)
+        if self.may("account.read"):
+            doc["scopes"] = [x for x in SCOPES if x in self.server.accounts.scopes(user)]
+            totals["devices"] = len(self.own_devices())
+        if self.may("saves"):
+            totals["saves"] = len(self.server.saves.list(name))
+        if self.may("requests"):
+            totals["requests"] = len(self.own_requests())
+        doc.update(device=self.own_device(self.device(), self.record), totals=totals)
+        self.send_doc(200, doc)
+
+    def account_devices(self, query):
+        # The last paired first: page() sorts upwards.
+        self.admin_page([self.own_device(did, r) for did, r in self.own_devices()], query,
+                        ("account-devices", self.record["user"]),
+                        lambda d: (tuple(-ord(c) for c in d["created"]), d["id"]))
+
+    def account_rename(self, query):
+        doc = self.request_document(self.body())
+        fields = {}
+        if doc.get("device") is not None:
+            fields["device"] = device_name(doc["device"])
+        if doc.get("app") is not None:
+            fields["app"] = client_app(doc["app"])
+        if not fields:
+            raise bad_request("Give device (the device's new name), app, or both.")
+        record = self.server.tokens.update(self.device(), **fields)
+        if record is None:
+            raise unauthorized(CHALLENGE + ', error="invalid_token"', "Unknown, revoked or expired token.")
+        self.send_doc(200, {"schema": 1, **self.own_device(self.device(), record)})
+
+    def account_sign_out(self, query):
+        """Revokes the caller's own token, its key's binding with it (L-5.8-6), a frozen account's too."""
+        if self.record is None:
+            if not self.server.accounts.pairing:
+                raise not_found("This server has no accounts.")
+            raise unauthorized(CHALLENGE, "Only a paired device signs out: send its token.")
+        self.revoke(self.device())
+        self.send_head(204, None, {})
+
+    def revoke(self, did):
+        """Revokes a device's token and notes it in its account's activity; False when there is none."""
+        record = self.server.tokens.revoke(did)
+        if record is None:
+            return False
+        self.server.activity.add(record["user"], did, record.get("device") or "?", "signed_out")
+        with self.server.library.changed:
+            self.server.library.changed.notify_all()    # its streams end at once (§ 18.1)
+        return True
+
+    def account_activity(self, query):
+        activity, user, homebrew = self.server.activity, self.record["user"], self.server.library.homebrew
+        if self.method == "DELETE":
+            activity.erase(user)
+            return self.send_head(204, None, {})
+        _, size, cursor = self.listing_args(query, ("name",))
+        entries = [{"doc": {k: i[k] for k in activity.PUBLIC if k in i}, "keys": {"name": (-i["n"],)}}
+                   for i in activity.of(user)     # within the token's rating cap (L-5.8-13)
+                   if not ("title_id" in i and self.title_hidden(i["platform"], i["title_id"])
+                           or "homebrew" in i and self.homebrew_hidden(
+                               (homebrew.get((i["platform"], i["homebrew"])) or {}).get("doc", {})))]
+        self.send_doc(200, self.server.library.page(entries, "name", size, cursor, ("account-activity", user)))
+
     @staticmethod
     def device_doc(did, record):
         doc = {"id": did, "user": record["user"], "device": record.get("device") or "?",
@@ -4140,7 +4438,7 @@ class Handler(BaseHTTPRequestHandler):
                "created": record.get("created") or now_utc(), "bound": bool(record.get("key"))}
         if record.get("key"):
             doc["key"] = signatures.short_fingerprint(base64.b64decode(record["key"]))
-        for k in ("expires", "invitation", "rating_cap"):
+        for k in ("expires", "invitation", "rating_cap", "app", "last_used"):
             if record.get(k):
                 doc[k] = record[k]
         return doc
@@ -4152,7 +4450,7 @@ class Handler(BaseHTTPRequestHandler):
         self.admin_page(docs, query, ("admin-devices", user), lambda d: (d["user"], d["created"], d["id"]))
 
     def admin_device(self, query, did):
-        if not self.server.tokens.revoke(did):
+        if not self.revoke(did):
             raise not_found("No such device.")
         self.send_head(204, None, {})
 
@@ -4163,6 +4461,8 @@ class Handler(BaseHTTPRequestHandler):
                    "created": e["created"], "expires": e["expires"]}
             if e.get("key"):
                 doc["key"] = signatures.short_fingerprint(e["key"])
+            if e.get("app"):
+                doc["app"] = e["app"]
             docs.append(doc)
         self.admin_page(docs, query, ("admin-pairings",), lambda d: (d["created"], d["id"]))
 
@@ -4276,16 +4576,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def pair_start(self, query):
         doc = self.request_document(self.body())
-        device, scopes = doc.get("device"), doc.get("scopes")
-        if not (isinstance(device, str) and device.strip() and len(device.encode()) <= 512
-                and not any(ord(c) < 32 or ord(c) == 127 for c in device)):
-            raise bad_request("device is the device's name, 512 bytes at most, without control characters.")
+        device, scopes = device_name(doc.get("device")), doc.get("scopes")
         if not (isinstance(scopes, list) and all(isinstance(x, str) for x in scopes)):
             raise bad_request("scopes is a list of scopes.")
-        known = [x for x in SCOPES if x in scopes]     # the ones this server knows, without repeats
+        known = [x for x in SCOPES if x in scopes]     # the ones this server knows, without repeats (L-5.2-16)
         if not known:
             raise bad_request("scopes names none of " + ", ".join(SCOPES) + ".")
-        key = self.device_key(doc.get("key"))
+        key, app = self.device_key(doc.get("key")), client_app(doc.get("app"))
         if key is None and self.server.bound_only:
             raise Problem(400, "key_required", "Device key required", "This server binds every token to a device "
                           "key: send one (key: {alg: ed25519, public_key}, SPEC.md § 5.4).")
@@ -4304,7 +4601,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise Problem(410, "gone", "Invitation gone", "This invitation is unknown, expired, revoked or used "
                               "up (SPEC.md § 5.5).")
         pairing = self.server.pairing
-        entry = pairing.start(device.strip(), known, key, waiting=invitation is None)
+        entry = pairing.start(device, known, key, waiting=invitation is None, app=app)
         if invitation is not None:      # approved at once, as the invitation says (SPEC.md § 5.5)
             iid, inv = invitation
             pairing.approve(entry, inv["user"], inv["scopes"], inv.get("rating_cap"), iid)
@@ -4401,9 +4698,12 @@ class Handler(BaseHTTPRequestHandler):
         key = (f"<p>The device's own key: <code>{signatures.short_fingerprint(entry['key'])}</code> "
                "(its token will be bound to it).</p>") if entry.get("key") else \
             "<p>The device sent no key: its token works for whoever holds it.</p>"
+        app = "<p>It says it is {name} {version}.</p>".format(
+            **{k: html.escape(v) for k, v in entry["app"].items()}) if entry.get("app") else ""
         ages = "".join(f'<option value="{a}">{a}</option>' for a in (3, 7, 12, 16, 18))
         return self.send_page(200, f"""<p>Pair <strong>{html.escape(entry['device'])}</strong> with
 <strong>{html.escape(user['name'])}</strong>'s account, for: {html.escape(scopes)}?</p>
+{app}
 {self.fingerprint()}
 {key}
 <form method="post" action="/pair">
@@ -4461,6 +4761,8 @@ code{{font-size:1.1em}}.error{{color:#b00020}}input{{font:inherit}}</style></hea
                 or (owner[:1] == ("homebrew",) and self.homebrew_hidden(
                     (lib.homebrew.get(owner[1:]) or {}).get("doc", {}))):
             raise not_found("No such file; read the app again.")
+        if not self.head and owner[:1] in (("app",), ("homebrew",)):
+            self.note_activity("download", owner[1], **{"title_id" if owner[0] == "app" else "homebrew": owner[2]})
         self.send_file(entry["path"], entry["size"], entry["sha256"], "application/octet-stream")
 
     def send_file(self, path, size, sha256, ctype, extra=None):
@@ -4711,7 +5013,7 @@ class LanternServer(ThreadingHTTPServer):
                  quiet=False, handler=Handler, tls=None, spki=None, token_lifetime=None, saves=None,
                  bound_only=False, motd=None, skew=signatures.SKEW, sync=None, heartbeat=HEARTBEAT,
                  event_streams=EVENT_STREAMS, wait_limit=WAIT_LIMIT, stream_max=STREAM_MAX, beat=None,
-                 cors_origins=()):
+                 cors_origins=(), about=None, activity_days=ACTIVITY_DAYS):
         """`tls`: an ssl.SSLContext; without it, only a loopback address (SPEC.md § 2).
         `spki`: the SHA-256 of the certificate's key, for /pair (SPEC.md § 5.3).
         `saves`: a Saves, by default in the library's .lantern-saves/.
@@ -4722,7 +5024,8 @@ class LanternServer(ThreadingHTTPServer):
         `stream_max`: the seconds a stream lasts at most. `beat`: for tests only, the seconds between two
         heartbeats actually written, below `heartbeat` (which the handshake still announces), so that a test
         need not wait for one. `cors_origins`: the origins whose pages may read this server (SPEC.md § 2.5), "*"
-        for every one; none by default."""
+        for every one; none by default. `about`: what read_about() gives (SPEC.md § 4.2). `activity_days`:
+        limits.activity_days, 0 to 90 (SPEC.md § 5.8)."""
         if tls is None and not is_loopback(address[0]):
             raise ValueError(f"plain HTTP only on a loopback address, not {address[0] or 'every address'}: "
                              "give --tls-cert and --tls-key (SPEC.md § 2)")
@@ -4739,7 +5042,9 @@ class LanternServer(ThreadingHTTPServer):
         self.tokens = Tokens(library)
         accounts.attach(library)
         self.invitations = Invitations(library)
-        self.pairing = Pairing(self.tokens, accounts, lifetime=token_lifetime, announce=self.announce_pairing)
+        self.about, self.activity = about, Activity(library, activity_days)
+        self.pairing = Pairing(self.tokens, accounts, lifetime=token_lifetime, announce=self.announce_pairing,
+                               activity=self.activity)
         self.bound_only, self.motd, self.skew = bound_only, motd, skew
         self.sync = sync if sync is not None else Sync(library.root / ".lantern-sync.json", skew=skew)
         self.heartbeat, self.event_streams, self.wait_limit = heartbeat, event_streams, wait_limit
@@ -4793,7 +5098,7 @@ class LanternServer(ThreadingHTTPServer):
 
     def delete_account(self, name):
         """Deletes an account and what is its (SPEC.md § 5.7): tokens, invitations, pairings waiting, save backups,
-        requests and sync data, at once."""
+        requests, sync data and activity, at once."""
         self.accounts.delete(name)      # 409 for an account of users.json
         self.tokens.revoke_user(name)
         self.invitations.revoke_user(name)
@@ -4804,6 +5109,7 @@ class LanternServer(ThreadingHTTPServer):
             lib.state["requests"] = [r for r in lib.requests() if not (isinstance(r, dict) and r.get("user") == name)]
             lib.save_state()
         self.sync.forget(name)
+        self.activity.erase(name)
         with lib.changed:
             lib.changed.notify_all()    # its streams end at once
 
@@ -4908,6 +5214,12 @@ def main(argv=None):
     p.add_argument("--bound-only", action="store_true",
                    help="issue and take only tokens bound to a device key (SPEC.md § 5.4)")
     p.add_argument("--motd", metavar="FILE", help='the handshake\'s message: {"schema": 1, "motd": {"en": "…"}}')
+    p.add_argument("--about", metavar="FILE", help='who runs the server, for the handshake (SPEC.md § 4.2): '
+                                                   '{"schema": 1, "provider": "…", "text": {"en": "…"}, '
+                                                   '"icon": "logo.png", "website": "https://…", "account_url": "https://…"}')
+    p.add_argument("--activity-days", type=int, default=ACTIVITY_DAYS, metavar="N",
+                   help=f"days an account's activity is kept, 0 to 90 (default {ACTIVITY_DAYS}; 0: none is; "
+                        "SPEC.md § 5.8)")
     p.add_argument("--tokens", action="store_true", help="list the paired devices' tokens, then exit")
     p.add_argument("--revoke", metavar="ID", help="revoke a token (its id from --tokens), then exit")
     p.add_argument("--discovery", action="store_true", help="answer LAN discovery on UDP")
@@ -4948,6 +5260,8 @@ def main(argv=None):
         p.error("--heartbeat is 5 to 60 seconds (SPEC.md § 18.4)")
     if args.test_heartbeat is not None and not 0 < args.test_heartbeat <= args.heartbeat:
         p.error("--test-heartbeat is above 0 and at most --heartbeat")
+    if not 0 <= args.activity_days <= 90:
+        p.error("--activity-days is 0 to 90 (SPEC.md § 5.8)")
     if bool(args.tls_cert) != bool(args.tls_key):
         p.error("--tls-cert and --tls-key go together")
     tls = spki = None
@@ -4971,7 +5285,8 @@ def main(argv=None):
             from server import static
         except ImportError:
             import static
-        done = static.export(sys.modules[__name__], library, args.export, args.page_size, args.language, args.name)
+        done = static.export(sys.modules[__name__], library, args.export, args.page_size, args.language, args.name,
+                             read_about(Path(args.about)) if args.about else None)
         log(f"exported {done['documents']} document(s) and {done['files']} file(s) to {args.export} "
             f"({', '.join(done['platforms']) or 'no platform'})")
         return 0
@@ -4990,6 +5305,8 @@ def main(argv=None):
                                args.quiet, tls=tls, spki=spki, token_lifetime=lifetime, saves=saves,
                                bound_only=args.bound_only, motd=motd, heartbeat=args.heartbeat,
                                beat=args.test_heartbeat, cors_origins=args.cors_origin,
+                               about=read_about(Path(args.about)) if args.about else None,
+                               activity_days=args.activity_days,
                                sync=Sync(args.sync_file or Path(args.library) / ".lantern-sync.json"))
     except ValueError as e:
         p.error(str(e))

@@ -15,11 +15,11 @@ from pathlib import Path
 from urllib.parse import quote, urlsplit
 
 Fail = Skip = Blind = Warn = Client = None     # run.py's (bind())
-limit_problems = client = None                  # run.py's too
+limit_problems = icon_problem = client = None                  # run.py's too
 JSON_LIMIT = 32 << 20                           # SPEC.md § 13: a JSON document
 RELATIVE = re.compile(r"^(?![a-zA-Z][a-zA-Z0-9+.-]*:)(?!/)(?!.*(?:^|/)\.\.(?:/|$))[^\\?#]+$")
 NOT_STATIC = ("changes", "sections", "saves", "encrypted_saves", "requests", "pairing", "signatures", "admin",
-              "events", "peers", "sync")
+              "events", "peers", "sync", "account")
 
 
 def fold(text):
@@ -133,6 +133,15 @@ class StaticChecks:
         expect(set(doc["account"].get("scopes", [])) <= {"library", "cheats"}, f"scopes {doc['account'].get('scopes')}")
         on = [f for f in NOT_STATIC if doc["features"].get(f, 0)]
         expect(not on, f"families a static library cannot offer, above 0: {', '.join(on)}")
+        about = doc.get("about") or {}
+        expect("account_url" not in about, "about.account_url: a static library has no account (§ 21.2)")
+        if about.get("icon"):
+            path = about["icon"]["url"]
+            expect(path == f"v1/blobs/sha256/{about['icon']['sha256']}", f"about.icon: {path}, not a file by its SHA-256")
+            data = self.read(path, limit=256 << 10)
+            expect(data is not None, f"about.icon: {path} missing")
+            problem = icon_problem(data, about["icon"])
+            expect(problem is None, f"about.icon: its {problem} is not what § 4.2 asks, or not as given")
         self.static_hello = doc
         return f"generated {static['generated']}, pages of {static['page_size']}, platforms {', '.join(doc['platforms'])}"
 

@@ -70,9 +70,10 @@ class Running:
     """A reference server on a free port, over a fresh library."""
 
     def __init__(self, users=None, handler=ls.Handler, discovery=False, tls=False, large=False, mirror=None,
-                 folder=None, cors=()):
+                 folder=None, cors=(), about=None, activity_days=ls.ACTIVITY_DAYS):
         """`large` and `mirror`: library.make()'s; `folder`: where to make the library, else in a folder of its
-        own; `cors`: the origins whose pages may read it (SPEC.md § 2.5). Files up to 1 MiB are cut into chunks
+        own; `cors`: the origins whose pages may read it (SPEC.md § 2.5); `about`: what ls.read_about() gives of
+        who runs it (§ 4.2), "library" for library.about()'s. Files up to 1 MiB are cut into chunks
         (SPEC.md § 22): the large game is not, so that a run need not wait for it."""
         self.tmp = tempfile.TemporaryDirectory()
         self.root = library.make(folder or Path(self.tmp.name) / "library", large, mirror)
@@ -94,7 +95,9 @@ class Running:
                                        quiet=True, handler=handler, tls=context, spki=spki,
                                        heartbeat=5,     # limits.heartbeat's least (SPEC.md § 18.4)
                                        beat=0.25,       # heartbeats written more often, for short runs
-                                       cors_origins=cors)
+                                       cors_origins=cors, activity_days=activity_days,
+                                       about=ls.read_about(library.about(Path(self.tmp.name) / "about"))
+                                       if about == "library" else about)
         self.port = self.server.server_address[1]
         self.url = f"{'https' if tls else 'http'}://127.0.0.1:{self.port}/"
         self.client_tls = ssl.create_default_context(cafile=self.cafile) if tls else None
@@ -232,7 +235,7 @@ class SuiteAgainstReference(unittest.TestCase):
                                      "admin.refuse", "admin.devices", "admin.invitations", "language.problem",
                                      "compression.files", "limits.depth", "budget.cold-start"])
         self.assertIn("Levels reached (SPEC.md § 17, draft 0.11): Lantern Core +titles +homebrew +saves +cheats "
-                      "+requests +admin +events +peers +sync +encrypted_saves +deltas\n", report)
+                      "+requests +account +admin +events +peers +sync +encrypted_saves +deltas\n", report)
         self.assertIn("4 backup(s) deleted", report)                     # two in clear, two encrypted (§ 9.4)
         self.assertIn("for another architecture", report)                # the Linux port's packages, read
         self.assertIn("posted, replaced and deleted", report)

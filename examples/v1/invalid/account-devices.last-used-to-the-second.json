@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "items": [
+    {
+      "id": "d_4kP9",
+      "device": "Living room Switch",
+      "current": true,
+      "app": {
+        "name": "ExampleShelf",
+        "version": "2.7.0"
+      },
+      "scopes": [
+        "library",
+        "saves",
+        "account"
+      ],
+      "bound": true,
+      "created": "2026-11-02T09:12:03Z",
+      "last_used": "2026-12-21T20:03:00Z",
+      "rating_cap": {
+        "age": 12
+      }
+    },
+    {
+      "id": "d_9sT2",
+      "device": "Bedroom tablet",
+      "scopes": [
+        "library"
+      ],
+      "bound": true,
+      "created": "2026-10-31T08:00:00Z",
+      "last_used": "2026-12-01T18:40:12Z",
+      "expires": "2027-10-31T08:00:00Z"
+    }
+  ],
+  "total": 2,
+  "next": null
+}
