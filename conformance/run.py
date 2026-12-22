@@ -30,13 +30,15 @@ for a device that says the formats it reads and the requires it provides,
 with the versions an app includes counted as installed; and who runs
 the server and one's own account (checks_account.py): `about` and its icon,
 the account's devices and activity, signing out; and messages
-(checks_messages.py). With --static, it checks a static library instead
+(checks_messages.py); and an app's own backups (checks_app_backups.py).
+With --static, it checks a static library instead
 (static_check.py). Each check prints PASS, FAIL, WARN (a SHOULD not met) or
 SKIP, with the SPEC.md section it comes from and the requirement ids it
 covers (SPEC.md § 3.5); the exit code is 1 when one fails. At the end it
 prints the conformance levels the server reaches (SPEC.md § 17): `Lantern
 Core`, then `+titles`, `+homebrew`, `+saves`, `+cheats`, `+requests`,
-`+account`, `+messages`, `+admin`, `+events`, `+peers`, `+sync`, `+encrypted_saves` and `+deltas`;
+`+account`, `+messages`, `+admin`, `+events`, `+peers`, `+sync`, `+encrypted_saves`,
+`+app_backups` and `+deltas`;
 or `Lantern Static` for a static library.
 
 The token is one a device got by pairing (SPEC.md § 5.2), and --key the file
@@ -96,6 +98,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import checks_account
+import checks_app_backups
 import checks_messages
 import checks_v05
 import checks_v06
@@ -116,9 +119,10 @@ READABLE = "zstd, gzip" if zstd is not None else "gzip"
 
 VERSION = "0.11.0"
 FAMILIES = ("library", "titles", "changes", "sections", "homebrew", "saves", "cheats", "requests", "pairing",
-            "signatures", "admin", "events", "peers", "sync", "encrypted_saves", "deltas", "account", "messages")
+            "signatures", "admin", "events", "peers", "sync", "encrypted_saves", "deltas", "account", "messages",
+            "app_backups")
 LEVELS = ("core", "titles", "homebrew", "saves", "cheats", "requests", "account", "messages", "admin", "events", "peers",
-          "sync", "encrypted_saves", "deltas")    # SPEC.md § 17; and Lantern Static, for a static library
+          "sync", "encrypted_saves", "app_backups", "deltas")    # SPEC.md § 17; and Lantern Static, for a static library
 LEVEL_NAMES = {"core": "Lantern Core", **{x: "+" + x for x in LEVELS[1:]}}
 BUDGET = 256 << 10      # a cold start's JSON, as it travels (SPEC.md Annex B.8)
 JSON_LIMIT = 32 << 20
@@ -153,6 +157,7 @@ PROBES = {
     "admin": ("GET", "/v1/admin/users?page_size=1", None, "admin-users"),
     "account": ("GET", "/v1/account", None, "account"),
     "messages": ("GET", "/v1/messages?page_size=1", None, "messages"),
+    "app_backups": ("GET", "/v1/app-backups?page_size=1", None, "app-backups"),
     "peers": ("GET", "/v1/grants/sha256/{sha256}", None, "grant"),
     "sync": ("GET", "/v1/sync", None, "sync"),
 }
@@ -272,6 +277,10 @@ REQS = {
     "messages.write": ["L-5.9-4", "L-5.9-5", "L-5.9-7", "L-5.9-9", "L-5.9-10", "L-5.9-11", "L-5.9-12"],
     "messages.admin": ["L-5.9-1", "L-5.9-14", "L-5.9-15", "L-5.9-16", "L-5.9-20"],
     "messages.event": ["L-18.2-3"], "messages.rate-limit": ["L-5.9-13"],
+    # An app's own backups (checks_app_backups.py).
+    "app-backups.limits": ["L-9.5-7"], "app-backups.list": ["L-9.5-4"],
+    "app-backups.refused": ["L-9.5-5", "L-9.5-6", "L-9.5-7"], "app-backups.cycle": ["L-9.5-8", "L-9.5-9", "L-9.5-11"],
+    "app-backups.closed": ["L-9.5-22"], "app-backups.kept": ["L-9.5-7"], "app-backups.erase": ["L-9.5-10", "L-9.5-11"],
 }
 # Rules only a client keeps: the suite cannot see them (SPEC.md § 17).
 CLIENT_RULES = [
@@ -338,6 +347,12 @@ CLIENT_RULES = [
      "The archive of a backup is the same through every pass of an upload, checked by its chunks' tags"),
     ("9.4", ["L-9.4-6", "L-9.4-7", "L-9.4-8", "L-9.4-9"],
      "Profile and note left out of an encrypted backup; a phrase's check; the phrase shown on request only"),
+    ("9.5", ["L-9.5-2", "L-9.5-3", "L-9.5-12", "L-9.5-20", "L-9.5-21", "L-9.5-23"],
+     "An app's backup goes only to the server its user chose, which offers it and takes new ones, with nothing said of it in clear"),
+    ("9.5", ["L-9.5-13", "L-9.5-14"], "No token or key in a backup; its version, date and console inside it"),
+    ("9.5", ["L-9.5-15", "L-9.5-16", "L-9.5-17"],
+     "The phrase is asked for before another key is made, and shown before the first backup under a new one"),
+    ("9.5", ["L-9.5-18", "L-9.5-19"], "A backup is restored only when the user says so, and offered to a new device"),
     ("18.1", ["L-18.1-5", "L-18.1-9"], "Unknown events are skipped; a client waits retry and backs off"),
     ("18.4", ["L-18.4-3"], "One stream per server at most"),
     ("19.1", ["L-19.1-1", "L-19.1-2", "L-19.1-3"],
@@ -367,6 +382,7 @@ CLIENT_RULES = [
 ]
 # A server's rules the suite cannot see from outside, and why.
 UNSEEN = {
+    "L-9.5-1": "whether a server's owner turned a family on is known to them alone",
     "L-3.1-1": "keeping an old major version needs one",
     "L-6.1-7": "whether a package states its system version is in its own content meta, which the suite does not read",
     "L-3.4-3": "a Sunset is in the future of a run", "L-3.4-4": "as is an older schema's last day",
@@ -535,7 +551,7 @@ class Client:
 
 
 class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v09.Nine, checks_v11.Eleven, checks_account.Account,
-            checks_messages.Messages, static_check.StaticChecks):
+            checks_messages.Messages, checks_app_backups.AppBackups, static_check.StaticChecks):
     version = VERSION
 
     def __init__(self, args):
@@ -886,6 +902,22 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
                            self.c_save_cleanup)
             else:
                 self.check("saves.upload", "9.3", "Resumable upload", lambda: _blind("the token lacks the scope saves"))
+        self.level = "app_backups"
+        if mine["app_backups"]:
+            self.check("app-backups.limits", "9.5", "limits: app_backup_size and app_backups_kept",
+                       self.c_app_backups_limits)
+            self.check("app-backups.list", "9.5", "Apps' backups: valid, newest first, one homebrew's when asked",
+                       self.c_app_backups_list)
+            self.check("app-backups.closed", "9.5", "Closed to new ones: a backup sent gives 403",
+                       self.c_app_backups_closed)
+            self.check("app-backups.refused", "9.5", "A backup in clear, of another scheme or key id, or without its "
+                       "digest gives 400; too large, 413", self.c_app_backups_refused)
+            self.check("app-backups.cycle", "9.5", "A backup: kept as sent, once however often it is sent, read back, "
+                       "erased", self.c_app_backups_cycle)
+            self.check("app-backups.kept", "9.5", "Beyond limits.app_backups_kept, the oldest goes",
+                       self.c_app_backups_kept)
+            self.check("app-backups.erase", "9.5", "All of a homebrew's erased at once (204), no other's",
+                       self.c_app_backups_erase)
         self.level = "admin"
         self.check("admin.refused", "5.7", "Without the scope admin, the administration API is refused",
                    self.c_admin_refused)
@@ -3023,6 +3055,7 @@ def bind_checks():
     checks_v09.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_v11.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_messages.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
+    checks_app_backups.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_account.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
 
 

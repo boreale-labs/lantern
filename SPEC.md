@@ -233,7 +233,7 @@ body, `Lantern-Platform`, `Accept-Schema`, `If-None-Match`, `If-Match` or
   naming one by one each header asked that this text gives a client:
   `Authorization`, `Content-Type`, `Content-Digest`, `Signature`,
   `Signature-Input`, `Accept-Schema`, `Lantern-Platform`, the headers of a
-  save (§ 9.2, § 9.4), `Upload-Offset`, `If-Match`, `If-None-Match`,
+  backup (§ 9.2, § 9.4, § 9.5), `Upload-Offset`, `If-Match`, `If-None-Match`,
   `If-Range`, `Range` and `Last-Event-ID`. [L-2.5-3] The Fetch standard's
   `*` does not cover `Authorization`, which is named. A server SHOULD give
   `Access-Control-Max-Age`, of 600 seconds or more, so that a page does
@@ -431,7 +431,7 @@ return the same document, with or without a token. [L-4.2-1]
               "homebrew": 1, "saves": 1, "cheats": 1, "requests": 0,
               "pairing": 1, "signatures": 1, "admin": 0, "events": 1,
               "peers": 1, "sync": 0, "encrypted_saves": 1, "deltas": 1,
-              "account": 1, "messages": 1},
+              "account": 1, "messages": 1, "app_backups": 0},
  "auth": {"bearer_only": true, "skew": 300},
  "peers": {"key": "<base64 of 32 bytes>", "grant_lifetime": 600},
  "limits": {"page_size": 500, "save_body": 8388608,
@@ -457,7 +457,7 @@ return the same document, with or without a token. [L-4.2-1]
   handshake MUST answer `200` with `account.state` `anonymous`. [L-4.2-3]
 - `account.scopes`: what this caller may do: `library`, `saves`,
   `cheats`, `cheats.write`, `requests`, `admin`, `sync.read`, `sync.write`,
-  `account`, `messages`. `library` covers every read of the catalogue: apps, titles and
+  `account`, `messages`, `app_backups`. `library` covers every read of the catalogue: apps, titles and
   homebrew. A later version adds scopes: a reader MUST ignore one it does not
   know, in any document that lists some, and read the rest. [L-4.2-10]
 - `account.bound`: whether the caller's token is bound to a device key
@@ -480,7 +480,9 @@ return the same document, with or without a token. [L-4.2-1]
   `sync_items` (§ 20.5); with `account`, `activity_days` (§ 5.8);
   with `messages`, and to a caller with the scope `admin` when the server has
   messages, `message_size`, `messages_per_minute`, `messages_per_day`,
-  `messages_kept` and `message_days` (§ 5.9).
+  `messages_kept` and `message_days` (§ 5.9); with `app_backups`,
+  `app_backup_size`, `app_backups_kept` and, where it takes no new one,
+  `app_backups_new` at `false` (§ 9.5).
 - `peers`, with the family `peers`: the public key of the server's grants
   and their lifetime (§ 19.3). `static`, in a static library's handshake
   only (§ 21.2).
@@ -929,7 +931,7 @@ with `cursor` and `page_size`.
 | `GET <base>/v1/admin/users` | The accounts: `{"name":"lea", "state":"active", "scopes":["library","saves"], "devices":2, "created":"…"}`. |
 | `POST <base>/v1/admin/users` | `{"schema":1, "name":"sam", "scopes":["library"]}` → `201` the account; `409` `conflict` when the name is taken. |
 | `PATCH <base>/v1/admin/users/{name}` | `{"schema":1, "state":"frozen"}`, or `"active"`, and `scopes` → `200` the account. |
-| `DELETE <base>/v1/admin/users/{name}?confirm=<name>` | Deletes the account → `204`: its devices, invitations and waiting pairings, its save backups, requests, sync data, activity and messages. |
+| `DELETE <base>/v1/admin/users/{name}?confirm=<name>` | Deletes the account → `204`: its devices, invitations and waiting pairings, its save backups, its apps' backups, requests, sync data, activity and messages. |
 | `GET <base>/v1/admin/devices?user=` | The devices, one token each: `{"id":"d_…", "user":"lea", "device":"Lea's Switch", "scopes":[…], "created":"…", "bound":true, "key":"<short fingerprint>", "rating_cap":{…}, "invitation":"i_…", "expires":"…"}`, and, when the server knows them, `app` (§ 5.2) and `last_used` (§ 5.8). |
 | `DELETE <base>/v1/admin/devices/{id}` | Revokes the device's token → `204`. |
 | `GET <base>/v1/admin/pairings` | The pairings waiting for approval: `{"id":"pr_…", "code":"KQ4M-7TXD", "device":"Lea's Switch", "scopes":[…], "key":"<short fingerprint>", "created":"…", "expires":"…"}`, and `app` when the device gave it. |
@@ -969,7 +971,7 @@ slip of the finger deletes nothing; an admin app asks its user to type it.
   only reads), and says so in `detail`.
 - A deletion MUST take effect at once and whole: the account's tokens give
   `401` from their next request, its invitations `410`, its pairings
-  waiting are refused, and its save backups, requests, sync data
+  waiting are refused, and its save backups, its apps' backups (§ 9.5), requests, sync data
   (§ 20), activity (§ 5.8) and messages (§ 5.9) are erased; the name then gives `404` on this family's routes.
   [L-5.7-7] An account later made with the same name inherits nothing of
   it.
@@ -1016,7 +1018,8 @@ accounts it already has without asking its owner.
   made: `scopes` tells a client what pairing again could give it.
 - `totals` counts what the token may list, and nothing else: `devices` with
   the scope `account`, `saves` with `saves`, `requests` with `requests`,
-  `messages` and `unread` with `messages` (§ 5.9). A
+  `messages` and `unread` with `messages` (§ 5.9), `app_backups` with
+  `app_backups` (§ 9.5). A
   server MUST leave out a count, and the account's own `scopes`, for a token
   that lacks the scope: `account` for `scopes`. [L-5.8-2]
 
@@ -2156,6 +2159,150 @@ title, when, how large and from which device; it may delete a backup,
 withhold one, or give an older one back: the key protects what a backup
 holds, not whether it is there.
 
+### 9.5 An app's own backups (feature `app_backups`, scope `app_backups`)
+
+What a homebrew holds of its user and no game's save does (a play history,
+settings, lists), kept on a server so that it comes back after a card is
+lost, a console is reset or replaced. It is not a save: it belongs to no
+title. It is always encrypted on the device, by the construction and with the
+save key of § 9.4: this family has no form in clear, and the server keeps
+bytes it cannot read.
+
+| Route | What |
+|---|---|
+| `GET <base>/v1/app-backups` | The account's, newest first: a page, as in § 6.2. `?homebrew=<id>` keeps one homebrew's; the platform named (§ 4.3), that platform's. |
+| `POST <base>/v1/app-backups/{homebrew}` | Sends one, in one request → `201` its entry. It needs a platform (§ 4.3). |
+| `GET <base>/v1/app-backups/{homebrew}/{backup_id}` | Its bytes, as a file (§ 6.6), of type `application/octet-stream`. |
+| `DELETE <base>/v1/app-backups/{homebrew}/{backup_id}` | Erases it → `204`. |
+| `DELETE <base>/v1/app-backups/{homebrew}` | Erases all the account has of this homebrew, from every device, on the platform named or on all → `204`, even when there was none. |
+
+`{homebrew}` is the homebrew's own id (§ 8.1), the one its author chose, on
+every server the same; the server need not have it in its library.
+
+**Offered when its owner says so.** A server MUST keep this family at 0 until
+its owner has turned it on. [L-9.5-1] It is above 0 for a
+token of an active account that holds the scope `app_backups`, which the scope
+`saves` does not give. A client MUST NOT offer these backups, nor send one,
+where the family is at 0 or absent. [L-9.5-2]
+
+**Closed to new ones.** An owner who no longer wants these backups would, by
+turning the family off, keep people from those they have. They can close it
+instead: the family stays above 0, and `limits.app_backups_new` is `false`
+(absent, it is `true`). A server that says `false` MUST answer `403`
+`forbidden` to every backup sent, and still list, give and erase those it
+has. [L-9.5-22] A client MUST NOT send one there, nor offer to start; it
+offers to restore and to erase what is kept, and says that the server takes no
+more. [L-9.5-23] Turned off, the family is at 0 and its routes answer `404`:
+what the server kept is no longer given, and erasing it is the owner's choice.
+
+**An entry.**
+
+```json
+{"platform": "switch", "homebrew": "org.example.frostline", "backup_id": "b_07",
+ "created": "2026-12-22T19:30:00Z", "size": 26728, "sha256": "…",
+ "device": "Living room Switch", "device_id": "d_4kP9",
+ "encryption": {"scheme": "lantern-app-e2e-1", "key_id": "0a1b2c3d4e5f6071"}}
+```
+
+- `created` is the server's, when it received it; `size` and `sha256` are
+  those of the encrypted bytes. `device` is the name the device had then
+  (§ 5.2), and `device_id` its id (§ 5.8), which tells apart two consoles of
+  one name. A device that pairs again is another device: its earlier backups
+  stay, under the id it had.
+- This, and what any request tells (an address, a time), is all the server
+  has. A client MUST NOT send it anything else about a backup, such as a
+  title, a profile's name or a note. [L-9.5-3]
+- A server MUST list the caller's account's backups, and no other's,
+  administrators included: they have no route here. [L-9.5-4]
+
+**The scheme `lantern-app-e2e-1`.** § 9.4's `lantern-save-e2e-1`, byte for
+byte, with the same save key, the same key id and the same recovery phrase,
+but for two things:
+
+- bytes 0–7 are `LTNAPP01`;
+- the wrapping key is 32 bytes of HKDF(info `lantern-app-e2e-1 wrap `, then
+  the homebrew's id, in ASCII): the info ends with a space, then the id, such
+  as `lantern-app-e2e-1 wrap org.example.frostline`.
+
+What is encrypted is whatever the app writes, not a zip that this text knows.
+A server that gives a backup of one homebrew for another's, or for a game's
+save, thus gives bytes that do not open. The reader's and the client's rules
+of § 9.4 hold here (`L-9.4-1` to `L-9.4-3`, `L-9.4-7` to `L-9.4-11`): a new
+file key for each backup, so that no key and nonce ever serve twice; nothing
+restored of a backup that does not open whole; the key never sent. The save
+key is random: it is never made from a password, a PIN or anything a person
+chose. Test vectors: `vectors/app-backups.json`.
+
+**Sending one.** The encrypted bytes as the body (`Content-Type:
+application/octet-stream`), with `Content-Digest` as § 9.2 says, and
+`Lantern-Save-Encryption: lantern-app-e2e-1; key_id=0a1b2c3d4e5f6071`. There
+is no resumable upload: such a backup is small.
+
+- A server MUST answer `400` to one without that header, of another scheme,
+  shorter than 104 bytes, or whose first 16 bytes are not `LTNAPP01` and the
+  key id of the header, and keep nothing of it: what an app sends in clear by
+  mistake is not kept. [L-9.5-5] It MUST answer `400` without
+  `Content-Digest`, and `422` `digest_mismatch` when the body does not match
+  it. [L-9.5-6]
+- A server that offers this family MUST give in `limits` `app_backup_size`,
+  the largest one in bytes, 1 to 64 MiB, and `app_backups_kept`, how many it
+  keeps per homebrew, platform and device, 1 at least; and answer `413` to a
+  larger one. [L-9.5-7] 8 MiB and 10 are fair defaults.
+- A server MUST keep the bytes as sent. [L-9.5-8] It MUST answer the same
+  bytes sent again for that homebrew by the same device, while it keeps them,
+  with `200` and the entry it has: a client whose answer was lost sends the
+  same bytes, not a new encryption of them. [L-9.5-9]
+- Beyond `app_backups_kept`, a server drops the oldest of that homebrew, platform and
+  device. It MUST NOT drop another's to make room, nor one for its age alone.
+  [L-9.5-10] One that also bounds what an account keeps in all answers `413`
+  when that is full, and drops nothing.
+- An erased backup MUST give `404` at once, and its bytes are not kept.
+  [L-9.5-11] Deleting the account erases them all (§ 5.7).
+
+**What a client does.**
+
+- It MUST ask its user before the first backup, naming the server, and send
+  to that server alone: another server, added later, is another question.
+  [L-9.5-12] Its user stops it when they want, and a client that stops offers
+  to erase what the server keeps.
+- It MUST NOT put a token, a device key or a save key in a backup.
+  [L-9.5-13] It SHOULD put in it the version of its format, when it was made
+  and by which console: the server's `created` and `device` prove nothing,
+  and a client says so when a backup is older than the server claims.
+  [L-9.5-14]
+- When a listing shows a `key_id` and the device holds no save key, it MUST
+  ask for the recovery phrase before it makes a new key; its user may answer
+  that they lost it. [L-9.5-15] It compares the id of the key it was given to
+  the backup's before it downloads anything, and says so when that is
+  another key.
+- Before the first backup under a key it made, it MUST show the phrase, and
+  say that without it, and without a device that still holds the key, nobody
+  can read these backups again. [L-9.5-16] It SHOULD check that it was
+  written down, by asking for a few of its groups. [L-9.5-17]
+- It MUST ask its user before a restored backup replaces or joins what the
+  device holds. [L-9.5-18] A device that holds nothing yet, new or reset, SHOULD offer to
+  restore before it sends its first backup. [L-9.5-19]
+- It SHOULD send one a day at most unless its user asks, and none when
+  nothing changed. [L-9.5-20]
+
+**After a reset.** The console pairs again, lists its app's backups, asks for
+the phrase that their `key_id` needs, opens the one its user chooses, and
+restores it. Who lost the phrase but still has the key on another device shows
+it from there (§ 9.4). Who lost both can only erase the old backups and start
+again with a new key. Who fears that their key is known makes another, sends a
+new backup, and erases the old ones.
+
+**What the server still sees.** Which homebrew, on which platform, from which
+device, when, how large, and which key id: two devices with one key are one
+person's. Sizes and times tell roughly how much an app holds and how often it
+changes. It may delete a backup, withhold one, or give an older one back.
+
+These backups are for their user alone, and tell the server nothing of what
+they hold. What a person agrees to let a server read is another matter, with a
+family and a consent of its own: a client MUST NOT take the consent to one for
+the consent to the other. [L-9.5-21] They are not in the account's activity
+(§ 5.8), which the list would only repeat, and no event tells of them.
+
 ## 10. Cheats (feature `cheats`)
 
 - `GET <base>/v1/cheats?platform=&title_id=&build_id=` →
@@ -2247,15 +2394,15 @@ that status. [L-12-2] Its `type` is the code's page,
 
 | Status | `code` | When |
 |---|---|---|
-| 400 | `bad_request`, `key_required` | A malformed query or body, a parameter given twice, a body that is not I-JSON (§ 2.3, § 2.4); a cursor or `since` token the server never gave; a platform missing where one is needed; a message that is blank, holds a control character or has no one recipient (§ 5.9); a pairing without a device key, on a server that issues only bound tokens (§ 5.4) |
+| 400 | `bad_request`, `key_required` | A malformed query or body, a parameter given twice, a body that is not I-JSON (§ 2.3, § 2.4); a cursor or `since` token the server never gave; a platform missing where one is needed; a message that is blank, holds a control character or has no one recipient (§ 5.9); an app's backup in clear (§ 9.5); a pairing without a device key, on a server that issues only bound tokens (§ 5.4) |
 | 401 | `unauthorized`, `signature_required`, `signature_invalid`, `signature_expired`, `signature_replayed` | No token where one is needed, or an unknown, revoked or expired one (with `WWW-Authenticate: Bearer`); a bound token without a signature (§ 5.4); a signature that does not verify or is not of the form § 5.4 gives; a signature's `created` outside the server's window; a signature's `nonce` seen before |
-| 403 | `forbidden`, `account_frozen` | A scope missing; a frozen account; a peer's grant missing or not valid (§ 19.4); another device's `installed` (§ 20.4) |
+| 403 | `forbidden`, `account_frozen` | A scope missing; an app's backup sent to a server that takes no new one (§ 9.5); a frozen account; a peer's grant missing or not valid (§ 19.4); another device's `installed` (§ 20.4) |
 | 404 | `not_found` | |
 | 405 | `bad_request` | A method the route does not take (with `Allow`) |
 | 409 | `conflict` | An upload's offset that is not the server's (with `Upload-Offset`); a cheat set or an account that exists already (§ 10, § 5.7); an account that cannot be deleted (§ 5.7); a sync write of another generation (§ 20.4); a decision on a request no longer open (§ 11); a `client_id` used for another message (§ 5.9) |
 | 410 | `gone` | An expired cursor, `since` token, event id, sync revision, pairing, invitation or file id |
 | 412 | `precondition_failed` | A sync write whose `If-Match` is not the collection's (§ 20.4) |
-| 413 | `too_large` | A save or a chunk above the server's limit; a sync collection full (§ 20.5); a message above `limits.message_size` (§ 5.9) |
+| 413 | `too_large` | A save or a chunk above the server's limit; a sync collection full (§ 20.5); a message above `limits.message_size` (§ 5.9); an app's backup above `limits.app_backup_size`, or an account full of them (§ 9.5) |
 | 416 | `bad_request` | A range outside the file (with `Content-Range: bytes */<size>`) |
 | 422 | `unsupported_schema`, `digest_mismatch` | A request document of a schema the server cannot read; a body whose SHA-256 is not the one announced |
 | 429 | `slow_down` | Too many requests, messages, pairing attempts, polls, event streams or downloads from a peer (with `Retry-After`) |
@@ -2286,6 +2433,7 @@ A client MUST bound what it reads. [L-13-1] A server MUST stay within:
 | A manifest | 4096 files, each path 1024 bytes |
 | A homebrew's `packages` | 16 |
 | A homebrew's `console_packages`, a package's `consoles` | 8 |
+| An app's backup (§ 9.5) | `limits.app_backup_size`, 64 MiB at most |
 | A message's `body` (§ 5.9) | `limits.message_size`, 4 KiB at most |
 | `tags` of a title or a homebrew | 32, each 64 bytes |
 | A port's `requires_data` | 256 files, each `accept` list 32 |
@@ -2332,7 +2480,8 @@ What an address names by the SHA-256 of what it carries never changes: the serve
 - No proprietary encryption of documents: TLS protects them, with a key
   pinned at pairing when no CA vouches for it (§ 5.3). Save backups may be
   encrypted on the device, by an open construction whose key the server
-  never sees (§ 9.4).
+  never sees (§ 9.4); an app's own backups always are, and leave the device
+  only for a server its user chose (§ 9.5).
 - Nothing about what a console holds leaves it for sync without its
   user's consent, and the user deletes what the server keeps (§ 20).
 - A file taken from a mirror or a peer is checked as one from the server;
@@ -2482,18 +2631,19 @@ on the LAN that lies, a peer that answers slowly or never).
 - Not protected: a stream tells its caller when something it may see
   changed, and so when the server's owner is at work on the library.
 
-**A curious server, for what it keeps of the user** (§ 5.8, § 9.4, § 20).
+**A curious server, for what it keeps of the user** (§ 5.8, § 9.4, § 9.5, § 20).
 
 - Protected: nothing of what a console holds leaves it for sync without
   its user's consent, given by name for `installed` (§ 20.1); the user
   deletes what the server keeps, at once, and a console asleep cannot put
   it back (§ 20.3, § 20.5); the account's activity is erased with age, and by
   its user when they ask (§ 5.8); a backup encrypted on the device is bytes the
-  server cannot read, by a key it never sees (§ 9.4).
+  server cannot read, by a key it never sees (§ 9.4), and an app's backup is
+  never anything else (§ 9.5).
 - Not protected: a list of downloads, for as long as the server keeps it:
   its owner can read it, or keep more than it says; the messages, which its
   administrators read, and an account's removal of one hides from itself alone (§ 5.9); the metadata of an encrypted backup (its title, times,
-  sizes and device), and what a server keeps while sync is on; a server
+  sizes and device) or of an app's (its homebrew, times, sizes and device), and what a server keeps while sync is on; a server
   may delete a backup, withhold one or give back an older one; a user who
   loses both their save key and its phrase loses their encrypted backups.
 
@@ -2560,7 +2710,7 @@ token or without, and checks every requirement of this text it can see
 from outside; each check names the ids it covers. The rules it cannot see
 (a client's, or a server's inside) are listed by id on the site's
 [traceability page](https://lantern.boreale.dev/requirements/). With a
-token, it writes only what it then deletes: save backups, a cheat set, a
+token, it writes only what it then deletes: save backups, an app's backups, a cheat set, a
 request, sync items, the devices it pairs and the invitations it makes
 (what an account's activity remembers of them stays, § 5.8),
 and, with `--admin-writes`, an account of its own, which it then deletes
@@ -2593,6 +2743,7 @@ reference peer.
 | `+peers` | Grants and mirrors (§ 19.2, § 19.3); with `--peer`, the peer's profile (§ 19.4) |
 | `+sync` | Sync: collections, the merge rule, deletion (§ 20) |
 | `+encrypted_saves` | End-to-end encrypted backups kept as sent (§ 9.4) |
+| `+app_backups` | An app's own backups, always encrypted: kept as sent, refused in clear, limited, erased (§ 9.5) |
 | `+deltas` | Differential updates: chunk indexes, their route and the chunks they name (§ 22) |
 | `Lantern Static` | A static library: its layout, documents and files (§ 21), without the routes a server has |
 
@@ -2614,7 +2765,7 @@ registry by a pull request with its report.
 signed requests (§ 5.4), homebrew signatures (§ 8.4), a server's icon (§ 4.2), SPKI fingerprints
 (§ 5.3), paths (§ 8.2), `version_code` per profile (Annex A),
 requirements (§ 8.7), an app's `requires` and `includes` (§ 6.1, § 6.3), the consoles a package is made for (§ 6.1, § 8.2), rating caps (§ 5.6), encrypted backups and recovery
-phrases (§ 9.4), grants (§ 19.3), sync's merge rule (§ 20.4), canonical
+phrases (§ 9.4), an app's own backups (§ 9.5), grants (§ 19.3), sync's merge rule (§ 20.4), canonical
 JSON (§ 2.3), the static layout (§ 21.1) and chunks and their indexes
 (§ 22), each case with what a reader decides.
 
@@ -3140,7 +3291,7 @@ the size of its pages. Its `base` is `.`: the root.
 - A static library's handshake MUST say `account` `{"state":"anonymous",
   "scopes":["library","cheats"]}` (without `cheats` when it has none), and
   give 0 in `features` to every family a static library cannot offer:
-  `changes`, `sections`, `saves`, `encrypted_saves`, `requests`,
+  `changes`, `sections`, `saves`, `encrypted_saves`, `app_backups`, `requests`,
   `pairing`, `signatures`, `account`, `messages`, `admin`, `events`, `peers` and `sync`
   (or leave it out). [L-21.2-1]
 - It may carry `about` (§ 4.2), whose icon is a file of the library
@@ -3886,6 +4037,27 @@ device's own zone.
 - Say how long messages are kept (`limits.message_days`), and that removing
   one hides it from this account only.
 
+### B.17 An app's own backups
+
+- Say in one screen what goes, where and who can read it: "A copy of your play
+  history, encrypted on this console, on Living room shelf. The server cannot
+  read it. Without your recovery phrase, nobody can." Then one switch, off.
+- The apps of one author may share one save key on a device, where the system
+  lets them: one phrase per person, not one per app.
+- Encrypt once, in memory or in a file, and keep those bytes until the server
+  answers: sent again as they are, they are not a second backup.
+- Group the list by `device_id` and show each console's name, the newest first,
+  with the date found inside once a backup is open.
+- Offer *Save now*, *Restore*, and *Stop and erase from the server*, which
+  erases this homebrew's backups one device at a time or all together, and
+  says which.
+- Where `limits.app_backups_new` is `false`, keep *Restore* and *Erase*, drop
+  *Save now*, and say why in one line.
+- Where the feature is at 0 and the account's `scopes` (§ 5.8) hold
+  `app_backups`, the device was paired before: offer to pair again. Where they
+  do not, the server's owner has not turned it on, or not for this account:
+  show nothing, or that alone.
+
 ## Annex C — The road to 1.0
 
 Not normative: what this text needs before its version 1.0, when `/v1/`
@@ -3897,7 +4069,7 @@ draft, 0.11.
 | 1 | **Two independent servers and two independent clients** reach `Lantern Core` with the conformance suite, each written from this text by people who did not write the other ones, and each pair of them works together: pairing, listing, downloading, what is missing. | Open. One server passes the suite, the reference server of this repository; the libraries of lantern-sdk are written by this text's authors and do not count. The registry on the site lists who passes. |
 | 2 | **A core with no open question**: every section from § 2 to § 14, and § 17, without a part marked "to check", and no issue labelled as a question on them left open. | Met. 0.6 settled what the core left open, and 0.7 what browsers ask of it (§ 2.5) and the canonical form of numbers (§ 2.3); their Changes list each point. None of those sections is marked "to check", and the list below holds no question on them. It stays met while no issue labelled as a question on them is open. |
 | 3 | **Profiles reviewed for two platforms at least**, by people who know them and are not this text's authors: the Switch's and one other, their ids, formats, paths and roots tried on real devices. | Open. The Switch's profile is complete, not yet reviewed from outside; the drafts (A.2 to A.6) keep their "(to check)". |
-| 4 | **An outside review** of what holds keys: signed requests (§ 5.4), encrypted backups (§ 9.4), grants and peers (§ 19), by someone who did not write them. | Open. |
+| 4 | **An outside review** of what holds keys: signed requests (§ 5.4), encrypted backups (§ 9.4, § 9.5), grants and peers (§ 19), by someone who did not write them. | Open. |
 | 5 | **A released, attested text**: each version a release of its files, with their sums and a build provenance attestation (§ 3.6). | Met from 0.6: the release workflow is in place; its tags, `spec-v0.6` and `spec-v0.7`, are the maintainer's to make. |
 
 Then, at 1.0:
@@ -3922,7 +4094,7 @@ on the list until 0.6, are settled by 0.7.
 | Part | State at 0.11 |
 |---|---|
 | § 2 to § 14, and § 17: the core | Settled: no part marked "to check" (criterion 2). |
-| § 5.4, § 9.4 and § 19: signed requests, encrypted backups, grants and peers | Settled in this text, and still to be reviewed by someone who did not write them (criterion 4). |
+| § 5.4, § 9.4, § 9.5 and § 19: signed requests, encrypted backups, grants and peers | Settled in this text, and still to be reviewed by someone who did not write them (criterion 4). |
 | § 7 to § 11 and § 18 to § 22: the families beyond the core | Settled in their shape; they may still grow by additions after 1.0 (§ 3.5). |
 | Annex A: the Switch's profile | Complete. |
 | Annex A.2 to A.6: the other drafts' profiles | Drafts, each with its "(to check)" items, to settle by someone who knows the platform. |
@@ -3942,6 +4114,7 @@ The text is long, and a client or a server does not need all of it. The table sa
 | A client of a server with accounts | the same, then § 4.1, § 5, § 12, § 13, § 14 | Annex B; the families it uses, § 7 to § 11 |
 | A homebrew installer | § 8, with Annex A's paths and roots | § 8.4 (signatures), § 8.6 (game ports), § 22 |
 | Save backups | § 9 | § 9.4 (encryption on the device and its key) |
+| An app that keeps its own data on a server | § 9.4, § 9.5, Annex B.17 | § 5.2 (its scope, at pairing) |
 | A client that runs in the background (home automation, a console's homebrew while its user plays) | § 18, § 6.4, Annex B.10 | § 20 (sync) |
 | A server | § 2 to § 6, § 12 to § 14, § 17 | § 15 and § 16; then each family it offers |
 | A mirror or a peer | § 19 | § 6.6 (files and ranges) |
@@ -3953,6 +4126,7 @@ Each word is the one the text uses; the section after it defines it.
 
 - **Account**: who a token belongs to, with its name, its state (`anonymous`, `active` or `frozen`) and its scopes (§ 4.2, § 5).
 - **Activity**: what a server remembers that an account's devices did, for that account to read and erase (§ 5.8).
+- **App backup**: what a homebrew keeps of its user on a server, always encrypted on the device (§ 9.5).
 - **App**: a game, an update or an add-on of one platform that a library lists: its title id, app id, type, version, size, format, `sha256` and file (§ 6.1).
 - **Base**: the path under which a server serves its routes, given as `base` in its handshake (§ 2).
 - **Bearer-only token**: a token that no device key binds, so that whoever holds it can use it (§ 5.4).
@@ -3969,7 +4143,8 @@ Each word is the one the text uses; the section after it defines it.
 - **Peer**: a paired console that serves, on its network, the files of its server that it holds (§ 19.4).
 - **Pinning**: keeping the whole SHA-256 of a server's key for its `uid` and refusing any other (§ 5.3).
 - **Platform** and **profile**: the platform an app runs on, and the part of Annex A that says what differs for it: ids, formats, paths and roots (§ 4.3).
-- **Scope**: what a token lets its device do: `library`, `saves`, `cheats`, `cheats.write`, `requests`, `admin`, `sync.read`, `sync.write`, `account`, `messages` (§ 4.2).
+- **Scope**: what a token lets its device do: `library`, `saves`, `cheats`, `cheats.write`, `requests`, `admin`, `sync.read`, `sync.write`, `account`, `messages`, `app_backups` (§ 4.2).
+- **Save key**: 32 random bytes that a user's devices hold and no server sees, which opens their encrypted backups; written down, it is the recovery phrase (§ 9.4).
 - **Schema**: the integer in every document that says its shape, which a reader that does not know it skips (§ 3.2).
 - **Seed**: bytes of an older version that a client holds and takes chunks from to put a newer file together (§ 22.3).
 - **Static library**: a library served as files that change only when written again (§ 21).
@@ -3996,6 +4171,7 @@ A reading aid for § 15 and § 16, from the requirements that carry the weight. 
 - treats a mirror or a peer as untrusted and sends it no credential (`L-19.1-1`, `L-19.1-2`);
 - checks a homebrew's signature and pins its author's key (`L-8.4-2`, `L-8.4-3`);
 - never sends the save key to a server or a peer, and refuses a mistyped phrase (`L-9.4-2`, `L-9.4-7`);
+- sends an app's backup only to the server its user chose, and shows the phrase before the first (`L-9.5-2`, `L-9.5-12`, `L-9.5-16`);
 - asks its user before it syncs anything (`L-20.1-1`);
 - bounds everything it reads (`L-13-1`).
 
@@ -4008,7 +4184,8 @@ A reading aid for § 15 and § 16, from the requirements that carry the weight. 
 - shows an account its own devices and activity alone, and forgets the activity in time (`L-5.8-3`, `L-5.8-12`, `L-5.8-13`);
 - gives a conversation to its account and the administrators alone, limits what an account writes, and erases messages in time (`L-5.9-5`, `L-5.9-13`, `L-5.9-19`);
 - gives a grant only for a file the caller may read, for fifteen minutes at most (`L-19.3-1`, `L-19.3-2`);
-- keeps an encrypted backup's bytes as sent (`L-9.4-4`).
+- keeps an encrypted backup's bytes as sent (`L-9.4-4`, `L-9.5-8`);
+- offers apps' backups only once its owner turned them on, and refuses one in clear (`L-9.5-1`, `L-9.5-5`).
 
 **A peer** serves only with a grant that verifies, only files it holds whole, and only to the addresses of its own networks (`L-19.4-1`, `L-19.4-2`, `L-19.4-3`).
 
@@ -4489,3 +4666,13 @@ None. The well-known URI suffix `lantern` (§ 4.2) and the `Lantern-*` request a
     It is not `packages`, which the clients that predate it refuse on the Switch.
   - An older client ignores all of it and installs `package` as before. With an older server,
     `features.messages` is absent: a client hides the screen.
+- Next (not numbered yet): an app's own backups. Additions only: `schema` stays 1.
+  - The family `app_backups` (§ 9.5) and its scope: what a homebrew keeps of its user, encrypted on the
+    device and never in clear, with § 9.4's save key and recovery phrase, under the scheme
+    `lantern-app-e2e-1`, whose wrapping key is the homebrew's own (`L-9.5-1` to `L-9.5-23`). At 0 until
+    the server's owner turns it on, who can also close it to new backups while those it has are still
+    read and erased. Vectors: `vectors/app-backups.json`.
+  - `limits.app_backup_size`, `limits.app_backups_kept` and `limits.app_backups_new` (§ 4.2), `totals.app_backups` (§ 5.8). Deleting an
+    account erases them (`L-5.7-7`). Level `+app_backups` (§ 17), advice in Annex B.17.
+  - `lantern-save-e2e-1` and the backups of saves do not change. An older client ignores all of it; with an
+    older server, `features.app_backups` is absent: a client hides the function and sends nothing.

@@ -180,7 +180,7 @@
   "feat_sync_title": "Sync",
   "feat_sync": "Wishes and installed games, merged item by item, only once you agree.",
   "feat_e2e_title": "Encrypted save backups",
-  "feat_e2e": "Encrypted by the console, with a key the server never sees.",
+  "feat_e2e": "Encrypted by the console, with a key the server never sees. Apps can back up their own data the same way.",
   "feat_keys_title": "Tokens bound to the device",
   "feat_keys": "A key made at pairing signs every request: a copied token works nowhere else.",
   "feat_admin_title": "Invitations and admin API",

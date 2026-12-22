@@ -134,6 +134,13 @@ an index.json and the archives, sent in one request or by resumable upload;
 a backup encrypted on the device (§ 9.4) is kept as sent, its first bytes
 checked against its scheme's header and key id, never read.
 
+An app's own backups (SPEC.md § 9.5): only with --app-backups open, for the
+accounts that hold the scope app_backups; with --app-backups closed, those
+kept are read and erased, and no new one is taken. Kept in app-backups/ of the saves'
+folder, an index.json and the encrypted bytes as sent; one that does not
+begin with its scheme's header and key id is refused, never kept. 10 per
+homebrew, platform and device, 8 MiB each and 256 MiB per account at most.
+
 Events (SPEC.md § 18): /v1/events streams them (Server-Sent Events), and
 /v1/changes?since=&wait= long-polls them, from a journal kept in memory,
 whose ids are /v1/changes's tokens: a library changed (at a scan), a request
@@ -181,7 +188,7 @@ not know are kept.
 
 Families offered: library, titles, changes, homebrew, cheats, saves,
 encrypted_saves, requests, admin, events, peers, sync, deltas and messages (to an account
-with the scope), account (to every device paired), and pairing and signatures
+with the scope), app_backups (likewise, with --app-backups), account (to every device paired), and pairing and signatures
 when there are accounts.
 Sections stay at 0: their routes answer 404.
 
@@ -194,7 +201,7 @@ says it is made for: this server cannot read a package's encrypted meta) and, fo
 
 Deleting an account (SPEC.md § 5.7): only one the administration API made;
 one of users.json gives 409 (remove it there). Its tokens, invitations,
-pairings waiting, backups, requests, sync data, activity and messages go with it.
+pairings waiting, backups, its apps' too, requests, sync data, activity and messages go with it.
 
 One's own account (SPEC.md § 5.8): /v1/account and its routes, for every
 device paired; its devices and activity need the scope account, which an
@@ -315,15 +322,17 @@ except ImportError:
 VERSION = "0.11.0"
 BASE = "/api/lantern"
 FAMILIES = ("library", "titles", "changes", "sections", "homebrew", "saves", "cheats", "requests", "pairing",
-            "signatures", "admin", "events", "peers", "sync", "encrypted_saves", "deltas", "account", "messages")
+            "signatures", "admin", "events", "peers", "sync", "encrypted_saves", "deltas", "account", "messages",
+            "app_backups")
 OFFERED = {"library": 1, "titles": 1, "changes": 1, "homebrew": 1, "saves": 1, "cheats": 1,
            "requests": 1, "admin": 1, "events": 1, "peers": 1, "sync": 1, "encrypted_saves": 1,
-           "deltas": 1, "account": 1, "messages": 1}  # the schema written
+           "deltas": 1, "account": 1, "messages": 1, "app_backups": 1}  # the schema written
 SCOPE_OF = {"library": "library", "titles": "library", "changes": "library", "homebrew": "library",
             "deltas": "library",
             "saves": "saves", "cheats": "cheats", "cheats.write": "cheats.write", "requests": "requests",
             "admin": "admin", "peers": "library", "sync": "sync.read", "sync.write": "sync.write",
-            "encrypted_saves": "saves", "account.read": "account", "messages": "messages"}
+            "encrypted_saves": "saves", "account.read": "account", "messages": "messages",
+            "app_backups": "app_backups"}
 # Events (SPEC.md § 18): who may read each event, by the scope it needs; ready and shutdown go to every stream.
 EVENT_SCOPES = {"library": "library", "request": "requests", "save": "saves", "pairing": "admin", "sync": "sync.read",
                 "message": "messages"}
@@ -379,6 +388,13 @@ UPDATED = re.compile(r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d{1,3})?Z$")
 E2E_SCHEME = "lantern-save-e2e-1"
 E2E_MAGIC = b"LTNE2E01"
 KEY_ID = re.compile(r"^[0-9a-f]{16}$")
+# An app's own backups (SPEC.md § 9.5).
+APP_E2E_SCHEME = "lantern-app-e2e-1"
+APP_E2E_MAGIC = b"LTNAPP01"
+APP_BACKUP_LEAST = 104          # a header, and an empty chunk's tag
+APP_BACKUP_SIZE = 8 << 20       # limits.app_backup_size (1 to 64 MiB)
+APP_BACKUPS_KEPT = 10           # limits.app_backups_kept: per homebrew, platform and device
+APP_BACKUPS_TOTAL = 256 << 20   # bytes kept per account: 413 beyond, nothing dropped for it
 PAGE_LIMIT = 500        # limits.page_size
 PAGE_DEFAULT = 100
 BODY_LIMIT = 1 << 20    # a request document, well under SPEC.md § 13's 32 MiB
@@ -485,7 +501,7 @@ SAVE_KINDS = ("account", "device", "bcat", "cache", "other")
 RATING_SYSTEM = re.compile(r"^[A-Z][A-Z0-9-]{1,15}$")
 CHUNK = 1 << 20
 SCOPES = ("library", "saves", "cheats", "cheats.write", "requests", "admin", "sync.read", "sync.write", "account",
-          "messages")
+          "messages", "app_backups")
 DISCOVERY_PORT = 47115
 DATAGRAM_LIMIT = 1200   # SPEC.md § 4.1, § 13
 CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"  # 5 bits a symbol; no 0, O, 1 or I
@@ -2431,6 +2447,85 @@ class Saves:
                 self.write()
 
 
+class AppBackups:
+    """The apps' own backups (SPEC.md § 9.5) in a folder: index.json (schema 1: every backup, with the account it
+    belongs to) and data/, the bytes as sent. An index of a newer schema, or one this server cannot read, makes
+    the family unavailable, and is never written over."""
+
+    PUBLIC = ("platform", "homebrew", "backup_id", "created", "size", "sha256", "device", "device_id", "encryption")
+
+    def __init__(self, folder, size=APP_BACKUP_SIZE, kept=APP_BACKUPS_KEPT, total=APP_BACKUPS_TOTAL, new=True):
+        self.folder = Path(folder)
+        self.size, self.kept, self.total, self.new = size, kept, total, new
+        self.lock = threading.RLock()
+        self.path = self.folder / "index.json"
+        doc = read_versioned(self.path, "apps' backups index")
+        self.available = doc is not None or not self.path.exists()
+        self.index = doc or {"schema": 1}
+        if not isinstance(self.index.get("backups"), list):
+            self.index["backups"] = []
+
+    def write(self):
+        if self.available:
+            self.folder.mkdir(parents=True, exist_ok=True)
+            write_json(self.path, self.index)
+
+    def limits(self):
+        return {"app_backup_size": self.size, "app_backups_kept": self.kept,
+                **({} if self.new else {"app_backups_new": False})}
+
+    def data(self, backup_id):
+        return self.folder / "data" / f"{backup_id}.bin"
+
+    @classmethod
+    def public(cls, entry):
+        return {k: entry[k] for k in cls.PUBLIC if k in entry}
+
+    def of(self, user, homebrew=None, platform=None):
+        """The account's, as they came: the oldest first."""
+        with self.lock:
+            return [e for e in self.index["backups"] if isinstance(e, dict) and e.get("user") == user
+                    and isinstance(e.get("backup_id"), str) and is_int(e.get("n"))
+                    and homebrew in (None, e.get("homebrew"))
+                    and platform in (None, e.get("platform"))]
+
+    def add(self, user, data, fields):
+        """(the entry, whether it is new): the one kept already when this device sends the same bytes again."""
+        sha = hashlib.sha256(data).hexdigest()
+        with self.lock:
+            same = [e for e in self.of(user, fields["homebrew"], fields["platform"])
+                    if e.get("device_id") == fields["device_id"]]
+            again = next((e for e in same if e.get("sha256") == sha), None)
+            if again is not None:
+                return self.public(again), False
+            going = same[:max(0, len(same) + 1 - self.kept)]
+            held = sum(e["size"] for e in self.of(user) if not any(e is g for g in going))
+            if held + len(data) > self.total:
+                raise Problem(413, "too_large", "Too large", f"This account keeps {self.total} bytes of apps' backups "
+                              "at most here: erase some.")
+            n = self.index["count"] = int(self.index.get("count") or 0) + 1     # its place in a listing, for good
+            entry = {"user": user, "n": n, **fields, "backup_id": "b_" + secrets.token_urlsafe(9), "created": now_utc(),
+                     "size": len(data), "sha256": sha}
+            target = self.data(entry["backup_id"])
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+            self.index["backups"].append(entry)
+            if not self.drop(going):
+                self.write()
+            return self.public(entry), True
+
+    def drop(self, entries):
+        """Erases backups, their bytes with them; whether there were any."""
+        if not entries:
+            return False
+        with self.lock:
+            self.index["backups"] = [e for e in self.index["backups"] if not any(e is g for g in entries)]
+            self.write()
+            for e in entries:
+                self.data(e["backup_id"]).unlink(missing_ok=True)
+        return True
+
+
 def archive_check(start, path, encryption):
     """A backup's bytes as SPEC.md § 9 and § 9.4 want them: a zip in clear; encrypted, the header of
     lantern-save-e2e-1 with the key id of its metadata. 400 otherwise."""
@@ -2442,19 +2537,19 @@ def archive_check(start, path, encryption):
         raise bad_request("A save is a zip archive; this one was discarded.")
 
 
-def encryption_of(value):
-    """A backup's encryption (SPEC.md § 9.4): {"scheme", "key_id"} of lantern-save-e2e-1; 400 otherwise."""
-    if not (isinstance(value, dict) and value.get("scheme") == E2E_SCHEME and isinstance(value.get("key_id"), str)
+def encryption_of(value, wanted=E2E_SCHEME):
+    """A backup's encryption (SPEC.md § 9.4, § 9.5): {"scheme", "key_id"} of the scheme wanted; 400 otherwise."""
+    if not (isinstance(value, dict) and value.get("scheme") == wanted and isinstance(value.get("key_id"), str)
             and KEY_ID.match(value["key_id"])):
-        raise bad_request(f"encryption is {{scheme: {E2E_SCHEME}, key_id: 16 hex digits}} (SPEC.md § 9.4).")
-    return {"scheme": E2E_SCHEME, "key_id": value["key_id"]}
+        raise bad_request(f"encryption is {{scheme: {wanted}, key_id: 16 hex digits}} (SPEC.md § 9.4, § 9.5).")
+    return {"scheme": wanted, "key_id": value["key_id"]}
 
 
-def encryption_header(header):
-    """Lantern-Save-Encryption: lantern-save-e2e-1; key_id=<16 hex> (SPEC.md § 9.4), as encryption_of() reads it."""
+def encryption_header(header, wanted=E2E_SCHEME):
+    """Lantern-Save-Encryption: <the scheme wanted>; key_id=<16 hex> (SPEC.md § 9.4), as encryption_of() reads it."""
     scheme, _, params = header.partition(";")
     fields = dict(p.strip().partition("=")[::2] for p in params.split(";") if p.strip())
-    return encryption_of({"scheme": scheme.strip(), "key_id": fields.get("key_id")})
+    return encryption_of({"scheme": scheme.strip(), "key_id": fields.get("key_id")}, wanted)
 
 
 # --- Accounts -----------------------------------------------------------
@@ -3467,6 +3562,9 @@ class Handler(BaseHTTPRequestHandler):
         ("saves/{}/uploads", ("POST",), "saves", "upload_open"),
         ("saves/{}/{}", ("GET", "HEAD", "DELETE"), "saves", "save_one"),
         ("uploads/{}", ("HEAD", "PATCH", "DELETE"), "saves", "upload"),
+        ("app-backups", ("GET", "HEAD"), "app_backups", "app_backups_list"),
+        ("app-backups/{}", ("POST", "DELETE"), "app_backups", "app_backups_of"),
+        ("app-backups/{}/{}", ("GET", "HEAD", "DELETE"), "app_backups", "app_backup_one"),
         ("cheats", ("GET", "HEAD"), "cheats", "cheats_list"),
         ("cheats", ("POST",), "cheats.write", "cheat_post"),
         ("cheats/{}", ("GET", "HEAD"), "cheats", "cheat_text"),
@@ -3608,10 +3706,12 @@ class Handler(BaseHTTPRequestHandler):
             raise not_found("This server cuts no file into chunks.")
         if family in ("sync", "sync.write") and not self.server.sync.available:
             raise not_found("Sync is unavailable on this server for now.")
-        if family in ("account", "account.read", "messages") and not self.server.accounts.pairing:
+        if family == "app_backups" and (self.server.app_backups is None or not self.server.app_backups.available):
+            raise not_found("This server keeps no app's backup.")       # until its owner turns it on (L-9.5-1)
+        if family in ("account", "account.read", "messages", "app_backups") and not self.server.accounts.pairing:
             raise not_found("This server has no accounts.")
         if account["state"] == "anonymous" and (not self.server.accounts.public or family in (
-                "admin", "sync", "sync.write", "account", "account.read", "messages")):
+                "admin", "sync", "sync.write", "account", "account.read", "messages", "app_backups")):
             raise unauthorized(CHALLENGE, "This server asks for a token: pair this device first.")
         if account["state"] == "frozen":
             raise Problem(403, "account_frozen", "Account frozen", "This account may do nothing for now.")
@@ -3690,6 +3790,8 @@ class Handler(BaseHTTPRequestHandler):
                                "activity_days": self.server.activity.days}})
         if self.may("messages") or self.may("admin"):
             doc["limits"].update(self.server.messages.limits())
+        if self.may("app_backups"):
+            doc["limits"].update(self.server.app_backups.limits())
         self.send_doc(200, doc)
 
     def about(self, language=None):
@@ -4264,6 +4366,59 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_head(204, None, {})
         self.send_file(saves.archive(save_id), entry["size"], entry["sha256"], "application/zip")
 
+    # An app's own backups (SPEC.md § 9.5).
+
+    def app_backups_list(self, query):
+        homebrew, platform = query.get("homebrew") or None, self.platform(query)
+        if homebrew is not None and not HOMEBREW_ID.match(homebrew):
+            raise bad_request("homebrew is a homebrew's id (SPEC.md § 8.1).")
+        user = self.account["name"]
+        entries = [{"doc": AppBackups.public(e), "keys": {"name": (-e["n"],)}}
+                   for e in self.server.app_backups.of(user, homebrew, platform)]
+        _, size, cursor = self.listing_args(query, ("name",))
+        self.send_doc(200, self.server.library.page(entries, "name", size, cursor,
+                                                    ("app-backups", user, homebrew, platform)))
+
+    def app_backups_of(self, query, homebrew):
+        """Sends one, or erases every one, of a homebrew."""
+        if not HOMEBREW_ID.match(homebrew):
+            raise bad_request("Not a homebrew's id (SPEC.md § 8.1).")
+        backups = self.server.app_backups
+        if self.method == "DELETE":
+            backups.drop(backups.of(self.account["name"], homebrew, self.platform(query)))
+            return self.send_head(204, None, {})
+        if not backups.new:
+            raise Problem(403, "forbidden", "Forbidden", "This server takes no new backup of an app; those it has can "
+                          "be read and erased.")
+        platform = self.platform(query, required=True)
+        digest, header = content_digest(self.headers.get("Content-Digest")), self.headers.get("Lantern-Save-Encryption")
+        if digest is None:
+            raise bad_request("Content-Digest: sha-256=:<base64>: is required (SPEC.md § 9.5).")
+        if header is None:
+            raise bad_request("An app's backup is encrypted on the device: Lantern-Save-Encryption is required.")
+        encryption = encryption_header(header, APP_E2E_SCHEME)
+        data = self.body(backups.size)
+        if not hmac.compare_digest(hashlib.sha256(data).digest(), digest):
+            raise digest_mismatch("The body's SHA-256 is not the one Content-Digest gives.")
+        if len(data) < APP_BACKUP_LEAST or data[:16] != APP_E2E_MAGIC + bytes.fromhex(encryption["key_id"]):
+            raise bad_request("An app's backup begins with LTNAPP01 and its key id (SPEC.md § 9.5); this one was not "
+                              "kept.")
+        entry, new = backups.add(self.account["name"], data, {
+            "platform": platform, "homebrew": homebrew, "device": self.record.get("device") or "?",
+            "device_id": self.device(), "encryption": encryption})
+        self.send_doc(201 if new else 200, {"schema": 1, **entry})
+
+    def app_backup_one(self, query, homebrew, backup_id):
+        backups = self.server.app_backups
+        entry = next((e for e in backups.of(self.account["name"], homebrew, self.platform(query))
+                      if e["backup_id"] == backup_id), None)
+        if entry is None:
+            raise not_found("No such backup.")
+        if self.method == "DELETE":
+            backups.drop([entry])
+            return self.send_head(204, None, {})
+        self.send_file(backups.data(backup_id), entry["size"], entry["sha256"], "application/octet-stream")
+
     # Cheats (SPEC.md § 10).
 
     def cheats_list(self, query):
@@ -4585,6 +4740,8 @@ class Handler(BaseHTTPRequestHandler):
             totals["devices"] = len(self.own_devices())
         if self.may("saves"):
             totals["saves"] = len(self.server.saves.list(name))
+        if self.may("app_backups"):
+            totals["app_backups"] = len(self.server.app_backups.of(name))
         if self.may("requests"):
             totals["requests"] = len(self.own_requests())
         if self.may("messages"):
@@ -5368,7 +5525,7 @@ class LanternServer(ThreadingHTTPServer):
                  quiet=False, handler=Handler, tls=None, spki=None, token_lifetime=None, saves=None,
                  bound_only=False, motd=None, skew=signatures.SKEW, sync=None, heartbeat=HEARTBEAT,
                  event_streams=EVENT_STREAMS, wait_limit=WAIT_LIMIT, stream_max=STREAM_MAX, beat=None,
-                 cors_origins=(), about=None, activity_days=ACTIVITY_DAYS, messages=None):
+                 cors_origins=(), about=None, activity_days=ACTIVITY_DAYS, messages=None, app_backups=None):
         """`tls`: an ssl.SSLContext; without it, only a loopback address (SPEC.md § 2).
         `spki`: the SHA-256 of the certificate's key, for /pair (SPEC.md § 5.3).
         `saves`: a Saves, by default in the library's .lantern-saves/.
@@ -5381,7 +5538,8 @@ class LanternServer(ThreadingHTTPServer):
         need not wait for one. `cors_origins`: the origins whose pages may read this server (SPEC.md § 2.5), "*"
         for every one; none by default. `about`: what read_about() gives (SPEC.md § 4.2). `activity_days`:
         limits.activity_days, 0 to 90 (SPEC.md § 5.8). `messages`: what Messages takes beside the library, its
-        limits (SPEC.md § 5.9)."""
+        limits (SPEC.md § 5.9). `app_backups`: an AppBackups, for a server whose owner turned them on; none by
+        default (SPEC.md § 9.5)."""
         if tls is None and not is_loopback(address[0]):
             raise ValueError(f"plain HTTP only on a loopback address, not {address[0] or 'every address'}: "
                              "give --tls-cert and --tls-key (SPEC.md § 2)")
@@ -5394,6 +5552,7 @@ class LanternServer(ThreadingHTTPServer):
         self.tls, self.spki = tls is not None, spki
         self.library, self.accounts, self.name = library, accounts, name
         self.saves = saves if saves is not None else Saves(library.root / ".lantern-saves")
+        self.app_backups = app_backups
         self.rescan, self.quiet = rescan, quiet
         self.tokens = Tokens(library)
         accounts.attach(library)
@@ -5461,6 +5620,9 @@ class LanternServer(ThreadingHTTPServer):
         self.invitations.revoke_user(name)
         self.pairing.forget_user(name)
         self.saves.delete_user(name)
+        # Those kept while the family was on too, had its owner turned it off since (SPEC.md § 9.5).
+        apps = self.app_backups or AppBackups(self.saves.folder / "app-backups")
+        apps.drop(apps.of(name))
         lib = self.library
         with lib.lock:
             lib.state["requests"] = [r for r in lib.requests() if not (isinstance(r, dict) and r.get("user") == name)]
@@ -5565,6 +5727,10 @@ def main(argv=None):
     p.add_argument("--users", help="accounts file; without it the server is public and does not pair")
     p.add_argument("--state", help="state file (default <library>/.lantern-state.json)")
     p.add_argument("--saves", help="where save backups are kept (default <library>/.lantern-saves/)")
+    p.add_argument("--app-backups", choices=("open", "closed"),
+                   help="keep the backups that apps make of their own data, encrypted on the device, for the accounts "
+                        "with the scope app_backups (SPEC.md § 9.5); closed: only read and erase those kept; "
+                        "off by default")
     p.add_argument("--rescan", type=float, default=30.0, help="seconds between library scans (0: every request)")
     p.add_argument("--tls-cert", help="certificate chain (PEM); with --tls-key, HTTPS")
     p.add_argument("--tls-key", help="private key (PEM)")
@@ -5655,6 +5821,10 @@ def main(argv=None):
     saves = Saves(args.saves or Path(args.library) / ".lantern-saves")
     if not saves.available:
         log(f"{saves.path}: save backups unavailable (an index this server cannot read or write)")
+    app_backups = AppBackups(saves.folder / "app-backups", new=args.app_backups == "open") \
+        if args.app_backups else None
+    if app_backups is not None and not app_backups.available:
+        log(f"{app_backups.path}: apps' backups unavailable (an index this server cannot read or write)")
     lifetime = args.token_days * 86400 if args.token_days else None
     motd = None
     if args.motd:
@@ -5669,6 +5839,7 @@ def main(argv=None):
                                beat=args.test_heartbeat, cors_origins=args.cors_origin,
                                about=read_about(Path(args.about)) if args.about else None,
                                activity_days=args.activity_days, messages={"days": args.message_days},
+                               app_backups=app_backups,
                                sync=Sync(args.sync_file or Path(args.library) / ".lantern-sync.json"))
     except ValueError as e:
         p.error(str(e))

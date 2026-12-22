@@ -180,7 +180,7 @@
   "feat_sync_title": "Synchronisation",
   "feat_sync": "Envies et jeux installés, fusionnés élément par élément, seulement avec votre accord.",
   "feat_e2e_title": "Sauvegardes chiffrées",
-  "feat_e2e": "Chiffrées par la console, avec une clé que le serveur ne voit jamais.",
+  "feat_e2e": "Chiffrées par la console, avec une clé que le serveur ne voit jamais. Les applications peuvent sauvegarder leurs propres données de la même façon.",
   "feat_keys_title": "Jetons liés à l'appareil",
   "feat_keys": "Une clé créée à l'appairage signe chaque requête : un jeton copié ne marche nulle part ailleurs.",
   "feat_admin_title": "Invitations et API d'administration",

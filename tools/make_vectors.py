@@ -34,6 +34,9 @@ decides.
 - encrypted-saves.json: end-to-end encrypted backups (§ 9.4): HKDF,
   HChaCha20 and XChaCha20-Poly1305 cases, save keys with their id, phrase
   and QR text, backups whole, and those a reader refuses;
+- app-backups.json: an app's own backups (§ 9.5): the wrapping key of each
+  homebrew, backups whole, and those a reader refuses, a save's and another
+  homebrew's among them;
 - grants.json: grants (§ 19.3), and what a peer decides of each (§ 19.4);
 - sync-merge.json: sync's merge rule (§ 20.4), item by item, numbers of
   several forms included;
@@ -790,6 +793,65 @@ def e2e_vectors():
                refused=refused_docs, phrases=phrase_docs)
 
 
+def app_backup_vectors():
+    key, other = hashlib.sha256(b"Lea's fictional save key").digest(), bytes(range(32))
+    file_key, wrap_nonce = hashlib.sha256(b"a fictional file key of an app").digest(), bytes(range(150, 174))
+    ids = ["org.example.frostline", "org.example.frostline-notes"]
+    wraps = [{"save_key": k.hex(), "key_id": e2e.key_id(k), "homebrew": h, "info": f"lantern-app-e2e-1 wrap {h}",
+              "wrapping_key": e2e.wrapping_key(k, h).hex()} for k in (key, other) for h in ids]
+    small = b'{"schema":1,"made":"2026-12-22T19:30:00Z","console":"Living room Switch","entries":[]}'
+    cases = [("A small document: one chunk", small), ("Nothing: one empty chunk, 104 bytes", b""),
+             ("Two chunks: 65,536 and 100 bytes", pattern(65636))]
+    backups = []
+    for name, content in cases:
+        data = e2e.encrypt(key, content, file_key, wrap_nonce, ids[0])
+        assert e2e.decrypt(key, data, ids[0]) == content and len(data) == e2e.encrypted_size(len(content))
+        case = {"name": name, "homebrew": ids[0], "save_key": key.hex(), "file_key": file_key.hex(),
+                "wrap_nonce": wrap_nonce.hex(),
+                "content": content.hex() if len(content) <= 256 else {"size": len(content), "byte_i": "i % 251"},
+                "header": data[:e2e.HEADER].hex(), "size": len(data), "sha256": hashlib.sha256(data).hexdigest(),
+                "chunk_tags": chunk_tags(data, len(content))}
+        if len(data) <= 256:
+            case["encrypted"] = data.hex()
+        backups.append(case)
+    good = e2e.encrypt(key, small, file_key, wrap_nonce, ids[0])
+    save = e2e.encrypt(key, small, file_key, wrap_nonce)
+    refused = [
+        ("Another homebrew's backup", "read as org.example.frostline-notes's", good, key, ids[1]),
+        ("A save's backup (§ 9.4) given for the app's", "the same content, sealed as lantern-save-e2e-1", save, key, ids[0]),
+        ("A save's backup under the app's first bytes", "the same, its bytes 0-7 replaced by LTNAPP01",
+         e2e.APP_MAGIC + save[8:], key, ids[0]),
+        ("Another save key", "read with the second key", good, other, ids[0]),
+        ("A byte of the wrapped file key changed", "flip bit 0 of byte 40",
+         good[:40] + bytes([good[40] ^ 1]) + good[41:], key, ids[0]),
+        ("A byte of the chunk changed", "flip bit 0 of byte 90", good[:90] + bytes([good[90] ^ 1]) + good[91:], key,
+         ids[0]),
+        ("Cut short", "drop the last byte", good[:-1], key, ids[0]),
+        ("In clear", "the content itself", small, key, ids[0]),
+    ]
+    refused_docs = []
+    for name, operation, data, k, homebrew in refused:
+        try:
+            e2e.decrypt(k, data, homebrew)
+            raise AssertionError(name)
+        except e2e.Refused:
+            pass
+        refused_docs.append({"name": name, "operation": operation, "save_key": k.hex(), "homebrew": homebrew,
+                             "data": data.hex(), "opens": False})
+    try:        # and the other way: an app's backup is no save's
+        e2e.decrypt(key, good)
+        raise AssertionError("an app's backup opened as a save's")
+    except e2e.Refused:
+        pass
+    return doc("app-backups", "An app's own backups, scheme lantern-app-e2e-1 (SPEC.md § 9.5): the wrapping key each "
+               "homebrew's id gives (HKDF-SHA-256, empty salt, 32 bytes), with the key id, which is § 9.4's; backups "
+               "made with the file key and wrap nonce given (content in hex, or of the size given, byte i being i % "
+               "251), each chunk's tag; then bytes a reader refuses, made from the first backup by the operation said. "
+               "The primitives, the recovery phrases and the QR texts are those of encrypted-saves.json. Fictional "
+               "keys; hex.", magic=e2e.APP_MAGIC.decode(), chunk=e2e.CHUNK, header=e2e.HEADER, wrapping=wraps,
+               backups=backups, refused=refused_docs)
+
+
 GRANT_SEED = hashlib.sha256(b"Lantern vectors' fictional grant key").digest()
 GRANT_UID = "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14"
 
@@ -1029,7 +1091,7 @@ def everything():
             "server-icon": icon_vectors(),
             "paths": path_vectors(), "version-codes": version_vectors(), "requires": requires_vectors(),
             "app-requires": app_requires_vectors(), "min-system": min_system_vectors(),
-            "consoles": consoles_vectors(), "nup-placement": nup_vectors(), "rating-caps": cap_vectors(), "ed25519-refused": ed25519_vectors(), "encrypted-saves": e2e_vectors(),
+            "consoles": consoles_vectors(), "nup-placement": nup_vectors(), "rating-caps": cap_vectors(), "ed25519-refused": ed25519_vectors(), "encrypted-saves": e2e_vectors(), "app-backups": app_backup_vectors(),
             "grants": grant_vectors(), "sync-merge": sync_vectors(), "static-layout": static_vectors(),
             "canonical-json": canonical_vectors(), "chunks": chunk_vectors()}
 

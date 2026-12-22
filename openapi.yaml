@@ -493,6 +493,49 @@ paths:
       responses:
         "204": { description: "Deleted." }
         default: { $ref: "#/components/responses/Problem" }
+  /v1/app-backups:
+    get:
+      summary: The account's backups of its apps, newest first (§ 9.5, scope app_backups)
+      parameters: [ { name: homebrew, in: query, description: "One homebrew's alone.", schema: { type: string } }, { $ref: "#/components/parameters/Platform" }, { $ref: "#/components/parameters/PlatformQuery" }, { $ref: "#/components/parameters/PageSize" }, { $ref: "#/components/parameters/AdminCursor" } ]
+      responses:
+        "200": { description: "A page of backups: nothing of what they hold.", content: { application/json: { schema: { $ref: "schemas/v1/app-backups.json" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/app-backups/{homebrew}:
+    parameters: [ { name: homebrew, in: path, required: true, description: "The homebrew's own id (§ 8.1), in the server's library or not.", schema: { $ref: "schemas/v1/common.json#/$defs/homebrew_id" } }, { $ref: "#/components/parameters/Platform" }, { $ref: "#/components/parameters/PlatformQuery" } ]
+    post:
+      summary: Send an app's backup, encrypted on the device, up to limits.app_backup_size (§ 9.5, scope app_backups)
+      description: "A platform is required: Lantern-Platform or ?platform=, else 400. A backup in clear gives 400: its first 16 bytes are LTNAPP01 and the key id."
+      parameters:
+        - { name: Content-Digest, in: header, required: true, description: "sha-256=:<base64>: (RFC 9530), checked by the server.", schema: { type: string } }
+        - { name: Lantern-Save-Encryption, in: header, required: true, description: "lantern-app-e2e-1; key_id=<16 hex digits>.", schema: { type: string, pattern: "^lantern-app-e2e-1; ?key_id=[0-9a-f]{16}$" } }
+      requestBody: { required: true, description: "The encrypted backup, scheme lantern-app-e2e-1.", content: { application/octet-stream: {} } }
+      responses:
+        "200": { description: "The entry of the same bytes, sent before by this device.", content: { application/json: { schema: { $ref: "schemas/v1/app-backup.json" } } } }
+        "201": { description: "The backup kept.", content: { application/json: { schema: { $ref: "schemas/v1/app-backup.json" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      summary: Erase all the account's backups of a homebrew, on the platform named or on all (§ 9.5, scope app_backups)
+      responses:
+        "204": { description: "Erased, or there were none." }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/app-backups/{homebrew}/{backup_id}:
+    parameters: [ { name: homebrew, in: path, required: true, schema: { $ref: "schemas/v1/common.json#/$defs/homebrew_id" } }, { name: backup_id, in: path, required: true, schema: { type: string } } ]
+    get:
+      summary: Download an app's backup, as it was sent (§ 9.5, scope app_backups)
+      parameters: [ { $ref: "#/components/parameters/Range" } ]
+      responses:
+        "200": { description: "The encrypted bytes, as a file (§ 6.6).", headers: { Repr-Digest: { $ref: "#/components/headers/ReprDigest" } }, content: { application/octet-stream: {} } }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      summary: Erase an app's backup (§ 9.5, scope app_backups)
+      responses:
+        "204": { description: "Erased." }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
   /v1/cheats:
     get:
       summary: The cheat sets (§ 10)

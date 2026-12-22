@@ -17,7 +17,7 @@ stale and replayed signatures refused), compression, languages, the cold
 start's budget, and LAN discovery; with `admin`, the administration API,
 invitations and their limits, rating caps, and deleting an account; event
 streams and long polling, grants and mirrors (their bytes with `--fetch-mirrors`), sync,
-encrypted backups, DNS-SD (`--dns-sd`), a peer and its slots (`--peer`), requests
+encrypted backups, an app's own backups, DNS-SD (`--dns-sd`), a peer and its slots (`--peer`), requests
 declined and done, who runs the server and its icon, one's own account (its devices,
 its activity, signing out), messages with the administrators, the console a package says it is made
 for, the values and routes every server shares (I-JSON, times, `HEAD`,
@@ -27,8 +27,8 @@ WARN (a SHOULD) or SKIP, with its SPEC.md section and the requirement ids it
 covers; the exit code is 1 when one fails. On a server that offers pairing
 it asks for a few real pairing codes, which the server may show to its users
 until they expire on their own. With a token, it writes only for a title id
-of no game of the library, and deletes what it writes: save backups, a cheat
-set, a request, sync items; with `admin`, it also pairs devices and makes
+of no game of the library, and deletes what it writes: save backups, an app's
+backups for a homebrew id of its own, a cheat set, a request, sync items; with `admin`, it also pairs devices and makes
 invitations, then revokes them, and with `--admin-writes` makes an account of
 its own, which it then deletes; with `account` too, a device it paired renames
 itself, reads a file and signs out; with `messages`, that account writes to the
@@ -55,7 +55,8 @@ packages and homebrew, for the platforms with a profile, with the families
 `library`, `titles`, `changes`, `homebrew`, `cheats` (writing included),
 `saves` and `encrypted_saves`, `requests` (declined or done by an admin),
 `events`, `peers`, `sync` and `deltas`, and
-`pairing`, `account`, `messages` and `admin` when it has accounts; `sections` stays at 0. Its
+`pairing`, `account`, `messages` and `admin` when it has accounts, and `app_backups` when
+its owner asks for it (`--app-backups open`); `sections` stays at 0. Its
 docstring says how it reads the folder. Standard library only; a
 reference, not a product:
 
@@ -82,6 +83,9 @@ python3 -m server.peer --folder ~/switch-sd --server https://shelf.example.org/ 
   text, a logo, a website, an account page; `--activity-days N` sets how long
   an account's activity is kept (SPEC.md § 5.8; 30 days by default, 0 for
   none), and `--message-days N` how long messages are (§ 5.9; 90 by default).
+- `--app-backups open` keeps the backups that apps make of their own data, encrypted
+  on the device (§ 9.5); it is off by default. `--app-backups closed` takes no
+  new one, and still gives and erases those it has.
 - `--export DIR` writes the library as a static library (SPEC.md § 21),
   with its chunk indexes.
 - `--cors-origin ORIGIN` lets the pages of that origin read the server
@@ -110,7 +114,7 @@ with a device key.
 signature bases and signatures of requests, homebrew signatures, SPKI
 fingerprints, a server's icon, paths accepted and refused, `version_code` per profile,
 requirements' decisions, an app's `requires` and `includes`, rating caps, encrypted backups and recovery
-phrases, grants, sync's merge rule, canonical JSON, the static layout, and
+phrases, an app's own backups, grants, sync's merge rule, canonical JSON, the static layout, and
 chunks and their indexes;
 `tools/make_vectors.py` writes them, and the tests check them against the
 reference.
