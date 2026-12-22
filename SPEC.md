@@ -1615,7 +1615,9 @@ family is above 0:
 - `uses`: those its user accepted, one of `view`, `statistics` and
   `messages` at least: `downloads` and `history` only add to them.
 - `history_days`, REQUIRED with `history`: the days its user was told, or
-  `null` when they were told that there is no limit. [L-5.10-15]
+  `null` when they were told that there is no limit. [L-5.10-15] A server takes
+  any number of days, and gives it back as it came: one that goes back further
+  than its calendar erases nothing.
 - `refused`: the sections the server wants and the user refused. A section that
   is **refused** is absent and listed here; one with **nothing** in it is
   there, and empty; one that is absent and not listed is **not known**: this
@@ -1687,6 +1689,13 @@ share it on one console: a server then counts that console once.
   stopped at the server; `received` is given to the minute (its seconds are
   `00`), and `size` is that of the document kept, in bytes. `device` and
   `device_id` are those of the device that sent it last (§ 5.2, § 5.8).
+- The document in `telemetry` is the one kept: its `uses` are those in effect
+  too, and what was erased is not in it.
+- **No use left.** An entry none of whose uses its server still makes, because
+  its owner turned off the family or those uses, has `uses` empty, and its
+  document as well. A server MUST still list it and give it, until it is erased,
+  [L-5.10-43] and a client reads it like another. Only a document that is sent
+  needs a use.
 - `history` is there when that use is in effect: the first day it holds, and
   how many days it keeps, `null` without a limit.
 - A server MUST give the account's entries, and no other's, to the account,
@@ -5266,6 +5275,14 @@ None. The well-known URI suffix `lantern` (§ 4.2) and the `Lantern-*` request a
     Switch's words in Annex A.1.
   - An older client ignores all of it. With an older server, `features.telemetry` is absent: a client
     shows nothing and sends nothing.
+- Next (not numbered yet): telemetry with no use left, a clarification: `schema` stays 1.
+  - An entry none of whose uses its server still makes is given with `uses` empty, in the entry and in its
+    document (`L-5.10-43`). `telemetry-entry.json` refused that answer, which § 5.10 already asked for; it
+    takes it now, and `telemetry.json`, what a client sends, still wants a use. No answer changes: a client that
+    reads `uses` as a list has nothing to do. The suite reads such an entry (`telemetry.list`).
+  - `history_days` has no upper bound: a server takes more days than its calendar holds. The suite sends as
+    many as a JSON number holds exactly (`telemetry.history`). Vectors: `documents` and `entries` of
+    `vectors/telemetry.json`.
 - Next (not numbered yet): events under a rating cap, a clarification: `schema` stays 1.
   - `L-18.2-1` already kept a token's events within its cap, while `L-11-6` sent every `request` to
     the account and to the scope `admin`. The cap wins: a `request` or a `save` of a title it hides is

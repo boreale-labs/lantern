@@ -1241,6 +1241,8 @@ def telemetry_vectors():
             ("Unknown fields: not kept", {**no_play, "serial": "fictional", "app": {**doc["app"], "language": "fr"}}, None),
             ("A use and a section to come: kept as names", {**no_play, "uses": ["view", "future"], "refused": ["later"]}, None),
             ("A history without a limit", {**no_play, "uses": ["view", "history"], "history_days": None}, None),
+            ("A history of more days than a calendar holds",
+             {**no_play, "uses": ["view", "history"], "history_days": (1 << 53) - 1}, None),
             ("A history, and no duration", {**no_play, "uses": ["view", "history"]}, 400),
             ("A history of 0 days", {**no_play, "uses": ["view", "history"], "history_days": 0}, 400),
             ("downloads alone", {**no_play, "uses": ["downloads"]}, 400), ("No use", {**no_play, "uses": []}, 400),
@@ -1257,13 +1259,28 @@ def telemetry_vectors():
             result = {"status": e.status, "code": e.code}
         assert result.get("status") == code, (name, result)
         documents.append({"name": name, "document": sent, **result})
+
+    # What a client reads: an entry none of whose uses is left is one like another.
+    entry = {"schema": 1, "platform": "switch", "console": "Q7rT2mXv9KpLw4ZsB1nYcE", "homebrew": "org.example.shelf",
+             "received": "2026-12-22T19:30:00Z", "device": "Living room Switch", "device_id": "d_4kP9"}
+    entries = []
+    for name, uses, sections in (("One use in effect", ["view"], ["system", "apps", "homebrew"]),
+                                 ("Turned off: no use left, and what is kept is given", [], ["system", "apps", "homebrew"]),
+                                 ("No use left where the server makes others: no section either", [], [])):
+        kept = {k: v for k, v in no_play.items() if k in ("app", *sections)}
+        size = len(json.dumps(kept, ensure_ascii=False, separators=(",", ":")).encode())
+        entries.append({"name": name, "entry": {
+            **entry, "size": size, "uses": uses, "sections": [s for s in sections if s in kept], "refused": [], "stopped": [],
+            "telemetry": {"consent": no_play["consent"], "uses": uses, "refused": [], **kept}}})
     return {"about": "Telemetry (SPEC.md § 5.10). `minutes`: the minutes of a game in a week, by the document named, one "
                      "of `sent`: null when they are not known, which is never 0, and `whole` false when the week is not "
                      "covered whole. `plans`: from the handshake's `telemetry`, limits.telemetry_history_days (null: no "
                      "limit) and what its user answered before (null: never asked; `told`: what the screen named), what a "
                      "client asks and what it may send. `documents`: what a server that asks for every section answers, "
-                     "and what it keeps, before it leaves out the uses it does not make.",
-            "sent": {"play": doc, "no_play": no_play}, "minutes": minutes, "plans": plans, "documents": documents}
+                     "and what it keeps, before it leaves out the uses it does not make. `entries`: answers to GET "
+                     "/v1/telemetry/{console}/{homebrew}, each of which a client reads.",
+            "sent": {"play": doc, "no_play": no_play}, "minutes": minutes, "plans": plans, "documents": documents,
+            "entries": entries}
 
 
 def everything():

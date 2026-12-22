@@ -93,7 +93,15 @@ class Telemetry:
         old = [i for i in items if stamp(i["received"]) < limit
                and (i.get("history", {}).get("days", 0) is not None or "telemetry_history_days" in self.hello["limits"])]
         expect(not old, f"{len(old)} entries without news for more than {days} days")
-        return f"{len(items)} entries"
+        # Its uses may all have ended at the server: it is given all the same.
+        bare = [i for i in items if not i["uses"]]
+        for i in bare[:1]:
+            r = self.http.request("GET", self.api(f"/v1/telemetry/{i['console']}/{i['homebrew']}"))
+            expect(r.status == 200, f"{r}, expected 200 for an entry without a use in effect" + problem_detail(r))
+            self.validate(r.json(), "telemetry-entry", str(r))
+            expect((r.json().get("telemetry") or {}).get("uses") == [],
+                   f"{r}: no use in effect, and its document has some, or is not there")
+        return f"{len(items)} entries" + (f", {len(bare)} without a use in effect" if bare else "")
 
     def telemetry_document(self, uses=None, **more):
         """A document of every section, for the uses announced."""
@@ -264,7 +272,8 @@ class Telemetry:
         if "history" not in uses:
             raise Skip("the server keeps no history")
         console, doc = drawn(), self.telemetry_document()
-        for sent, kept in ((1, 1), (None, limit), (limit, limit)):
+        huge = (1 << 53) - 1        # the largest integer a document may hold (§ 2.3): more days than a calendar
+        for sent, kept in ((1, 1), (huge, huge if limit is None else limit), (None, limit), (limit, limit)):
             entry = self.telemetry_ok(console, {**doc, "history_days": sent}, 201 if sent == 1 else 200)
             days = entry["history"]["days"]
             expect(days == kept, f"history_days {sent}, limits.telemetry_history_days {limit}: kept {days} days, "
