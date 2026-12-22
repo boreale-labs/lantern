@@ -1,9 +1,108 @@
 {
   "schema": 1,
-  "total": 3,
-  "unread": 1,
+  "total": 4,
+  "unread": 2,
+  "unread_quiet": 0,
   "next": null,
   "items": [
+    {
+      "id": "m_61",
+      "from": "server",
+      "created": "2026-12-22T18:00:00Z",
+      "body": "Frostline Tales 1.3.0\n\nIt repairs the saves of chapter 4.\n\n- Install it before you play\n- Your saves stay",
+      "language": "en",
+      "level": "info",
+      "expires": "2027-01-05T18:00:00Z",
+      "display": "banner",
+      "rich": [
+        {
+          "kind": "heading",
+          "runs": [
+            {
+              "text": "Frostline Tales 1.3.0"
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "runs": [
+            {
+              "text": "It repairs "
+            },
+            {
+              "text": "the saves of chapter 4",
+              "bold": true
+            },
+            {
+              "text": "."
+            }
+          ]
+        },
+        {
+          "kind": "list",
+          "items": [
+            {
+              "runs": [
+                {
+                  "text": "Install it before you play"
+                }
+              ]
+            },
+            {
+              "runs": [
+                {
+                  "text": "Your saves stay"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "image": {
+        "url": "/api/lantern/v1/messages/images/3b7e5d913b7e5d913b7e5d913b7e5d913b7e5d913b7e5d913b7e5d913b7e5d91",
+        "sha256": "3b7e5d913b7e5d913b7e5d913b7e5d913b7e5d913b7e5d913b7e5d913b7e5d91",
+        "type": "image/png",
+        "width": 1280,
+        "height": 720,
+        "size": 214503
+      },
+      "actions": [
+        {
+          "kind": "get_title",
+          "platform": "switch",
+          "title_id": "0100ABCD00010000",
+          "app_id": "0100ABCD00010800",
+          "name": "Frostline Tales"
+        },
+        {
+          "kind": "answer",
+          "choices": [
+            {
+              "id": "yes",
+              "label": "It works"
+            },
+            {
+              "id": "no",
+              "label": "Still broken"
+            }
+          ],
+          "chosen": "yes"
+        },
+        {
+          "kind": "link",
+          "url": "https://games.example.org/frostline",
+          "label": "What changed"
+        }
+      ],
+      "targeted": true,
+      "targets": [
+        {
+          "console": "Q7rT2mXv9KpLw4ZsB1nYcE",
+          "device": "Living room Switch"
+        }
+      ],
+      "read": false
+    },
     {
       "id": "m_58",
       "from": "server",

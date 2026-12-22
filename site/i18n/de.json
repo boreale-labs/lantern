@@ -184,7 +184,7 @@
   "feat_keys_title": "An das Gerät gebundene Tokens",
   "feat_keys": "Ein beim Koppeln erzeugter Schlüssel signiert jede Anfrage: Ein kopiertes Token funktioniert nirgends sonst.",
   "feat_admin_title": "Einladungen und Verwaltungs-API",
-  "feat_admin": "Laden Sie ein paar Geräte für ein paar Tage ein, genehmigen Sie eine Konsole vom Handy aus, begrenzen Sie die Altersfreigaben.",
+  "feat_admin": "Laden Sie ein paar Geräte für ein paar Tage ein, genehmigen Sie eine Konsole vom Handy aus, begrenzen Sie die Altersfreigaben. Die Administratoren können Ihnen schreiben, mit einem Bild oder Schaltflächen: Eine Schaltfläche wirkt nur, wenn Sie sie drücken.",
   "since_05": "Seit Entwurf 0.5",
   "since_09": "Seit Entwurf 0.9",
   "since_07": "Seit Entwurf 0.7",

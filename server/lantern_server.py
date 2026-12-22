@@ -224,7 +224,12 @@ Messages (SPEC.md § 5.9): between an account with the scope messages and the
 accounts with the scope admin, and from these to everyone, through
 /v1/messages and /v1/admin/messages; this server has no page to write them
 on. Kept as given in the state file ("messages"), --message-days days (90 by
-default) and 500 per conversation at most.
+default) and 500 per conversation at most. What an administrator's message may
+hold beyond a text (parts.py) is announced and taken, but for what
+--message-parts leaves out: quiet, display, rich, image, actions, views. Images
+are kept in <library>/.lantern-message-images. Choosing by telemetry whom to
+write to is LanternServer.tell_chosen(), which no route calls: that is the work
+of a product's page.
 
 What the server says of itself (SPEC.md § 4.2): --about FILE, shown to
 whoever reaches the server, every field optional:
@@ -312,7 +317,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 try:
-    from server import cdc, ed25519, icon, mdns, ncz, nro, signatures, telemetry, texts
+    from server import cdc, ed25519, icon, mdns, ncz, nro, parts, signatures, telemetry, texts
 except ImportError:     # run as server/lantern_server.py
     import cdc
     import ed25519
@@ -320,6 +325,7 @@ except ImportError:     # run as server/lantern_server.py
     import mdns
     import ncz
     import nro
+    import parts
     import signatures
     import telemetry
     import texts
@@ -363,6 +369,10 @@ MESSAGES_PER_MINUTE = 10
 MESSAGES_PER_DAY = 100
 MESSAGES_KEPT = 500     # per conversation; the announcements apart
 MESSAGE_DAYS = 90       # 1 to 365
+MESSAGE_PARTS = ("quiet", "display", "rich", "image", "actions", "views")    # beyond a text; each can be turned off
+SEEN_AT_ONCE = 100
+IMAGE_WAIT = 86400      # seconds an image that no message holds is kept (L-5.9-36)
+SHA256 = re.compile(r"^[0-9a-f]{64}$")
 CLIENT_ID = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
 LANGUAGE_TAG = re.compile(r"^(?=.{2,35}$)[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$")
 MIRRORS_LIMIT = 8
@@ -3051,29 +3061,43 @@ class Activity:
 class Messages:
     """The conversations between the accounts and the administrators (SPEC.md § 5.9), in the state file under
     "messages": {"next": n, "read": {account: n}, "items": [{"id", "n" (its order), "from", "user" (whose
-    conversation) or "to" (an announcement: the accounts that still see it), "by" (the account that wrote it),
-    "client_id", "created", "body", "hidden"? (its account removed it), …}]}. An announcement keeps the accounts
+    conversation) or "to" (an announcement: the accounts it went to; "removed", those that took it out of their
+    view), "by" (the account that wrote it), "client_id", "created", "body", "hidden"? (its account removed it),
+    "answers"? and "seen"? (by account), …}], "views": [the accounts that say what they saw], "images": {sha256:
+    {"type", "width", "height", "size", "added", "used"}}}. An announcement keeps the accounts
     of its day, so that one made later, even of a deleted one's name, does not see it (L-5.9-17)."""
 
     # What a sender gives, and what makes two of a client_id the same message (L-5.9-9).
-    CONTENT = ("body", "language", "reply_to", "subject", "level", "expires", "author")
+    CONTENT = ("body", "language", "reply_to", "subject", "level", "expires", "author", "display", "rich", "image",
+               "actions")
 
     def __init__(self, store, days=MESSAGE_DAYS, size=MESSAGE_SIZE, per_minute=MESSAGES_PER_MINUTE,
-                 per_day=MESSAGES_PER_DAY, kept=MESSAGES_KEPT):
+                 per_day=MESSAGES_PER_DAY, kept=MESSAGES_KEPT, offered=MESSAGE_PARTS, folder=None):
+        """`offered`: the parts of a message beyond its text that the owner left on (L-5.9-24). `sharing(user)`, set
+        by the server: the consoles whose telemetry may choose that account."""
         self.store, self.days, self.size, self.kept, self.purged = store, days, size, kept, None
+        self.offered, self.sharing = frozenset(offered), lambda user: set()
+        self.folder = folder or store.root / ".lantern-message-images"
+        self.levels = parts.LEVELS if "quiet" in self.offered else parts.LEVELS[1:]
         self.per_minute, self.per_day = per_minute, per_day
         self.minute, self.day = Limiter(per_minute, 60.0), Limiter(per_day, 86400.0)
         self.purge()
 
     def limits(self):
         return {"message_size": self.size, "messages_per_minute": self.per_minute, "messages_per_day": self.per_day,
-                "messages_kept": self.kept, "message_days": self.days}
+                "messages_kept": self.kept, "message_days": self.days,
+                **{key: value for key, part, value in (
+                    ("message_levels", "quiet", list(self.levels)), ("message_displays", "display", list(parts.DISPLAYS)),
+                    ("message_actions", "actions", list(parts.KINDS)), ("message_rich", "rich", parts.BLOCKS),
+                    ("message_image", "image", parts.IMAGE_SIZE), ("message_views", "views", True)) if part in self.offered}}
 
     def table(self):
         table = self.store.state.get("messages")
         if not (isinstance(table, dict) and isinstance(table.get("items"), list) and isinstance(table.get("read"), dict)
                 and is_int(table.get("next"))):
             table = self.store.state["messages"] = {"next": 1, "read": {}, "items": []}
+        table.setdefault("views", [])
+        table.setdefault("images", {})
         return table
 
     def live(self, m):
@@ -3089,15 +3113,46 @@ class Messages:
         with self.store.lock:
             self.purged, table = now, self.table()
             kept = [m for m in table["items"] if self.live(m)]
-            if len(kept) != len(table["items"]):
-                table["items"] = kept
+            changed = len(kept) != len(table["items"])
+            table["items"] = kept
+            if "views" not in self.offered and (table["views"] or any("seen" in m for m in kept)):
+                changed, table["views"] = True, []      # its owner turned them off (L-5.9-58)
+                for m in kept:
+                    m.pop("seen", None)
+            if self.sweep_images() or changed:
+                self.store.save_state()
+            chosen = {m["user"] for m in kept if m.get("targets")}
+        for user in chosen:
+            self.untarget(user)
+
+    def sweep_images(self):
+        """Erases the images whose last message is gone, and those no message took within a day (L-5.9-36)."""
+        table = self.table()
+        held, old = {m["image"] for m in table["items"] if "image" in m}, now_utc(-IMAGE_WAIT)
+        gone = [sha for sha, i in table["images"].items() if sha not in held and (i.get("used") or i["added"] < old)]
+        for sha in gone:
+            del table["images"][sha]
+            (self.folder / sha).unlink(missing_ok=True)
+        return bool(gone)
+
+    def untarget(self, user):
+        """Takes out of an account's messages the consoles that stopped being chosen by (L-5.9-51)."""
+        live = self.sharing(user)       # telemetry has a lock of its own, and takes this one inside it: never the reverse
+        with self.store.lock:
+            changed = False
+            for m in self.table()["items"]:
+                if m.get("user") == user and m.get("targets"):
+                    left = [t for t in m["targets"] if t["console"] in live]
+                    changed, m["targets"] = changed or left != m["targets"], left
+            if changed:
                 self.store.save_state()
 
     def of(self, user):
         """What an account sees, the oldest first."""
         with self.store.lock:
             return [m for m in self.table()["items"] if self.live(m) and (
-                user in m["to"] if "to" in m else m["user"] == user and not m.get("hidden"))]
+                user in m["to"] and user not in m.get("removed", ()) if "to" in m
+                else m["user"] == user and not m.get("hidden"))]
 
     def every(self, user=None):
         """What the administrators see: everything, or one account's conversation."""
@@ -3111,9 +3166,16 @@ class Messages:
         with self.store.lock:
             return sum(1 for m in self.of(user) if m["from"] == "server" and not self.is_read(user, m))
 
-    def post(self, sender, by, client_id, content, user=None, to=None, device=None):
+    def unread_quiet(self, user):
+        """How many of the unread ones are of the level quiet; None when this server has no such level."""
+        if "quiet" not in self.offered:
+            return None
+        with self.store.lock:
+            return sum(1 for m in self.of(user) if m.get("level") == "quiet" and not self.is_read(user, m))
+
+    def post(self, sender, by, client_id, content, user=None, to=None, device=None, targets=None):
         """(the message, whether it is new): `sender` is account or server, `by` the account that writes; `user`
-        whose conversation, or `to` everyone's names. 409 for a client_id of another message (L-5.9-10), 429
+        whose conversation, or `to` everyone's names; `targets`: the consoles it was chosen for by telemetry. 409 for a client_id of another message (L-5.9-10), 429
         beyond an account's limits (L-5.9-13)."""
         content = {k: v for k, v in content.items() if v is not None}
         with self.store.lock:
@@ -3127,6 +3189,8 @@ class Messages:
             if content.get("reply_to") is not None and not any(
                     m["id"] == content["reply_to"] for m in (self.of(user) if sender == "account" else self.every(user))):
                 raise bad_request("reply_to is a message of this conversation (SPEC.md § 5.9).")
+            if content.get("image") is not None and content["image"] not in table["images"]:
+                raise bad_request("image names an image sent before: PUT it first (SPEC.md § 5.9).")
             if sender == "account":
                 wait = max(self.minute.wait(by), self.day.wait(by))
                 if wait:
@@ -3142,11 +3206,16 @@ class Messages:
                 m["user"] = user
             if device:
                 m["device"] = device
+            if targets is not None:
+                m["targets"] = targets
+            if "image" in m:
+                table["images"][m["image"]]["used"] = True
             table["next"] += 1
             table["items"].append(m)
             same = [x for x in table["items"] if x.get("user") == m.get("user")]    # None: the announcements
             for x in same[:-self.kept]:
                 table["items"].remove(x)
+            self.sweep_images()
             self.store.save_state()
             return m, True
 
@@ -3171,10 +3240,102 @@ class Messages:
         with self.store.lock:
             m = self.find(user, mid)
             if "to" in m:
-                m["to"].remove(user)
+                m.setdefault("removed", []).append(user)
             else:
                 m["hidden"] = True
             self.store.save_state()
+
+    # Answers, views and images (SPEC.md § 5.9).
+
+    def answer(self, user, mid, choice):
+        """Keeps the account's answer, the last one (L-5.9-46); whether it changed."""
+        with self.store.lock:
+            m = self.find(user, mid)
+            asked = next((a for a in m.get("actions", ()) if a["kind"] == "answer"), None) \
+                if "actions" in self.offered else None
+            if asked is None:
+                raise bad_request("This message asks for no answer.")
+            if choice not in [c["id"] for c in asked["choices"]]:
+                raise bad_request("choice is the id of one of the message's choices.")
+            answers = m.setdefault("answers", {})
+            if user in answers and answers[user]["choice"] == choice:
+                return False
+            answers[user] = {"choice": choice, "time": now_utc()[:17] + "00Z"}
+            self.store.save_state()
+            return True
+
+    def shares_views(self, user):
+        return "views" in self.offered and user in self.table()["views"]
+
+    def share_views(self, user, share):
+        """The account agrees to say which messages it saw, or stops, which erases what it said (L-5.9-58)."""
+        with self.store.lock:
+            views = self.table()["views"]
+            if share == (user in views):
+                return
+            if share:
+                views.append(user)
+            else:
+                views.remove(user)
+                for m in self.table()["items"]:
+                    m.get("seen", {}).pop(user, None)
+            self.store.save_state()
+
+    def saw(self, user, ids):
+        """The first time each was seen, by this server's clock, to the minute; nothing for an account that does not
+        share it (L-5.9-57)."""
+        with self.store.lock:
+            if not self.shares_views(user):
+                return
+            for m in self.of(user):
+                if m["id"] in ids and m["from"] == "server":
+                    m.setdefault("seen", {}).setdefault(user, now_utc()[:17] + "00Z")
+            self.store.save_state()
+
+    def recipients(self, mid, exists):
+        """Whom a message of the server went to, of the accounts that still exist."""
+        with self.store.lock:
+            m = next((m for m in self.every() if m["id"] == mid and m["from"] == "server"), None)
+            if m is None:
+                raise not_found("No such message of the server.")
+            out = []
+            for user in sorted(m["to"] if "to" in m else [m["user"]]):
+                if not exists(user):
+                    continue
+                doc = {"user": user}
+                if "views" in self.offered:
+                    doc["views"] = self.shares_views(user)      # and never "not seen" for who does not (L-5.9-59)
+                    if doc["views"] and user in m.get("seen", {}):
+                        doc["seen"] = m["seen"][user]
+                if user in m.get("answers", {}):
+                    doc["answer"] = dict(m["answers"][user])
+                out.append(doc)
+            return out
+
+    def keep_image(self, sha, data):
+        try:
+            if hashlib.sha256(data).hexdigest() != sha:
+                raise ValueError("these bytes have another SHA-256")
+            kind, width, height = parts.describe_image(data)
+        except ValueError as e:
+            raise bad_request(f"Not an image a message may hold: {e}.") from None
+        with self.store.lock:
+            images = self.table()["images"]
+            if sha not in images:
+                self.folder.mkdir(parents=True, exist_ok=True)
+                temporary = self.folder / (sha + ".tmp")
+                temporary.write_bytes(data)
+                temporary.replace(self.folder / sha)
+                images[sha] = {"type": kind, "width": width, "height": height, "size": len(data)}
+            images[sha]["added"] = now_utc()
+            self.store.save_state()
+
+    def image_for(self, sha, user=None):
+        """What is kept of an image: for an account, one of a message of its view (L-5.9-37)."""
+        with self.store.lock:
+            if "image" not in self.offered or user is not None and not any(m.get("image") == sha for m in self.of(user)):
+                return None
+            return self.table()["images"].get(sha)
 
     def forget(self, user):
         """Erases a deleted account's conversation, and its place in the announcements (L-5.7-7)."""
@@ -3182,9 +3343,14 @@ class Messages:
             table = self.table()
             table["items"] = [m for m in table["items"] if m.get("user") != user]
             table["read"].pop(user, None)
+            table["views"] = [u for u in table["views"] if u != user]
             for m in table["items"]:
-                if user in m.get("to", ()):
-                    m["to"].remove(user)
+                for key in ("to", "removed"):
+                    if user in m.get(key, ()):
+                        m[key].remove(user)
+                for key in ("answers", "seen"):
+                    m.get(key, {}).pop(user, None)
+            self.sweep_images()
             self.store.save_state()
 
 
@@ -3592,6 +3758,7 @@ class Handler(BaseHTTPRequestHandler):
         ("files/{}", ("GET", "HEAD"), "library", "file"),
         ("server/icon/{}", ("GET", "HEAD"), None, "server_icon"),
         ("account", ("GET", "HEAD"), "account", "account_view"),
+        ("account", ("PATCH",), "messages", "account_update"),       # `views`, which is the messages' (SPEC.md § 5.9)
         ("account/devices", ("GET", "HEAD"), "account.read", "account_devices"),
         ("account/devices/current", ("PATCH",), "account", "account_rename"),
         ("account/devices/current", ("DELETE",), None, "account_sign_out"),     # a frozen account's too (L-5.8-7)
@@ -3602,7 +3769,11 @@ class Handler(BaseHTTPRequestHandler):
         ("messages", ("GET", "HEAD", "POST"), "messages", "messages"),
         ("messages/read", ("POST",), "messages", "messages_read"),
         ("messages/{}", ("DELETE",), "messages", "message_delete"),
+        ("messages/{}/answer", ("PUT",), "messages", "message_answer"),
+        ("messages/images/{}", ("GET", "HEAD"), None, "message_image"),     # the scope messages or admin
         ("admin/messages", ("GET", "HEAD", "POST"), "admin", "admin_messages"),
+        ("admin/messages/{}/recipients", ("GET", "HEAD"), "admin", "admin_message_recipients"),
+        ("admin/messages/images/{}", ("PUT",), "admin", "admin_message_image"),
         ("admin/users", ("GET", "HEAD", "POST"), "admin", "admin_users"),
         ("admin/users/{}", ("PATCH", "DELETE"), "admin", "admin_user"),
         ("admin/devices", ("GET", "HEAD"), "admin", "admin_devices"),
@@ -3999,6 +4170,9 @@ class Handler(BaseHTTPRequestHandler):
                 data = {**e["data"], **({"user": audience["user"]} if audience["user"] else {})}
             if unread is not None and self.may("messages"):
                 data = {**(data or e["data"]), "unread": unread}
+                quiet = audience["quiet"].get(self.account.get("name"))
+                if quiet is not None:
+                    data["unread_quiet"] = quiet
             return data
         scope = EVENT_SCOPES.get(kind)
         if scope is None or not self.may(scope if scope != "sync.read" else "sync"):
@@ -4773,8 +4947,25 @@ class Handler(BaseHTTPRequestHandler):
             totals["requests"] = len(self.own_requests())
         if self.may("messages"):
             totals["messages"], totals["unread"] = len(self.server.messages.of(name)), self.server.messages.unread(name)
+            totals.update(self.quiet_count(name))
+            if "views" in self.server.messages.offered:
+                doc["views"] = self.server.messages.shares_views(name)
         doc.update(device=self.own_device(self.device(), self.record), totals=totals)
         self.send_doc(200, doc)
+
+    def account_update(self, query):
+        """`views`: whether the account says which messages it saw (SPEC.md § 5.9)."""
+        views = self.request_document(self.body()).get("views")
+        if not isinstance(views, bool):
+            raise bad_request("views is true or false.")
+        if views and "views" not in self.server.messages.offered:
+            raise Problem(403, "forbidden", "Forbidden", "This server does not keep which messages were seen.")
+        self.server.messages.share_views(self.account["name"], views)
+        self.account_view(query)
+
+    def quiet_count(self, name):
+        quiet = self.server.messages.unread_quiet(name)
+        return {} if quiet is None else {"unread_quiet": quiet}
 
     def account_devices(self, query):
         # The last paired first: page() sorts upwards.
@@ -4811,6 +5002,7 @@ class Handler(BaseHTTPRequestHandler):
         if record is None:
             return False
         self.server.activity.add(record["user"], did, record.get("device") or "?", "signed_out")
+        self.server.messages.untarget(record["user"])       # its telemetry ended with it (L-5.10-33)
         self.server.telemetry.sweep()       # what this device sent goes with it (L-5.10-33)
         with self.server.library.changed:
             self.server.library.changed.notify_all()    # its streams end at once (§ 18.1)
@@ -4835,6 +5027,7 @@ class Handler(BaseHTTPRequestHandler):
         kept, user = self.server.telemetry, self.account["name"]
         if self.method == "DELETE":
             kept.stop(user)
+            self.server.messages.untarget(user)
             return self.send_head(204, None, {})
         _, size, cursor = self.listing_args(query, ("name",))
         entries = [{"doc": kept.public(e), "keys": {"name": (-e["n"],)}} for e in kept.of(user)]
@@ -4845,6 +5038,7 @@ class Handler(BaseHTTPRequestHandler):
         kept, user = self.server.telemetry, self.account["name"]
         if self.method == "DELETE":
             kept.stop(user, console, homebrew)
+            self.server.messages.untarget(user)
             return self.send_head(204, None, {})
         if self.method == "PUT":
             platform = self.platform(query, required=True)
@@ -4854,6 +5048,7 @@ class Handler(BaseHTTPRequestHandler):
                                       self.device(), telemetry.read(doc))
             except telemetry.Refused as e:
                 raise Problem(e.status, e.code, TELEMETRY_TITLES[e.status], e.detail) from None
+            self.server.messages.untarget(user)     # a document without the use `messages` stops it
             return self.send_doc(201 if new else 200, {"schema": 1, **entry})
         entry = kept.find(user, console, homebrew)
         if entry is None:
@@ -4874,6 +5069,7 @@ class Handler(BaseHTTPRequestHandler):
             raise not_found("Neither a use nor a section of telemetry.")
         if not self.server.telemetry.stop_choice(self.account["name"], console, homebrew, choice):
             raise not_found("Nothing is kept of this console for this app.")
+        self.server.messages.untarget(self.account["name"])
         self.send_head(204, None, {})
 
     @staticmethod
@@ -4893,13 +5089,47 @@ class Handler(BaseHTTPRequestHandler):
         elif admin:
             doc["user"] = m["user"]
         if m["from"] == "server":
-            doc["level"] = m.get("level", "info")
+            doc["level"] = m.get("level", "info") if m.get("level") in self.server.messages.levels else "info"
             if not admin:
                 doc["read"] = self.server.messages.is_read(self.account["name"], m)
+            doc.update(self.message_parts(m, admin))
         subject = self.subject_doc(m.get("subject"))
         if subject:
             doc["subject"] = subject
         return doc
+
+    def message_parts(self, m, admin):
+        """What a message holds beyond its text, of what this server announces (L-5.9-25)."""
+        messages, out = self.server.messages, {}
+        for part in ("display", "rich"):
+            if part in m and part in messages.offered:
+                out[part] = m[part]
+        image = messages.image_for(m["image"]) if "image" in m else None
+        if image:
+            out["image"] = {"url": f"{BASE}/v1/messages/images/{m['image']}", "sha256": m["image"],
+                            **{k: image[k] for k in ("type", "width", "height", "size")}}
+        actions = [] if "actions" not in messages.offered else [
+            a for a in (self.action_doc(a, m, admin) for a in m.get("actions", ())) if a]
+        if actions:
+            out["actions"] = actions
+        if "targets" in m:
+            live = messages.sharing(m["user"])
+            out["targeted"], left = True, [t for t in m["targets"] if t["console"] in live]
+            if left:
+                out["targets"] = left
+        return out
+
+    def action_doc(self, action, m, admin):
+        """A button as this caller gets it, or None when a rating cap hides what it opens (L-5.9-20)."""
+        kind = action["kind"]
+        if kind == "answer" and not admin and self.account["name"] in m.get("answers", {}):
+            return {**action, "chosen": m["answers"][self.account["name"]]["choice"]}
+        key = {"open_title": "title_id", "get_title": "title_id", "open_homebrew": "homebrew"}.get(kind)
+        if key is None:
+            return action
+        found = self.subject_doc({"kind": "homebrew" if key == "homebrew" else "title", "platform": action["platform"],
+                                  key: action[key]})
+        return found and {**action, **({"name": found["name"]} if "name" in found else {})}
 
     def subject_doc(self, subject):
         """A subject with its name when the library has it; None when a rating cap would hide it, or would if the
@@ -4952,12 +5182,47 @@ class Handler(BaseHTTPRequestHandler):
         return client_id, {"body": body, "language": language, "reply_to": reply_to,
                            "subject": self.subject_field(doc.get("subject"))}
 
+    def parts_fields(self, doc, body):
+        """What an administrator's message holds beyond its text: 400 for a part this server does not announce
+        (L-5.9-26), so that nothing is lost in silence."""
+        offered, out = self.server.messages.offered, {}
+        for part in ("display", "rich", "image", "actions"):
+            out[part] = value = doc.get(part)
+            if value is None:
+                continue
+            if part not in offered:
+                raise bad_request(f"This server takes no {part} in a message (SPEC.md § 5.9).")
+            try:
+                if part == "display" and value not in parts.DISPLAYS:
+                    raise ValueError("display is " + ", ".join(parts.DISPLAYS) + ".")
+                if part == "rich":
+                    out[part] = parts.read_rich(value, parts.BLOCKS, body)
+                if part == "actions":
+                    out[part] = parts.read_actions(
+                        value, parts.KINDS, lambda p, i: self.names(p, i) and title_id_ok(p, i),
+                        lambda p, i: self.names(p, i) and app_id_ok(p, i),
+                        lambda p, i: self.names(p, i) and HOMEBREW_ID.match(i))
+                if part == "image":
+                    out[part] = value.get("sha256") if isinstance(value, dict) else None
+                    if not (isinstance(out[part], str) and SHA256.match(out[part])):
+                        raise ValueError("image is the sha256 of an image sent before.")
+            except ValueError as e:
+                raise bad_request(f"{e} (SPEC.md § 5.9)") from None
+        return out
+
+    @staticmethod
+    def names(platform, value):
+        return isinstance(platform, str) and PLATFORM.match(platform) and isinstance(value, str)
+
     def announce_message(self, users, m=None):
         """The event of a new message `m`, or of what is read or removed alone (SPEC.md § 18.2), with each account's
         own count."""
+        messages = self.server.messages
         data = {"schema": 1, **({"id": m["id"], "from": m["from"]} if m else {})}
+        if m and m["from"] == "server":
+            data["level"] = m.get("level", "info")
         self.server.library.emit("message", data, {"user": m.get("user") if m else None, "unread": {
-            u: self.server.messages.unread(u) for u in users}})
+            u: messages.unread(u) for u in users}, "quiet": {u: messages.unread_quiet(u) for u in users}})
 
     def message_page(self, items, query, scope, admin=False):
         _, size, cursor = self.listing_args(query, ("name",))
@@ -4968,8 +5233,9 @@ class Handler(BaseHTTPRequestHandler):
         messages, name = self.server.messages, self.account["name"]
         if self.method != "POST":
             doc = self.message_page(messages.of(name), query, ("messages", name))
-            return self.send_doc(200, {**doc, "unread": messages.unread(name)})
-        # level, expires, author, announcement and device are not the account's to give: ignored (L-5.9-4, L-5.9-11).
+            return self.send_doc(200, {**doc, "unread": messages.unread(name), **self.quiet_count(name)})
+        # level, expires, author, announcement, device and the parts beyond a text are not the account's to give:
+        # ignored (L-5.9-4, L-5.9-11).
         client_id, content = self.message_fields(self.request_document(self.body()))
         m, new = messages.post("account", name, client_id, content, user=name, device=self.record.get("device"))
         if new:
@@ -4977,12 +5243,47 @@ class Handler(BaseHTTPRequestHandler):
         self.send_doc(201 if new else 200, {"schema": 1, **self.message_doc(m)})
 
     def messages_read(self, query):
-        up_to = self.request_document(self.body()).get("up_to")
-        if not isinstance(up_to, str):
+        doc, name = self.request_document(self.body()), self.account["name"]
+        up_to, seen = doc.get("up_to"), doc.get("seen")
+        if not (isinstance(up_to, str) or up_to is None and seen is not None):
             raise bad_request("up_to is the id of the last message read.")
-        if self.server.messages.mark_read(self.account["name"], up_to):
-            self.announce_message([self.account["name"]])
+        if seen is not None and not (isinstance(seen, list) and 0 < len(seen) <= SEEN_AT_ONCE
+                                     and all(isinstance(i, str) for i in seen)):
+            raise bad_request(f"seen lists 1 to {SEEN_AT_ONCE} ids of messages.")
+        if up_to is not None and self.server.messages.mark_read(name, up_to):
+            self.announce_message([name])
+        if seen is not None:
+            self.server.messages.saw(name, set(seen))
         self.send_head(204, None, {})
+
+    def message_answer(self, query, mid):
+        choice = self.request_document(self.body()).get("choice")
+        if self.server.messages.answer(self.account["name"], mid, choice):
+            self.announce_message([self.account["name"]])       # `chosen` changed for its other devices
+        self.send_head(204, None, {})
+
+    def message_image(self, query, sha):
+        """A message's image, for an account that sees one with it and for an admin (L-5.9-37). It is no view, and
+        nothing is kept of its reading (L-5.9-39)."""
+        admin = self.may("admin")
+        if not admin:
+            self.allow(self.account, "messages")
+        image = self.server.messages.image_for(sha, None if admin else self.account["name"])
+        if image is None:
+            raise not_found("No such image.")
+        self.send_file(self.server.messages.folder / sha, image["size"], sha, image["type"],
+                       {"Cache-Control": "private, " + IMAGE_CACHE})
+
+    def admin_message_image(self, query, sha):
+        if "image" not in self.server.messages.offered or not SHA256.match(sha):
+            raise not_found("No such route on this server." if SHA256.match(sha) else "Not a SHA-256.")
+        self.server.messages.keep_image(sha, self.body(parts.IMAGE_SIZE))
+        self.send_head(204, None, {})
+
+    def admin_message_recipients(self, query, mid):
+        accounts = self.server.accounts
+        self.admin_page(self.server.messages.recipients(mid, lambda u: accounts.get(u) is not None), query,
+                        ("admin-message-recipients", mid), lambda d: (d["user"],))
 
     def message_delete(self, query, mid):
         self.server.messages.remove(self.account["name"], mid)
@@ -5003,8 +5304,10 @@ class Handler(BaseHTTPRequestHandler):
             raise bad_request(f"No account named {str(user)[:64]}.")
         if everyone and content["reply_to"] is not None:
             raise bad_request("An announcement answers no one: no reply_to with everyone (SPEC.md § 5.9).")
-        if level not in ("info", "important"):
-            raise bad_request("level is info or important.")
+        if level not in messages.levels:
+            raise bad_request("level is one of " + ", ".join(messages.levels) + ".")
+        if "targeted" in doc or "targets" in doc:
+            raise bad_request("A message says that telemetry chose it when this server chose by it (SPEC.md § 5.9).")
         if expires is not None:
             try:
                 when = datetime.fromisoformat(str(expires).replace("Z", "+00:00"))
@@ -5017,7 +5320,11 @@ class Handler(BaseHTTPRequestHandler):
         if author is not None and not (isinstance(author, str) and author.strip() and plain(author) == author.strip() and "\n" not in author):
             raise bad_request("author is the name to sign with, 512 bytes at most, without control characters.")
         author = author and author.strip()
-        content.update(level=level, expires=expires, author=author)
+        content.update(level=level, expires=expires, author=author, **self.parts_fields(doc, content["body"]))
+        if content["display"] in parts.ENDED and expires is None:
+            raise bad_request("A banner or a poster needs expires (SPEC.md § 5.9).")
+        if level == "quiet" and content["display"] not in (None, "list"):
+            raise bad_request("A quiet message stays in the list (SPEC.md § 5.9).")
         m, new = messages.post("server", self.account["name"], client_id, content, user=user,
                                to=accounts.names() if everyone else None)
         if new:
@@ -5646,6 +5953,7 @@ class LanternServer(ThreadingHTTPServer):
         self.invitations = Invitations(library)
         self.about, self.activity = about, Activity(library, activity_days)
         self.messages = Messages(library, **(messages or {}))
+        self.messages.sharing = lambda user: {e["console"] for e in self.telemetry.of(user) if "messages" in e["uses"]}
         self.pairing = Pairing(self.tokens, accounts, lifetime=token_lifetime, announce=self.announce_pairing,
                                activity=self.activity)
         self.bound_only, self.motd, self.skew = bound_only, motd, skew
@@ -5698,6 +6006,21 @@ class LanternServer(ThreadingHTTPServer):
         while self.streams and time.monotonic() < deadline:
             time.sleep(0.02)
         ThreadingHTTPServer.shutdown(self)
+
+    def tell_chosen(self, by, chosen, content):
+        """Writes `content` to the accounts that telemetry chose, `chosen`: {account: [its consoles]}, once each and
+        only for the consoles whose use `messages` is in effect now (L-5.9-48, L-5.10-22); the messages. For the page
+        of a product: this server has none, and no route does it."""
+        out = []
+        for user, consoles in chosen.items():
+            targets = {}
+            for e in self.telemetry.of(user):       # the last received first: it names the console
+                if e["console"] in consoles and "messages" in e["uses"]:
+                    targets.setdefault(e["console"], {"console": e["console"], "device": e["device"]})
+            if targets and self.accounts.get(user) is not None:
+                out.append(self.messages.post("server", by, secrets.token_hex(16), content, user=user,
+                                              targets=list(targets.values()))[0])
+        return out
 
     def delete_account(self, name):
         """Deletes an account and what is its (SPEC.md § 5.7): tokens, invitations, pairings waiting, save backups,
@@ -5841,6 +6164,9 @@ def main(argv=None):
                         "SPEC.md § 5.8)")
     p.add_argument("--message-days", type=int, default=MESSAGE_DAYS, metavar="N",
                    help=f"days a message is kept, 1 to 365 (default {MESSAGE_DAYS}; SPEC.md § 5.9)")
+    p.add_argument("--message-parts", default=",".join(MESSAGE_PARTS), metavar="PARTS",
+                   help="what an administrator's message may hold beyond a text, comma-separated, or none (default "
+                        f"{','.join(MESSAGE_PARTS)}; SPEC.md § 5.9)")
     p.add_argument("--tokens", action="store_true", help="list the paired devices' tokens, then exit")
     p.add_argument("--revoke", metavar="ID", help="revoke a token (its id from --tokens), then exit")
     p.add_argument("--discovery", action="store_true", help="answer LAN discovery on UDP")
@@ -5885,6 +6211,9 @@ def main(argv=None):
         p.error("--activity-days is 0 to 90 (SPEC.md § 5.8)")
     if not 1 <= args.message_days <= 365:
         p.error("--message-days is 1 to 365 (SPEC.md § 5.9)")
+    message_parts = [x.strip() for x in args.message_parts.split(",") if x.strip() not in ("", "none")]
+    if not set(message_parts) <= set(MESSAGE_PARTS):
+        p.error(f"--message-parts lists parts among {', '.join(MESSAGE_PARTS)}, or none (SPEC.md § 5.9)")
     uses = [u.strip() for u in (args.telemetry or "").split(",") if u.strip()]
     if args.telemetry is not None and (not set(uses) <= set(telemetry.USES) or not telemetry.in_effect(uses, uses)):
         p.error(f"--telemetry lists uses among {', '.join(telemetry.USES)}, one of "
@@ -5939,7 +6268,7 @@ def main(argv=None):
                                bound_only=args.bound_only, motd=motd, heartbeat=args.heartbeat,
                                beat=args.test_heartbeat, cors_origins=args.cors_origin,
                                about=read_about(Path(args.about)) if args.about else None,
-                               activity_days=args.activity_days, messages={"days": args.message_days},
+                               activity_days=args.activity_days, messages={"days": args.message_days, "offered": message_parts},
                                app_backups=app_backups,
                                telemetry_options={"uses": telemetry.in_effect(uses, uses), "days": args.telemetry_days,
                                                   "history_days": args.telemetry_history_days or None},

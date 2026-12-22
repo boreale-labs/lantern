@@ -184,7 +184,7 @@
   "feat_keys_title": "Tokens vinculados al dispositivo",
   "feat_keys": "Una clave creada al emparejar firma cada petición: un token copiado no sirve en ningún otro sitio.",
   "feat_admin_title": "Invitaciones y API de administración",
-  "feat_admin": "Invita unos pocos dispositivos unos días, aprueba una consola desde el móvil, limita las clasificaciones.",
+  "feat_admin": "Invita unos pocos dispositivos unos días, aprueba una consola desde el móvil, limita las clasificaciones. Sus administradores pueden escribirte, con una imagen o botones: un botón solo actúa cuando lo presionas.",
   "since_05": "Desde el borrador 0.5",
   "since_09": "Desde el borrador 0.9",
   "since_07": "Desde el borrador 0.7",

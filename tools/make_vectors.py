@@ -37,6 +37,8 @@ decides.
 - app-backups.json: an app's own backups (§ 9.5): the wrapping key of each
   homebrew, backups whole, and those a reader refuses, a save's and another
   homebrew's among them;
+- messages.json: a message of the server (§ 5.9): what a client shows of it, the plain text of its
+  blocks, the host of a link, and its image before it is decoded;
 - telemetry.json: telemetry (§ 5.10): the minutes of a week, 0 told from what is
   not known, what a client asks its user and may send, and the documents a
   server takes or refuses;
@@ -76,7 +78,7 @@ sys.path.insert(0, str(ROOT / "conformance"))
 import lantern_client as client
 import lantern_e2e as e2e
 
-from server import cdc
+from server import cdc, parts
 from server import ed25519 as server_ed25519
 from server import lantern_server as ls
 from server import static, telemetry
@@ -1089,6 +1091,105 @@ def static_vectors():
                paths=[{"path": p_, "accepted": ok} for p_, ok in paths])
 
 
+def message_vectors():
+    def run(text, bold=False):
+        return {"text": text, **({"bold": True} if bold else {})}
+    heading = {"kind": "heading", "runs": [run("Frostline Tales 1.3.0")]}
+    paragraph = {"kind": "paragraph", "runs": [run("It repairs "), run("the saves", True), run(".")]}
+    items = {"kind": "list", "items": [{"runs": [run("One")]}, {"runs": [run("Two, "), run("bold", True)]}]}
+    rich = []
+    for name, blocks, code in (
+            ("A heading, a paragraph and a list", [heading, paragraph, items], None),
+            ("A paragraph of two lines", [{"kind": "paragraph", "runs": [run("One\nTwo")]}], None),
+            ("Two lists: an empty line between them", [items, items], None),
+            ("Markup is text", [{"kind": "paragraph", "runs": [run("<b>not bold</b> **nor this**")]}], None),
+            ("A kind to come: body is shown in place of it all", [heading, {"kind": "table", "rows": []}], 400),
+            ("A heading of two lines", [{"kind": "heading", "runs": [run("One\nTwo")]}], 400),
+            ("A run without text", [{"kind": "paragraph", "runs": [run("One"), run("")]}], 400),
+            ("Blank runs", [{"kind": "paragraph", "runs": [run(" "), run("\n")]}], 400),
+            ("No block", [], 400), ("A list without items", [{"kind": "list", "items": []}], 400)):
+        shown = client.plain_rich(blocks)
+        try:
+            parts.read_rich(blocks, 64, shown)
+            assert code is None, name
+        except ValueError:
+            assert code == 400, name
+        rich.append({"name": name, "rich": blocks, "plain": shown if code is None else None, "status": code or 201,
+                     "readable": shown is not None})
+
+    links = [{"name": n, "url": u, "host": client.link_host(u)} for n, u in (
+        ("A name", "https://games.example.org/frostline?v=1.3#top"), ("Its port is shown", "https://games.example.org:8443/"),
+        ("Upper case: shown in lower case", "https://Games.Example.org"), ("An address", "https://[2001:db8::1]/"),
+        ("A name in another script, as it is written", "https://xn--gmes-0qa.example.org/"),
+        ("An @ after the host", "https://games.example.org/@camille"),
+        ("A user that looks like a host", "https://games.example.org@evil.example.net/"),
+        ("A password", "https://lea:secret@games.example.org/"), ("Plain HTTP", "http://games.example.org/"),
+        ("Another scheme", "javascript:alert(1)"), ("A letter that is not ASCII", "https://g\u0430mes.example.org/"),
+        ("A backslash", "https://games.example.org\\@evil.example.net/"), ("A space", "https://games.example.org/a b"),
+        ("A line feed", "https://games.example.org/\n"), ("No host", "https:///frostline"),
+        ("513 bytes", "https://games.example.org/" + "a" * 487), ("512 bytes", "https://games.example.org/" + "a" * 486))]
+    for link in links:
+        assert (link["host"] is not None) == bool(parts.URL.fullmatch(link["url"]) and len(link["url"]) <= parts.LINK), link
+
+    every = {"actions": list(parts.KINDS), "screens": list(parts.SCREENS), "most": "banner", "opening": False, "playing": False}
+    opens = {**every, "most": "poster", "opening": True}
+    guard = {**every, "actions": ["open_screen", "answer", "link"], "screens": ["account", "telemetry"]}
+    m = {"id": "m_61", "from": "server", "created": "2026-12-22T18:00:00Z", "body": "Frostline Tales 1.3.0", "level": "info",
+         "read": False}
+    end = {"expires": "2027-01-05T18:00:00Z"}
+    buttons = [{"kind": "get_title", "platform": "switch", "title_id": "0100ABCD00010000"},
+               {"kind": "open_screen", "screen": "telemetry"}, {"kind": "link", "url": "https://games.example.org/"}]
+    shown = [{"name": n, "message": d, "client": c, "shown": client.message_shown(d, c)} for n, d, c in (
+        ("A text alone: as before", m, every),
+        ("A level to come reads as info", {**m, "level": "urgent"}, every),
+        ("quiet: the list, no badge, whatever is asked", {**m, **end, "level": "quiet", "display": "poster"}, opens),
+        ("A banner, allowed", {**m, **end, "display": "banner"}, every),
+        ("A banner, where its user lets this server show a notice at most", {**m, **end, "display": "banner"}, {**every, "most": "brief"}),
+        ("important does not pass what its user allows", {**m, **end, "level": "important", "display": "banner"}, {**every, "most": "list"}),
+        ("A poster, not allowed: a banner", {**m, **end, "display": "poster"}, {**every, "opening": True}),
+        ("A poster, allowed, as the app opens", {**m, **end, "display": "poster"}, opens),
+        ("A poster, once the app is open: a banner", {**m, **end, "display": "poster"}, {**opens, "opening": False}),
+        ("Already read: the list", {**m, **end, "display": "poster", "read": True}, opens),
+        ("While a game runs: the list", {**m, **end, "display": "poster"}, {**opens, "playing": True}),
+        ("A banner without an end: a notice", {**m, "display": "banner"}, every),
+        ("A display to come: a notice", {**m, **end, "display": "hologram"}, opens),
+        ("Blocks", {**m, "rich": [heading]}, every),
+        ("A block to come: body, whole", {**m, "rich": [heading, {"kind": "table", "rows": []}]}, every),
+        ("Buttons", {**m, "actions": buttons}, every),
+        ("An app that downloads nothing", {**m, "actions": buttons}, guard),
+        ("A kind and a screen to come, and a link refused: none of them", {**m, "actions": [
+            {"kind": "run", "command": "reboot"}, {"kind": "open_screen", "screen": "store"},
+            {"kind": "link", "url": "http://games.example.org/"}]}, {**every, "screens": [*every["screens"], "store"]}),
+        ("Chosen by telemetry: it says so and leads to stopping it", {**m, "targeted": True, "targets": [
+            {"console": "Q7rT2mXv9KpLw4ZsB1nYcE", "device": "Living room Switch"}]}, every),
+        ("Chosen by telemetry, its consoles gone since", {**m, "targeted": True}, every))]
+
+    png, wide = black_png(128, 72), black_png(1280, 720)
+    images = []
+    for name, data, said in (
+            ("A PNG", png, {}), ("The largest", wide, {"width": 1280, "height": 720}),
+            ("A JPEG", grey_jpeg(64), {"type": "image/jpeg", "width": 64, "height": 64}),
+            ("Another image than the one described", png, {"sha256": hashlib.sha256(wide).hexdigest()}),
+            ("Cut short", png[:-20], {"size": len(png), "sha256": hashlib.sha256(png).hexdigest()}),
+            ("A JPEG said to be a PNG", grey_jpeg(64), {"width": 64, "height": 64}),
+            ("An animated PNG", black_png(128, 72, animated=True), {}),
+            ("Wider than 1280 pixels", black_png(1288, 72), {"width": 1288}),
+            ("Higher than 720 pixels", black_png(128, 728), {"height": 728}),
+            ("Another height than it says", black_png(128, 80), {})):
+        image = {"type": "image/png", "width": 128, "height": 72, "size": len(data),
+                 "sha256": hashlib.sha256(data).hexdigest(), **said}
+        images.append({"name": name, "image": image, "data": b64(data), "problem": client.message_image_problem(data, image)})
+    return doc("messages", "A message of the server (SPEC.md § 5.9). `rich`: blocks, their plain text, what a server that "
+               "takes them answers when it is `body` (`status`), and `readable` false where a client shows body in place of "
+               "them all. `links`: the host a client shows beside a link's address, null when it shows no button and a server "
+               "answers 400. `shown`: what a client does with a message, from the buttons and screens it has, the `most` its "
+               "user lets this server show, whether the app is `opening` and whether a game is `playing`: the level read, "
+               "whether it counts in a badge, the display, the text shown (`rich` or `body`), the places in `actions` of the "
+               "buttons shown, and `stop`, whether it says that telemetry chose it and leads to stopping it. `images`: as "
+               "server-icon.json's, by a message's bounds (512 KiB, 64 to 1280 pixels wide, 64 to 720 high).",
+               rich=rich, links=links, shown=shown, images=images)
+
+
 def telemetry_vectors():
     doc = {"schema": 1, "consent": "Zk3vQ0s1T9bXhR7mWc2LpA", "uses": ["view", "messages"], "refused": [],
            "app": {"name": "ExampleShelf", "version": "2.7.0"}, "system": {"model": "switch-oled", "version": "23.0.1"},
@@ -1171,7 +1272,7 @@ def everything():
             "paths": path_vectors(), "version-codes": version_vectors(), "requires": requires_vectors(),
             "app-requires": app_requires_vectors(), "min-system": min_system_vectors(),
             "consoles": consoles_vectors(), "nup-placement": nup_vectors(), "rating-caps": cap_vectors(), "ed25519-refused": ed25519_vectors(), "encrypted-saves": e2e_vectors(), "app-backups": app_backup_vectors(),
-            "telemetry": telemetry_vectors(),
+            "messages": message_vectors(), "telemetry": telemetry_vectors(),
             "grants": grant_vectors(), "sync-merge": sync_vectors(), "static-layout": static_vectors(),
             "canonical-json": canonical_vectors(), "chunks": chunk_vectors()}
 

@@ -184,7 +184,7 @@
   "feat_keys_title": "Token legati al dispositivo",
   "feat_keys": "Una chiave creata all'abbinamento firma ogni richiesta: un token copiato non funziona da nessun'altra parte.",
   "feat_admin_title": "Inviti e API di amministrazione",
-  "feat_admin": "Invita pochi dispositivi per pochi giorni, approva una console dal telefono, limita le classificazioni.",
+  "feat_admin": "Invita pochi dispositivi per pochi giorni, approva una console dal telefono, limita le classificazioni. I suoi amministratori possono scriverti, con un'immagine o dei pulsanti: un pulsante agisce solo quando lo premi.",
   "since_05": "Dalla bozza 0.5",
   "since_09": "Dalla bozza 0.9",
   "since_07": "Dalla bozza 0.7",

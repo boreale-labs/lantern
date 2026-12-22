@@ -25,6 +25,8 @@ for the conformance suite to apply to what a server serves.
   in pure Python), key_thumbprint(), signature_base() and sign(), which
   give a request its Content-Digest, Signature-Input and Signature;
 - rating caps (§ 5.6): rating_age() and above_cap(), what a server hides;
+- a message (§ 5.9): message_shown(), what a client shows of it, plain_rich(), link_host() and
+  message_image_problem();
 - a server's icon (§ 4.2): icon_problem(), what a client checks before it
   decodes it;
 - grants (§ 19.3): grant_payload() and read_grant(), what a peer checks
@@ -860,22 +862,99 @@ def icon_shape(data):
     return None
 
 
+def picture_problem(data, said, limit):
+    """What is wrong with the bytes `data` of an image that a document describes, its dimensions apart: "size",
+    "sha256", "type" or "animated"; and its (width, height) when nothing is."""
+    if len(data) != said["size"] or len(data) > limit:
+        return "size", None
+    if hashlib.sha256(data).hexdigest() != said["sha256"]:
+        return "sha256", None
+    shape = icon_shape(data)
+    if shape is None or shape[0] != said["type"]:
+        return "type", None
+    if shape[3]:
+        return "animated", None
+    return None, shape[1:3]
+
+
 def icon_problem(data, icon):
     """What is wrong with the bytes `data` of a server's `icon` (about.icon, § 4.2): "size", "sha256", "type",
     "animated" or "dimensions"; None when a client may decode and show it. A client reads icon["size"] bytes and
     one more at most, 256 KiB at most: a longer answer has the wrong size already."""
-    if len(data) != icon["size"] or len(data) > ICON_LIMIT:
-        return "size"
-    if hashlib.sha256(data).hexdigest() != icon["sha256"]:
-        return "sha256"
-    shape = icon_shape(data)
-    if shape is None or shape[0] != icon["type"]:
-        return "type"
-    if shape[3]:
-        return "animated"
-    if not shape[1] == shape[2] == icon["width"] or not ICON_SIDES[0] <= shape[1] <= ICON_SIDES[1]:
+    problem, size = picture_problem(data, icon, ICON_LIMIT)
+    if problem is None and (not size[0] == size[1] == icon["width"] or not ICON_SIDES[0] <= size[0] <= ICON_SIDES[1]):
         return "dimensions"
-    return None
+    return problem
+
+
+# A message (SPEC.md § 5.9).
+
+MESSAGE_IMAGE_LIMIT = 512 * 1024
+MESSAGE_IMAGE_SIDES = ((64, 1280), (64, 720))
+MESSAGE_DISPLAYS = ("list", "brief", "banner", "poster")        # from the least to the most
+MESSAGE_SCREENS = ("updates", "downloads", "requests", "account", "telemetry")
+LINK = re.compile(r"https://([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*|\[[0-9A-Fa-f:.]+\])(:[0-9]{1,5})?(?:[/?#][!-\[\]-~]*)?")
+
+
+def message_image_problem(data, image):
+    """What is wrong with the bytes `data` of a message's `image` (L-5.9-38), in icon_problem()'s words and order; None
+    when a client may decode and show it."""
+    problem, size = picture_problem(data, image, MESSAGE_IMAGE_LIMIT)
+    if problem is None and (size != (image["width"], image["height"]) or not all(
+            low <= side <= high for side, (low, high) in zip(size, MESSAGE_IMAGE_SIDES))):
+        return "dimensions"
+    return problem
+
+
+def plain_rich(rich):
+    """The plain text of a message's blocks (L-5.9-34); None when one is of a kind this client does not know, and
+    body is shown in place of them all (L-5.9-35)."""
+    def text(holder):
+        return "".join(run["text"] for run in holder["runs"])
+    out = []
+    for block in rich:
+        if block["kind"] in ("heading", "paragraph"):
+            out.append(text(block))
+        elif block["kind"] == "list":
+            out.append("\n".join("- " + text(item) for item in block["items"]))
+        else:
+            return None
+    return "\n\n".join(out)
+
+
+def link_host(url):
+    """The host of a message's link, as it is shown beside it (L-5.9-44), its port with it when it has one; None when a
+    client shows no button for it (L-5.9-45)."""
+    m = LINK.fullmatch(url) if isinstance(url, str) and len(url) <= 512 else None
+    return m and m[1].lower() + (m[2] or "")
+
+
+def message_shown(message, client):
+    """What a client shows of a message of the server. `client`: {"actions": the kinds of buttons it has, "screens":
+    those it has, "most": the most its user lets this server show, "opening": whether the app is opening, "playing":
+    whether a game runs}. → {"level", "badge": whether it counts, "display", "text": "rich" or "body", "actions": the
+    places of the buttons shown, "stop": whether it leads to stopping the choice by telemetry (L-5.9-50)}."""
+    level = message.get("level") if message.get("level") in ("quiet", "important") else "info"
+    unread = not message.get("read", False)
+    rank = MESSAGE_DISPLAYS.index
+    asked = message.get("display") if message.get("display") in MESSAGE_DISPLAYS else "brief"
+    display = "list" if level == "quiet" or not unread or client["playing"] else min(asked, client["most"], key=rank)
+    if display == "poster" and not client["opening"]:       # as the app opens only (§ 5.9)
+        display = "banner"
+    if rank(display) > rank("brief") and "expires" not in message:
+        display = "brief"
+
+    def usable(action):
+        kind = action["kind"]
+        if kind not in client["actions"]:
+            return False
+        if kind == "open_screen":
+            return action["screen"] in MESSAGE_SCREENS and action["screen"] in client["screens"]
+        return kind != "link" or link_host(action["url"]) is not None
+    return {"level": level, "badge": unread and level != "quiet", "display": display,
+            "text": "rich" if "rich" in message and plain_rich(message["rich"]) is not None else "body",
+            "actions": [n for n, a in enumerate(message.get("actions", [])) if usable(a)],
+            "stop": message.get("targeted") is True}
 
 
 # Grants and mirrors (SPEC.md § 19).

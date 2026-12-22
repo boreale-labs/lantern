@@ -601,6 +601,14 @@ paths:
       responses:
         "200": { description: "The account, the calling device, and what the token may list, counted.", content: { application/json: { schema: { $ref: "schemas/v1/account.json" } } } }
         default: { $ref: "#/components/responses/Problem" }
+    patch:
+      summary: Agree to share the views of the messages with the server, or stop, which erases them (§ 5.9, scope messages)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "schemas/v1/account-update.json" } } } }
+      responses:
+        "200": { description: "The account, as GET gives it.", content: { application/json: { schema: { $ref: "schemas/v1/account.json" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
   /v1/account/devices:
     get:
       summary: The account's devices, the last paired first (§ 5.8, scope account)
@@ -699,10 +707,29 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
   /v1/messages/read:
     post:
-      summary: Mark a message and those before it as read, for every device (§ 5.9, scope messages)
+      summary: Mark a message and those before it as read, for every device, or say which were seen (§ 5.9, scope messages)
+      description: "`seen` names the messages whose whole text was on the screen, sent only when the account shares its views; up_to is then optional."
       requestBody: { required: true, content: { application/json: { schema: { $ref: "schemas/v1/message-read.json" } } } }
       responses:
-        "204": { description: "Read, up to that one; never taken back." }
+        "204": { description: "Read, up to that one, never taken back; and seen, when the account shares its views." }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/messages/images/{sha256}:
+    get:
+      summary: The image of a message the account sees, or any for an administrator (§ 5.9, scope messages or admin)
+      parameters: [ { name: sha256, in: path, required: true, schema: { type: string, pattern: "^[0-9a-f]{64}$" } } ]
+      responses:
+        "200": { description: "The bytes, checked before they are decoded.", content: { image/png: {}, image/jpeg: {}, image/webp: {} } }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/messages/{id}/answer:
+    put:
+      summary: Answer a message's question; the last answer replaces the one before (§ 5.9, scope messages)
+      parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "schemas/v1/message-answer.json" } } } }
+      responses:
+        "204": { description: "Kept, for the account." }
+        "400": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
   /v1/messages/{id}:
@@ -834,5 +861,24 @@ paths:
         "201": { description: "The message.", content: { application/json: { schema: { $ref: "schemas/v1/message.json" } } } }
         "400": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/admin/messages/{id}/recipients:
+    get:
+      summary: The accounts a message went to, with their answers and the views they agreed to share (§ 5.9, scope admin)
+      parameters: [ { name: id, in: path, required: true, schema: { type: string } }, { $ref: "#/components/parameters/PageSize" }, { $ref: "#/components/parameters/AdminCursor" } ]
+      responses:
+        "200": { description: "A page of accounts, those that removed it included.", content: { application/json: { schema: { $ref: "schemas/v1/admin-message-recipients.json" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/admin/messages/images/{sha256}:
+    put:
+      summary: Send the image of a message to come (§ 5.9, scope admin)
+      parameters: [ { name: sha256, in: path, required: true, schema: { type: string, pattern: "^[0-9a-f]{64}$" } } ]
+      requestBody: { required: true, content: { image/png: {}, image/jpeg: {}, image/webp: {} } }
+      responses:
+        "204": { description: "Kept; erased with its last message, or after a day without one." }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
         "413": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }

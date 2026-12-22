@@ -38,7 +38,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
-from server import cdc, ed25519, mdns, nro, peer, signatures, telemetry
+from server import cdc, ed25519, mdns, nro, parts, peer, signatures, telemetry
 from server import lantern_server as ls
 
 ls.log = lambda msg: None
@@ -346,6 +346,7 @@ def t_cut(rng):
     assert all(size // 4 < n <= 4 * size for _, n in cuts[:-1]) and all(0 < n <= 4 * size for _, n in cuts[-1:])
 
 
+MESSAGES = json.loads((ROOT / "vectors" / "messages.json").read_text(encoding="utf-8"))
 TELEMETRY = json.loads((ROOT / "examples" / "v1" / "telemetry.json").read_text(encoding="utf-8"))
 
 
@@ -362,10 +363,38 @@ def t_telemetry(rng):
     assert telemetry.read(kept) == kept
 
 
+
+def t_message_parts(rng):
+    """The blocks and the buttons of a message (SPEC.md § 5.9): refused, or read; what is read reads the same, and a
+    client shows it."""
+    sys.path.insert(0, str(ROOT / "conformance"))
+    import lantern_client as client
+    vector = rng.choice([v for v in MESSAGES["rich"] if v["status"] == 201])
+    doc = json_mutant(rng, {"rich": vector["rich"], "actions": rng.choice(MESSAGES["shown"])["message"].get("actions", [])})
+    if not isinstance(doc, dict):
+        return
+
+    def known(platform, value):
+        return isinstance(platform, str) and isinstance(value, str)
+    try:
+        rich = parts.read_rich(doc.get("rich"), 32, vector["plain"])
+        assert parts.read_rich(rich, 32, vector["plain"]) == rich
+        assert client.plain_rich(rich) == vector["plain"]
+    except ValueError:
+        pass
+    try:
+        actions = parts.read_actions(doc.get("actions"), parts.KINDS, *[known] * 3)
+        assert all(a["kind"] != "link" or client.link_host(a["url"]) for a in actions)
+        assert parts.read_actions(actions, parts.KINDS, *[known] * 3) == actions
+    except ValueError:
+        pass
+
+
 TARGETS = {"document": t_document, "manifest": t_manifest, "nro": t_nro, "homebrew-json": t_homebrew_json,
            "rating-cap": t_rating_cap, "signature": t_signature, "headers": t_headers, "datagram": t_datagram,
            "grant": t_grant, "sync": t_sync, "encryption": t_encryption, "mdns": t_mdns, "peer-datagram": t_peer_datagram,
-           "canonical": t_canonical, "chunk-index": t_chunk_index, "cut": t_cut, "telemetry": t_telemetry}
+           "canonical": t_canonical, "chunk-index": t_chunk_index, "cut": t_cut, "telemetry": t_telemetry,
+           "message-parts": t_message_parts}
 
 
 def run(target, iterations, seed):

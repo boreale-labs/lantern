@@ -3370,7 +3370,7 @@
           "then": {
             "properties": {
               "data": {
-                "description": "Never the text (SPEC.md § 18.2, L-18.2-3). Without an id, only what is read or removed changed.",
+                "description": "Never the text (SPEC.md § 18.2, L-18.2-3). Without an id, only what is read, removed or answered changed.",
                 "properties": {
                   "id": {
                     "$ref": "common.json#/$defs/opaque"
@@ -3381,15 +3381,27 @@
                       "server"
                     ]
                   },
+                  "level": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{0,31}$",
+                    "description": "On a message of the server."
+                  },
                   "unread": {
                     "$ref": "common.json#/$defs/uint53"
+                  },
+                  "unread_quiet": {
+                    "$ref": "common.json#/$defs/uint53",
+                    "description": "How many of unread are of the level quiet."
                   },
                   "user": {
                     "$ref": "common.json#/$defs/account_name"
                   },
                   "body": false,
                   "author": false,
-                  "subject": false
+                  "subject": false,
+                  "rich": false,
+                  "image": false,
+                  "actions": false
                 },
                 "anyOf": [
                   {
@@ -3759,6 +3771,454 @@
         }
       ]
     },
+    "message_line": {
+      "description": "A short text of one line (SPEC.md § 5.9), a button's: 80 bytes of UTF-8 at most.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "allOf": [
+        {
+          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$"
+        },
+        {
+          "pattern": "\\S"
+        }
+      ]
+    },
+    "message_run": {
+      "description": "A piece of a block's text (SPEC.md § 5.9), bold or not. A line feed is for a paragraph only.",
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "^[^\\u0000-\\u0009\\u000b-\\u001f\\u007f-\\u009f]*$"
+        },
+        "bold": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "text"
+      ]
+    },
+    "message_runs": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "$ref": "common.json#/$defs/message_run"
+      },
+      "contains": {
+        "properties": {
+          "text": {
+            "pattern": "\\S"
+          }
+        }
+      }
+    },
+    "message_runs_line": {
+      "description": "Runs without a line feed.",
+      "allOf": [
+        {
+          "$ref": "common.json#/$defs/message_runs"
+        },
+        {
+          "items": {
+            "properties": {
+              "text": {
+                "pattern": "^[^\\n]*$"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "message_block": {
+      "description": "A block of a message's rich text (SPEC.md § 5.9). A reader that meets a kind it does not know shows body in place of the whole.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,31}$"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "heading"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "runs": {
+                "$ref": "common.json#/$defs/message_runs_line"
+              }
+            },
+            "required": [
+              "runs"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "paragraph"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "runs": {
+                "$ref": "common.json#/$defs/message_runs"
+              }
+            },
+            "required": [
+              "runs"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "list"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "items": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 32,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "runs": {
+                      "$ref": "common.json#/$defs/message_runs_line"
+                    }
+                  },
+                  "required": [
+                    "runs"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "items"
+            ]
+          }
+        }
+      ]
+    },
+    "message_rich": {
+      "description": "The text of body, with its shape (SPEC.md § 5.9): its plain text is body, which a schema cannot check. limits.message_rich blocks at most.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "$ref": "common.json#/$defs/message_block"
+      }
+    },
+    "message_image": {
+      "description": "A message's image (SPEC.md § 5.9), on the server's origin, which a client checks before it decodes it.",
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "pattern": "^/[^/\\\\]",
+          "maxLength": 4096,
+          "description": "A path on the server's origin."
+        },
+        "sha256": {
+          "$ref": "common.json#/$defs/sha256"
+        },
+        "type": {
+          "enum": [
+            "image/png",
+            "image/jpeg"
+          ]
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 1280
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 720
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 524288
+        }
+      },
+      "required": [
+        "url",
+        "sha256",
+        "type",
+        "width",
+        "height",
+        "size"
+      ]
+    },
+    "message_choice": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_-]{1,32}$"
+        },
+        "label": {
+          "$ref": "common.json#/$defs/message_line"
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ]
+    },
+    "message_link": {
+      "description": "The address of a message's button (SPEC.md § 5.9): HTTPS, ASCII, without a user or a password.",
+      "type": "string",
+      "maxLength": 512,
+      "pattern": "^https://(?:[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)*|\\[[0-9A-Fa-f:.]+\\])(?::[0-9]{1,5})?(?:[/?#][!-\\[\\]-~]*)?$"
+    },
+    "message_action": {
+      "description": "A button of a message (SPEC.md § 5.9), which does nothing until it is pressed. A reader leaves out one of a kind it does not know.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,31}$"
+        },
+        "name": {
+          "$ref": "common.json#/$defs/name",
+          "description": "Of the title or the homebrew, by the server."
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "open_title"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "platform": {
+                "$ref": "common.json#/$defs/platform"
+              },
+              "title_id": {
+                "$ref": "common.json#/$defs/id"
+              }
+            },
+            "required": [
+              "platform",
+              "title_id"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "open_homebrew"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "platform": {
+                "$ref": "common.json#/$defs/platform"
+              },
+              "homebrew": {
+                "$ref": "common.json#/$defs/homebrew_id"
+              }
+            },
+            "required": [
+              "platform",
+              "homebrew"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "get_title"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "platform": {
+                "$ref": "common.json#/$defs/platform"
+              },
+              "title_id": {
+                "$ref": "common.json#/$defs/id"
+              },
+              "app_id": {
+                "$ref": "common.json#/$defs/id",
+                "description": "One update or add-on of the title."
+              }
+            },
+            "required": [
+              "platform",
+              "title_id"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "open_screen"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "screen": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{0,31}$",
+                "description": "updates, downloads, requests, account or telemetry; a later version adds some."
+              }
+            },
+            "required": [
+              "screen"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "answer"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "choices": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 4,
+                "items": {
+                  "$ref": "common.json#/$defs/message_choice"
+                }
+              },
+              "chosen": {
+                "type": "string",
+                "pattern": "^[a-z0-9_-]{1,32}$",
+                "description": "The account's answer, for the account alone."
+              }
+            },
+            "required": [
+              "choices"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "link"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "url": {
+                "$ref": "common.json#/$defs/message_link"
+              },
+              "label": {
+                "$ref": "common.json#/$defs/message_line"
+              }
+            },
+            "required": [
+              "url"
+            ]
+          }
+        }
+      ]
+    },
+    "message_actions": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+        "$ref": "common.json#/$defs/message_action"
+      },
+      "contains": {
+        "properties": {
+          "kind": {
+            "const": "answer"
+          }
+        }
+      },
+      "minContains": 0,
+      "maxContains": 1
+    },
+    "message_target": {
+      "description": "A console a message was chosen for by its telemetry (SPEC.md § 5.9, § 5.10).",
+      "type": "object",
+      "properties": {
+        "console": {
+          "$ref": "common.json#/$defs/console_id"
+        },
+        "device": {
+          "$ref": "common.json#/$defs/name"
+        }
+      },
+      "required": [
+        "console",
+        "device"
+      ]
+    },
     "message": {
       "description": "A message between an account and the server's administrators, or from them to everyone (SPEC.md § 5.9).",
       "type": "object",
@@ -3793,7 +4253,7 @@
         "level": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9_]{0,31}$",
-          "description": "info or important, on a message of the server; a reader reads another, or none, as info."
+          "description": "quiet, info or important, on a message of the server; a reader reads another, or none, as info."
         },
         "expires": {
           "$ref": "common.json#/$defs/time"
@@ -3815,6 +4275,33 @@
         "user": {
           "$ref": "common.json#/$defs/account_name",
           "description": "Whose conversation: in the administration API only (SPEC.md § 5.7)."
+        },
+        "display": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,31}$",
+          "description": "list, brief, banner or poster: the most the server wishes; the client decides (SPEC.md § 5.9)."
+        },
+        "rich": {
+          "$ref": "common.json#/$defs/message_rich"
+        },
+        "image": {
+          "$ref": "common.json#/$defs/message_image"
+        },
+        "actions": {
+          "$ref": "common.json#/$defs/message_actions"
+        },
+        "targeted": {
+          "const": true,
+          "description": "Chosen by what a console shares (SPEC.md § 5.10)."
+        },
+        "targets": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "$ref": "common.json#/$defs/message_target"
+          },
+          "description": "The account's consoles it was chosen for, without those that stopped it since."
         }
       },
       "required": [
@@ -3839,14 +4326,64 @@
           "author": false,
           "level": false,
           "expires": false,
-          "read": false
+          "read": false,
+          "display": false,
+          "rich": false,
+          "image": false,
+          "actions": false,
+          "targeted": false,
+          "targets": false
         }
       },
       "else": {
         "properties": {
           "device": false
         }
-      }
+      },
+      "dependentRequired": {
+        "targets": [
+          "targeted"
+        ]
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "announcement": {
+                "const": true
+              }
+            },
+            "required": [
+              "announcement"
+            ]
+          },
+          "then": {
+            "properties": {
+              "targeted": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "display": {
+                "enum": [
+                  "banner",
+                  "poster"
+                ]
+              }
+            },
+            "required": [
+              "display"
+            ]
+          },
+          "then": {
+            "required": [
+              "expires"
+            ]
+          }
+        }
+      ]
     }
   }
 }

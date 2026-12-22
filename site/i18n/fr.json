@@ -184,7 +184,7 @@
   "feat_keys_title": "Jetons liés à l'appareil",
   "feat_keys": "Une clé créée à l'appairage signe chaque requête : un jeton copié ne marche nulle part ailleurs.",
   "feat_admin_title": "Invitations et API d'administration",
-  "feat_admin": "Invitez quelques appareils pour quelques jours, approuvez une console depuis votre téléphone, plafonnez les classifications.",
+  "feat_admin": "Invitez quelques appareils pour quelques jours, approuvez une console depuis votre téléphone, plafonnez les classifications. Ses administrateurs peuvent vous écrire, avec une image ou des boutons : un bouton n'agit que si vous appuyez dessus.",
   "since_05": "Depuis le brouillon 0.5",
   "since_09": "Depuis le brouillon 0.9",
   "since_07": "Depuis le brouillon 0.7",

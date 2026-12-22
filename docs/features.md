@@ -84,7 +84,11 @@ The protocol's features, version by version, moved out of the README. [SPEC.md](
   remembers of their activity, kept for a time they can read and erased when they ask; the name and version of the
   client in a list of devices. **Messages**: the family `messages`, by which a user and the server's administrators
   write to each other, with announcements to everyone, a count of what is unread and an event that never holds the
-  text. And **the console a package is made for**: `consoles` on an app and on a homebrew's package (`switch1`,
+  text. An administrator's message may hold more, each part announced by the server and optional: a level, a wish for how
+  it is shown, headings, bold and lists, one image kept by the server, up to three buttons of a closed list that act
+  only when pressed, a question and its answer; whether it was seen, only once the user agrees; and, when telemetry
+  chose it, a way to stop that. A client that knows none of it shows the text, which is whole.
+  And **the console a package is made for**: `consoles` on an app and on a homebrew's package (`switch1`,
   `switch2`), and `console_packages`, one build of a homebrew per console. **An app's own backups**: the family
   `app_backups`, by which a homebrew keeps what it holds of its user (a history, settings, lists) on their server,
   encrypted with the key and the recovery phrase of their encrypted saves, and never in clear: off until the server's

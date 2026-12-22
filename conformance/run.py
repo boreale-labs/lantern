@@ -276,10 +276,13 @@ REQS = {
     "account.download": ["L-5.8-11"], "account.sign-out": ["L-5.8-6"],
     "account.own": ["L-5.8-3", "L-5.8-7", "L-5.8-13", "L-5.8-14"],
     # Messages (checks_messages.py).
-    "messages.limits": ["L-5.9-18"], "messages.list": ["L-5.9-19"], "messages.refused": ["L-5.9-6"],
+    "messages.limits": ["L-5.9-18"], "messages.list": ["L-5.9-19", "L-5.9-25", "L-5.9-51"], "messages.refused": ["L-5.9-6"],
     "messages.write": ["L-5.9-4", "L-5.9-5", "L-5.9-7", "L-5.9-9", "L-5.9-10", "L-5.9-11", "L-5.9-12"],
     "messages.admin": ["L-5.9-1", "L-5.9-14", "L-5.9-15", "L-5.9-16", "L-5.9-20"],
     "messages.event": ["L-18.2-3"], "messages.rate-limit": ["L-5.9-13"],
+    "messages.parts": ["L-5.9-11", "L-5.9-26", "L-5.9-33", "L-5.9-34", "L-5.9-45", "L-5.9-49"], "messages.quiet": [],
+    "messages.image": ["L-5.9-36", "L-5.9-37"], "messages.answer": ["L-5.9-46"],
+    "messages.views": ["L-5.9-53", "L-5.9-57", "L-5.9-58", "L-5.9-59"],
     # An app's own backups (checks_app_backups.py).
     "app-backups.limits": ["L-9.5-7"], "app-backups.list": ["L-9.5-4"],
     "app-backups.refused": ["L-9.5-5", "L-9.5-6", "L-9.5-7"], "app-backups.cycle": ["L-9.5-8", "L-9.5-9", "L-9.5-11"],
@@ -355,6 +358,17 @@ CLIENT_RULES = [
      "The archive of a backup is the same through every pass of an upload, checked by its chunks' tags"),
     ("9.4", ["L-9.4-6", "L-9.4-7", "L-9.4-8", "L-9.4-9"],
      "Profile and note left out of an encrypted backup; a phrase's check; the phrase shown on request only"),
+    ("5.9", ["L-5.9-27"], "An admin app sends no part of a message that limits does not announce"),
+    ("5.9", ["L-5.9-28", "L-5.9-35"], "A part of a message that a client cannot show is left out, its whole text is not"),
+    ("5.9", ["L-5.9-29", "L-5.9-30", "L-5.9-31", "L-5.9-32"], "How much of the screen a message takes is its user's to say, server "
+     "by server: a poster only where allowed, closed at once, never over a game"),
+    ("5.9", ["L-5.9-38"], "A message's image comes from the server alone, and is checked before it is decoded"),
+    ("5.9", ["L-5.9-40", "L-5.9-41", "L-5.9-42", "L-5.9-43", "L-5.9-47"], "A button does nothing until pressed, downloads nothing on "
+     "that press alone, keeps to the parental control, and its press is not told"),
+    ("5.9", ["L-5.9-44"], "A link shows its whole host before it opens, and gets no token"),
+    ("5.9", ["L-5.9-50"], "A message chosen by telemetry says so, and leads to stopping it"),
+    ("5.9", ["L-5.9-52", "L-5.9-54", "L-5.9-55", "L-5.9-56"], "Seen is the whole text on the screen, told only once its user agreed "
+     "to it, and never for what came before"),
     ("5.10", ["L-5.10-4", "L-5.10-6", "L-5.10-7", "L-5.10-8", "L-5.10-9", "L-5.10-10", "L-5.10-13"],
      "No telemetry before its user agreed to each part, for that server; no choice made for them, refusing as easy, asked again "
      "for what is added alone"),
@@ -399,6 +413,9 @@ CLIENT_RULES = [
 ]
 # A server's rules the suite cannot see from outside, and why.
 UNSEEN = {
+    "L-5.9-24": "what its owner can turn off is known to them alone",
+    "L-5.9-39": "what a server makes of a request for an image is seen inside it alone",
+    "L-5.9-48": "choosing by telemetry is done on the server's own pages",
     "L-5.10-2": "what a server does with telemetry is seen inside it alone", "L-5.10-3": "as is what its owner can turn off",
     "L-5.10-5": "as is what it kept when its owner turned it off", "L-5.10-42": "as is a use its owner took back",
     "L-5.10-26": "a rating cap needs a game of the library that is above it, on a console of the suite's own",
@@ -990,6 +1007,15 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
                            "client_id, for that account and the admins alone", self.c_messages_write)
                 self.check("messages.admin", "5.9", "Answers to it: read, removed, and refused without one recipient",
                            self.c_messages_admin)
+                self.check("messages.parts", "5.9", "Blocks, buttons and ways to be shown: taken as limits announces them, "
+                           "given back as sent, 400 for the rest", self.c_messages_parts)
+                self.check("messages.quiet", "5.9", "A quiet message counts in unread_quiet too", self.c_messages_quiet)
+                self.check("messages.image", "5.9", "An image: checked, then for the accounts that see a message with it alone",
+                           self.c_messages_image)
+                self.check("messages.answer", "5.9", "An answer: one of the choices, the last for the whole account",
+                           self.c_messages_answer)
+                self.check("messages.views", "5.9", "What was seen: nothing before the account agrees, erased when it stops",
+                           self.c_messages_views)
                 self.check("messages.event", "18.2", "The event message: ids and a count, never the text",
                            self.c_messages_event)
                 self.check("messages.rate-limit", "5.9", "Beyond limits.messages_per_minute: 429 slow_down",

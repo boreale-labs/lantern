@@ -184,7 +184,7 @@
   "feat_keys_title": "Tokens ligados ao dispositivo",
   "feat_keys": "Uma chave criada no emparelhamento assina cada pedido: um token copiado não funciona em mais lado nenhum.",
   "feat_admin_title": "Convites e API de administração",
-  "feat_admin": "Convide alguns dispositivos por alguns dias, aprove uma consola a partir do telemóvel, limite as classificações.",
+  "feat_admin": "Convide alguns dispositivos por alguns dias, aprove uma consola a partir do telemóvel, limite as classificações. Os administradores podem escrever-lhe, com uma imagem ou botões: um botão só age quando o prime.",
   "since_05": "Desde o rascunho 0.5",
   "since_09": "Desde o rascunho 0.9",
   "since_07": "Desde o rascunho 0.7",
