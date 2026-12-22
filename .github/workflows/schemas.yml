@@ -5,11 +5,7 @@
 name: schemas
 
 on:
-  push:
-    branches: [ main ]
-    paths: [ "schemas/**", "examples/**", "openapi.yaml", "vectors/**", "tools/check_schemas.py", "tools/make_vectors.py", "conformance/lantern_client.py", "server/lantern_server.py", "tools/requirements.txt", ".github/workflows/schemas.yml" ]
-  pull_request:
-    paths: [ "schemas/**", "examples/**", "openapi.yaml", "vectors/**", "tools/check_schemas.py", "tools/make_vectors.py", "conformance/lantern_client.py", "server/lantern_server.py", "tools/requirements.txt", ".github/workflows/schemas.yml" ]
+  workflow_call:   # by ci.yml, which says what files start it
 
 permissions:
   contents: read

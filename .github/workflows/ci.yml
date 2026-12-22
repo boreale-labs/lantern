@@ -1,0 +1,129 @@
+# Every check of the repository in one run, and one that sums them up.
+# `changes` reads which files a pull request or a push touches; `suite`
+# (conformance.yml), `check` (schemas.yml) and `site` (site.yml) run when
+# theirs changed, `lint` always. `ci-ok` passes when each of them passed, or
+# was skipped because `changes` said so: it is the check to require on main,
+# so that a pull request is neither merged before its tests end nor left
+# waiting for one that never starts. A new job goes into its `needs`.
+#
+# A push to main touching the website publishes it (`deploy`), and so does
+# a run on demand, which runs everything.
+name: ci
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request stops the run of the previous one; each push to main has its own.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Its outputs bear the names of the jobs they start: ci-ok compares the two.
+  changes:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      suite: ${{ steps.files.outputs.suite }}
+      check: ${{ steps.files.outputs.check }}
+      site: ${{ steps.files.outputs.site }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2   # a pull request's merge commit and its base; a commit of main and its parent
+      - name: The files changed
+        id: files
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          # --no-renames: a file moved out of a folder counts as a change there too.
+          files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+          has() { grep -Eq "$1" <<<"$files"; }
+          all=false
+          if [ "$EVENT" = workflow_dispatch ] || has '^\.github/workflows/'; then all=true; fi
+          flag() { if [ "$all" = true ] || has "$2"; then echo "$1=true"; else echo "$1=false"; fi; }
+          {
+            flag suite '^((server|conformance|tests|schemas|examples|vectors|figures|tools|site|library)/|(SPEC\.md|openapi\.yaml|\.gitmodules)$)'
+            flag check '^((schemas|examples|vectors|conformance|server)/|tools/(check_schemas\.py|make_vectors\.py|requirements\.txt)$|openapi\.yaml$)'
+            flag site '^((site|tools|library|conformance|server|schemas|examples|vectors)/|(SPEC\.md|\.gitmodules)$)'
+          } | tee -a "$GITHUB_OUTPUT"
+
+  # Every file's copyright and licence (REUSE.toml, LICENSES/): the
+  # specification's text under CC BY 4.0, the fonts under the SIL Open Font
+  # License, everything else under MIT. https://reuse.software/
+  lint:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: reuse lint
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet "reuse==6.2.0"
+          "$RUNNER_TEMP/venv/bin/reuse" lint
+      - name: ruff
+        run: |
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet "ruff==0.16.9"
+          "$RUNNER_TEMP/venv/bin/ruff" check .
+
+  suite:
+    needs: changes
+    if: needs.changes.outputs.suite == 'true'
+    uses: ./.github/workflows/conformance.yml
+
+  check:
+    needs: changes
+    if: needs.changes.outputs.check == 'true'
+    uses: ./.github/workflows/schemas.yml
+
+  site:
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
+    permissions:
+      contents: read
+      pages: read   # asked by boreale-site's reusable workflow (the site's address)
+    uses: ./.github/workflows/site.yml
+
+  # The one check to require: a job skipped though its files changed, or skipped for another reason, fails it.
+  ci-ok:
+    if: always()
+    needs: [ changes, lint, suite, check, site ]
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed, or had nothing to check
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r '.changes.outputs as $run | to_entries[]
+            | (if $run[.key] == "false" then "skipped" else "success" end) as $expected
+            | "\(if .value.result == $expected then "ok" else "FAILED" end) \(.key): \(.value.result), expected \($expected)"' \
+            <<<"$NEEDS" | tee "$RUNNER_TEMP/results.txt"
+          test -s "$RUNNER_TEMP/results.txt"
+          ! grep -q '^FAILED' "$RUNNER_TEMP/results.txt"
+
+  # Never on a pull request, whose site is only built and checked: it has no Pages artifact.
+  deploy:
+    needs: site
+    if: github.event_name != 'pull_request' && needs.site.outputs.pages_artifact_id != ''
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
