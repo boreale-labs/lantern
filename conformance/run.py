@@ -289,7 +289,7 @@ REQS = {
     "app-backups.refused": ["L-9.5-5", "L-9.5-6", "L-9.5-7"], "app-backups.cycle": ["L-9.5-8", "L-9.5-9", "L-9.5-11"],
     "app-backups.closed": ["L-9.5-22"], "app-backups.kept": ["L-9.5-7"], "app-backups.erase": ["L-9.5-10", "L-9.5-11"],
     # Telemetry (checks_telemetry.py).
-    "telemetry.limits": ["L-5.10-1"], "telemetry.list": ["L-5.10-25", "L-5.10-34"], "telemetry.closed": ["L-5.10-23"],
+    "telemetry.limits": ["L-5.10-1"], "telemetry.list": ["L-5.10-25", "L-5.10-34", "L-5.10-43"], "telemetry.closed": ["L-5.10-23"],
     "telemetry.refused": ["L-5.10-15", "L-5.10-20"], "telemetry.cycle": ["L-5.10-16", "L-5.10-21"],
     "telemetry.uses": ["L-5.10-22", "L-5.10-23"], "telemetry.stop": ["L-5.10-28", "L-5.10-30"],
     "telemetry.end": ["L-5.10-29", "L-5.10-31"], "telemetry.history": ["L-5.10-36", "L-5.10-37"],

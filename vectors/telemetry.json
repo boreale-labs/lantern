@@ -1,5 +1,5 @@
 {
- "about": "Telemetry (SPEC.md § 5.10). `minutes`: the minutes of a game in a week, by the document named, one of `sent`: null when they are not known, which is never 0, and `whole` false when the week is not covered whole. `plans`: from the handshake's `telemetry`, limits.telemetry_history_days (null: no limit) and what its user answered before (null: never asked; `told`: what the screen named), what a client asks and what it may send. `documents`: what a server that asks for every section answers, and what it keeps, before it leaves out the uses it does not make.",
+ "about": "Telemetry (SPEC.md § 5.10). `minutes`: the minutes of a game in a week, by the document named, one of `sent`: null when they are not known, which is never 0, and `whole` false when the week is not covered whole. `plans`: from the handshake's `telemetry`, limits.telemetry_history_days (null: no limit) and what its user answered before (null: never asked; `told`: what the screen named), what a client asks and what it may send. `documents`: what a server that asks for every section answers, and what it keeps, before it leaves out the uses it does not make. `entries`: answers to GET /v1/telemetry/{console}/{homebrew}, each of which a client reads.",
  "sent": {
   "play": {
    "schema": 1,
@@ -889,6 +889,45 @@
    }
   },
   {
+   "name": "A history of more days than a calendar holds",
+   "document": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "view",
+     "history"
+    ],
+    "refused": [],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    },
+    "history_days": 9007199254740991
+   },
+   "kept": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "view",
+     "history"
+    ],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "refused": [],
+    "history_days": 9007199254740991,
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    }
+   }
+  },
+  {
    "name": "A history, and no duration",
    "document": {
     "schema": 1,
@@ -1346,6 +1385,102 @@
    },
    "status": 400,
    "code": "bad_request"
+  }
+ ],
+ "entries": [
+  {
+   "name": "One use in effect",
+   "entry": {
+    "schema": 1,
+    "platform": "switch",
+    "console": "Q7rT2mXv9KpLw4ZsB1nYcE",
+    "homebrew": "org.example.shelf",
+    "received": "2026-12-22T19:30:00Z",
+    "device": "Living room Switch",
+    "device_id": "d_4kP9",
+    "size": 101,
+    "uses": [
+     "view"
+    ],
+    "sections": [
+     "system"
+    ],
+    "refused": [],
+    "stopped": [],
+    "telemetry": {
+     "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+     "uses": [
+      "view"
+     ],
+     "refused": [],
+     "app": {
+      "name": "ExampleShelf",
+      "version": "2.7.0"
+     },
+     "system": {
+      "model": "switch-oled",
+      "version": "23.0.1"
+     }
+    }
+   }
+  },
+  {
+   "name": "Turned off: no use left, and what is kept is given",
+   "entry": {
+    "schema": 1,
+    "platform": "switch",
+    "console": "Q7rT2mXv9KpLw4ZsB1nYcE",
+    "homebrew": "org.example.shelf",
+    "received": "2026-12-22T19:30:00Z",
+    "device": "Living room Switch",
+    "device_id": "d_4kP9",
+    "size": 101,
+    "uses": [],
+    "sections": [
+     "system"
+    ],
+    "refused": [],
+    "stopped": [],
+    "telemetry": {
+     "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+     "uses": [],
+     "refused": [],
+     "app": {
+      "name": "ExampleShelf",
+      "version": "2.7.0"
+     },
+     "system": {
+      "model": "switch-oled",
+      "version": "23.0.1"
+     }
+    }
+   }
+  },
+  {
+   "name": "No use left where the server makes others: no section either",
+   "entry": {
+    "schema": 1,
+    "platform": "switch",
+    "console": "Q7rT2mXv9KpLw4ZsB1nYcE",
+    "homebrew": "org.example.shelf",
+    "received": "2026-12-22T19:30:00Z",
+    "device": "Living room Switch",
+    "device_id": "d_4kP9",
+    "size": 49,
+    "uses": [],
+    "sections": [],
+    "refused": [],
+    "stopped": [],
+    "telemetry": {
+     "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+     "uses": [],
+     "refused": [],
+     "app": {
+      "name": "ExampleShelf",
+      "version": "2.7.0"
+     }
+    }
+   }
   }
  ]
 }

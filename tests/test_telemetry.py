@@ -21,6 +21,8 @@ sys.path.insert(0, str(ROOT / "tests"))
 sys.path.insert(0, str(ROOT / "conformance"))
 
 import lantern_client as client
+from jsonschema import Draft202012Validator
+from referencing import Registry, Resource
 from test_account import Case, device
 from test_conformance import EVERY_SCOPE, USERS, run_suite
 from test_messages import GAME as MOSS_EMBER
@@ -214,13 +216,40 @@ class Telemetry(Case):
         self.kept.uses = ()
         hello = self.hello()
         self.assertEqual((hello["features"]["telemetry"], hello["telemetry"]["uses"]), (1, []))
-        self.assertEqual(self.read()["uses"], [])
+        entry = self.read()
+        self.assertEqual((entry["uses"], entry["telemetry"]["uses"], entry["telemetry"]["app"]), ([], [], document()["app"]))
+        self.assertEqual(entry["sections"], ["system", "apps", "play"])
+        code, report = run_suite(self.srv.url, "--token", self.lea)
+        self.assertEqual(code, 0, report)
+        self.assertRegex(report, r"PASS  § \S+\s+telemetry\.list [^\n]*\n\s+1 entries, 1 without a use in effect")
         self.refused(self.send(), 403, "forbidden")
         self.assertEqual(self.erase(f"/{CONSOLE}/{APP}/play"), 204)
         self.assertEqual(self.read()["sections"], ["system", "apps"])
         self.assertEqual(self.erase(), 204)
         self.assertEqual(self.hello()["features"]["telemetry"], 0)
         self.assertEqual(self.srv.get(ROUTE, self.lea)[0], 404)
+
+    def test_no_use_left_while_others_are_made(self):
+        """L-5.10-42, L-5.10-43: the entry is still given, its document without what was kept for the uses that ended."""
+        self.start(uses=("view", "messages"))
+        self.ok(self.send(document(uses=["view"])), 201)
+        self.kept.uses = ("messages",)
+        entry = self.read()
+        self.assertEqual((entry["uses"], entry["sections"]), ([], []))
+        self.assertEqual(entry["telemetry"], {"consent": document()["consent"], "uses": [], "refused": [],
+                                              "app": document()["app"]})
+        code, report = run_suite(self.srv.url, "--token", self.lea)
+        self.assertEqual(code, 0, report)
+
+    def test_more_days_than_a_calendar_holds(self):
+        """L-5.10-15, L-5.10-36: any number of days is taken, and given back as it was told."""
+        self.start(history_days=None)
+        for days in (800_000, (1 << 53) - 1):
+            entry = self.ok(self.send(document(**{**HISTORY, "history_days": days})), 201 if days == 800_000 else 200)
+            self.assertEqual(entry["history"]["days"], days)
+            self.assertEqual(self.read()["telemetry"]["history_days"], days)
+        code, report = run_suite(self.srv.url, "--token", self.lea)
+        self.assertEqual(code, 0, report)
 
     def test_the_history(self):
         """L-5.10-36 to L-5.10-38: what changed, by the day it came, and whole weeks of play."""
@@ -316,6 +345,17 @@ class Vectors(unittest.TestCase):
                     with self.assertRaises(telemetry.Refused) as e:
                         telemetry.read(d["document"])
                     self.assertEqual((e.exception.status, e.exception.code), (d["status"], d["code"]))
+
+    def test_entries(self):
+        """L-5.10-43: each is a valid answer, the ones without a use too; what is sent needs one."""
+        schemas = [json.loads(p.read_text(encoding="utf-8")) for p in (ROOT / "schemas" / "v1").glob("*.json")]
+        registry = Registry().with_resources((s["$id"], Resource.from_contents(s)) for s in schemas)
+        answer, sent = (Draft202012Validator({"$ref": f"https://lantern.boreale.dev/schemas/v1/{name}.json"}, registry=registry)
+                        for name in ("telemetry-entry", "telemetry"))
+        for e in self.doc["entries"]:
+            with self.subTest(e["name"]):
+                self.assertEqual([x.message for x in answer.iter_errors(e["entry"])], [])
+                self.assertEqual(sent.is_valid({"schema": 1, **e["entry"]["telemetry"]}), bool(e["entry"]["uses"]))
 
 
 if __name__ == "__main__":

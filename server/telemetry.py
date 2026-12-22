@@ -25,6 +25,7 @@ HOMEBREW = re.compile(r"^(?=.{1,128}$)[a-z][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)+
 WEEK = re.compile(r"^(\d{4})-W(\d{2})$")
 INT_LIMIT = (1 << 53) - 1
 WEEK_MINUTES = 7 * 24 * 60
+DAYS_MOST = 730_000     # of a history, that a date can go back: about two thousand years
 
 
 class Refused(Exception):
@@ -251,8 +252,9 @@ class Telemetry:
             limit = (self.now() - timedelta(days=self.days)).strftime("%Y-%m-%dT%H:%M:00Z")
             for e in list(self.doc["entries"]):
                 e["uses"] = in_effect(e["uses"], self.uses)
+                unused = bool(self.uses) and not e["uses"]      # kept for uses that ended alone (L-5.10-42)
                 for section in SECTIONS:
-                    if section not in self.sections:
+                    if unused or section not in self.sections:
                         e["document"].pop(section, None)
                 if "history" not in e["uses"]:
                     e.pop("history", None)
@@ -269,7 +271,7 @@ class Telemetry:
         days = shorter(history["days"], self.history_days)
         if days is None:
             return
-        first = self.now().date() - timedelta(days=days)
+        first = self.now().date() - timedelta(days=min(days, DAYS_MOST))
         history["changes"] = [c for c in history["changes"] if c["day"] >= first.isoformat()]
         history["play"] = {w: v for w, v in history["play"].items() if monday(w) >= first}
         history["since"] = max(history["since"], first.isoformat())

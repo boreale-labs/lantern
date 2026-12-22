@@ -31,7 +31,6 @@
     "uses": [
       "view",
       "statistics",
-      "messages",
       "history"
     ],
     "history_days": 365,
