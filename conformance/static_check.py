@@ -19,7 +19,7 @@ limit_problems = icon_problem = client = None                  # run.py's too
 JSON_LIMIT = 32 << 20                           # SPEC.md § 13: a JSON document
 RELATIVE = re.compile(r"^(?![a-zA-Z][a-zA-Z0-9+.-]*:)(?!/)(?!.*(?:^|/)\.\.(?:/|$))[^\\?#]+$")
 NOT_STATIC = ("changes", "sections", "saves", "encrypted_saves", "requests", "pairing", "signatures", "admin",
-              "events", "peers", "sync", "account")
+              "events", "peers", "sync", "account", "messages")
 
 
 def fold(text):
@@ -216,8 +216,9 @@ class StaticChecks:
                 full = self.doc(f"v1/homebrew/{p}/{e['id']}.json", "homebrew")
                 strip = {k: v for k, v in full.items() if k != "schema"}
                 strip["package"] = {k: v for k, v in strip["package"].items() if k != "manifest"}
-                if "packages" in strip:
-                    strip["packages"] = [{k: v for k, v in x.items() if k != "manifest"} for x in strip["packages"]]
+                for more in ("packages", "console_packages"):
+                    if more in strip:
+                        strip[more] = [{k: v for k, v in x.items() if k != "manifest"} for x in strip[more]]
                 expect(strip == e, f"v1/homebrew/{p}/{e['id']}.json differs from its listing, but its manifests")
                 self.static_full.append(full)
                 done += 1
@@ -254,7 +255,7 @@ class StaticChecks:
             if family == "apps":
                 out += [(a["file"], a["size"], a["sha256"], f"app {a['id']}") for a in items]
         for full in self.static_full:
-            for x in [full["package"], *full.get("packages", [])]:
+            for x in client.packages_of(full):
                 out.append((x["file"], x["size"], x["sha256"], f"homebrew {full['platform']}/{full['id']}"))
         for (family, _), items in getattr(self, "static_items", {}).items():
             if family == "titles":      # the images of the library, files by their SHA-256 like the others
@@ -301,7 +302,7 @@ class StaticChecks:
             raise Skip("no homebrew entry could be read (static.homebrew)")
         problems, plans, unchecked = [], {"free": 0, "consent": 0}, set()
         for entry in self.static_full:
-            for package in [entry["package"], *(entry.get("packages") or [])]:
+            for package in client.packages_of(entry):
                 problems += self.manifest_problems(entry["platform"], entry["id"], {**entry, "package": package},
                                                    plans, unchecked)
         expect(not problems, "\n".join(problems[:8]))
@@ -318,7 +319,7 @@ class StaticChecks:
         for d in signed:
             if not client.verify_signature(d):
                 bad.append(f"{d['platform']}/{d['id']}")
-            for extra in d.get("packages") or []:
+            for extra in client.packages_of(d)[1:]:
                 sig = extra.get("signature")
                 if not sig or sig.get("public_key") != d["signature"]["public_key"] \
                         or not client.verify_signature({**d, "package": extra, "signature": sig}):

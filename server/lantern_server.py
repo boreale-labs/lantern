@@ -73,6 +73,15 @@ the first one being its `package`, each with its own `arch`, and its own
      "packages": [{"file": "harbor-arm.zip", "arch": ["aarch64", "armhf"], "signature": {…}},
                   {"file": "harbor-x86_64.zip", "arch": ["x86_64"], "signature": {…}}]}
 
+The console a Switch homebrew was built for (SPEC.md § 6.1, Annex A.1) is read
+in its .nro, its .ovl or its .zip's (server/nro.py): homebrew.json does not
+say it. An entry with a build per console lists the others under
+`console_packages`, the first one, for the first console, being the entry's
+own `file`:
+
+    {"schema": 1, "id": "org.example.lumen", "file": "lumen.nro", "build": 200,
+     "console_packages": [{"file": "lumen-switch2.nro"}]}
+
 Linux homebrew (Annex A.6) are zips, `"platform": "linux"` in homebrew.json;
 their paths are in the folder the client chose ("/"). A port
 groups the rest under `port`:
@@ -171,7 +180,7 @@ knows is treated as absent and never written over, and the keys it does
 not know are kept.
 
 Families offered: library, titles, changes, homebrew, cheats, saves,
-encrypted_saves, requests, admin, events, peers, sync and deltas (to an account
+encrypted_saves, requests, admin, events, peers, sync, deltas and messages (to an account
 with the scope), account (to every device paired), and pairing and signatures
 when there are accounts.
 Sections stay at 0: their routes answer 404.
@@ -179,12 +188,13 @@ Sections stay at 0: their routes answer 404.
 library.json's and homebrew.json's entries may also give `atlas` (the
 game's Atlas id, a Wikidata item such as "Q900001", SPEC.md § 6.1),
 `installed_size` (an app's bytes once installed), `min_system` ({"version": "18.1.0", "exact": true}, the
-system version the package asks, SPEC.md § 6.1) and, for a homebrew,
+system version the package asks, SPEC.md § 6.1), `consoles` (["switch2"], the consoles the package itself
+says it is made for: this server cannot read a package's encrypted meta) and, for a homebrew,
 `ratings` ([{"system": "PEGI", "rating": "3"}]), which rating caps read.
 
 Deleting an account (SPEC.md § 5.7): only one the administration API made;
 one of users.json gives 409 (remove it there). Its tokens, invitations,
-pairings waiting, backups, requests, sync data and activity go with it.
+pairings waiting, backups, requests, sync data, activity and messages go with it.
 
 One's own account (SPEC.md § 5.8): /v1/account and its routes, for every
 device paired; its devices and activity need the scope account, which an
@@ -193,6 +203,12 @@ account has when users.json or the administration API gives it. The activity
 state file ("activity"), --activity-days days (30 by default, 90 at most, 0
 for none) and 1,000 items per account at most. A token's last use is kept to
 the minute; --revoke, another process, leaves no item.
+
+Messages (SPEC.md § 5.9): between an account with the scope messages and the
+accounts with the scope admin, and from these to everyone, through
+/v1/messages and /v1/admin/messages; this server has no page to write them
+on. Kept as given in the state file ("messages"), --message-days days (90 by
+default) and 500 per conversation at most.
 
 What the server says of itself (SPEC.md § 4.2): --about FILE, shown to
 whoever reaches the server, every field optional:
@@ -299,17 +315,18 @@ except ImportError:
 VERSION = "0.11.0"
 BASE = "/api/lantern"
 FAMILIES = ("library", "titles", "changes", "sections", "homebrew", "saves", "cheats", "requests", "pairing",
-            "signatures", "admin", "events", "peers", "sync", "encrypted_saves", "deltas", "account")
+            "signatures", "admin", "events", "peers", "sync", "encrypted_saves", "deltas", "account", "messages")
 OFFERED = {"library": 1, "titles": 1, "changes": 1, "homebrew": 1, "saves": 1, "cheats": 1,
            "requests": 1, "admin": 1, "events": 1, "peers": 1, "sync": 1, "encrypted_saves": 1,
-           "deltas": 1, "account": 1}  # the schema written
+           "deltas": 1, "account": 1, "messages": 1}  # the schema written
 SCOPE_OF = {"library": "library", "titles": "library", "changes": "library", "homebrew": "library",
             "deltas": "library",
             "saves": "saves", "cheats": "cheats", "cheats.write": "cheats.write", "requests": "requests",
             "admin": "admin", "peers": "library", "sync": "sync.read", "sync.write": "sync.write",
-            "encrypted_saves": "saves", "account.read": "account"}
+            "encrypted_saves": "saves", "account.read": "account", "messages": "messages"}
 # Events (SPEC.md § 18): who may read each event, by the scope it needs; ready and shutdown go to every stream.
-EVENT_SCOPES = {"library": "library", "request": "requests", "save": "saves", "pairing": "admin", "sync": "sync.read"}
+EVENT_SCOPES = {"library": "library", "request": "requests", "save": "saves", "pairing": "admin", "sync": "sync.read",
+                "message": "messages"}
 HEARTBEAT = 15          # limits.heartbeat: seconds between two heartbeats at most (5 to 60)
 EVENT_STREAMS = 2       # limits.event_streams: streams a token (or an anonymous address) holds at once
 WAIT_LIMIT = 60         # limits.wait: the longest wait of a long poll (30 to 300)
@@ -321,6 +338,14 @@ GRANT_LIFETIME = 600
 # One's own account (SPEC.md § 5.8).
 ACTIVITY_DAYS = 30      # limits.activity_days: days an item is kept (0 to 90)
 ACTIVITY_LIMIT = 1000   # items kept per account; the oldest go first
+# Messages (SPEC.md § 5.9), in the limits of the handshake.
+MESSAGE_SIZE = 2048     # bytes of UTF-8 in a body (512 to 4096)
+MESSAGES_PER_MINUTE = 10
+MESSAGES_PER_DAY = 100
+MESSAGES_KEPT = 500     # per conversation; the announcements apart
+MESSAGE_DAYS = 90       # 1 to 365
+CLIENT_ID = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
+LANGUAGE_TAG = re.compile(r"^(?=.{2,35}$)[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$")
 MIRRORS_LIMIT = 8
 PRIVATE_NETS = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7",
                                                   "fe80::/10")]
@@ -447,6 +472,9 @@ KINDS = ("app", "game", "port", "emulator", "tool", "overlay", "sysmodule", "the
 ARCH = re.compile(r"^[a-z0-9_]{1,32}$")     # aarch64, armhf, x86, x86_64, or a later one (SPEC.md § 8.2)
 ONE_ARCH = ("switch", "3ds", "vita", "ps4")  # profiles of one architecture: no arch (Annex A)
 PACKAGES_LIMIT = 16     # a homebrew's packages (SPEC.md § 13)
+CONSOLES = {"switch": ("switch1", "switch2")}   # the profiles that name several consoles (Annex A)
+CONSOLE = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
+CONSOLES_LIMIT = 8      # an app's or a package's consoles, a homebrew's console_packages (SPEC.md § 13)
 ASSETS = ("included", "demo_included", "free_external", "user_owned")    # unknown: user_owned (§ 8.6)
 DATA_LIMIT = 256        # files a port's requires_data names, alternatives included (SPEC.md § 13)
 ACCEPT_LIMIT = 32       # accepted versions of one data file (SPEC.md § 13)
@@ -456,7 +484,8 @@ SPDX = re.compile(r"^[A-Za-z0-9.+:() -]{1,256}$")
 SAVE_KINDS = ("account", "device", "bcat", "cache", "other")
 RATING_SYSTEM = re.compile(r"^[A-Z][A-Z0-9-]{1,15}$")
 CHUNK = 1 << 20
-SCOPES = ("library", "saves", "cheats", "cheats.write", "requests", "admin", "sync.read", "sync.write", "account")
+SCOPES = ("library", "saves", "cheats", "cheats.write", "requests", "admin", "sync.read", "sync.write", "account",
+          "messages")
 DISCOVERY_PORT = 47115
 DATAGRAM_LIMIT = 1200   # SPEC.md § 4.1, § 13
 CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"  # 5 bits a symbol; no 0, O, 1 or I
@@ -780,6 +809,11 @@ def signed_bytes(doc, package=None):
             '"sha256":"%s"}' % (doc["build"], doc["id"], p["manifest_sha256"], doc["platform"], p["sha256"])).encode()
 
 
+def packages_of(doc):
+    """Every package of a homebrew: its own, those for other architectures, those for other consoles (§ 8.2)."""
+    return [doc["package"], *doc.get("packages", []), *doc.get("console_packages", [])]
+
+
 def build_of(version):
     """This server's own `build` for a homebrew that gives none: 1.4.2 is 1004002 (SPEC.md § 8.1)."""
     parts = re.findall(r"\d+", version or "")[:3]
@@ -995,8 +1029,9 @@ def homebrew_view(entry, full, prefs):
     doc = dict(entry["doc"])
     if not full:
         doc["package"] = {k: v for k, v in doc["package"].items() if k != "manifest"}
-        if "packages" in doc:
-            doc["packages"] = [{k: v for k, v in p.items() if k != "manifest"} for p in doc["packages"]]
+        for more in ("packages", "console_packages"):
+            if more in doc:
+                doc[more] = [{k: v for k, v in p.items() if k != "manifest"} for p in doc[more]]
     language = None
     for k, value in entry["texts"].items():
         doc[k], lang = localized(value, prefs)
@@ -1282,6 +1317,13 @@ class Library:
         if isinstance(low, dict) and isinstance(low.get("version"), str) and DOTTED.fullmatch(low["version"]) \
                 and isinstance(low.get("exact"), bool):
             app["min_system"] = {"version": low["version"], "exact": low["exact"]}
+        consoles = entry.get("consoles")
+        if consoles is not None:
+            if platform in CONSOLES and isinstance(consoles, list) and 1 <= len(consoles) <= CONSOLES_LIMIT and all(
+                    c in CONSOLES[platform] for c in consoles) and len(set(consoles)) == len(consoles):
+                app["consoles"] = list(consoles)
+            else:
+                self.skip(rel + " (consoles)", "consoles is 1 to 8 names of the platform's consoles (SPEC.md § 6.1)")
         if isinstance(entry.get("atlas"), str) and ATLAS.match(entry["atlas"]):
             app["atlas"] = entry["atlas"]
         requires = entry.get("requires") if "requires" in entry else \
@@ -1497,6 +1539,12 @@ class Library:
                 # One entry, a package per architecture (SPEC.md § 8.2): homebrew.json names each file.
                 found = self.listed_packages(folder, packages, meta["packages"])
                 groups = [(found, meta)] if found else []
+            elif meta is not None and "console_packages" in meta:
+                # One entry, a package per console: the entry's own `file`, then console_packages'.
+                more = meta["console_packages"] if isinstance(meta["console_packages"], list) else []
+                found = self.listed_packages(folder, packages, [{"file": meta.get("file")}, *more], "console_packages",
+                                             CONSOLES_LIMIT)
+                groups = [(found, meta)] if found else []
             else:
                 groups = [([path], meta if meta and (meta.get("file") == path.name
                                                      or (not meta.get("file") and len(packages) == 1)) else {})
@@ -1512,23 +1560,23 @@ class Library:
                 out[key] = entry
         return out
 
-    def listed_packages(self, folder, packages, listed):
-        """The files homebrew.json's `packages` names, in its order; None (and every file skipped) when it
+    def listed_packages(self, folder, packages, listed, key="packages", limit=PACKAGES_LIMIT):
+        """The files homebrew.json's `packages` (or `console_packages`) names, in its order; None (and every file skipped) when it
         names a file twice, one that is not there, more than the limit, or leaves one of the folder out."""
         by_name = {p.name: p for p in packages}
         names = [i.get("file") if isinstance(i, dict) else None for i in listed] if isinstance(listed, list) else []
         why = None
-        if not names or len(names) > 1 + PACKAGES_LIMIT:
-            why = f"homebrew.json's packages lists 1 to {1 + PACKAGES_LIMIT} files"
+        if not names or len(names) > 1 + limit:
+            why = f"homebrew.json's {key} lists 1 to {1 + limit} files"
         elif len(set(names)) != len(names) or any(n not in by_name for n in names):
-            why = "homebrew.json's packages names a file twice, or one that is not in its folder"
+            why = f"homebrew.json's {key} names a file twice, or one that is not in its folder"
         if why:
             for path in packages:
                 self.skip(path.relative_to(self.root).as_posix(), why)
             return None
         for path in packages:
             if path.name not in names:
-                self.skip(path.relative_to(self.root).as_posix(), "not one of homebrew.json's packages")
+                self.skip(path.relative_to(self.root).as_posix(), f"not one of homebrew.json's {key}")
         return [by_name[n] for n in names]
 
     def homebrew_package(self, path, item, platform, profile, hid, seen):
@@ -1567,6 +1615,10 @@ class Library:
             self.skip(rel, f"writes outside {platform}'s roots ({outside[0]})")
             return None
         package["manifest_sha256"] = manifest_digest(manifest)
+        if platform in CONSOLES:    # what the programs themselves state, and nothing else (L-6.1-10, L-8.2-10)
+            console = nro.console_of_zip(path) if ext == "zip" else nro.console_of(path)
+            if console:
+                package["consoles"] = [console]
         if place != "system":
             package["installed_size"] = sum(m["size"] for m in manifest)
         arch = item.get("arch")
@@ -1644,17 +1696,22 @@ class Library:
         name = plain(meta.get("name")) or info.get("name") or first.stem
         version = plain(meta.get("version")) or info.get("version") or "0"
         build = meta["build"] if is_int(meta.get("build")) else build_of(version)
-        if "packages" in meta:
-            items = [i for i in meta["packages"]]
-        else:
-            items = [{k: meta.get(k) for k in ("arch", "signature", "signer_sha256", "path", "mirrors")}]
-        if len(items) > 1 and platform in ONE_ARCH:
+        own = {k: meta.get(k) for k in ("arch", "signature", "signer_sha256", "path", "mirrors")}
+        per_console = "packages" not in meta and len(paths) > 1
+        items = list(meta["packages"]) if "packages" in meta else \
+            [own, *meta["console_packages"]] if per_console else [own]
+        if len(items) > 1 and not per_console and platform in ONE_ARCH:
             self.skip(rel, f"{platform} has one architecture: one package (Annex A)")
             return None
         built = [self.homebrew_package(path, item, platform, profile, hid, seen) for path, item in zip(paths, items)]
         if None in built:
             return None
-        if any("arch" not in package for package, _, _ in built[1:]):
+        if per_console:
+            named = [c for package, _, _ in built for c in package.get("consoles", [])]
+            if any("consoles" not in package for package, _, _ in built[1:]) or len(set(named)) != len(named):
+                self.skip(rel, "each of console_packages states its console, and no two packages the same (SPEC.md § 8.2)")
+                return None
+        elif any("arch" not in package for package, _, _ in built[1:]):
             self.skip(rel, "each package after the first names its arch (SPEC.md § 8.2)")
             return None
         doc = {"id": hid, "platform": platform, "name": name, "version": version, "build": build}
@@ -1739,8 +1796,8 @@ class Library:
             return None
         doc["package"] = built[0][0]
         if len(built) > 1:
-            doc["packages"] = [package for package, _, _ in built[1:]]
-            for package, signature in zip(doc["packages"], signatures[1:]):
+            more = doc["console_packages" if per_console else "packages"] = [package for package, _, _ in built[1:]]
+            for package, signature in zip(more, signatures[1:]):
                 if signature:
                     package["signature"] = signature
         if signatures[0]:
@@ -2879,6 +2936,146 @@ class Activity:
                 self.store.save_state()
 
 
+class Messages:
+    """The conversations between the accounts and the administrators (SPEC.md § 5.9), in the state file under
+    "messages": {"next": n, "read": {account: n}, "items": [{"id", "n" (its order), "from", "user" (whose
+    conversation) or "to" (an announcement: the accounts that still see it), "by" (the account that wrote it),
+    "client_id", "created", "body", "hidden"? (its account removed it), …}]}. An announcement keeps the accounts
+    of its day, so that one made later, even of a deleted one's name, does not see it (L-5.9-17)."""
+
+    # What a sender gives, and what makes two of a client_id the same message (L-5.9-9).
+    CONTENT = ("body", "language", "reply_to", "subject", "level", "expires", "author")
+
+    def __init__(self, store, days=MESSAGE_DAYS, size=MESSAGE_SIZE, per_minute=MESSAGES_PER_MINUTE,
+                 per_day=MESSAGES_PER_DAY, kept=MESSAGES_KEPT):
+        self.store, self.days, self.size, self.kept, self.purged = store, days, size, kept, None
+        self.per_minute, self.per_day = per_minute, per_day
+        self.minute, self.day = Limiter(per_minute, 60.0), Limiter(per_day, 86400.0)
+        self.purge()
+
+    def limits(self):
+        return {"message_size": self.size, "messages_per_minute": self.per_minute, "messages_per_day": self.per_day,
+                "messages_kept": self.kept, "message_days": self.days}
+
+    def table(self):
+        table = self.store.state.get("messages")
+        if not (isinstance(table, dict) and isinstance(table.get("items"), list) and isinstance(table.get("read"), dict)
+                and is_int(table.get("next"))):
+            table = self.store.state["messages"] = {"next": 1, "read": {}, "items": []}
+        return table
+
+    def live(self, m):
+        now = now_utc()
+        return m["created"] > now_utc(-self.days * 86400) and not (m.get("expires") and m["expires"] <= now)
+
+    def purge(self):
+        """Erases what is too old or past its `expires` (L-5.9-19); looked at once a minute at most, and never shown
+        meanwhile: the lists below keep to live()."""
+        now = time.monotonic()
+        if self.purged is not None and now - self.purged < 60:
+            return
+        with self.store.lock:
+            self.purged, table = now, self.table()
+            kept = [m for m in table["items"] if self.live(m)]
+            if len(kept) != len(table["items"]):
+                table["items"] = kept
+                self.store.save_state()
+
+    def of(self, user):
+        """What an account sees, the oldest first."""
+        with self.store.lock:
+            return [m for m in self.table()["items"] if self.live(m) and (
+                user in m["to"] if "to" in m else m["user"] == user and not m.get("hidden"))]
+
+    def every(self, user=None):
+        """What the administrators see: everything, or one account's conversation."""
+        with self.store.lock:
+            return [m for m in self.table()["items"] if self.live(m) and (user is None or m.get("user") == user)]
+
+    def is_read(self, user, m):
+        return m["n"] <= self.table()["read"].get(user, 0)
+
+    def unread(self, user):
+        with self.store.lock:
+            return sum(1 for m in self.of(user) if m["from"] == "server" and not self.is_read(user, m))
+
+    def post(self, sender, by, client_id, content, user=None, to=None, device=None):
+        """(the message, whether it is new): `sender` is account or server, `by` the account that writes; `user`
+        whose conversation, or `to` everyone's names. 409 for a client_id of another message (L-5.9-10), 429
+        beyond an account's limits (L-5.9-13)."""
+        content = {k: v for k, v in content.items() if v is not None}
+        with self.store.lock:
+            table = self.table()
+            old = next((m for m in table["items"] if self.live(m) and m["client_id"] == client_id
+                        and (m["from"], m["by"]) == (sender, by)), None)
+            if old is not None:
+                if {k: old[k] for k in self.CONTENT if k in old} != content or old.get("user") != user:
+                    raise Problem(409, "conflict", "Conflict", "This client_id is another message's (SPEC.md § 5.9).")
+                return old, False
+            if content.get("reply_to") is not None and not any(
+                    m["id"] == content["reply_to"] for m in (self.of(user) if sender == "account" else self.every(user))):
+                raise bad_request("reply_to is a message of this conversation (SPEC.md § 5.9).")
+            if sender == "account":
+                wait = max(self.minute.wait(by), self.day.wait(by))
+                if wait:
+                    raise slow_down(wait, f"At most {self.per_minute} messages a minute and {self.per_day} a day "
+                                          "(SPEC.md § 5.9).")
+                self.minute.record(by)
+                self.day.record(by)
+            m = {"id": "m_" + secrets.token_urlsafe(9), "n": table["next"], "from": sender, "by": by,
+                 "client_id": client_id, "created": now_utc(), **content}
+            if to is not None:
+                m["to"] = list(to)
+            else:
+                m["user"] = user
+            if device:
+                m["device"] = device
+            table["next"] += 1
+            table["items"].append(m)
+            same = [x for x in table["items"] if x.get("user") == m.get("user")]    # None: the announcements
+            for x in same[:-self.kept]:
+                table["items"].remove(x)
+            self.store.save_state()
+            return m, True
+
+    def find(self, user, mid):
+        m = next((m for m in self.of(user) if m["id"] == mid), None)
+        if m is None:
+            raise not_found("No such message.")
+        return m
+
+    def mark_read(self, user, mid):
+        """Read up to `mid`, never back (L-5.9-14); whether something changed."""
+        with self.store.lock:
+            n, read = self.find(user, mid)["n"], self.table()["read"]
+            if n <= read.get(user, 0):
+                return False
+            read[user] = n
+            self.store.save_state()
+            return True
+
+    def remove(self, user, mid):
+        """Out of the account's view alone (L-5.9-15)."""
+        with self.store.lock:
+            m = self.find(user, mid)
+            if "to" in m:
+                m["to"].remove(user)
+            else:
+                m["hidden"] = True
+            self.store.save_state()
+
+    def forget(self, user):
+        """Erases a deleted account's conversation, and its place in the announcements (L-5.7-7)."""
+        with self.store.lock:
+            table = self.table()
+            table["items"] = [m for m in table["items"] if m.get("user") != user]
+            table["read"].pop(user, None)
+            for m in table["items"]:
+                if user in m.get("to", ()):
+                    m["to"].remove(user)
+            self.store.save_state()
+
+
 class Invitations:
     """Invitations (SPEC.md § 5.5), in the state file under "invitations":
     {id: {"code", "user", "scopes", "expires", "devices", "used", "created",
@@ -3284,6 +3481,10 @@ class Handler(BaseHTTPRequestHandler):
         ("account/devices/current", ("PATCH",), "account", "account_rename"),
         ("account/devices/current", ("DELETE",), None, "account_sign_out"),     # a frozen account's too (L-5.8-7)
         ("account/activity", ("GET", "HEAD", "DELETE"), "account.read", "account_activity"),
+        ("messages", ("GET", "HEAD", "POST"), "messages", "messages"),
+        ("messages/read", ("POST",), "messages", "messages_read"),
+        ("messages/{}", ("DELETE",), "messages", "message_delete"),
+        ("admin/messages", ("GET", "HEAD", "POST"), "admin", "admin_messages"),
         ("admin/users", ("GET", "HEAD", "POST"), "admin", "admin_users"),
         ("admin/users/{}", ("PATCH", "DELETE"), "admin", "admin_user"),
         ("admin/devices", ("GET", "HEAD"), "admin", "admin_devices"),
@@ -3327,6 +3528,7 @@ class Handler(BaseHTTPRequestHandler):
                                                                  self.server.tokens)
         self.check_signature()
         self.server.activity.purge()
+        self.server.messages.purge()
         if self.record is not None:
             self.record = self.server.tokens.used(self.device()) or self.record
         if method not in methods:
@@ -3406,10 +3608,10 @@ class Handler(BaseHTTPRequestHandler):
             raise not_found("This server cuts no file into chunks.")
         if family in ("sync", "sync.write") and not self.server.sync.available:
             raise not_found("Sync is unavailable on this server for now.")
-        if family in ("account", "account.read") and not self.server.accounts.pairing:
+        if family in ("account", "account.read", "messages") and not self.server.accounts.pairing:
             raise not_found("This server has no accounts.")
         if account["state"] == "anonymous" and (not self.server.accounts.public or family in (
-                "admin", "sync", "sync.write", "account", "account.read")):
+                "admin", "sync", "sync.write", "account", "account.read", "messages")):
             raise unauthorized(CHALLENGE, "This server asks for a token: pair this device first.")
         if account["state"] == "frozen":
             raise Problem(403, "account_frozen", "Account frozen", "This account may do nothing for now.")
@@ -3486,6 +3688,8 @@ class Handler(BaseHTTPRequestHandler):
                                "event_streams": self.server.event_streams, "wait": self.server.wait_limit,
                                "sync_items": self.server.sync.limit,
                                "activity_days": self.server.activity.days}})
+        if self.may("messages") or self.may("admin"):
+            doc["limits"].update(self.server.messages.limits())
         self.send_doc(200, doc)
 
     def about(self, language=None):
@@ -3662,6 +3866,13 @@ class Handler(BaseHTTPRequestHandler):
             if platform is not None and audience.get("platform") not in (None, platform):
                 return None
             return {**e["data"], "user": audience.get("user")}
+        if kind == "message":       # the account's own, with its count; every account's to an admin (SPEC.md § 18.2)
+            data, unread = None, audience["unread"].get(self.account.get("name"))
+            if "id" in e["data"] and self.may("admin"):
+                data = {**e["data"], **({"user": audience["user"]} if audience["user"] else {})}
+            if unread is not None and self.may("messages"):
+                data = {**(data or e["data"]), "unread": unread}
+            return data
         scope = EVENT_SCOPES.get(kind)
         if scope is None or not self.may(scope if scope != "sync.read" else "sync"):
             return None
@@ -4376,6 +4587,8 @@ class Handler(BaseHTTPRequestHandler):
             totals["saves"] = len(self.server.saves.list(name))
         if self.may("requests"):
             totals["requests"] = len(self.own_requests())
+        if self.may("messages"):
+            totals["messages"], totals["unread"] = len(self.server.messages.of(name)), self.server.messages.unread(name)
         doc.update(device=self.own_device(self.device(), self.record), totals=totals)
         self.send_doc(200, doc)
 
@@ -4430,6 +4643,148 @@ class Handler(BaseHTTPRequestHandler):
                            or "homebrew" in i and self.homebrew_hidden(
                                (homebrew.get((i["platform"], i["homebrew"])) or {}).get("doc", {})))]
         self.send_doc(200, self.server.library.page(entries, "name", size, cursor, ("account-activity", user)))
+
+    # Messages (SPEC.md § 5.9).
+
+    def message_doc(self, m, admin=False):
+        """A message as its account sees it, or, `admin`, as the administrators do."""
+        doc = {"id": m["id"], "from": m["from"], "created": m["created"], "body": m["body"]}
+        doc.update({k: m[k] for k in ("author", "language", "reply_to", "expires", "device") if k in m})
+        if "to" in m:
+            doc["announcement"] = True
+        elif admin:
+            doc["user"] = m["user"]
+        if m["from"] == "server":
+            doc["level"] = m.get("level", "info")
+            if not admin:
+                doc["read"] = self.server.messages.is_read(self.account["name"], m)
+        subject = self.subject_doc(m.get("subject"))
+        if subject:
+            doc["subject"] = subject
+        return doc
+
+    def subject_doc(self, subject):
+        """A subject with its name when the library has it; None when a rating cap would hide it, or would if the
+        library had it: the two look the same to a capped token (L-5.9-20)."""
+        if not subject:
+            return None
+        lib, platform = self.server.library, subject["platform"]
+        with lib.lock:
+            if subject["kind"] == "title":
+                found = lib.titles.get(f"{platform}/{subject['title_id']}")
+                hidden, name = self.title_hidden(platform, subject["title_id"]), (found or {}).get("name")
+            else:
+                found = (lib.homebrew.get((platform, subject["homebrew"])) or {}).get("doc")
+                hidden, name = self.homebrew_hidden(found or {}), (found or {}).get("name")
+        if self.cap() and (hidden or found is None):
+            return None
+        return {**subject, "name": name} if name and self.may("library") else dict(subject)     # L-5.9-12
+
+    @staticmethod
+    def subject_field(value):
+        """The subject a message is given: its form alone is checked, never whether the library has it (L-5.9-12)."""
+        if value is None:
+            return None
+        kind, platform = (value.get("kind"), value.get("platform")) if isinstance(value, dict) else (None, None)
+        if isinstance(platform, str) and PLATFORM.match(platform):
+            if kind == "title" and isinstance(value.get("title_id"), str) and title_id_ok(platform, value["title_id"]):
+                return {"kind": kind, "platform": platform, "title_id": value["title_id"]}
+            if kind == "homebrew" and isinstance(value.get("homebrew"), str) and HOMEBREW_ID.match(value["homebrew"]):
+                return {"kind": kind, "platform": platform, "homebrew": value["homebrew"]}
+        if isinstance(kind, str) and WORD.match(kind) and kind not in ("title", "homebrew"):
+            return None         # a later version's: left out, the message goes (SPEC.md § 5.9)
+        raise bad_request("subject is {kind: title, platform, title_id} or {kind: homebrew, platform, homebrew} "
+                          "(SPEC.md § 5.9).")
+
+    def message_fields(self, doc):
+        """(client_id, content) of a message posted, by anyone (SPEC.md § 5.9)."""
+        client_id, body, language = doc.get("client_id"), doc.get("body"), doc.get("language")
+        if not (isinstance(client_id, str) and CLIENT_ID.match(client_id)):
+            raise bad_request("client_id is 16 to 64 letters, digits, _ and -, drawn for this message.")
+        if not (isinstance(body, str) and body.strip()) or any(
+                unicodedata.category(c) == "Cc" and c != "\n" for c in body):
+            raise bad_request("body is a plain text, not blank, its only control character the line feed.")
+        if len(body.encode()) > self.server.messages.size:
+            raise Problem(413, "too_large", "Too large", f"A message is {self.server.messages.size} bytes of UTF-8 at most.")
+        if language is not None and not (isinstance(language, str) and LANGUAGE_TAG.match(language)):
+            raise bad_request("language is a language tag, such as fr or pt-BR.")
+        reply_to = doc.get("reply_to")
+        if reply_to is not None and not isinstance(reply_to, str):
+            raise bad_request("reply_to is a message's id.")
+        return client_id, {"body": body, "language": language, "reply_to": reply_to,
+                           "subject": self.subject_field(doc.get("subject"))}
+
+    def announce_message(self, users, m=None):
+        """The event of a new message `m`, or of what is read or removed alone (SPEC.md § 18.2), with each account's
+        own count."""
+        data = {"schema": 1, **({"id": m["id"], "from": m["from"]} if m else {})}
+        self.server.library.emit("message", data, {"user": m.get("user") if m else None, "unread": {
+            u: self.server.messages.unread(u) for u in users}})
+
+    def message_page(self, items, query, scope, admin=False):
+        _, size, cursor = self.listing_args(query, ("name",))
+        entries = [{"doc": self.message_doc(m, admin), "keys": {"name": (-m["n"],)}} for m in items]
+        return self.server.library.page(entries, "name", size, cursor, scope)
+
+    def messages(self, query):
+        messages, name = self.server.messages, self.account["name"]
+        if self.method != "POST":
+            doc = self.message_page(messages.of(name), query, ("messages", name))
+            return self.send_doc(200, {**doc, "unread": messages.unread(name)})
+        # level, expires, author, announcement and device are not the account's to give: ignored (L-5.9-4, L-5.9-11).
+        client_id, content = self.message_fields(self.request_document(self.body()))
+        m, new = messages.post("account", name, client_id, content, user=name, device=self.record.get("device"))
+        if new:
+            self.announce_message([name], m)
+        self.send_doc(201 if new else 200, {"schema": 1, **self.message_doc(m)})
+
+    def messages_read(self, query):
+        up_to = self.request_document(self.body()).get("up_to")
+        if not isinstance(up_to, str):
+            raise bad_request("up_to is the id of the last message read.")
+        if self.server.messages.mark_read(self.account["name"], up_to):
+            self.announce_message([self.account["name"]])
+        self.send_head(204, None, {})
+
+    def message_delete(self, query, mid):
+        self.server.messages.remove(self.account["name"], mid)
+        self.announce_message([self.account["name"]])
+        self.send_head(204, None, {})
+
+    def admin_messages(self, query):
+        messages, accounts = self.server.messages, self.server.accounts
+        if self.method != "POST":
+            user = query.get("user")
+            return self.send_doc(200, self.message_page(messages.every(user), query, ("admin-messages", user), admin=True))
+        doc = self.request_document(self.body())
+        client_id, content = self.message_fields(doc)
+        user, everyone, level, expires = doc.get("user"), doc.get("everyone"), doc.get("level", "info"), doc.get("expires")
+        if everyone not in (None, True) or (user is None) != (everyone is True):
+            raise bad_request("Give user, an account's name, or everyone: true, and not both (SPEC.md § 5.9).")
+        if user is not None and (not isinstance(user, str) or accounts.get(user) is None):
+            raise bad_request(f"No account named {str(user)[:64]}.")
+        if everyone and content["reply_to"] is not None:
+            raise bad_request("An announcement answers no one: no reply_to with everyone (SPEC.md § 5.9).")
+        if level not in ("info", "important"):
+            raise bad_request("level is info or important.")
+        if expires is not None:
+            try:
+                when = datetime.fromisoformat(str(expires).replace("Z", "+00:00"))
+                if when.tzinfo is None or when <= datetime.now(timezone.utc):
+                    raise ValueError
+            except ValueError:
+                raise bad_request("expires is an RFC 3339 time in the future.") from None
+            expires = when.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        author = doc.get("author")
+        if author is not None and not (isinstance(author, str) and author.strip() and plain(author) == author.strip() and "\n" not in author):
+            raise bad_request("author is the name to sign with, 512 bytes at most, without control characters.")
+        author = author and author.strip()
+        content.update(level=level, expires=expires, author=author)
+        m, new = messages.post("server", self.account["name"], client_id, content, user=user,
+                               to=accounts.names() if everyone else None)
+        if new:
+            self.announce_message(m["to"] if everyone else [user], m)
+        self.send_doc(201 if new else 200, {"schema": 1, **self.message_doc(m, admin=True)})
 
     @staticmethod
     def device_doc(did, record):
@@ -5013,7 +5368,7 @@ class LanternServer(ThreadingHTTPServer):
                  quiet=False, handler=Handler, tls=None, spki=None, token_lifetime=None, saves=None,
                  bound_only=False, motd=None, skew=signatures.SKEW, sync=None, heartbeat=HEARTBEAT,
                  event_streams=EVENT_STREAMS, wait_limit=WAIT_LIMIT, stream_max=STREAM_MAX, beat=None,
-                 cors_origins=(), about=None, activity_days=ACTIVITY_DAYS):
+                 cors_origins=(), about=None, activity_days=ACTIVITY_DAYS, messages=None):
         """`tls`: an ssl.SSLContext; without it, only a loopback address (SPEC.md § 2).
         `spki`: the SHA-256 of the certificate's key, for /pair (SPEC.md § 5.3).
         `saves`: a Saves, by default in the library's .lantern-saves/.
@@ -5025,7 +5380,8 @@ class LanternServer(ThreadingHTTPServer):
         heartbeats actually written, below `heartbeat` (which the handshake still announces), so that a test
         need not wait for one. `cors_origins`: the origins whose pages may read this server (SPEC.md § 2.5), "*"
         for every one; none by default. `about`: what read_about() gives (SPEC.md § 4.2). `activity_days`:
-        limits.activity_days, 0 to 90 (SPEC.md § 5.8)."""
+        limits.activity_days, 0 to 90 (SPEC.md § 5.8). `messages`: what Messages takes beside the library, its
+        limits (SPEC.md § 5.9)."""
         if tls is None and not is_loopback(address[0]):
             raise ValueError(f"plain HTTP only on a loopback address, not {address[0] or 'every address'}: "
                              "give --tls-cert and --tls-key (SPEC.md § 2)")
@@ -5043,6 +5399,7 @@ class LanternServer(ThreadingHTTPServer):
         accounts.attach(library)
         self.invitations = Invitations(library)
         self.about, self.activity = about, Activity(library, activity_days)
+        self.messages = Messages(library, **(messages or {}))
         self.pairing = Pairing(self.tokens, accounts, lifetime=token_lifetime, announce=self.announce_pairing,
                                activity=self.activity)
         self.bound_only, self.motd, self.skew = bound_only, motd, skew
@@ -5098,7 +5455,7 @@ class LanternServer(ThreadingHTTPServer):
 
     def delete_account(self, name):
         """Deletes an account and what is its (SPEC.md § 5.7): tokens, invitations, pairings waiting, save backups,
-        requests, sync data and activity, at once."""
+        requests, sync data, activity and messages, at once."""
         self.accounts.delete(name)      # 409 for an account of users.json
         self.tokens.revoke_user(name)
         self.invitations.revoke_user(name)
@@ -5110,6 +5467,7 @@ class LanternServer(ThreadingHTTPServer):
             lib.save_state()
         self.sync.forget(name)
         self.activity.erase(name)
+        self.messages.forget(name)
         with lib.changed:
             lib.changed.notify_all()    # its streams end at once
 
@@ -5220,6 +5578,8 @@ def main(argv=None):
     p.add_argument("--activity-days", type=int, default=ACTIVITY_DAYS, metavar="N",
                    help=f"days an account's activity is kept, 0 to 90 (default {ACTIVITY_DAYS}; 0: none is; "
                         "SPEC.md § 5.8)")
+    p.add_argument("--message-days", type=int, default=MESSAGE_DAYS, metavar="N",
+                   help=f"days a message is kept, 1 to 365 (default {MESSAGE_DAYS}; SPEC.md § 5.9)")
     p.add_argument("--tokens", action="store_true", help="list the paired devices' tokens, then exit")
     p.add_argument("--revoke", metavar="ID", help="revoke a token (its id from --tokens), then exit")
     p.add_argument("--discovery", action="store_true", help="answer LAN discovery on UDP")
@@ -5262,6 +5622,8 @@ def main(argv=None):
         p.error("--test-heartbeat is above 0 and at most --heartbeat")
     if not 0 <= args.activity_days <= 90:
         p.error("--activity-days is 0 to 90 (SPEC.md § 5.8)")
+    if not 1 <= args.message_days <= 365:
+        p.error("--message-days is 1 to 365 (SPEC.md § 5.9)")
     if bool(args.tls_cert) != bool(args.tls_key):
         p.error("--tls-cert and --tls-key go together")
     tls = spki = None
@@ -5306,7 +5668,7 @@ def main(argv=None):
                                bound_only=args.bound_only, motd=motd, heartbeat=args.heartbeat,
                                beat=args.test_heartbeat, cors_origins=args.cors_origin,
                                about=read_about(Path(args.about)) if args.about else None,
-                               activity_days=args.activity_days,
+                               activity_days=args.activity_days, messages={"days": args.message_days},
                                sync=Sync(args.sync_file or Path(args.library) / ".lantern-sync.json"))
     except ValueError as e:
         p.error(str(e))

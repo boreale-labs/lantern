@@ -7,7 +7,8 @@
     "library",
     "saves",
     "requests",
-    "account"
+    "account",
+    "messages"
   ],
   "device": {
     "id": "d_4kP9",
@@ -20,7 +21,8 @@
     "scopes": [
       "library",
       "saves",
-      "account"
+      "account",
+      "messages"
     ],
     "bound": true,
     "created": "2026-11-02T09:12:03Z",
@@ -31,6 +33,8 @@
   },
   "totals": {
     "devices": 2,
-    "saves": 14
+    "saves": 14,
+    "messages": 6,
+    "unread": 1
   }
 }

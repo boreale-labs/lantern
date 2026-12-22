@@ -442,7 +442,7 @@ class NewFamilies:
         """[(sha256, size, where)] of the apps and homebrew packages read so far."""
         out = [(a["sha256"], a["size"], f"app {a['id']}") for a in (self.apps or ([self.sample] if self.sample else []))]
         for e in self.homebrew or []:
-            for p in [e["package"], *e.get("packages", [])]:
+            for p in client.packages_of(e):
                 out.append((p["sha256"], p["size"], f"homebrew {e['platform']}/{e['id']}"))
         return out
 
@@ -473,7 +473,7 @@ class NewFamilies:
         return f"{checked} grant(s) verified; an unknown file 404"
 
     def c_peers_mirrors(self):
-        files = list(self.apps or []) + [p for e in (self.homebrew or []) for p in [e["package"], *e.get("packages", [])]]
+        files = list(self.apps or []) + [p for e in (self.homebrew or []) for p in client.packages_of(e)]
         mirrors = [m for f in files for m in f.get("mirrors", [])]
         token = self.args.token or "\0"
         bad = [m.get("url") for m in mirrors if not client.mirror_ok(m.get("url")) or token in str(m.get("url"))]
@@ -806,6 +806,9 @@ class NewFamilies:
         self.expect_problem(self.http.request("DELETE", path + "?confirm=" + quote(name, safe="")), [404], {"not_found"})
         listed = {u["name"] for u in self.admin_walk(self.api("/v1/admin/users"), "admin-users")}
         expect(name not in listed, f"{name} is still listed")
+        if self.has_messages():
+            left = self.admin_walk(self.api(f"/v1/admin/messages?user={quote(name, safe='')}"), "admin-messages")
+            expect(not left, f"{len(left)} message(s) of the deleted account left")
         self.made_account = None
         reborn = self.reborn(name, gen if erased else None)
         return (f"{name}: 400 without confirm, 409 for one's own; deleted: its token 401, its invitation "

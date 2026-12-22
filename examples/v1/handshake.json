@@ -21,7 +21,8 @@
     "scopes": [
       "library",
       "saves",
-      "account"
+      "account",
+      "messages"
     ],
     "bound": true,
     "rating_cap": {
@@ -45,7 +46,8 @@
     "sync": 0,
     "encrypted_saves": 1,
     "deltas": 1,
-    "account": 1
+    "account": 1,
+    "messages": 1
   },
   "language": "en",
   "about": {
@@ -76,7 +78,12 @@
     "heartbeat": 15,
     "event_streams": 2,
     "wait": 60,
-    "activity_days": 30
+    "activity_days": 30,
+    "message_size": 2048,
+    "messages_per_minute": 10,
+    "messages_per_day": 100,
+    "messages_kept": 500,
+    "message_days": 90
   },
   "peers": {
     "key": "Uuckp2eU24qJ8WLBXUoCj1vmEl2aUvzM44GnHHWfPL4=",

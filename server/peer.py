@@ -281,7 +281,8 @@ def server_files(url, token=None, seed=None, context=None):
         while True:
             page = get(f"{base}/v1/{route}?page_size=500" + (f"&cursor={cursor}" if cursor else ""))
             for item in page["items"]:
-                for f in ([item] if route == "apps" else [item["package"], *item.get("packages", [])]):
+                for f in ([item] if route == "apps" else [item["package"], *item.get("packages", []),
+                                                                      *item.get("console_packages", [])]):
                     wanted.add((f["sha256"], f["size"]))
             cursor = page["next"]
             if cursor is None:

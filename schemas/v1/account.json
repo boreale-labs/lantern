@@ -43,6 +43,13 @@
         },
         "requests": {
           "$ref": "common.json#/$defs/uint53"
+        },
+        "messages": {
+          "$ref": "common.json#/$defs/uint53"
+        },
+        "unread": {
+          "$ref": "common.json#/$defs/uint53",
+          "description": "Messages of the server not read yet (SPEC.md § 5.9)."
         }
       }
     }

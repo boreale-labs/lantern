@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "client_id": "4f0c9a7d2b6e41f8a3c5d7e9b1f20846",
+  "body": "Hello\u001b[31m",
+  "language": "en",
+  "subject": {
+    "kind": "title",
+    "platform": "switch",
+    "title_id": "0100ABCD00010000"
+  }
+}

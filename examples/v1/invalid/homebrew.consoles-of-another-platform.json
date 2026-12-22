@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "id": "org.example.paperlamp",
+  "platform": "linux",
+  "kind": "game",
+  "name": "Paper Lamp",
+  "author": "Ines",
+  "genres": [
+    "puzzle"
+  ],
+  "tags": [
+    "origami",
+    "short"
+  ],
+  "version": "0.9.2",
+  "build": 902,
+  "license": "GPL-3.0-or-later",
+  "source": "https://code.example.org/ines/paperlamp",
+  "language": "en",
+  "summary": "A tiny puzzle about folding light.",
+  "updated": "2026-10-27T20:00:00Z",
+  "package": {
+    "format": "zip",
+    "consoles": [
+      "switch1"
+    ],
+    "file": "/api/lantern/v1/files/f_Pl7Mn2",
+    "size": 1048576,
+    "sha256": "9f2c41aa0b7e5d3c18f6a2b4c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1",
+    "manifest_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+}

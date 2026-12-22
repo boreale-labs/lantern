@@ -152,7 +152,8 @@
         "admin",
         "sync.read",
         "sync.write",
-        "account"
+        "account",
+        "messages"
       ]
     },
     "app": {
@@ -222,6 +223,9 @@
         "chunks": {
           "$ref": "common.json#/$defs/chunks_ref",
           "description": "Its chunk index, for a differential update (SPEC.md § 22), when the server cut the file."
+        },
+        "consoles": {
+          "$ref": "common.json#/$defs/consoles"
         }
       },
       "required": [
@@ -345,6 +349,26 @@
         },
         {
           "$ref": "common.json#/$defs/profile_ids"
+        },
+        {
+          "if": {
+            "properties": {
+              "platform": {
+                "not": {
+                  "const": "switch"
+                }
+              }
+            },
+            "required": [
+              "platform"
+            ]
+          },
+          "then": {
+            "properties": {
+              "consoles": false
+            }
+          },
+          "description": "Only the Switch's profile names consoles (SPEC.md § 6.1, L-6.1-11)."
         }
       ]
     },
@@ -720,6 +744,10 @@
         "chunks": {
           "$ref": "common.json#/$defs/chunks_ref",
           "description": "Its chunk index, for a differential update (SPEC.md § 22), when the server cut the file."
+        },
+        "consoles": {
+          "$ref": "common.json#/$defs/consoles",
+          "description": "The consoles it is made for (SPEC.md § 8.2), under the rules of an app's."
         }
       },
       "required": [
@@ -869,6 +897,23 @@
             ]
           }
         },
+        "console_packages": {
+          "description": "More packages of the same build, each for its consoles (SPEC.md § 8.2). Not in packages, which older clients refuse on a platform of one architecture.",
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "allOf": [
+              {
+                "$ref": "common.json#/$defs/package"
+              },
+              {
+                "required": [
+                  "consoles"
+                ]
+              }
+            ]
+          }
+        },
         "signature": {
           "$ref": "common.json#/$defs/signature"
         },
@@ -918,6 +963,19 @@
               },
               "packages": {
                 "maxItems": 0
+              },
+              "console_packages": {
+                "items": {
+                  "properties": {
+                    "format": {
+                      "enum": [
+                        "nro",
+                        "ovl",
+                        "zip"
+                      ]
+                    }
+                  }
+                }
               }
             }
           }
@@ -979,6 +1037,30 @@
         },
         {
           "$ref": "common.json#/$defs/system_ids"
+        },
+        {
+          "if": {
+            "properties": {
+              "platform": {
+                "not": {
+                  "const": "switch"
+                }
+              }
+            },
+            "required": [
+              "platform"
+            ]
+          },
+          "then": {
+            "properties": {
+              "console_packages": false,
+              "package": {
+                "properties": {
+                  "consoles": false
+                }
+              }
+            }
+          }
         }
       ]
     },
@@ -2708,6 +2790,61 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "message"
+              }
+            },
+            "required": [
+              "event"
+            ]
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "description": "Never the text (SPEC.md § 18.2, L-18.2-3). Without an id, only what is read or removed changed.",
+                "properties": {
+                  "id": {
+                    "$ref": "common.json#/$defs/opaque"
+                  },
+                  "from": {
+                    "enum": [
+                      "account",
+                      "server"
+                    ]
+                  },
+                  "unread": {
+                    "$ref": "common.json#/$defs/uint53"
+                  },
+                  "user": {
+                    "$ref": "common.json#/$defs/account_name"
+                  },
+                  "body": false,
+                  "author": false,
+                  "subject": false
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "id",
+                      "from"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "unread"
+                    ],
+                    "properties": {
+                      "id": false
+                    }
+                  }
+                ]
+              }
+            }
+          }
         }
       ]
     },
@@ -2969,6 +3106,182 @@
         "bound",
         "created"
       ]
+    },
+    "consoles": {
+      "description": "The consoles of its platform a package is made for (SPEC.md § 6.1, Annex A), given only when the package states it: a warning before the download. Absent: not known.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+      }
+    },
+    "message_body": {
+      "description": "A message's text (SPEC.md § 5.9): plain, not blank, LF its only control character. Its limit, limits.message_size, is in bytes of UTF-8, 4 KiB at most.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "allOf": [
+        {
+          "pattern": "^[^\\u0000-\\u0009\\u000b-\\u001f\\u007f-\\u009f]*$"
+        },
+        {
+          "pattern": "\\S"
+        }
+      ]
+    },
+    "client_id": {
+      "description": "Drawn at random by the client for one message, and sent again with it (SPEC.md § 5.9).",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{16,64}$"
+    },
+    "message_subject": {
+      "description": "What a message is about (SPEC.md § 5.9). A reader shows the message without a subject of a kind it does not know.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,31}$"
+        },
+        "platform": {
+          "$ref": "common.json#/$defs/platform"
+        },
+        "title_id": {
+          "$ref": "common.json#/$defs/id"
+        },
+        "homebrew": {
+          "$ref": "common.json#/$defs/homebrew_id"
+        },
+        "name": {
+          "$ref": "common.json#/$defs/name"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "title"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "platform",
+              "title_id"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "homebrew"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "platform",
+              "homebrew"
+            ]
+          }
+        }
+      ]
+    },
+    "message": {
+      "description": "A message between an account and the server's administrators, or from them to everyone (SPEC.md § 5.9).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "common.json#/$defs/opaque"
+        },
+        "from": {
+          "enum": [
+            "account",
+            "server"
+          ]
+        },
+        "announcement": {
+          "const": true,
+          "description": "To everyone: only from the server."
+        },
+        "author": {
+          "$ref": "common.json#/$defs/name",
+          "minLength": 1,
+          "description": "The name an administrator signs with, as given; never filled by the server."
+        },
+        "body": {
+          "$ref": "common.json#/$defs/message_body"
+        },
+        "language": {
+          "$ref": "common.json#/$defs/language"
+        },
+        "created": {
+          "$ref": "common.json#/$defs/time"
+        },
+        "level": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,31}$",
+          "description": "info or important, on a message of the server; a reader reads another, or none, as info."
+        },
+        "expires": {
+          "$ref": "common.json#/$defs/time"
+        },
+        "reply_to": {
+          "$ref": "common.json#/$defs/opaque"
+        },
+        "subject": {
+          "$ref": "common.json#/$defs/message_subject"
+        },
+        "read": {
+          "type": "boolean",
+          "description": "On the server's messages, for the account alone."
+        },
+        "device": {
+          "$ref": "common.json#/$defs/name",
+          "description": "The name of the device that sent it, on the account's messages."
+        },
+        "user": {
+          "$ref": "common.json#/$defs/account_name",
+          "description": "Whose conversation: in the administration API only (SPEC.md § 5.7)."
+        }
+      },
+      "required": [
+        "id",
+        "from",
+        "body",
+        "created"
+      ],
+      "if": {
+        "properties": {
+          "from": {
+            "const": "account"
+          }
+        },
+        "required": [
+          "from"
+        ]
+      },
+      "then": {
+        "properties": {
+          "announcement": false,
+          "author": false,
+          "level": false,
+          "expires": false,
+          "read": false
+        }
+      },
+      "else": {
+        "properties": {
+          "device": false
+        }
+      }
     }
   }
 }

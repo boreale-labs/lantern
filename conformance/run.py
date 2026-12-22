@@ -29,13 +29,14 @@ adds (checks_v09.py): the format filter of the listing, and what is missing
 for a device that says the formats it reads and the requires it provides,
 with the versions an app includes counted as installed; and who runs
 the server and one's own account (checks_account.py): `about` and its icon,
-the account's devices and activity, signing out. With --static, it checks a static library instead
+the account's devices and activity, signing out; and messages
+(checks_messages.py). With --static, it checks a static library instead
 (static_check.py). Each check prints PASS, FAIL, WARN (a SHOULD not met) or
 SKIP, with the SPEC.md section it comes from and the requirement ids it
 covers (SPEC.md § 3.5); the exit code is 1 when one fails. At the end it
 prints the conformance levels the server reaches (SPEC.md § 17): `Lantern
 Core`, then `+titles`, `+homebrew`, `+saves`, `+cheats`, `+requests`,
-`+account`, `+admin`, `+events`, `+peers`, `+sync`, `+encrypted_saves` and `+deltas`;
+`+account`, `+messages`, `+admin`, `+events`, `+peers`, `+sync`, `+encrypted_saves` and `+deltas`;
 or `Lantern Static` for a static library.
 
 The token is one a device got by pairing (SPEC.md § 5.2), and --key the file
@@ -95,6 +96,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import checks_account
+import checks_messages
 import checks_v05
 import checks_v06
 import checks_v07
@@ -114,9 +116,9 @@ READABLE = "zstd, gzip" if zstd is not None else "gzip"
 
 VERSION = "0.11.0"
 FAMILIES = ("library", "titles", "changes", "sections", "homebrew", "saves", "cheats", "requests", "pairing",
-            "signatures", "admin", "events", "peers", "sync", "encrypted_saves", "deltas", "account")
-LEVELS = ("core", "titles", "homebrew", "saves", "cheats", "requests", "account", "admin", "events", "peers", "sync",
-          "encrypted_saves", "deltas")    # SPEC.md § 17; and Lantern Static, for a static library
+            "signatures", "admin", "events", "peers", "sync", "encrypted_saves", "deltas", "account", "messages")
+LEVELS = ("core", "titles", "homebrew", "saves", "cheats", "requests", "account", "messages", "admin", "events", "peers",
+          "sync", "encrypted_saves", "deltas")    # SPEC.md § 17; and Lantern Static, for a static library
 LEVEL_NAMES = {"core": "Lantern Core", **{x: "+" + x for x in LEVELS[1:]}}
 BUDGET = 256 << 10      # a cold start's JSON, as it travels (SPEC.md Annex B.8)
 JSON_LIMIT = 32 << 20
@@ -150,6 +152,7 @@ PROBES = {
     "pairing": ("POST", "/v1/pairing", PAIRING, "pairing-code"),
     "admin": ("GET", "/v1/admin/users?page_size=1", None, "admin-users"),
     "account": ("GET", "/v1/account", None, "account"),
+    "messages": ("GET", "/v1/messages?page_size=1", None, "messages"),
     "peers": ("GET", "/v1/grants/sha256/{sha256}", None, "grant"),
     "sync": ("GET", "/v1/sync", None, "sync"),
 }
@@ -161,6 +164,7 @@ BODIES = {
     "saves": ("/v1/saves/{title_id}/uploads", {"schema": 2, "size": 1, "sha256": "0" * 64}),
     "pairing": ("/v1/pairing", {"schema": 2, "device": "Lantern conformance", "scopes": ["library"]}),
     "requests": ("/v1/requests", {"schema": 2, "title_id": "{title_id}"}),
+    "messages": ("/v1/messages", {"schema": 2, "client_id": "lantern-conformance", "body": "Lantern conformance"}),
 }
 # The requirements each check covers (SPEC.md § 3.5); the site's traceability page reads them.
 REQS = {
@@ -189,9 +193,9 @@ REQS = {
     "titles.bulk-limit": ["L-7.2-1"], "titles.changes": ["L-7.3-1"], "titles.bad-token": ["L-7.3-1"],
     "homebrew.pages": ["L-8.1-3"], "homebrew.entries": ["L-8.1-3", "L-8.2-1"],
     "homebrew.manifests": ["L-8.2-2", "L-8.2-4", "L-8.2-5"],
-    "homebrew.kinds": ["L-8.1-2", "L-8.2-7", "L-8.2-9", "L-8.3-7"], "homebrew.filters": ["L-8.5-1", "L-8.5-2"],
+    "homebrew.kinds": ["L-8.1-2", "L-8.2-7", "L-8.2-9", "L-8.2-11", "L-8.3-7", "L-6.1-11"], "homebrew.consoles-first": ["L-8.2-12"], "homebrew.filters": ["L-8.5-1", "L-8.5-2"],
     "homebrew.requires": ["L-8.7-1", "L-8.7-3"], "homebrew.ports": ["L-8.6-1", "L-8.6-2"],
-    "homebrew.packages": ["L-8.2-3", "L-6.6-2"], "homebrew.signatures": ["L-8.4-1", "L-8.4-5"], "homebrew.updates": ["L-8.5-3"],
+    "homebrew.packages": ["L-8.2-3", "L-6.6-2", "L-6.1-10", "L-8.2-10"], "homebrew.signatures": ["L-8.4-1", "L-8.4-5"], "homebrew.updates": ["L-8.5-3"],
     "homebrew.updates-platform": ["L-4.3-4"], "homebrew.unknown": ["L-8.1-4"],
     "cheats.sets": ["L-10-1"], "cheats.text": ["L-6.6-2"], "cheats.unknown": ["L-10-2"], "cheats.write": ["L-10-4"],
     "cheats.write-cycle": ["L-10-3"],
@@ -253,7 +257,7 @@ REQS = {
     "apps.format": ["L-6.2-7"], "missing.formats": ["L-6.3-1", "L-6.3-3"], "missing.satisfies": ["L-6.3-1", "L-6.3-3"],
     "missing.arrays": ["L-6.3-2"], "missing.includes": ["L-6.3-4"],
     # The Switch's nup (Annex A.1).
-    "apps.nup": ["L-A.1-1"], "apps.min-system": ["L-6.1-6"],
+    "apps.nup": ["L-A.1-1"], "apps.min-system": ["L-6.1-6"], "apps.consoles": ["L-6.1-11"],
     # Draft 0.11 (checks_v11.py).
     "transport.tls": ["L-2-10"], "transport.hsts": ["L-2-11"], "handshake.uid": ["L-4.2-9"],
     "cache.immutable": ["L-14-5"],
@@ -263,6 +267,11 @@ REQS = {
     "account.devices": ["L-5.8-3", "L-5.8-4"], "account.activity": ["L-5.8-12"], "account.device": ["L-5.8-5"],
     "account.download": ["L-5.8-11"], "account.sign-out": ["L-5.8-6"],
     "account.own": ["L-5.8-3", "L-5.8-7", "L-5.8-13", "L-5.8-14"],
+    # Messages (checks_messages.py).
+    "messages.limits": ["L-5.9-18"], "messages.list": ["L-5.9-19"], "messages.refused": ["L-5.9-6"],
+    "messages.write": ["L-5.9-4", "L-5.9-5", "L-5.9-7", "L-5.9-9", "L-5.9-10", "L-5.9-11", "L-5.9-12"],
+    "messages.admin": ["L-5.9-1", "L-5.9-14", "L-5.9-15", "L-5.9-16", "L-5.9-20"],
+    "messages.event": ["L-18.2-3"], "messages.rate-limit": ["L-5.9-13"],
 }
 # Rules only a client keeps: the suite cannot see them (SPEC.md § 17).
 CLIENT_RULES = [
@@ -294,16 +303,23 @@ CLIENT_RULES = [
     ("5.8", ["L-5.8-8", "L-5.8-9"], "Signing out asks the server, then erases the token and the key whatever it "
      "answers, and says when the access may remain"),
     ("5.8", ["L-5.8-10"], "An activity of a kind the client does not know is skipped"),
+    ("5.9", ["L-5.9-2", "L-5.9-3"], "A message of a level or with a subject the client does not know is still shown"),
+    ("5.9", ["L-5.9-8"], "A message sent again keeps its client_id"),
+    ("5.9", ["L-5.9-21", "L-5.9-22", "L-5.9-23"], "A message is shown as plain text, opens no address by itself and "
+     "changes nothing on the device"),
     ("6.1", ["L-6.1-2"], "Nothing is installed or matched by an Atlas id alone"),
     ("6.1", ["L-6.1-3", "L-6.1-4"], "An app of a format, or with a requires token, the client does not know or "
      "cannot satisfy is not installed (it may be listed as unavailable)"),
     ("6.1", ["L-6.1-5"], "An update that an installed app includes, at its version or above, is not installed"),
     ("6.1", ["L-6.1-8", "L-6.1-9"], "A client below an app's min_system says so before downloading, and refuses only "
      "an exact version, never a floor"),
+    ("6.1", ["L-6.1-12", "L-6.1-13", "L-6.1-14", "L-6.1-15"], "A client says before the download that a package is made "
+     "for another console, reads no consoles as not known, and goes by what the file states"),
     ("6.6", ["L-6.6-5"], "A download's SHA-256 is checked before installing"),
     ("7.1", ["L-7.1-4", "L-7.1-5"], "No token or credential is sent to an external address; a video opens on request"),
     ("8.1", ["L-8.1-1"], "A kind the client does not know is read as app"),
     ("8.2", ["L-8.2-6", "L-8.2-8"], "A package of another or an unknown arch is skipped"),
+    ("8.2", ["L-8.2-13"], "A client takes the package made for its console, or else package"),
     ("8.3", ["L-8.3-1", "L-8.3-2", "L-8.3-3", "L-8.3-4"],
      "Only the manifest's paths are written, checked; a path outside the free roots is shown and agreed to"),
     ("8.3", ["L-8.3-5"], "Nothing is installed over another entry's system id"),
@@ -357,6 +373,7 @@ UNSEEN = {
     "L-4.1-2": "the suite asks from one network",
     "L-4.2-12": "what a server's owner chose to publish is known to them alone",
     "L-2-12": "a server's TLS groups are its library's; the suite offers none of its own to try",
+    "L-5.9-17": "an announcement would reach every real account of the server",
     "L-5.1-3": "what a server keeps is inside it",
     "L-5.2-2": "the protocol has no route for it, which is what the rule says",
     "L-5.2-18": "why a server grants or refuses something is inside it",
@@ -518,7 +535,7 @@ class Client:
 
 
 class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v09.Nine, checks_v11.Eleven, checks_account.Account,
-            static_check.StaticChecks):
+            checks_messages.Messages, static_check.StaticChecks):
     version = VERSION
 
     def __init__(self, args):
@@ -744,6 +761,8 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
             self.check("apps.nup", "A.1", "A nup says requires sd-launcher", self.c_nup_launcher)
             self.check("apps.min-system", "6.1", "min_system is a version and a flag, never a requires token",
                        self.c_min_system)
+            self.check("apps.consoles", "6.1", "consoles: some of those the platform's profile names",
+                       self.c_consoles)
             self.check("missing.formats", "6.3", "Missing with formats: only the apps of those formats",
                        self.c_missing_formats)
             self.check("missing.satisfies", "6.3", "Missing with satisfies: only the apps whose requires are provided",
@@ -807,8 +826,10 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
             self.check("homebrew.requires", "8.7", "Requirements: text, min's and gpu's shapes", self.c_homebrew_requires)
             self.check("homebrew.ports", "8.1", "Ports: original, engine, data_root in the areas, relative data "
                        "paths, never served", self.c_homebrew_ports)
-            self.check("homebrew.packages", "8.2", "Packages: sha256, Repr-Digest, an archive as its manifest says",
-                       self.c_homebrew_packages)
+            self.check("homebrew.packages", "8.2", "Packages: sha256, Repr-Digest, an archive as its manifest says, "
+                       "no console its programs do not state", self.c_homebrew_packages)
+            self.check("homebrew.consoles-first", "8.2", "console_packages: package is the first console's",
+                       self.c_homebrew_consoles_first, level="should")
             self.check("homebrew.signatures", "8.4", "A served signature verifies over the defined bytes",
                        self.c_homebrew_signatures, level="should")
             self.check("homebrew.updates", "8.5", "Updates: the entries newer than what is installed, no others",
@@ -888,6 +909,17 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
                 self.check("account.own", "5.8", "An account sees its own devices and activity alone, erases it, and "
                            "signs out even frozen", self.c_account_own)
                 self.level = "admin"
+            if self.has_messages():
+                self.level = "messages"
+                self.check("messages.write", "5.9", "A message of the suite's own account: kept as sent, once per "
+                           "client_id, for that account and the admins alone", self.c_messages_write)
+                self.check("messages.admin", "5.9", "Answers to it: read, removed, and refused without one recipient",
+                           self.c_messages_admin)
+                self.check("messages.event", "18.2", "The event message: ids and a count, never the text",
+                           self.c_messages_event)
+                self.check("messages.rate-limit", "5.9", "Beyond limits.messages_per_minute: 429 slow_down",
+                           self.c_messages_rate)
+                self.level = "admin"
             self.check("admin.users-delete", "5.7", "An account deleted: confirmed by its name, its token and "
                        "invitations dead, its sync data erased", self.c_admin_users_delete)
         self.level = "account"
@@ -904,6 +936,14 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
                        self.c_account_download)
             self.check("account.sign-out", "5.8", "It signs out: 204, its token dead at once, its stream ended",
                        self.c_account_sign_out)
+        self.level = "messages"
+        if mine["messages"]:
+            self.check("messages.limits", "5.9", "limits: message_size, messages_per_minute, messages_per_day, "
+                       "messages_kept and message_days", self.c_messages_limits)
+            self.check("messages.list", "5.9", "The account's messages: newest first, none older than "
+                       "limits.message_days, unread as they say", self.c_messages_list)
+            self.check("messages.refused", "5.9", "A blank body, a control character, one too large, a bad client_id: "
+                       "400 or 413", self.c_messages_refused)
         self.level = "events"
         if mine["events"]:
             self.check("events.stream", "18.1", "The stream: retry, ready and its id, never compressed; limits",
@@ -1685,7 +1725,7 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
         problems, plans = [], {"free": 0, "consent": 0}
         unchecked = set()
         for (platform, hid), entry in self.read_entries().items():
-            for package in [entry["package"]] + list(entry.get("packages") or []):
+            for package in client.packages_of(entry):
                 problems += self.manifest_problems(platform, hid, {**entry, "package": package}, plans, unchecked)
         expect(not problems, "\n".join(problems[:8]))
         note = f"; roots not checked for {', '.join(sorted(unchecked))} (a draft or no profile)" if unchecked else ""
@@ -1734,6 +1774,7 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
             if "category" in e:
                 problems.append(f"{e['platform']}/{e['id']}: category, gone in 0.3 (shelves come from kind and genres)")
             packages = [e["package"]] + list(e.get("packages") or [])
+            problems += self.console_problems(e)
             if e.get("packages") and (e["platform"] in client.ONE_ARCH or len(e["packages"]) > client.PACKAGES_LIMIT):
                 problems.append(f"{e['platform']}/{e['id']}: packages on a platform of one architecture, or above "
                                 f"{client.PACKAGES_LIMIT}")
@@ -1802,30 +1843,52 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
         files = sum(len(list(client.data_files(d["port"].get("requires_data", [])))) for d in ports.values())
         return f"{len(ports)} port(s), {files} data file(s) the user brings"
 
+    @staticmethod
+    def console_problems(e):
+        """consoles and console_packages as § 8.2 asks (L-6.1-11, L-8.2-11)."""
+        where, more, named = f"{e['platform']}/{e['id']}", e.get("console_packages") or [], []
+        known = client.CONSOLES.get(e["platform"], ())
+        for p in client.packages_of(e):
+            if "consoles" in p:
+                consoles = client.consoles_of(p)
+                if not consoles or not known:
+                    return [f"{where}: consoles {p['consoles']!r}, on a platform with {', '.join(known) or 'none named'}"]
+                named += consoles
+        if len(more) > client.CONSOLES_LIMIT or any("consoles" not in p for p in more):
+            return [f"{where}: console_packages above {client.CONSOLES_LIMIT}, or one without its consoles"]
+        return [f"{where}: a console in two packages"] if len(set(named)) != len(named) else []
+
     def c_homebrew_packages(self):
         budget, read = self.args.max_download, 0
-        arches, entries = 0, 0
-        # Entries with a package per architecture first; --max-files counts entries, each read whole.
-        for (platform, hid), doc in sorted(self.read_entries().items(), key=lambda kv: not kv[1].get("packages")):
+        arches, entries, consoles = 0, 0, 0
+        # Entries with a package per architecture or per console, or that say theirs, first; --max-files counts entries, each read whole.
+        for (platform, hid), doc in sorted(self.read_entries().items(), key=lambda kv: (
+                len(client.packages_of(kv[1])) == 1 and "consoles" not in kv[1]["package"])):
             if entries >= self.args.max_files:
                 break
             entries += 1
-            for package in [doc["package"]] + list(doc.get("packages") or []):
+            for package in client.packages_of(doc):
                 if package["size"] > budget:
                     continue
                 where = f"{platform}/{hid}" + (f" ({', '.join(package['arch'])})" if package.get("arch") else "")
                 data = self.fetch(package["file"], package["size"], package["sha256"], platform)
                 budget -= package["size"]
                 read += 1
-                arches += package is not doc["package"]
+                arches += package in (doc.get("packages") or [])
                 if "manifest" in package:
                     check_archive(where, data, package["manifest"])
                 elif package.get("format") == "zip":
                     raise Fail(f"{where}: an archive without its manifest")
+                if "consoles" in package:
+                    stated = stated_consoles(data, package.get("format"))
+                    expect(stated == set(package["consoles"]), f"{where}: consoles {package['consoles']}, its program(s) "
+                           f"state {', '.join(map(str, sorted(stated, key=str))) or 'nothing'}")
+                    consoles += 1
         if not read:
             raise Skip(f"every package is above --max-download {self.args.max_download}")
         return f"{read} package(s) of {entries} entr{'y' if entries == 1 else 'ies'}" + (
-            f", {arches} of them for another architecture" if arches else "")
+            f", {arches} of them for another architecture" if arches else "") + (
+            f", {consoles} with the console they state" if consoles else "")
 
     def c_homebrew_signatures(self):
         signed = {k: d for k, d in self.read_entries().items() if "signature" in d}
@@ -1835,11 +1898,11 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
         for (p, i), d in signed.items():
             if not client.verify_signature(d):
                 bad.append(f"{p}/{i}")
-            for extra in d.get("packages") or []:
+            for extra in client.packages_of(d)[1:]:
                 sig = extra.get("signature")
                 if not sig or sig.get("public_key") != d["signature"]["public_key"] \
                         or not client.verify_signature({**d, "package": extra, "signature": sig}):
-                    bad.append(f"{p}/{i} ({', '.join(extra.get('arch') or ['?'])})")
+                    bad.append(f"{p}/{i} ({', '.join(extra.get('arch') or extra.get('consoles') or ['?'])})")
         expect(not bad, "signatures that do not verify, or by another key (a client refuses them): "
                + ", ".join(bad[:5]))
         return f"{len(signed)} signature(s), keys " + ", ".join(
@@ -2959,6 +3022,7 @@ def bind_checks():
     checks_v07.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_v09.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_v11.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
+    checks_messages.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_account.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
 
 
@@ -3057,6 +3121,15 @@ def check_archive(where, data, manifest):
                 expect(got == m["sha256"], f"{where}: {m['path']} does not match its manifest sha256")
     except (zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError, ValueError, zlib.error) as e:
         raise Fail(f"{where}: not an archive a client can read ({e})") from None
+
+
+def stated_consoles(data, fmt):
+    """The consoles the programs of a package state (SPEC.md Annex A.1); None among them for one that states none."""
+    if fmt != "zip":
+        return {client.program_console(data[:client.PROGRAM_HEAD])}
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        return {client.program_console(z.read(n)[:client.PROGRAM_HEAD]) for n in z.namelist()
+                if n.lower().endswith((".nro", ".ovl"))}
 
 
 def limit_problems(doc):

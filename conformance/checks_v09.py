@@ -15,6 +15,8 @@ app includes) are on run.py's list of what the suite cannot see.
 """
 import re
 
+import lantern_client as client
+
 # run.py's own (bind() sets them).
 Fail = Skip = Blind = Warn = problem_detail = None
 
@@ -197,6 +199,32 @@ class Nine:
             checked += 1
             spared += len([a for a in apps if a["type"] == "update" and (a["app_id"], a["version_code"]) in included])
         return f"{platform}: {checked} app(s) with includes, {spared} included update(s) never offered"
+
+    def c_consoles(self):
+        """SPEC.md § 6.1, L-6.1-11: consoles names consoles the platform's profile knows, only where it names some."""
+        apps = [a for a in self.library() if "consoles" in a]
+        if not apps:
+            raise Skip("no app has consoles")
+        for a in apps:
+            named = client.consoles_of(a)
+            expect(a["platform"] in client.CONSOLES, f"{a['id']}: consoles on {a['platform']}, whose profile names none")
+            expect(named and len(set(named)) == len(named), f"{a['id']}: consoles {a['consoles']!r}, not 1 to 8 names")
+        odd = sorted({c for a in apps for c in a["consoles"]} - {c for names in client.CONSOLES.values() for c in names})
+        if odd:
+            raise Warn(f"consoles {', '.join(odd)}: a name of no profile this suite knows")
+        return f"{len(apps)} app(s) with consoles"
+
+    def c_homebrew_consoles_first(self):
+        """SPEC.md § 8.2, L-8.2-12: clients that predate console_packages install `package`."""
+        several = [e for e in self.all_homebrew() if e.get("console_packages")]
+        if not several:
+            raise Skip("no homebrew has console_packages")
+        for e in several:
+            first = client.CONSOLES.get(e["platform"], ("",))[0]
+            if any(first in (client.consoles_of(p) or ()) for p in e["console_packages"]):
+                raise Warn(f"{e['platform']}/{e['id']}: the package for {first} is in console_packages, which older "
+                           "clients do not read")
+        return f"{len(several)} homebrew with a package per console"
 
     def c_min_system(self):
         """SPEC.md § 6.1, L-6.1-6, L-6.1-7: min_system is a version and a flag, never a requires token (a token

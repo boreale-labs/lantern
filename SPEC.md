@@ -425,19 +425,21 @@ return the same document, with or without a token. [L-4.2-1]
                     "type": "image/png", "width": 256, "size": 18234},
            "website": {"url": "https://games.example.org/", "external": true},
            "account_url": "https://shelf.example.org/account"},
- "account": {"name": "lea", "state": "active", "scopes": ["library", "saves", "account"],
+ "account": {"name": "lea", "state": "active", "scopes": ["library", "saves", "account", "messages"],
              "bound": true, "rating_cap": {"age": 12}},
  "features": {"library": 1, "titles": 1, "changes": 1, "sections": 1,
               "homebrew": 1, "saves": 1, "cheats": 1, "requests": 0,
               "pairing": 1, "signatures": 1, "admin": 0, "events": 1,
               "peers": 1, "sync": 0, "encrypted_saves": 1, "deltas": 1,
-              "account": 1},
+              "account": 1, "messages": 1},
  "auth": {"bearer_only": true, "skew": 300},
  "peers": {"key": "<base64 of 32 bytes>", "grant_lifetime": 600},
  "limits": {"page_size": 500, "save_body": 8388608,
             "save_size": 1073741824, "saves_kept_per_title": 10,
             "heartbeat": 15, "event_streams": 2, "wait": 60,
-            "activity_days": 30}}
+            "activity_days": 30, "message_size": 2048,
+            "messages_per_minute": 10, "messages_per_day": 100,
+            "messages_kept": 500, "message_days": 90}}
 ```
 
 - `uid`: a UUID that never changes for this server. A client uses it to
@@ -455,7 +457,7 @@ return the same document, with or without a token. [L-4.2-1]
   handshake MUST answer `200` with `account.state` `anonymous`. [L-4.2-3]
 - `account.scopes`: what this caller may do: `library`, `saves`,
   `cheats`, `cheats.write`, `requests`, `admin`, `sync.read`, `sync.write`,
-  `account`. `library` covers every read of the catalogue: apps, titles and
+  `account`, `messages`. `library` covers every read of the catalogue: apps, titles and
   homebrew. A later version adds scopes: a reader MUST ignore one it does not
   know, in any document that lists some, and read the rest. [L-4.2-10]
 - `account.bound`: whether the caller's token is bound to a device key
@@ -475,7 +477,10 @@ return the same document, with or without a token. [L-4.2-1]
   `saves_kept_per_title`, how many backups the server keeps per title,
   platform and account before it drops the oldest (§ 9.1); with `events`,
   `heartbeat`, `event_streams` and `wait` (§ 18.4); with `sync`,
-  `sync_items` (§ 20.5); with `account`, `activity_days` (§ 5.8).
+  `sync_items` (§ 20.5); with `account`, `activity_days` (§ 5.8);
+  with `messages`, and to a caller with the scope `admin` when the server has
+  messages, `message_size`, `messages_per_minute`, `messages_per_day`,
+  `messages_kept` and `message_days` (§ 5.9).
 - `peers`, with the family `peers`: the public key of the server's grants
   and their lifetime (§ 19.3). `static`, in a static library's handshake
   only (§ 21.2).
@@ -903,7 +908,8 @@ homebrew above it, everywhere: [L-5.6-1]
   hidden app's or homebrew's file, and a cheat set of a hidden title give
   `404`, as if the server had none; `GET <base>/v1/titles?ids=` lists
   hidden ids in `unknown`; title changes (§ 7.3) leave them out;
-- the account's activity (§ 5.8) leaves out what is about them.
+- the account's activity (§ 5.8) leaves out what is about them, and a
+  message (§ 5.9) keeps its text without its `subject`.
 
 - The handshake's `account.rating_cap` MUST show the cap to its token.
   [L-5.6-2] No route lets a device change it.
@@ -923,7 +929,7 @@ with `cursor` and `page_size`.
 | `GET <base>/v1/admin/users` | The accounts: `{"name":"lea", "state":"active", "scopes":["library","saves"], "devices":2, "created":"…"}`. |
 | `POST <base>/v1/admin/users` | `{"schema":1, "name":"sam", "scopes":["library"]}` → `201` the account; `409` `conflict` when the name is taken. |
 | `PATCH <base>/v1/admin/users/{name}` | `{"schema":1, "state":"frozen"}`, or `"active"`, and `scopes` → `200` the account. |
-| `DELETE <base>/v1/admin/users/{name}?confirm=<name>` | Deletes the account → `204`: its devices, invitations and waiting pairings, its save backups, requests, sync data and activity. |
+| `DELETE <base>/v1/admin/users/{name}?confirm=<name>` | Deletes the account → `204`: its devices, invitations and waiting pairings, its save backups, requests, sync data, activity and messages. |
 | `GET <base>/v1/admin/devices?user=` | The devices, one token each: `{"id":"d_…", "user":"lea", "device":"Lea's Switch", "scopes":[…], "created":"…", "bound":true, "key":"<short fingerprint>", "rating_cap":{…}, "invitation":"i_…", "expires":"…"}`, and, when the server knows them, `app` (§ 5.2) and `last_used` (§ 5.8). |
 | `DELETE <base>/v1/admin/devices/{id}` | Revokes the device's token → `204`. |
 | `GET <base>/v1/admin/pairings` | The pairings waiting for approval: `{"id":"pr_…", "code":"KQ4M-7TXD", "device":"Lea's Switch", "scopes":[…], "key":"<short fingerprint>", "created":"…", "expires":"…"}`, and `app` when the device gave it. |
@@ -933,6 +939,8 @@ with `cursor` and `page_size`.
 | `DELETE <base>/v1/admin/invitations/{id}` | Revokes it → `204`: its code gives `410`. |
 | `GET <base>/v1/admin/requests?status=&user=&platform=` | Every account's requests (§ 11), newest first, each with its `user`. |
 | `POST <base>/v1/admin/requests/{id}` | `{"schema":1, "decision":"decline", "reason":"…"}` or `{"schema":1, "decision":"done"}` → `200` the request (§ 11). |
+| `GET <base>/v1/admin/messages?user=` | Every account's messages, or one's (§ 5.9), newest first, each with its `user`. |
+| `POST <base>/v1/admin/messages` | `{"schema":1, "client_id":"…", "user":"lea", "body":"…"}`, or `"everyone":true` instead of `user` → `201` the message (§ 5.9). |
 
 - A server MUST answer every route of this family with `403` `forbidden`
   to a token without the scope `admin` (`401` without a token). [L-5.7-1]
@@ -962,7 +970,7 @@ slip of the finger deletes nothing; an admin app asks its user to type it.
 - A deletion MUST take effect at once and whole: the account's tokens give
   `401` from their next request, its invitations `410`, its pairings
   waiting are refused, and its save backups, requests, sync data
-  (§ 20) and activity (§ 5.8) are erased; the name then gives `404` on this family's routes.
+  (§ 20), activity (§ 5.8) and messages (§ 5.9) are erased; the name then gives `404` on this family's routes.
   [L-5.7-7] An account later made with the same name inherits nothing of
   it.
 - A deletion cannot be undone: the protocol keeps no account in a bin.
@@ -994,20 +1002,21 @@ accounts it already has without asking its owner.
 
 ```json
 {"schema": 1, "name": "lea", "state": "active", "created": "2026-10-30T18:00:00Z",
- "scopes": ["library", "saves", "requests", "account"],
+ "scopes": ["library", "saves", "requests", "account", "messages"],
  "device": {"id": "d_4kP9", "device": "Living room Switch", "current": true,
             "app": {"name": "ExampleShelf", "version": "2.7.0"},
-            "scopes": ["library", "saves", "account"], "bound": true,
+            "scopes": ["library", "saves", "account", "messages"], "bound": true,
             "created": "2026-11-02T09:12:03Z", "last_used": "2026-12-21T20:03:00Z",
             "rating_cap": {"age": 12}},
- "totals": {"devices": 2, "saves": 14}}
+ "totals": {"devices": 2, "saves": 14, "messages": 6, "unread": 1}}
 ```
 
 - `device` is the caller's, with the scopes and the `rating_cap` of its
   token. `scopes`, at the top, are the account's, and `created` when it was
   made: `scopes` tells a client what pairing again could give it.
 - `totals` counts what the token may list, and nothing else: `devices` with
-  the scope `account`, `saves` with `saves`, `requests` with `requests`. A
+  the scope `account`, `saves` with `saves`, `requests` with `requests`,
+  `messages` and `unread` with `messages` (§ 5.9). A
   server MUST leave out a count, and the account's own `scopes`, for a token
   that lacks the scope: `account` for `scopes`. [L-5.8-2]
 
@@ -1081,6 +1090,170 @@ the account to read and erase:
   account per person avoids it. The server's owner holds the machine and can
   read what it keeps (§ 16).
 
+### 5.9 Messages (feature `messages`)
+
+A person and whoever runs the server write to each other: a question about a
+game, an answer, or an announcement to everyone ("closed on Sunday"). There
+is one conversation per account, between it and the server's administrators;
+accounts do not write to each other.
+
+| Route | Needs | What |
+|---|---|---|
+| `GET <base>/v1/messages` | scope `messages` | The account's messages, newest first: a page, as in § 6.2, with `unread`. |
+| `POST <base>/v1/messages` | scope `messages` | Writes to the administrators → `201` the message. |
+| `POST <base>/v1/messages/read` | scope `messages` | `{"schema":1, "up_to":"m_58"}`: read, up to that one → `204`. |
+| `DELETE <base>/v1/messages/{id}` | scope `messages` | Removes a message from the account's view → `204`. |
+| `GET <base>/v1/admin/messages?user=` | scope `admin` | Every account's messages and the announcements, newest first, or one account's conversation: a page. |
+| `POST <base>/v1/admin/messages` | scope `admin` | Writes to an account, or to everyone → `201` the message. |
+
+`features.messages` is above 0 for a token of an active account that holds
+the scope `messages`. The two admin routes belong to § 5.7's family: an admin
+app knows that the server has them by `limits.message_size` (§ 4.2), and a
+server without messages answers them `404`. A device paired before its client
+asked for `messages` pairs again to get it, as for `account` (§ 5.8), and a
+server MAY likewise give the scope to the accounts it already has: it opens
+nothing but the account's own conversation.
+
+**A message.**
+
+```json
+{"schema": 1, "total": 3, "unread": 1, "next": null, "items": [
+  {"id": "m_58", "from": "server", "author": "Camille", "created": "2026-12-21T20:10:00Z",
+   "body": "It is there now, with its update.", "language": "en", "reply_to": "m_57",
+   "subject": {"kind": "title", "platform": "switch", "title_id": "0100ABCD00010000",
+               "name": "Frostline Tales"},
+   "level": "info", "read": false},
+  {"id": "m_57", "from": "account", "device": "Living room Switch",
+   "created": "2026-12-21T19:58:00Z", "body": "Could you add Frostline Tales?", "language": "en"},
+  {"id": "m_50", "from": "server", "announcement": true, "created": "2026-12-18T08:00:00Z",
+   "body": "The server is closed on Sunday.", "language": "en", "level": "important",
+   "expires": "2026-12-28T00:00:00Z", "read": true}]}
+```
+
+- `from`: `account`, a message the account wrote, or `server`, one its
+  administrators wrote to it, or to everyone when `announcement` is `true`.
+- `body`: the text, below; `language`, optional, the one its writer gave
+  (§ 2.2: a server does not translate a message).
+- `created`: when the server received it. `expires`, optional: when an
+  administrator's message stops being of use.
+- `author`, optional: the name an administrator signs with, as given in that
+  message. A server MUST NOT fill it by itself, from the name of the
+  administrator's account say. [L-5.9-1]
+- `level`, on a message of the server: `info`, or `important`. A reader MUST
+  read a level it does not know, or none, as `info`. [L-5.9-2]
+- `reply_to`, optional: the id of the message it answers, which may be gone.
+- `subject`, optional: what it is about: `{"kind":"title", "platform",
+  "title_id"}` or `{"kind":"homebrew", "platform", "homebrew"}`, and its
+  `name` when the server has it and the caller's token may see it (scope
+  `library`). A later version adds kinds: a reader MUST
+  show a message whose `subject` it does not know, without the subject.
+  [L-5.9-3]
+- `read`, on the messages of the server only: whether one of the account's
+  devices said so.
+- `device`, on the account's own messages only: the name, when it was sent,
+  of the device that sent it (§ 5.2), absent when no device did (a page of
+  the server). The server takes it from the token: a client sends nothing
+  about its device, and a server MUST ignore a `device` in the body.
+  [L-5.9-4] It is the name its user chose and can change (§ 5.8), and only
+  the account and the administrators read it, who have it already (§ 5.7).
+
+**Who reads.** A server MUST give an account's conversation to that account
+and to the scope `admin`, and to no one else. [L-5.9-5] An administrator's
+message says which side wrote it, not which account: `author` is there for
+who wants to sign.
+
+**The text.** `body` is plain text: no markup, no HTML, and a line feed (LF)
+as its only control character.
+
+- A server MUST refuse, with `400`, a body that is empty or blank, or that
+  holds a control character other than LF (U+0000 to U+001F, U+007F to
+  U+009F), and, with `413`, one above `limits.message_size`, counted in bytes
+  of UTF-8 as § 13 counts. [L-5.9-6]
+- A server MUST keep and give the text as it was sent. [L-5.9-7]
+
+**Writing.** `{"schema":1, "client_id", "body"}`, with `language`, `reply_to`
+(a message of the caller's own view) and `subject` when the client has them.
+
+- `client_id`: 16 to 64 letters, digits, `_` and `-`, drawn at random by the
+  client for this message. A client that sends a message again, for want of
+  an answer, MUST send the same `client_id`. [L-5.9-8]
+- A server MUST answer a `client_id` that the same account already used, with
+  the same content, with `200` and the message it kept, writing nothing and
+  counting nothing against the limits; [L-5.9-9] and with another content,
+  with `409` `conflict`. [L-5.9-10] It remembers a `client_id` for as long as
+  it keeps the message.
+- `level`, `expires`, `author` and `announcement` are the administrators': a
+  server MUST ignore them in an account's message. [L-5.9-11]
+- A `reply_to` that names no message of the view gives `400`. A `subject` of
+  a kind the server does not know is left out, and the message goes. A
+  `subject` need not be in the library, which is what a person asks about
+  most: a server takes one it does not have as it takes any other, and MUST
+  NOT let a token without the scope `library` learn whether it has it.
+  [L-5.9-12]
+- A server MUST answer `429` `slow_down`, with `Retry-After`, to an account
+  that writes more than `limits.messages_per_minute` in a minute or
+  `limits.messages_per_day` in a day, all its devices together. [L-5.9-13]
+
+**Reading and removing.**
+
+- `unread` counts the messages of the server, announcements included, that
+  the account has not read. `POST …/read` marks `up_to` and everything
+  before it as read, for every device; a server MUST NOT take it back when a
+  device then names an older one. [L-5.9-14] An id that is not in the view
+  gives `404`.
+- `DELETE` MUST remove the message from the account's view, on all its
+  devices, whether it wrote it, received it or everyone did; [L-5.9-15]
+  another account's view and the administrators' keep it, until it is erased
+  (below). A client says so: it removes, it does not take back. An id that is
+  not in the view gives `404`.
+
+**The administrators' side.** `{"schema":1, "client_id", "user", "body"}`, or
+`"everyone": true` instead of `user`, with `language`, `subject`, `level`,
+`expires`, `author`, and `reply_to` (a message of that conversation).
+
+- A server MUST refuse, with `400`, a message with both `user` and
+  `everyone` or neither, an unknown `user`, an `expires` that is not in the
+  future, and a `reply_to` with `everyone` or of another conversation.
+  [L-5.9-16] `client_id` works as above, per administrator's account.
+  `messages_per_minute` and `messages_per_day` do not apply.
+- `GET` gives each message with its `user`, the account of the conversation,
+  absent from an announcement, and without `read`: whether a person has read
+  a message is theirs. `?user=` keeps that account's conversation, without
+  the announcements; an unknown one gives an empty page.
+- An announcement reaches every account that exists when it is made: an
+  account made later MUST NOT see it. [L-5.9-17]
+
+**What is kept.** The server keeps the text it is given, readable by its
+owner (§ 16), and says for how long:
+
+- A server that offers this family MUST give in `limits`: `message_size`, 512
+  to 4096 bytes; `messages_per_minute` and `messages_per_day`, 1 at least;
+  `messages_kept`, 1 at least; and `message_days`, 1 to 365. [L-5.9-18]
+  2048, 10, 100, 500 and 90 are fair defaults.
+- It MUST erase a message once it is older than `message_days` or past its
+  `expires`, and the oldest of a conversation beyond `messages_kept`
+  (announcements are counted apart, to the same number). [L-5.9-19]
+- A message is not in the account's activity (§ 5.8), and is erased with the
+  account (§ 5.7).
+- For a token with a rating cap (§ 5.6), a server MUST leave out the
+  `subject` of a message when it would not give that title or homebrew to
+  that token, hidden or not in the library alike. [L-5.9-20] The text stays:
+  a cap filters games, not what people write.
+
+**Showing them.**
+
+- A client MUST show `body` and `author` as plain text: it interprets no
+  markup and keeps their direction (a right-to-left text, a direction
+  override) from changing anything around them. [L-5.9-21]
+- A client MUST NOT open an address found in a message unless its user asks,
+  nor fetch anything for it. [L-5.9-22]
+- A client MUST NOT change a setting, install, delete or send anything
+  because of what a message holds. [L-5.9-23] An `important` one is shown with
+  more weight, never as a window that keeps its user from playing or from
+  closing it.
+- A client shows that the administrators read the conversation, and never
+  asks in it for a password, a token or a code.
+
 ## 6. Library (feature `library`)
 
 ### 6.1 App
@@ -1099,6 +1272,7 @@ An app is one installable package: a base game, an update or an add-on.
  "size": 734003200,
  "installed_size": 1073741824,
  "min_system": {"version": "18.1.0", "exact": true},
+ "consoles": ["switch2"],
  "format": "nsz",
  "sha256": "3a7bd3e2…",
  "atlas": "Q900001",
@@ -1160,6 +1334,27 @@ An app is one installable package: a base game, an update or an add-on.
   `exact: false` alone. [L-6.1-9] A client that cannot read the device's
   version, or does not know the profile's numbering, says nothing and
   installs as it would without the field. Test vectors: `vectors/min-system.json`.
+- `consoles`, optional: where the profile names several consoles of one
+  platform (Annex A: `switch1` and `switch2`), those the package is made for,
+  as an array of 1 to 8 lower-case words (`^[a-z0-9][a-z0-9-]{0,31}$`), each
+  once. Like `min_system`, it is a warning before the download, and costs the
+  clients that predate it nothing. It is not `arch` (§ 8.2): a package
+  without `arch` runs everywhere, one without `consoles` says nothing.
+  - A server MUST give it only when the package itself states it, as the
+    profile says, never from a file's name, from an id or from a mark that is
+    missing. [L-6.1-10] It MUST NOT give it on a platform whose profile names
+    no consoles. [L-6.1-11]
+  - A client MUST read its absence as "not known", never as the platform's
+    first console, and then installs as it would without the field.
+    [L-6.1-12] It MUST read a well-formed name it does not know as another
+    console than its own, not as an error. [L-6.1-13]
+  - A client whose console is not listed MUST say so before it downloads the
+    package. [L-6.1-14] It MAY then refuse it, or leave the choice to its
+    user. One that cannot tell its own console says nothing.
+  - What the file states holds over the field: a client that reads the
+    console in the file it received MUST go by it, and say so before it
+    installs when it is not its own, whatever `consoles` said. [L-6.1-15] Test
+    vectors: `vectors/consoles.json`.
 - `sha256`: of the file as served, lower-case hex. A server MUST give it,
   having hashed the file before it lists it. [L-6.1-1]
 - `atlas`, optional: the game's id in [Atlas](https://atlas.boreale.dev/),
@@ -1177,12 +1372,12 @@ An app is one installable package: a base game, an update or an add-on.
   downloads only what changed (§ 22).
 
 **Variants.** One game may be offered in several packages that differ in
-`format` or in `requires`: a plain one, and one stored with a compression
+`format`, in `requires` or in `consoles`: a plain one, and one stored with a compression
 the device may not read. Apps MAY share an `app_id` and a `version_code`
-when they differ in `format` or in `requires`. They are separate apps, each
+when they differ in one of these. They are separate apps, each
 with its own `id`, `size`, `sha256` and `file`, and the library lists each
 of them: the client chooses (Annex B.15). Two apps with the same `app_id`, `version_code`,
-`format` and `requires` are one package listed twice.
+`format`, `requires` and `consoles` are one package listed twice.
 
 ### 6.2 Listing
 
@@ -1477,7 +1672,8 @@ out of scope for this version.
   (§ 6.1).
 - `updated`: when this entry last changed.
 - `package`: the package (§ 8.2); `packages`, optional, more packages of
-  the same build for other architectures (§ 8.2).
+  the same build for other architectures (§ 8.2); `console_packages`,
+  optional, more packages of the same build for other consoles (§ 8.2).
 - `port`, for a `kind` `port` only: what § 8.6 says.
 - An entry MUST be the same on its own route as in a listing, but for the
   manifests the listing leaves out. [L-8.1-3] An unknown id MUST give
@@ -1532,6 +1728,29 @@ skip the others, and install nothing when none fits. [L-8.2-8] On a
 platform with one architecture (Annex A says so), a package MUST NOT carry
 `arch`. [L-8.2-9]
 
+On a platform whose profile names several consoles (Annex A), a package MAY
+carry `consoles`, those it is made for, under the rules of an app's (§ 6.1,
+`L-6.1-10` to `L-6.1-15`). A server MUST give an archive's `consoles` only
+when every program in it states the same: one that states none, beside one
+that does, leaves the field out. [L-8.2-10] An author who builds the same
+version for each console has one entry: `package` holds one build, and
+`console_packages` the others, of the same `build`.
+
+- Each package of `console_packages` MUST have `consoles`, and a `signature`
+  when the entry is signed (§ 8.4), and no console may be in two packages of
+  an entry. [L-8.2-11] A client that predates this field installs `package`: a
+  server SHOULD put there the one for the platform's first console.
+  [L-8.2-12]
+- A client that knows its console MUST take, of `package` and
+  `console_packages`, the one whose `consoles` lists it, or else `package`,
+  with the warning of `L-6.1-14` when its `consoles` lists others; it never
+  takes a package of `console_packages` that does not list its console,
+  unless its user asks for that one. [L-8.2-13] Test vectors:
+  `vectors/consoles.json`.
+- They are not in `packages`: clients that predate this text skip a package
+  without `arch` there, or refuse an entry with several packages on a
+  platform of one architecture.
+
 A package MAY carry `mirrors`, as an app (§ 19.2), and `chunks` (§ 22).
 
 Where the profile says so (Android), a package also carries
@@ -1577,8 +1796,8 @@ The signed bytes are the UTF-8 bytes of the JSON object
 with these keys in this order, no space, `build` in decimal, and the
 entry's values, `sha256` and `manifest_sha256` those of `package`. Each
 value's form (§ 8.1, § 8.2, § 4.3) leaves nothing to escape, so the bytes
-are the same for every writer. A package of `packages` carries its own
-`signature`, by the same key, over the same object with its own `sha256`
+are the same for every writer. A package of `packages` or of
+`console_packages` carries its own `signature`, by the same key, over the same object with its own `sha256`
 and `manifest_sha256`. Test vectors: `vectors/homebrew-signatures.json`.
 
 - A server MAY serve a signature it is given, as given; it does not sign
@@ -2028,18 +2247,18 @@ that status. [L-12-2] Its `type` is the code's page,
 
 | Status | `code` | When |
 |---|---|---|
-| 400 | `bad_request`, `key_required` | A malformed query or body, a parameter given twice, a body that is not I-JSON (§ 2.3, § 2.4); a cursor or `since` token the server never gave; a platform missing where one is needed; a pairing without a device key, on a server that issues only bound tokens (§ 5.4) |
+| 400 | `bad_request`, `key_required` | A malformed query or body, a parameter given twice, a body that is not I-JSON (§ 2.3, § 2.4); a cursor or `since` token the server never gave; a platform missing where one is needed; a message that is blank, holds a control character or has no one recipient (§ 5.9); a pairing without a device key, on a server that issues only bound tokens (§ 5.4) |
 | 401 | `unauthorized`, `signature_required`, `signature_invalid`, `signature_expired`, `signature_replayed` | No token where one is needed, or an unknown, revoked or expired one (with `WWW-Authenticate: Bearer`); a bound token without a signature (§ 5.4); a signature that does not verify or is not of the form § 5.4 gives; a signature's `created` outside the server's window; a signature's `nonce` seen before |
 | 403 | `forbidden`, `account_frozen` | A scope missing; a frozen account; a peer's grant missing or not valid (§ 19.4); another device's `installed` (§ 20.4) |
 | 404 | `not_found` | |
 | 405 | `bad_request` | A method the route does not take (with `Allow`) |
-| 409 | `conflict` | An upload's offset that is not the server's (with `Upload-Offset`); a cheat set or an account that exists already (§ 10, § 5.7); an account that cannot be deleted (§ 5.7); a sync write of another generation (§ 20.4); a decision on a request no longer open (§ 11) |
+| 409 | `conflict` | An upload's offset that is not the server's (with `Upload-Offset`); a cheat set or an account that exists already (§ 10, § 5.7); an account that cannot be deleted (§ 5.7); a sync write of another generation (§ 20.4); a decision on a request no longer open (§ 11); a `client_id` used for another message (§ 5.9) |
 | 410 | `gone` | An expired cursor, `since` token, event id, sync revision, pairing, invitation or file id |
 | 412 | `precondition_failed` | A sync write whose `If-Match` is not the collection's (§ 20.4) |
-| 413 | `too_large` | A save or a chunk above the server's limit; a sync collection full (§ 20.5) |
+| 413 | `too_large` | A save or a chunk above the server's limit; a sync collection full (§ 20.5); a message above `limits.message_size` (§ 5.9) |
 | 416 | `bad_request` | A range outside the file (with `Content-Range: bytes */<size>`) |
 | 422 | `unsupported_schema`, `digest_mismatch` | A request document of a schema the server cannot read; a body whose SHA-256 is not the one announced |
-| 429 | `slow_down` | Too many requests, pairing attempts, polls, event streams or downloads from a peer (with `Retry-After`) |
+| 429 | `slow_down` | Too many requests, messages, pairing attempts, polls, event streams or downloads from a peer (with `Retry-After`) |
 | 500 | `internal` | A failure of the server itself; the client may try again later |
 | 503 | `unavailable` | Scanning, maintenance (with `Retry-After`) |
 
@@ -2066,6 +2285,8 @@ A client MUST bound what it reads. [L-13-1] A server MUST stay within:
 | Titles read at once | 100 |
 | A manifest | 4096 files, each path 1024 bytes |
 | A homebrew's `packages` | 16 |
+| A homebrew's `console_packages`, a package's `consoles` | 8 |
+| A message's `body` (§ 5.9) | `limits.message_size`, 4 KiB at most |
 | `tags` of a title or a homebrew | 32, each 64 bytes |
 | A port's `requires_data` | 256 files, each `accept` list 32 |
 | A cheat set | 1 MiB |
@@ -2119,6 +2340,9 @@ What an address names by the SHA-256 of what it carries never changes: the serve
   (§ 19).
 - What a server remembers of an account's activity is that account's to read
   and erase, for 90 days at most, without a network address (§ 5.8).
+- A message is read by its account and the server's administrators, never by
+  another account, and is erased with age (§ 5.9). It is plain text: nothing in
+  it makes a client act.
 - Discovery is a hint, never a proof (§ 4.1). Nor are a server's name and
   logo (§ 4.2).
 - A server cannot change a client's settings or add headers to its later
@@ -2169,8 +2393,10 @@ DNS answer or discovery reply, someone recording the traffic).
   client's settings (§ 15); credentials never go to external addresses
   (§ 7.1); every document is bounded (§ 13) and read by the `schema` rule
   (§ 3.2); its icon is checked before it is decoded, and never shown as a
-  verification (§ 4.2).
-- Not protected: games and unsigned homebrew are what the server says they
+  verification (§ 4.2); a message is shown as plain text and makes a client do
+  nothing (§ 5.9).
+- Not protected: what a message says: a server can write anything in it, an
+  address to a false page included; games and unsigned homebrew are what the server says they
   are: install them only from a server you trust. A server sees what its
   clients ask for, may hold back an update or lie about a game's sheet or
   its ratings (a rating cap trusts the server's ratings, § 5.6), and keeps
@@ -2265,7 +2491,8 @@ on the LAN that lies, a peer that answers slowly or never).
   its user when they ask (§ 5.8); a backup encrypted on the device is bytes the
   server cannot read, by a key it never sees (§ 9.4).
 - Not protected: a list of downloads, for as long as the server keeps it:
-  its owner can read it, or keep more than it says; the metadata of an encrypted backup (its title, times,
+  its owner can read it, or keep more than it says; the messages, which its
+  administrators read, and an account's removal of one hides from itself alone (§ 5.9); the metadata of an encrypted backup (its title, times,
   sizes and device), and what a server keeps while sync is on; a server
   may delete a backup, withhold one or give back an older one; a user who
   loses both their save key and its phrase loses their encrypted backups.
@@ -2319,7 +2546,8 @@ Lantern client runs, a page of another origin).
 - Protected: it is bound to its device's key like any (§ 5.4); a deletion
   asks for the account's name and refuses the caller's own (§ 5.7).
 - Not protected: whoever holds an admin's device and key can delete other
-  accounts and their data: the confirmation guards against a slip, not an
+  accounts and their data, and read and write messages in the server's
+  name (§ 5.9): the confirmation guards against a slip, not an
   attacker. Keep the scope `admin` to few devices.
 
 Out of scope: rights to games. Lantern serves a user's own games and
@@ -2336,7 +2564,7 @@ token, it writes only what it then deletes: save backups, a cheat set, a
 request, sync items, the devices it pairs and the invitations it makes
 (what an account's activity remembers of them stays, § 5.8),
 and, with `--admin-writes`, an account of its own, which it then deletes
-(§ 5.7). With `--static`, it checks a static library (§ 21) instead of a
+(§ 5.7), its messages with it (§ 5.9). With `--static`, it checks a static library (§ 21) instead of a
 server, at an address or in a folder; with `--peer`, a peer (§ 19.4), its
 slots of downloads included; with `--fetch-mirrors`, the bytes of every
 mirror the library names (§ 19.2), read without a token or any credential
@@ -2359,6 +2587,7 @@ reference peer.
 | `+cheats` | Cheats, and writing them when offered (§ 10) |
 | `+requests` | Requests (§ 11) |
 | `+account` | One's own account: signing out, devices, activity (§ 5.8) |
+| `+messages` | Messages: a conversation, what is read, removing, the limits, and the administrators' side with `admin` (§ 5.9) |
 | `+admin` | Administration, invitations, rating caps, deleting accounts (§ 5.5–5.7), and deciding requests when requests are offered (§ 11) |
 | `+events` | Events: the stream, long polling and their limits (§ 18) |
 | `+peers` | Grants and mirrors (§ 19.2, § 19.3); with `--peer`, the peer's profile (§ 19.4) |
@@ -2384,7 +2613,7 @@ registry by a pull request with its report.
 **Test vectors** (`vectors/`), for the libraries of clients and servers:
 signed requests (§ 5.4), homebrew signatures (§ 8.4), a server's icon (§ 4.2), SPKI fingerprints
 (§ 5.3), paths (§ 8.2), `version_code` per profile (Annex A),
-requirements (§ 8.7), an app's `requires` and `includes` (§ 6.1, § 6.3), rating caps (§ 5.6), encrypted backups and recovery
+requirements (§ 8.7), an app's `requires` and `includes` (§ 6.1, § 6.3), the consoles a package is made for (§ 6.1, § 8.2), rating caps (§ 5.6), encrypted backups and recovery
 phrases (§ 9.4), grants (§ 19.3), sync's merge rule (§ 20.4), canonical
 JSON (§ 2.3), the static layout (§ 21.1) and chunks and their indexes
 (§ 22), each case with what a reader decides.
@@ -2465,6 +2694,7 @@ data: {"schema":1,"id":"r_7Qm2","platform":"switch","title_id":"0100ABCD00010000
 | `pairing` | Scope `admin` | A pairing waiting for approval, as § 5.7 lists it: `{"schema":1, "id", "code", "device", "key", "expires"}`. |
 | `save` | Scope `saves`: the account's own backups | A backup kept: `{"schema":1, "platform", "title_id", "save_id", "created", "device"}` (§ 9). |
 | `sync` | Scope `sync.read`: the account's own | `{"schema":1, "collection":"wishes", "rev":42}`: a collection changed (§ 20). |
+| `message` | Scope `messages`: the account's own conversation, announcements included; scope `admin`: every account's, with its `user` | A message was written: `{"schema":1, "id", "from", "unread"}` (§ 5.9). When only what is read or removed changed, `{"schema":1, "unread"}`, without `id`, to the account alone. |
 | `shutdown` | Every stream | `{"schema":1, "retry":30}`: the server is stopping; the client connects again after `retry` seconds at least. |
 
 - A server MUST send a caller only the events of what it could read with
@@ -2475,6 +2705,12 @@ data: {"schema":1,"id":"r_7Qm2","platform":"switch","title_id":"0100ABCD00010000
   it no event.
 - A server SHOULD send `shutdown` to every stream before it stops on
   purpose. [L-18.2-2]
+- A `message` event MUST NOT hold the message's text, its author or its
+  subject. [L-18.2-3] `unread` is the account's count when it happened, only
+  in the events of the scope `messages`; `user` is absent for an
+  announcement. A client that tells its user of a new message does so for an
+  event with an `id` whose `from` is `server`: the others only bring a count
+  or a screen up to date.
 - An event says what changed, never the documents: the client reads them
   from their routes, under their own rules, and an event's `data` stays
   small (§ 13). A later version may add events.
@@ -2905,7 +3141,7 @@ the size of its pages. Its `base` is `.`: the root.
   "scopes":["library","cheats"]}` (without `cheats` when it has none), and
   give 0 in `features` to every family a static library cannot offer:
   `changes`, `sections`, `saves`, `encrypted_saves`, `requests`,
-  `pairing`, `signatures`, `account`, `admin`, `events`, `peers` and `sync`
+  `pairing`, `signatures`, `account`, `messages`, `admin`, `events`, `peers` and `sync`
   (or leave it out). [L-21.2-1]
 - It may carry `about` (§ 4.2), whose icon is a file of the library
   (`v1/blobs/sha256/<hex>`); it has no `account_url`.
@@ -3123,6 +3359,25 @@ platforms are open: no profile yet (Annex A.8).
   generation of the key that the package's ticket names, it may give the
   first system that knows that generation, with `exact: false`. A client
   reads the device's version from the system, and shows it in the same form.
+- **Consoles** (`consoles`, § 6.1, § 8.2): `switch1`, the first Switch, every
+  model of it, and `switch2`, Nintendo Switch 2. The ids and the formats are
+  the same on both.
+  - An app states it in the header of its content meta (`cnmt`), whose byte
+    0xD is the platform since system 17.0.0: at 1, the server gives
+    `["switch2"]`. At 0, it gives nothing: an older package leaves 0 there
+    too, and a Switch 2 runs most of the first one's games, so that
+    `["switch1"]` would warn for nothing.
+  - An `.nro` or an `.ovl` states it in a record after its `MOD0` header,
+    whose offset is the little-endian word at 0x04 of the file. 0x1C bytes
+    after `MOD0` come records of 12 bytes: those of libnx (`LNY0`, `LNY1`,
+    `LNY2`), then, in a program made with libounce, `OUN0` and a
+    little-endian word: 1 gives `["switch1"]`, 2 `["switch2"]`. All of it is
+    in the first 4 KiB. A program without the record, or with another
+    number, states nothing: libnx writes none, nor did the first versions of
+    libounce.
+  - A Switch 2 program never runs on a `switch1`: a client may refuse it
+    there. A `switch1` homebrew on a `switch2` is not known to fail: a client
+    warns, and leaves the choice.
 - **`requires` tokens** (§ 6.1). A package may be stored in a way the
   console reads only with help; the tokens say what it takes:
 
@@ -3527,8 +3782,8 @@ device's own zone.
 
 - **A console's homebrew.** While its user plays, a homebrew in the
   background keeps one stream (§ 18.1) to its server, and shows a small
-  notice when a request it made is done or a backup arrived from another
-  console. When the console sleeps the stream dies: on waking, the
+  notice when a request it made is done, a message arrived or a backup came
+  from another console. When the console sleeps the stream dies: on waking, the
   homebrew asks `changes?since=<the last id>&wait=0` once, which gives
   what happened while it slept, then opens its stream again with
   `Last-Event-ID`. A homebrew that cannot keep a socket in the background
@@ -3538,7 +3793,10 @@ device's own zone.
   scopes of what it shows: `library` for a sensor of new games, `requests`
   for the state of a household's requests, `admin` to raise a notification
   when a console waits for approval (the event `pairing`, with its code
-  and its fingerprint, which the admin compares before approving). It
+  and its fingerprint, which the admin compares before approving), and
+  `messages` for the count of unread messages and an event at each new one
+  (the event `message`, § 18.2: one with an `id`, `from` the `server`), whose
+  text it reads from `/v1/messages` only if its user wants it shown. It
   keeps one stream, turns each event into an event of its own, marks the
   server unavailable on `shutdown` and comes back after its `retry`.
 - Both keep the last `id` they read, so that nothing is missed across a
@@ -3600,14 +3858,33 @@ device's own zone.
   device really reads and provides, so that the server does not list what
   cannot be installed. For a listing (§ 6.2), keep the whole answer: a user
   who cannot install a game may still want to know it exists.
-- Among variants of one `app_id` and `version_code` (§ 6.1), prefer the one
-  with the fewest `requires`, then the smallest `size`: a plain package over
+- Among variants of one `app_id` and `version_code` (§ 6.1), prefer one
+  whose `consoles` lists the device's, then one without `consoles`; among
+  those, the one with the fewest `requires`, then the smallest `size`: a plain package over
   one that needs a patched system, a smaller file over a larger one.
 - Show a package the device cannot install as unavailable, and say what it
   lacks (the format, or the token); never install it to see.
 - A game that arrives with its update inside (`includes`) is up to date as
   far as those versions go: do not offer the official update over it, as it
   would replace what the package merged.
+
+### B.16 Messages
+
+- Read the first page when the screen opens, and at each `message` event;
+  follow `next` only as far as the first id already known, since older
+  messages do not change. Read again from the start when `total` does not add
+  up: messages are erased with age.
+- Keep a draft with its `client_id`, on the device, until the server
+  answers: a send cut by sleep or by the network is then sent again without
+  being written twice. A new text is a new `client_id`.
+- Count the bytes left as the user types, by `limits.message_size`: a letter
+  of many scripts takes two to four.
+- Mark as read what was on the screen, not what was downloaded.
+- Where the feature is at 0 and the account's `scopes` (§ 5.8) hold
+  `messages`, the device was paired before: offer to pair again. Where they
+  do not, the server's owner has not given it.
+- Say how long messages are kept (`limits.message_days`), and that removing
+  one hides it from this account only.
 
 ## Annex C — The road to 1.0
 
@@ -3680,17 +3957,19 @@ Each word is the one the text uses; the section after it defines it.
 - **Base**: the path under which a server serves its routes, given as `base` in its handshake (§ 2).
 - **Bearer-only token**: a token that no device key binds, so that whoever holds it can use it (§ 5.4).
 - **Chunk**: a part of a file, cut by a rule that depends on the bytes alone, so that two versions of a file share the chunks that did not change (§ 22).
+- **Console**, in `consoles`: one of the machines that a profile names within a platform, such as `switch1` and `switch2` (§ 6.1, Annex A.1).
 - **Feature** (also **family**): a group of routes that a server declares in `features`, with the `schema` it writes, or `0` when it does not offer it to this caller (§ 4.2).
 - **Grant**: a short statement, signed by the server, that lets a peer serve one file to a client without asking the server (§ 19.3).
 - **Handshake**: the document at `/.well-known/lantern` and at `<base>/v1/` that says what a server is, what it offers and its limits (§ 4.2).
 - **Homebrew**: a program or a game port with a manifest that says where each of its files goes (§ 8).
 - **Index** (of chunks): the document that lists a file's chunks, each by its size and SHA-256 (§ 22.1).
 - **Invitation**: a code or a link made by an admin, with which a device pairs without anyone signing in (§ 5.5).
+- **Message**: a plain text between an account and the server's administrators, or from them to everyone (§ 5.9).
 - **Mirror**: another address that serves the same bytes of a file (§ 19.2).
 - **Peer**: a paired console that serves, on its network, the files of its server that it holds (§ 19.4).
 - **Pinning**: keeping the whole SHA-256 of a server's key for its `uid` and refusing any other (§ 5.3).
 - **Platform** and **profile**: the platform an app runs on, and the part of Annex A that says what differs for it: ids, formats, paths and roots (§ 4.3).
-- **Scope**: what a token lets its device do: `library`, `saves`, `cheats`, `cheats.write`, `requests`, `admin`, `sync.read`, `sync.write`, `account` (§ 4.2).
+- **Scope**: what a token lets its device do: `library`, `saves`, `cheats`, `cheats.write`, `requests`, `admin`, `sync.read`, `sync.write`, `account`, `messages` (§ 4.2).
 - **Schema**: the integer in every document that says its shape, which a reader that does not know it skips (§ 3.2).
 - **Seed**: bytes of an older version that a client holds and takes chunks from to put a newer file together (§ 22.3).
 - **Static library**: a library served as files that change only when written again (§ 21).
@@ -3711,6 +3990,8 @@ A reading aid for § 15 and § 16, from the requirements that carry the weight. 
 - checks a download's SHA-256, and for a file put together from chunks, each chunk and then the whole (`L-6.6-5`, `L-22.3-2`);
 - installs an app only when it knows its `format` and every `requires` token and can satisfy them, and never an update that an installed app already includes (`L-6.1-3`, `L-6.1-4`, `L-6.1-5`);
 - warns before downloading a package whose `min_system` is above the device's system version, and refuses it only when `exact` is true (`L-6.1-8`, `L-6.1-9`);
+- says before the download that a package is made for another console, and goes by what the file states (`L-6.1-14`, `L-6.1-15`);
+- shows a message as plain text, opens nothing in it by itself and does nothing because of it (`L-5.9-21` to `L-5.9-23`);
 - places a `nup` under `/Games/`, through a `.part` file, in parts under 4 GiB on FAT32, and replaces an older version only once the new one is checked (`L-A.1-2` to `L-A.1-5`);
 - treats a mirror or a peer as untrusted and sends it no credential (`L-19.1-1`, `L-19.1-2`);
 - checks a homebrew's signature and pins its author's key (`L-8.4-2`, `L-8.4-3`);
@@ -3725,6 +4006,7 @@ A reading aid for § 15 and § 16, from the requirements that carry the weight. 
 - lets a pairing code expire within ten minutes, limits attempts, and never approves through the device that pairs (`L-5.2-6`, `L-5.2-8`, `L-5.2-2`);
 - refuses an invitation that is unknown, expired, revoked or used up, counts its devices and limits attempts (`L-5.5-1`, `L-5.5-2`, `L-5.5-3`);
 - shows an account its own devices and activity alone, and forgets the activity in time (`L-5.8-3`, `L-5.8-12`, `L-5.8-13`);
+- gives a conversation to its account and the administrators alone, limits what an account writes, and erases messages in time (`L-5.9-5`, `L-5.9-13`, `L-5.9-19`);
 - gives a grant only for a file the caller may read, for fifteen minutes at most (`L-19.3-1`, `L-19.3-2`);
 - keeps an encrypted backup's bytes as sent (`L-9.4-4`).
 
@@ -4191,3 +4473,19 @@ None. The well-known URI suffix `lantern` (§ 4.2) and the `Lantern-*` request a
     activity (`L-5.7-7`).
   - An older client ignores all of it. With an older server, `features.account` is absent: a client
     hides the account's screens, and its sign-out is local, which it says (`L-5.8-9`).
+- Next (not numbered yet): messages, and the console a package is made for. Additions only:
+  `schema` stays 1.
+  - The family `messages` (§ 5.9) and its scope: a conversation between an account and the server's
+    administrators, and announcements; plain text, `limits.message_size` bytes at most; a `client_id`
+    that keeps a message from being written twice; what is read, removing, how many and how long
+    (`L-5.9-1` to `L-5.9-23`). `GET` and `POST /v1/admin/messages` (§ 5.7), the event `message` (§ 18.2,
+    `L-18.2-3`), `totals.messages` and `totals.unread` (§ 5.8). Deleting an account erases its messages
+    (`L-5.7-7`). Level `+messages` (§ 17), advice in Annex B.16.
+  - `consoles` on an app (§ 6.1, `L-6.1-10` to `L-6.1-15`) and on a homebrew's package (§ 8.2, `L-8.2-10`):
+    the consoles it is made for, given only when the package states it; absent, it is not known. It is
+    not `arch`, whose absence means everywhere, and which a platform of one architecture forbids (`L-8.2-9`).
+    Annex A.1 says where the Switch's packages state it. Vectors: `vectors/consoles.json`.
+  - `console_packages` on a homebrew (§ 8.2, `L-8.2-11` to `L-8.2-13`): the same build for other consoles.
+    It is not `packages`, which the clients that predate it refuse on the Switch.
+  - An older client ignores all of it and installs `package` as before. With an older server,
+    `features.messages` is absent: a client hides the screen.

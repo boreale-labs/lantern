@@ -24,6 +24,8 @@ decides.
   of what is missing;
 - min-system.json: the system version a package asks of the device (§ 6.1, Annex A.1): how the Switch's
   number reads, and what a client does with `min_system` on a device;
+- consoles.json: the console a package is made for (§ 6.1, § 8.2, Annex A.1): what a program states, what a
+  client says before the download and after it, and the package of a homebrew it takes;
 - rating-caps.json: ratings and caps, and whether a server hides (§ 5.6);
 - ed25519-refused.json: Ed25519 signatures a verifier refuses whatever the
   equation says (§ 8.4, § 5.4): keys and R of small order (each pair of the
@@ -551,6 +553,76 @@ def min_system_vectors():
                packing=reads, cases=out)
 
 
+def program(platform=None, records=("LNY0", "LNY1", "LNY2"), mod0=0x80, magic=b"NRO0", cut=None):
+    """The start of a Switch program: its header, MOD0 at `mod0`, its toolkit's records and, with `platform`, OUN0."""
+    head = bytearray(mod0 + 0x1C)
+    struct.pack_into("<I", head, 4, mod0)
+    head[0x10:0x14], head[mod0:mod0 + 4] = magic, b"MOD0"
+    for r in records:
+        head += r.encode() + bytes(8)
+    if platform is not None:
+        head += b"OUN0" + struct.pack("<II", platform, 1)
+    head += b"\x1f\x20\x03\xd5" * 4       # code
+    return bytes(head[:cut])
+
+
+def consoles_vectors():
+    """The console a package is made for (SPEC.md § 6.1, § 8.2, Annex A.1)."""
+    programs = [
+        ("libounce, for the first Switch", program(1), "switch1"),
+        ("libounce, for Switch 2", program(2), "switch2"),
+        ("libnx: no OUN0, so nothing is stated, not switch1", program(), None),
+        ("OUN0 without libnx's records before it", program(2, records=()), "switch2"),
+        ("MOD0 further in the file", program(2, mod0=0x400), "switch2"),
+        ("A number of a later toolkit: not known", program(3), None),
+        ("Cut before the record", program(2, cut=0xC0), None),
+        ("MOD0's offset beyond what was read", program(2)[:4] + b"\xff\xff\xff\x7f" + program(2)[8:], None),
+        ("Not a program", program(2, magic=b"NSO0"), None),
+    ]
+    heads = [{"name": n, "head": b64(h), "console": client.program_console(h)} for n, h, _ in programs]
+    assert [h["console"] for h in heads] == [w for _, _, w in programs]
+    checks = [      # (name, the package's consoles, the device's console, what the file states, before, after)
+        ("Absent: not known, nothing to say", None, "switch2", None, "unsaid", "unsaid"),
+        ("Absent, and the file is for another console", None, "switch1", "switch2", "unsaid", "other"),
+        ("One, the device's", ["switch2"], "switch2", "switch2", "listed", "listed"),
+        ("One, another", ["switch2"], "switch1", "switch2", "other", "other"),
+        ("Both", ["switch1", "switch2"], "switch1", None, "listed", "listed"),
+        ("A name the client does not know: another console's", ["switch3"], "switch2", None, "other", "other"),
+        ("A name the client does not know beside its own", ["switch2", "switch3"], "switch2", None, "listed", "listed"),
+        ("The file says otherwise: the file holds, for the worse", ["switch1"], "switch1", "switch2", "listed", "other"),
+        ("The file says otherwise: the file holds, for the better", ["switch1"], "switch2", "switch2", "other", "listed"),
+        ("The file states nothing: the field stays", ["switch2"], "switch1", None, "other", "other"),
+        ("The client cannot tell its own console", ["switch2"], None, "switch2", "unsaid", "unsaid"),
+        ("Not a list: ignored", "switch2", "switch1", None, "unsaid", "unsaid"),
+        ("An empty list: ignored", [], "switch1", None, "unsaid", "unsaid"),
+    ]
+    cases = []
+    for name, consoles, device, stated, before, after in checks:
+        package = {"format": "nro"} if consoles is None else {"format": "nro", "consoles": consoles}
+        got = client.console_check(package, device), client.console_check(package, device, stated)
+        assert got == (before, after), (name, got)
+        cases.append({"name": name, "package": package, "device": device, "file": stated, "before": before, "after": after})
+    one, two = {"sha256": "1" * 64, "consoles": ["switch1"]}, {"sha256": "2" * 64, "consoles": ["switch2"]}
+    plain = {"sha256": "0" * 64}
+    picks = []
+    for name, entry, device in (
+            ("Its own package", {"package": one, "console_packages": [two]}, "switch2"),
+            ("The first one's own", {"package": one, "console_packages": [two]}, "switch1"),
+            ("`package` says nothing: the first Switch takes it, not the other's", {"package": plain, "console_packages": [two]}, "switch1"),
+            ("No package for this console: `package`, with a warning", {"package": two}, "switch1"),
+            ("The client cannot tell its own console: `package`", {"package": one, "console_packages": [two]}, None)):
+        taken = client.pick_for_console(entry, device)
+        picks.append({"name": name, "entry": entry, "device": device, "takes": taken["sha256"],
+                      "says": client.console_check(taken, device)})
+    return doc("consoles", "The console a package is made for (SPEC.md § 6.1, § 8.2, Annex A.1). `programs`: the first "
+               "bytes of a Switch program (base64) and the console it states, or null: it states none, and a server then "
+               "gives no `consoles`. `cases`: a package, the device's console (null when the client cannot tell), what the "
+               "file received states (null: nothing) and what the client does `before` the download and `after` it: "
+               "`unsaid` (nothing to say), `listed` (made for this console) or `other` (made for another: say so, then "
+               "refuse or let the user choose). `picks`: a homebrew, the device's console, the package it takes (its "
+               "`sha256`) and what it says of it.", programs=heads, cases=cases, picks=picks)
+
+
 def server_missing(library, installed, want, formats, satisfies):
     """§ 6.3 as the reference server computes it, on `library` (a list of apps of the Switch)."""
     lib = types.SimpleNamespace(lock=threading.RLock(), apps={a["id"]: {"doc": a} for a in library})
@@ -956,7 +1028,8 @@ def everything():
     return {"signatures": signature_vectors(), "homebrew-signatures": homebrew_vectors(), "spki": spki_vectors(), "peer-pinning": peer_pinning_vectors(),
             "server-icon": icon_vectors(),
             "paths": path_vectors(), "version-codes": version_vectors(), "requires": requires_vectors(),
-            "app-requires": app_requires_vectors(), "min-system": min_system_vectors(), "nup-placement": nup_vectors(), "rating-caps": cap_vectors(), "ed25519-refused": ed25519_vectors(), "encrypted-saves": e2e_vectors(),
+            "app-requires": app_requires_vectors(), "min-system": min_system_vectors(),
+            "consoles": consoles_vectors(), "nup-placement": nup_vectors(), "rating-caps": cap_vectors(), "ed25519-refused": ed25519_vectors(), "encrypted-saves": e2e_vectors(),
             "grants": grant_vectors(), "sync-merge": sync_vectors(), "static-layout": static_vectors(),
             "canonical-json": canonical_vectors(), "chunks": chunk_vectors()}
 

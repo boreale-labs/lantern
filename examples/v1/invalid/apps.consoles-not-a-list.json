@@ -1,0 +1,139 @@
+{
+  "schema": 1,
+  "items": [
+    {
+      "id": "a_7Hn3Wc",
+      "platform": "switch",
+      "title_id": "0100ABCD00010000",
+      "app_id": "0100ABCD00010000",
+      "type": "base",
+      "version_code": 0,
+      "version_name": "1.0.0",
+      "name": "Frostline Tales",
+      "size": 5368709120,
+      "format": "xci",
+      "sha256": "3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+      "added": "2026-10-28T19:02:11Z",
+      "file": "/api/lantern/v1/files/f_Pq02Rt",
+      "atlas": "Q900001",
+      "installed_size": 10737418240,
+      "min_system": {
+        "version": "12.0.0",
+        "exact": true
+      },
+      "mirrors": [
+        {
+          "url": "https://mirror.example.org/frostline-tales-1.3.0.nsz"
+        },
+        {
+          "url": "http://192.168.1.20:8000/frostline-tales-1.3.0.nsz"
+        }
+      ]
+    },
+    {
+      "id": "a_9Qx2Lm",
+      "platform": "switch",
+      "title_id": "0100ABCD00010000",
+      "app_id": "0100ABCD00010800",
+      "type": "update",
+      "version_code": 196608,
+      "version_name": "1.3.0",
+      "name": "Frostline Tales",
+      "size": 734003200,
+      "format": "nsz",
+      "sha256": "3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+      "added": "2026-10-28T19:02:11Z",
+      "file": "/api/lantern/v1/files/f_Zk81Qp",
+      "chunks": {
+        "url": "/api/lantern/v1/chunks/sha256/85592ec891f0b51408128247d9536981d6bf0d0d3df31e59ad2a31bf402abbc5",
+        "size": 1064,
+        "sha256": "cde75915c26f050a710ff6c0b904eadb91d8f064a1ff475621ee3b34a6be25a5"
+      },
+      "consoles": "switch2"
+    },
+    {
+      "id": "a_Tn5Vc2",
+      "platform": "switch",
+      "title_id": "0100ABCD00010000",
+      "app_id": "0100ABCD00010800",
+      "type": "update",
+      "version_code": 196608,
+      "version_name": "1.3.0",
+      "name": "Frostline Tales",
+      "size": 681574400,
+      "format": "nsz",
+      "sha256": "b81c5e0f6a2d49731e8a0c4d7f5b3926a1e0d8c7b6a5f4e3d2c1b0a9f8e7d6c5",
+      "added": "2026-10-28T19:02:11Z",
+      "file": "/api/lantern/v1/files/f_Mb27Xs",
+      "requires": [
+        "ncz-lz4"
+      ]
+    },
+    {
+      "id": "a_Np5Vk2",
+      "platform": "switch",
+      "title_id": "0100ABCD00010000",
+      "app_id": "0100ABCD00010000",
+      "type": "base",
+      "version_code": 196608,
+      "version_name": "1.3.0",
+      "name": "Frostline Tales",
+      "size": 7516192768,
+      "format": "nup",
+      "sha256": "5d0e8a1c3b7f9246e1a0d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3928170615f4e",
+      "added": "2026-10-28T19:02:11Z",
+      "file": "/api/lantern/v1/files/f_Nq61Zc",
+      "requires": [
+        "sd-launcher"
+      ],
+      "includes": [
+        {
+          "app_id": "0100ABCD00010800",
+          "version_code": 196608
+        }
+      ]
+    },
+    {
+      "id": "a_Fs6Ym4",
+      "platform": "switch",
+      "title_id": "0100ABCD00010000",
+      "app_id": "0100ABCD00010000",
+      "type": "base",
+      "version_code": 196608,
+      "version_name": "1.3.0",
+      "name": "Frostline Tales",
+      "size": 4294967296,
+      "format": "nsp",
+      "sha256": "c92d6f1a7b3e5a48024f9b1d5e8c6a37b2f1e0d9c8b7a6f5e4d3c2b1a0f9e8d7",
+      "added": "2026-10-28T19:02:11Z",
+      "file": "/api/lantern/v1/files/f_Rd93Hy",
+      "requires": [
+        "fs-compression",
+        "sigpatch"
+      ],
+      "includes": [
+        {
+          "app_id": "0100ABCD00010800",
+          "version_code": 196608
+        }
+      ]
+    },
+    {
+      "id": "a_Lw4Tq8",
+      "platform": "android",
+      "title_id": "org.example.frostlinetales",
+      "app_id": "org.example.frostlinetales",
+      "type": "base",
+      "version_code": 12,
+      "version_name": "1.2.0",
+      "name": "Frostline Tales",
+      "size": 98566144,
+      "format": "apk",
+      "sha256": "9f2c41aa0b7e5d3c18f6a2b4c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1",
+      "added": "2026-10-29T10:00:00Z",
+      "file": "/api/lantern/v1/files/f_Tn55Vb"
+    }
+  ],
+  "total": 4123,
+  "next": "c_Kp9w"
+}

@@ -69,7 +69,7 @@ META = {"schema": 1, "apps": [
      "mirrors": [{"url": "https://mirror.example.org/moss-and-ember-1.2.0.nsp"},     # SPEC.md § 19.2
                  {"url": "http://192.168.1.20:8000/moss-and-ember-1.2.0.nsp"}]},
     {"file": "Moss and Ember [0100EFEF00020000][v65536][LZ4].nsp", "name": "Moss & Ember", "version_name": "1.2.0",
-     "min_system": {"version": "12.0.0", "exact": False},
+     "min_system": {"version": "12.0.0", "exact": False}, "consoles": ["switch2"],
      "includes": [{"app_id": "0100EFEF00020800", "version_code": 131072}]},
     {"file": "Moss and Ember [0100EFEF00020800][v131072] (alt).nsz", "name": "Moss & Ember", "version_name": "1.2.0",
      "requires": ["ncz-lz4"]},
@@ -87,16 +87,21 @@ PLATFORMS = ["android", "switch"]
 FROSTLINE = "org.example.frostline"
 
 
-def nro(name, author, version, code=b"\0" * 64):
+def nro(name, author, version, code=b"\0" * 64, console=None):
     """A Switch homebrew as the server reads it: a header, code, and an asset
     section with an icon and its control data (NACP), name and author in the
-    first language (SPEC.md Annex A.1, server/nro.py)."""
+    first language (SPEC.md Annex A.1, server/nro.py). `console`: with its
+    toolkit's records, 0 for libnx's alone, 1 or 2 for libounce's too."""
     nacp = bytearray(0x4000)
     for offset, text, size in ((0, name, 0x200), (0x200, author, 0x100), (0x3060, version, 0x10)):
         raw = text.encode()[:size - 1]
         nacp[offset:offset + len(raw)] = raw
     head = bytearray(0x80)
     head[0x10:0x14] = b"NRO0"
+    if console is not None:
+        struct.pack_into("<I", head, 4, 0x80)
+        code = b"MOD0" + bytes(0x18) + b"".join(f"LNY{i}".encode() + bytes(8) for i in range(3)) + (
+            b"OUN0" + struct.pack("<II", console, 1) if console else b"") + code
     struct.pack_into("<I", head, 0x18, 0x80 + len(code))
     icon = b"\xff\xd8\xff\xe0" + bytes(28)
     assets = b"ASET" + struct.pack("<I", 0) + struct.pack("<QQ", 0x38, len(icon)) \
@@ -165,6 +170,11 @@ PAPERLAMP_NRO = nro("Paper Lamp", "Ines", "0.9.2")
 INES_KEY = hashlib.sha256(b"Ines's fictional signing key").digest()     # a seed, for the tests only
 PAPERLAMP_SIGNATURE = signature(INES_KEY, signed_message(
     PAPERLAMP, "switch", 902, PAPERLAMP_NRO, f"/switch/{PAPERLAMP}/{PAPERLAMP}.nro"))
+# One homebrew built for each console, signed by the same author (SPEC.md § 8.2, console_packages).
+TWINLAMP = "org.example.twinlamp"
+TWINLAMP_NROS = {n: nro("Twin Lamp", "Ines", "2.0.0", console=n) for n in (1, 2)}
+TWINLAMP_SIGNATURES = {n: signature(INES_KEY, signed_message(TWINLAMP, "switch", 200, data, f"/switch/{TWINLAMP}/{TWINLAMP}.nro"))
+                       for n, data in TWINLAMP_NROS.items()}
 PORT = "org.example.frostline-port"
 PORT_DATA_ROOT = "/switch/frostline/"       # where the upstream port looks for the game's data
 # The versions of the original game's data file a port accepts (fictional bytes).
@@ -259,6 +269,11 @@ HOMEBREW = {
         "ratings": [{"system": "PEGI", "rating": "12"}],
         "license": "GPL-3.0-or-later", "icon": "https://media.example.org/paperlamp/icon.jpg",
         "signature": PAPERLAMP_SIGNATURE}).encode(),
+    "homebrew/twinlamp/twinlamp.nro": TWINLAMP_NROS[1],
+    "homebrew/twinlamp/twinlamp-switch2.nro": TWINLAMP_NROS[2],
+    "homebrew/twinlamp/homebrew.json": json.dumps({
+        "schema": 1, "id": TWINLAMP, "file": "twinlamp.nro", "build": 200, "kind": "tool", "signature": TWINLAMP_SIGNATURES[1],
+        "console_packages": [{"file": "twinlamp-switch2.nro", "signature": TWINLAMP_SIGNATURES[2]}]}).encode(),
     # A port: the user brings the original game's data (SPEC.md § 8.1).
     "homebrew/frostline-port/frostline-port.zip": port_zip(),
     "homebrew/frostline-port/homebrew.json": port(),
@@ -333,7 +348,7 @@ HOMEBREW = {
         "schema": 1, "id": "org.example.moss-metal", "build": 100,
         "requires": {"text": "Metal", "gpu": ["metal"]}}).encode(),
 }
-SERVED_HOMEBREW = 9     # frostline (switch and 3ds), paperlamp, moss-clock, frostline-port, ember-widget,
+SERVED_HOMEBREW = 10    # frostline (switch and 3ds), paperlamp, twinlamp, moss-clock, frostline-port, ember-widget,
 #                         ember-overlay, moss-remote (android), harborlights (linux)
 CHEATS = {
     "cheats/0100ABCD00010000/4A1B2C3D4E5F6071/Community_list.txt":

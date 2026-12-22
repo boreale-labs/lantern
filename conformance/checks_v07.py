@@ -51,7 +51,7 @@ class Seven:
             if isinstance(a.get("chunks"), dict):
                 out.append((f"app {a['id']}", a, a.get("platform")))
         for e in (self.homebrew or []):
-            for p in [e.get("package") or {}, *(e.get("packages") or [])]:
+            for p in client.packages_of({"package": {}, **e}):
                 if isinstance(p.get("chunks"), dict):
                     out.append((f"homebrew {e.get('platform')}/{e.get('id')}", p, e.get("platform")))
         return out
@@ -285,7 +285,7 @@ class Seven:
             if family == "apps":
                 files += [(f"app {a['id']}", a) for a in items if isinstance(a.get("chunks"), dict)]
         for full in self.static_full:
-            files += [(f"homebrew {full['platform']}/{full['id']}", x) for x in [full["package"], *full.get("packages", [])]
+            files += [(f"homebrew {full['platform']}/{full['id']}", x) for x in client.packages_of(full)
                       if isinstance(x.get("chunks"), dict)]
         if not files:
             raise Skip("no file with chunks")

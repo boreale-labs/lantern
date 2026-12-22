@@ -1,0 +1,317 @@
+{
+ "schema": 1,
+ "about": "Lantern test vectors (https://lantern.boreale.dev/spec/). Fictional keys, tokens and names; MIT.",
+ "vectors": "consoles",
+ "description": "The console a package is made for (SPEC.md § 6.1, § 8.2, Annex A.1). `programs`: the first bytes of a Switch program (base64) and the console it states, or null: it states none, and a server then gives no `consoles`. `cases`: a package, the device's console (null when the client cannot tell), what the file received states (null: nothing) and what the client does `before` the download and `after` it: `unsaid` (nothing to say), `listed` (made for this console) or `other` (made for another: say so, then refuse or let the user choose). `picks`: a homebrew, the device's console, the package it takes (its `sha256`) and what it says of it.",
+ "programs": [
+  {
+   "name": "libounce, for the first Switch",
+   "head": "AAAAAIAAAAAAAAAAAAAAAE5STzAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABNT0QwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATE5ZMAAAAAAAAAAATE5ZMQAAAAAAAAAATE5ZMgAAAAAAAAAAT1VOMAEAAAABAAAAHyAD1R8gA9UfIAPVHyAD1Q==",
+   "console": "switch1"
+  },
+  {
+   "name": "libounce, for Switch 2",
+   "head": "AAAAAIAAAAAAAAAAAAAAAE5STzAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABNT0QwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATE5ZMAAAAAAAAAAATE5ZMQAAAAAAAAAATE5ZMgAAAAAAAAAAT1VOMAIAAAABAAAAHyAD1R8gA9UfIAPVHyAD1Q==",
+   "console": "switch2"
+  },
+  {
+   "name": "libnx: no OUN0, so nothing is stated, not switch1",
+   "head": "AAAAAIAAAAAAAAAAAAAAAE5STzAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABNT0QwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATE5ZMAAAAAAAAAAATE5ZMQAAAAAAAAAATE5ZMgAAAAAAAAAAHyAD1R8gA9UfIAPVHyAD1Q==",
+   "console": null
+  },
+  {
+   "name": "OUN0 without libnx's records before it",
+   "head": "AAAAAIAAAAAAAAAAAAAAAE5STzAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABNT0QwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAT1VOMAIAAAABAAAAHyAD1R8gA9UfIAPVHyAD1Q==",
+   "console": "switch2"
+  },
+  {
+   "name": "MOD0 further in the file",
+   "head": "AAAAAAAEAAAAAAAAAAAAAE5STzAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE1PRDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABMTlkwAAAAAAAAAABMTlkxAAAAAAAAAABMTlkyAAAAAAAAAABPVU4wAgAAAAEAAAAfIAPVHyAD1R8gA9UfIAPV",
+   "console": "switch2"
+  },
+  {
+   "name": "A number of a later toolkit: not known",
+   "head": "AAAAAIAAAAAAAAAAAAAAAE5STzAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABNT0QwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATE5ZMAAAAAAAAAAATE5ZMQAAAAAAAAAATE5ZMgAAAAAAAAAAT1VOMAMAAAABAAAAHyAD1R8gA9UfIAPVHyAD1Q==",
+   "console": null
+  },
+  {
+   "name": "Cut before the record",
+   "head": "AAAAAIAAAAAAAAAAAAAAAE5STzAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABNT0QwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATE5ZMAAAAAAAAAAATE5ZMQAAAAAAAAAATE5ZMgAAAAAAAAAA",
+   "console": null
+  },
+  {
+   "name": "MOD0's offset beyond what was read",
+   "head": "AAAAAP///38AAAAAAAAAAE5STzAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABNT0QwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATE5ZMAAAAAAAAAAATE5ZMQAAAAAAAAAATE5ZMgAAAAAAAAAAT1VOMAIAAAABAAAAHyAD1R8gA9UfIAPVHyAD1Q==",
+   "console": null
+  },
+  {
+   "name": "Not a program",
+   "head": "AAAAAIAAAAAAAAAAAAAAAE5TTzAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABNT0QwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATE5ZMAAAAAAAAAAATE5ZMQAAAAAAAAAATE5ZMgAAAAAAAAAAT1VOMAIAAAABAAAAHyAD1R8gA9UfIAPVHyAD1Q==",
+   "console": null
+  }
+ ],
+ "cases": [
+  {
+   "name": "Absent: not known, nothing to say",
+   "package": {
+    "format": "nro"
+   },
+   "device": "switch2",
+   "file": null,
+   "before": "unsaid",
+   "after": "unsaid"
+  },
+  {
+   "name": "Absent, and the file is for another console",
+   "package": {
+    "format": "nro"
+   },
+   "device": "switch1",
+   "file": "switch2",
+   "before": "unsaid",
+   "after": "other"
+  },
+  {
+   "name": "One, the device's",
+   "package": {
+    "format": "nro",
+    "consoles": [
+     "switch2"
+    ]
+   },
+   "device": "switch2",
+   "file": "switch2",
+   "before": "listed",
+   "after": "listed"
+  },
+  {
+   "name": "One, another",
+   "package": {
+    "format": "nro",
+    "consoles": [
+     "switch2"
+    ]
+   },
+   "device": "switch1",
+   "file": "switch2",
+   "before": "other",
+   "after": "other"
+  },
+  {
+   "name": "Both",
+   "package": {
+    "format": "nro",
+    "consoles": [
+     "switch1",
+     "switch2"
+    ]
+   },
+   "device": "switch1",
+   "file": null,
+   "before": "listed",
+   "after": "listed"
+  },
+  {
+   "name": "A name the client does not know: another console's",
+   "package": {
+    "format": "nro",
+    "consoles": [
+     "switch3"
+    ]
+   },
+   "device": "switch2",
+   "file": null,
+   "before": "other",
+   "after": "other"
+  },
+  {
+   "name": "A name the client does not know beside its own",
+   "package": {
+    "format": "nro",
+    "consoles": [
+     "switch2",
+     "switch3"
+    ]
+   },
+   "device": "switch2",
+   "file": null,
+   "before": "listed",
+   "after": "listed"
+  },
+  {
+   "name": "The file says otherwise: the file holds, for the worse",
+   "package": {
+    "format": "nro",
+    "consoles": [
+     "switch1"
+    ]
+   },
+   "device": "switch1",
+   "file": "switch2",
+   "before": "listed",
+   "after": "other"
+  },
+  {
+   "name": "The file says otherwise: the file holds, for the better",
+   "package": {
+    "format": "nro",
+    "consoles": [
+     "switch1"
+    ]
+   },
+   "device": "switch2",
+   "file": "switch2",
+   "before": "other",
+   "after": "listed"
+  },
+  {
+   "name": "The file states nothing: the field stays",
+   "package": {
+    "format": "nro",
+    "consoles": [
+     "switch2"
+    ]
+   },
+   "device": "switch1",
+   "file": null,
+   "before": "other",
+   "after": "other"
+  },
+  {
+   "name": "The client cannot tell its own console",
+   "package": {
+    "format": "nro",
+    "consoles": [
+     "switch2"
+    ]
+   },
+   "device": null,
+   "file": "switch2",
+   "before": "unsaid",
+   "after": "unsaid"
+  },
+  {
+   "name": "Not a list: ignored",
+   "package": {
+    "format": "nro",
+    "consoles": "switch2"
+   },
+   "device": "switch1",
+   "file": null,
+   "before": "unsaid",
+   "after": "unsaid"
+  },
+  {
+   "name": "An empty list: ignored",
+   "package": {
+    "format": "nro",
+    "consoles": []
+   },
+   "device": "switch1",
+   "file": null,
+   "before": "unsaid",
+   "after": "unsaid"
+  }
+ ],
+ "picks": [
+  {
+   "name": "Its own package",
+   "entry": {
+    "package": {
+     "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+     "consoles": [
+      "switch1"
+     ]
+    },
+    "console_packages": [
+     {
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "consoles": [
+       "switch2"
+      ]
+     }
+    ]
+   },
+   "device": "switch2",
+   "takes": "2222222222222222222222222222222222222222222222222222222222222222",
+   "says": "listed"
+  },
+  {
+   "name": "The first one's own",
+   "entry": {
+    "package": {
+     "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+     "consoles": [
+      "switch1"
+     ]
+    },
+    "console_packages": [
+     {
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "consoles": [
+       "switch2"
+      ]
+     }
+    ]
+   },
+   "device": "switch1",
+   "takes": "1111111111111111111111111111111111111111111111111111111111111111",
+   "says": "listed"
+  },
+  {
+   "name": "`package` says nothing: the first Switch takes it, not the other's",
+   "entry": {
+    "package": {
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "console_packages": [
+     {
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "consoles": [
+       "switch2"
+      ]
+     }
+    ]
+   },
+   "device": "switch1",
+   "takes": "0000000000000000000000000000000000000000000000000000000000000000",
+   "says": "unsaid"
+  },
+  {
+   "name": "No package for this console: `package`, with a warning",
+   "entry": {
+    "package": {
+     "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+     "consoles": [
+      "switch2"
+     ]
+    }
+   },
+   "device": "switch1",
+   "takes": "2222222222222222222222222222222222222222222222222222222222222222",
+   "says": "other"
+  },
+  {
+   "name": "The client cannot tell its own console: `package`",
+   "entry": {
+    "package": {
+     "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+     "consoles": [
+      "switch1"
+     ]
+    },
+    "console_packages": [
+     {
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "consoles": [
+       "switch2"
+      ]
+     }
+    ]
+   },
+   "device": null,
+   "takes": "1111111111111111111111111111111111111111111111111111111111111111",
+   "says": "unsaid"
+  }
+ ]
+}
