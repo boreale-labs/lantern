@@ -289,10 +289,11 @@ REQS = {
     "app-backups.refused": ["L-9.5-5", "L-9.5-6", "L-9.5-7"], "app-backups.cycle": ["L-9.5-8", "L-9.5-9", "L-9.5-11"],
     "app-backups.closed": ["L-9.5-22"], "app-backups.kept": ["L-9.5-7"], "app-backups.erase": ["L-9.5-10", "L-9.5-11"],
     # Telemetry (checks_telemetry.py).
-    "telemetry.limits": ["L-5.10-1"], "telemetry.list": ["L-5.10-25", "L-5.10-34", "L-5.10-43"], "telemetry.closed": ["L-5.10-23"],
-    "telemetry.refused": ["L-5.10-15", "L-5.10-20"], "telemetry.cycle": ["L-5.10-16", "L-5.10-21"],
+    "telemetry.limits": ["L-5.10-1", "L-5.10-46"], "telemetry.list": ["L-5.10-25", "L-5.10-34", "L-5.10-43"], "telemetry.closed": ["L-5.10-23"],
+    "telemetry.refused": ["L-5.10-15", "L-5.10-20", "L-5.10-48"], "telemetry.cycle": ["L-5.10-16", "L-5.10-21"],
     "telemetry.uses": ["L-5.10-22", "L-5.10-23"], "telemetry.stop": ["L-5.10-28", "L-5.10-30"],
     "telemetry.end": ["L-5.10-29", "L-5.10-31"], "telemetry.history": ["L-5.10-36", "L-5.10-37"],
+    "telemetry.rankings": ["L-5.10-44", "L-5.10-49"], "sections.rankings": ["L-5.10-55", "L-6.5-3"],
 }
 # Rules only a client keeps: the suite cannot see them (SPEC.md § 17).
 CLIENT_RULES = [
@@ -379,6 +380,9 @@ CLIENT_RULES = [
      "console's id drawn at random"),
     ("5.10", ["L-5.10-17", "L-5.10-24", "L-5.10-35"], "What is not known is not 0; one document a day; how long a history "
      "is kept is said before"),
+    ("5.10", ["L-5.10-45", "L-5.10-47", "L-5.10-50", "L-5.10-58"], "Rankings: who sees them and how many accounts a game "
+     "needs are said before, a lower number is asked again, and for them alone only play and apps are sent"),
+    ("6.5", ["L-6.5-1", "L-6.5-2"], "A section keeps its order; one of a kind that is not known is a shelf like another"),
     ("9.5", ["L-9.5-2", "L-9.5-3", "L-9.5-12", "L-9.5-20", "L-9.5-21", "L-9.5-23"],
      "An app's backup goes only to the server its user chose, which offers it and takes new ones, with nothing said of it in clear"),
     ("9.5", ["L-9.5-13", "L-9.5-14"], "No token or key in a backup; its version, date and console inside it"),
@@ -424,6 +428,9 @@ UNSEEN = {
     "L-5.10-33": "the suite sends with its own token, which it does not revoke",
     "L-5.10-38": "a history has no route", "L-5.10-39": "a history has no route, but the server's own page",
     "L-5.10-40": "a server's own backups are its owner's", "L-5.10-41": "what a server counts is seen inside it alone",
+    "L-5.10-51": "as is how it counts for a ranking", "L-5.10-52": "as is how many accounts a game of a ranking has",
+    "L-5.10-53": "a title in any language that says how many is for people to see", "L-5.10-54": "the suite does not last a week",
+    "L-5.10-56": "what its owner turns off is known to them alone", "L-5.10-57": "where a section comes from is seen inside the server",
     "L-9.5-1": "whether a server's owner turned a family on is known to them alone",
     "L-3.1-1": "keeping an old major version needs one",
     "L-6.1-7": "whether a package states its system version is in its own content meta, which the suite does not read",
@@ -826,6 +833,8 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
                        self.c_missing_formats)
             self.check("missing.satisfies", "6.3", "Missing with satisfies: only the apps whose requires are provided",
                        self.c_missing_satisfies)
+            self.check("sections.rankings", "6.5", "The rankings: of 3 to 20 games, over weeks that are over, to an "
+                       "account alone", self.c_sections_rankings)
             self.check("missing.arrays", "6.3", "formats or satisfies malformed or above 16 words: 400",
                        self.c_missing_arrays)
             self.check("missing.includes", "6.3", "Missing: the versions an installed app includes are installed too",
@@ -977,6 +986,8 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
                     ("end", "All of it stopped is erased; the same agreement gives 410", self.c_telemetry_end),
                     ("history", "A history: the fewer days, erased when a document comes without it",
                      self.c_telemetry_history),
+                    ("rankings", "Rankings: not in effect for who was told more accounts; alone, only play and apps are kept",
+                     self.c_telemetry_rankings),
                     ("erase", "What the suite sent is erased (204)", self.c_telemetry_erase)):
                 self.check(f"telemetry.{cid}", "5.10", what, fn)
         self.level = "admin"

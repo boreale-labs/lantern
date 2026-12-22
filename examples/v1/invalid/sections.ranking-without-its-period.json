@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "sections": [
+    {
+      "id": "played",
+      "title": "Most played",
+      "kind": "most-played",
+      "calculated": "2026-12-21",
+      "apps": [
+        "a_7Hn3Wc",
+        "a_9Qx2Lm",
+        "a_4Tb8Vd"
+      ]
+    }
+  ]
+}

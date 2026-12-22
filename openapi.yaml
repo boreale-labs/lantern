@@ -346,7 +346,7 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
   /v1/sections:
     get:
-      summary: The server's shelves (§ 6.5)
+      summary: The server's shelves, its rankings among them (§ 6.5)
       parameters: [ { $ref: "#/components/parameters/Platform" } ]
       responses:
         "200": { description: "Sections.", content: { application/json: { schema: { $ref: "schemas/v1/sections.json" } } } }

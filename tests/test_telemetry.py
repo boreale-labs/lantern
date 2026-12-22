@@ -11,7 +11,7 @@ import json
 import sys
 import tempfile
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -272,6 +272,124 @@ class Telemetry(Case):
             self.assertNotIn("before", json.dumps(self.kept.doc))
             self.assertEqual(self.ok(self.send(document(**HISTORY)))["history"]["since"], "2026-12-23")
 
+    # Rankings.
+
+    def play(self, *games, minutes=60):
+        """A play section of ten weeks, whole but the last, its games played in the week before."""
+        return {"first_week": "2026-W43", "last_week": "2026-W52", "partial": ["2026-W52"],
+                "titles": [{"title_id": g, "weeks": {"2026-W51": minutes}} for g in games]}
+
+    def ranks(self, *games, accounts=1, uses=("rankings",), **more):
+        return document(uses=list(uses), rankings_accounts=accounts, play=self.play(*games),
+                        apps=[{"title_id": g, "app_id": g, "type": "base", "version_code": 0} for g in games], **more)
+
+    def shelves(self, token=None, query=""):
+        doc = self.ok(self.srv.get(V1 + "/sections" + query, token or self.lea))
+        names = {a["id"]: a["title_id"] for a in self.ok(self.srv.get(V1 + "/apps", self.lea))["items"]}
+        return {s["kind"]: [names[a] for a in s["apps"]] for s in doc["sections"]}, doc["sections"]
+
+    def test_rankings_alone(self):
+        """L-5.10-44, L-5.10-46: the number announced; only play and apps kept, in the history too."""
+        self.start()
+        self.assertEqual(self.hello()["limits"]["rankings_accounts"], 5)
+        self.assertEqual(self.ok(self.send(document(uses=["view", "rankings", "history"], history_days=30,
+                                                    rankings_accounts=5)), 201)["sections"], ["system", "apps", "play"])
+        self.assertEqual(self.erase(f"/{CONSOLE}/{APP}/view"), 204)
+        entry = self.read()
+        self.assertEqual((entry["uses"], entry["sections"]), (["rankings", "history"], ["apps", "play"]))
+        self.assertEqual(entry["telemetry"]["rankings_accounts"], 5)
+        entry = self.ok(self.send(document(uses=["rankings", "history"], history_days=30, rankings_accounts=5)))
+        self.assertEqual(entry["sections"], ["apps", "play"])
+        self.assertNotIn("switch-oled", json.dumps(self.kept.doc))
+
+    def test_a_lower_number_is_another_agreement(self):
+        """L-5.10-49: not in effect below what its user was told, and in effect again once they agreed."""
+        self.start(rankings_accounts=5)
+        self.ok(self.send(self.ranks(GAME, accounts=5, uses=("view", "rankings"))), 201)
+        self.kept.rankings_accounts = 3
+        self.assertEqual((self.read()["uses"], self.read()["telemetry"]["uses"]), (["view"], ["view"]))
+        self.assertNotIn("rankings_accounts", self.read()["telemetry"])
+        self.refused(self.send(self.ranks(GAME, accounts=5), console=OTHER), 403, "forbidden")
+        self.assertEqual(self.ok(self.send(self.ranks(GAME, accounts=3, consent=SECOND)))["uses"], ["rankings"])
+        self.kept.rankings_accounts = 10
+        self.assertEqual(self.read()["uses"], ["rankings"])
+
+    def test_the_rankings_of_a_week(self):
+        """L-5.10-51 to L-5.10-56, L-6.5-3: to an account alone, once a week, gone with the use; within a rating cap."""
+        self.start(rankings_accounts=1)
+        ines, plain = self.srv.pair("ines", SWITCH), self.srv.pair("lea", device("Lea's Deck", "library"))
+        token, seed, _ = self.srv.pair_keyed("lea", SWITCH, rating_cap={"age": 3})
+        orchard, tide, ember, comets = "0100E5F600050000", "0100C3D400040000", MOSS_EMBER["title_id"], "0100A1B200030000"
+        with self.at(MONDAY):
+            self.assertEqual(self.shelves()[1], [])
+        self.kept.doc.pop("rankings")       # counted before anyone agreed
+        with self.at(MONDAY):
+            self.ok(self.send(self.ranks(orchard, tide, ember, GAME)), 201)
+            self.ok(self.send(self.ranks(tide, ember, GAME), token=ines, console=OTHER), 201)
+            by_kind, sections = self.shelves()
+            order = [GAME, ember, tide, orchard]
+            self.assertEqual(by_kind, {"most-played": order, "rising": order, "most-installed": order})
+            self.assertEqual({k: v for k, v in sections[0].items() if k != "apps"}, {
+                "id": "most-played", "title": "Most played", "kind": "most-played", "calculated": "2026-12-21",
+                "period": {"first_week": "2026-W48", "last_week": "2026-W51"}})
+            self.assertNotIn("period", sections[2])
+            code, report = run_suite(self.srv.url, "--token", self.lea)
+            self.assertEqual(code, 0, report)
+            self.assertRegex(report, r"PASS  § \S+\s+sections\.rankings ")
+            self.assertEqual((self.hello(plain)["features"]["sections"], self.srv.get(V1 + "/sections")[0]), (1, 401))
+            self.assertEqual(self.shelves(query="?platform=android")[1], [])
+            capped = self.ok(self.srv.signed(V1 + "/sections", token, seed))["sections"]
+            hidden = {a["id"] for a in self.ok(self.srv.get(V1 + "/apps", self.lea))["items"]} - {
+                a["id"] for a in self.ok(self.srv.signed(V1 + "/apps", token, seed))["items"]}
+            self.assertTrue(hidden)
+            self.assertFalse(hidden & {a for s in capped for a in s["apps"]})
+            # What is stopped or sent since waits for the next count.
+            self.assertEqual(self.erase(token=ines), 204)
+            self.ok(self.send(self.ranks(orchard, tide, ember, GAME, comets)))
+            self.assertEqual(self.shelves()[0]["most-played"], order)
+        with self.at(MONDAY + timedelta(days=7)):
+            self.assertEqual(self.shelves()[0]["most-installed"], [GAME, ember, comets, orchard, tide])
+            self.kept.rankings_accounts = 2     # raised: counted again at once
+            self.assertEqual(self.shelves()[1], [])
+        self.kept.uses = ("view",)
+        self.listed()
+        self.assertNotIn("rankings", self.kept.doc)
+        self.assertEqual((self.hello()["features"]["sections"], self.srv.get(V1 + "/sections", self.lea)[0]), (0, 404))
+
+    def test_the_most_downloaded(self):
+        """L-5.10-41: by the devices for which `downloads` is in effect; none where the activity is too short."""
+        self.start(rankings_accounts=1)
+        games = {}
+        for a in self.ok(self.srv.get(V1 + "/apps?type=base&platform=switch", self.lea))["items"]:
+            games.setdefault(a["title_id"], a)
+        with self.at(datetime.now(timezone.utc)):
+            self.ok(self.send(self.ranks(uses=("rankings", "downloads"))), 201)
+        for title in list(games)[:3]:
+            self.srv.server.activity.add("lea", self.kept.doc["entries"][0]["device_id"], "Lea's Switch", "download",
+                                         platform="switch", title_id=title)
+        week = datetime.now(timezone.utc) + timedelta(days=7)
+        monday = (week - timedelta(days=week.weekday())).replace(hour=1)
+        with self.at(monday):
+            self.assertEqual(sorted(self.shelves()[0].get("most-downloaded", [])), sorted(list(games)[:3]))
+        self.kept.doc.pop("rankings")
+        self.srv.server.activity.days = 28
+        with self.at(monday):
+            self.assertNotIn("most-downloaded", self.kept.doc.get("rankings", self.srv.server.rankings()[0])["kinds"])
+
+    def test_the_suite_sees_rankings_that_are_wrong(self):
+        """The suite fails a server that counts who was told more accounts, and one that keeps for rankings what they
+        do not read."""
+        self.start(rankings_accounts=2)
+
+        def fails():
+            code, report = run_suite(self.srv.url, "--token", self.lea)
+            self.assertEqual(code, 1, report)
+            self.assertRegex(report, r"FAIL  § \S+\s+telemetry\.rankings ")
+        with mock.patch.object(telemetry, "needed", lambda uses: telemetry.SECTIONS):
+            fails()
+        with mock.patch.object(telemetry, "in_effect", lambda uses, offered, *_: [u for u in uses if u in offered]):
+            fails()
+
     def test_what_is_too_old(self):
         """L-5.10-34, L-5.10-36: a console silent for too long goes, unless its history has no limit on both sides."""
         self.start(days=30, history_days=None)
@@ -329,10 +447,10 @@ class Vectors(unittest.TestCase):
                                  (m["minutes"], m["whole"]))
 
     def test_plans(self):
-        """L-5.10-4, L-5.10-6, L-5.10-10"""
+        """L-5.10-4, L-5.10-6, L-5.10-10, L-5.10-45, L-5.10-47, L-5.10-50"""
         for p in self.doc["plans"]:
             with self.subTest(p["name"]):
-                self.assertEqual(client.telemetry_plan(p["telemetry"], p["history_days"], p["agreed"]),
+                self.assertEqual(client.telemetry_plan(p["telemetry"], p["history_days"], p["agreed"], p["rankings_accounts"]),
                                  {"ask": p["ask"], "send": p["send"]})
 
     def test_documents(self):
@@ -345,6 +463,19 @@ class Vectors(unittest.TestCase):
                     with self.assertRaises(telemetry.Refused) as e:
                         telemetry.read(d["document"])
                     self.assertEqual((e.exception.status, e.exception.code), (d["status"], d["code"]))
+
+    def test_rankings(self):
+        """L-5.10-49, L-5.10-51, L-5.10-52, L-5.10-54: what a server counts."""
+        r = self.doc["rankings"]
+        day, names = date.fromisoformat(r["calculated"]), {(g["platform"], g["title_id"]): g["name"] for g in r["library"]}
+        weeks = telemetry.period_of(day)
+        self.assertEqual({"first_week": telemetry.week_of(weeks[0]), "last_week": telemetry.week_of(weeks[-1])}, r["period"])
+        for c in r["cases"]:
+            with self.subTest(c["name"]):
+                entries = [{**e, "uses": telemetry.in_effect(e["uses"], telemetry.USES, e["rankings_accounts"], c["accounts"])}
+                           for e in c["entries"]]
+                got = telemetry.rankings(entries, c["accounts"], day, names, c["downloads"])
+                self.assertEqual({k: [t for _, t in games] for k, games in got.items()}, c["rankings"])
 
     def test_entries(self):
         """L-5.10-43: each is a valid answer, the ones without a use too; what is sent needs one."""

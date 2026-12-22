@@ -1438,8 +1438,10 @@ def version_name(platform, code):
 # --- Telemetry (SPEC.md § 5.10) --------------------------------------------
 
 TELEMETRY_SECTIONS = ("system", "apps", "homebrew", "play")
-TELEMETRY_USES = ("view", "statistics", "messages", "downloads", "history")
-TELEMETRY_MAIN = ("view", "statistics", "messages")      # `downloads` and `history` only add to these
+TELEMETRY_USES = ("view", "statistics", "messages", "rankings", "downloads", "history")
+TELEMETRY_MAIN = ("view", "statistics", "messages", "rankings")      # `downloads` and `history` only add to these
+TELEMETRY_RANKED = ("play", "apps")     # all that leaves for `rankings` alone (L-5.10-45)
+RANKINGS = ("most-played", "rising", "most-installed", "most-downloaded")       # the kinds of a section (§ 6.5)
 
 
 def week_start(week):
@@ -1466,11 +1468,13 @@ def longer(a, b):
     return b is not None and (a is None or a > b)
 
 
-def telemetry_plan(telemetry, history_days, agreed=None):
-    """What a client asks its user and what it may send (L-5.10-4, L-5.10-6, L-5.10-10), from the handshake's
-    `telemetry` and limits.telemetry_history_days (None when it is absent), and from what it kept of the last
-    answer: {"told": {"sections", "uses"}, "sections", "uses", "history_days"}, None before the first one.
-    → {"ask": {"sections", "uses", "history_days"?}, or None; "send": {"sections", "uses", "history_days"?}, or None}."""
+def telemetry_plan(telemetry, history_days, agreed=None, rankings_accounts=None):
+    """What a client asks its user and what it may send (L-5.10-4, L-5.10-6, L-5.10-10, L-5.10-50), from the
+    handshake's `telemetry`, limits.telemetry_history_days and limits.rankings_accounts (None when they are absent),
+    and from what it kept of the last answer: {"told": {"sections", "uses"}, "sections", "uses", "history_days"?,
+    "rankings_accounts"?}, None before the first one.
+    → {"ask": {"sections", "uses", "history_days"?, "rankings_accounts"?}, or None; "send": the same, or None}."""
+    accounts = rankings_accounts or 1       # absent, 1: never a safer number (L-5.10-47)
     wanted = [s for s in TELEMETRY_SECTIONS if s in telemetry["sections"]]
     offered = [u for u in TELEMETRY_USES if u in telemetry["uses"]]
     if not set(offered) & set(TELEMETRY_MAIN):
@@ -1482,9 +1486,18 @@ def telemetry_plan(telemetry, history_days, agreed=None):
         ask["uses"].append("history")
     if "history" in ask["uses"]:
         ask["history_days"] = history_days
+    fewer = "rankings" in offered and "rankings" in agreed["uses"] and accounts < agreed["rankings_accounts"]
+    if fewer:
+        ask["uses"].append("rankings")
+    if "rankings" in ask["uses"]:
+        ask["rankings_accounts"] = accounts
     send = {"sections": [s for s in wanted if s in agreed["sections"]],
-            "uses": [u for u in offered if u in agreed["uses"]]}
+            "uses": [u for u in offered if u in agreed["uses"] and not (u == "rankings" and fewer)]}
     if "history" in send["uses"]:
         send["history_days"] = agreed["history_days"]
+    if "rankings" in send["uses"]:
+        send["rankings_accounts"] = agreed["rankings_accounts"]
+    if set(send["uses"]) & set(TELEMETRY_MAIN) == {"rankings"}:
+        send["sections"] = [s for s in send["sections"] if s in TELEMETRY_RANKED]
     return {"ask": ask if ask["sections"] or ask["uses"] else None,
             "send": send if set(send["uses"]) & set(TELEMETRY_MAIN) else None}

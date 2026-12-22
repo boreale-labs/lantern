@@ -8,6 +8,40 @@
         "a_9Qx2Lm",
         "a_7Hn3Wc"
       ]
+    },
+    {
+      "id": "played",
+      "title": "Most played",
+      "kind": "most-played",
+      "period": {
+        "first_week": "2026-W48",
+        "last_week": "2026-W51"
+      },
+      "calculated": "2026-12-21",
+      "apps": [
+        "a_7Hn3Wc",
+        "a_9Qx2Lm",
+        "a_4Tb8Vd"
+      ]
+    },
+    {
+      "id": "installed",
+      "title": "Most installed",
+      "kind": "most-installed",
+      "calculated": "2026-12-21",
+      "apps": [
+        "a_9Qx2Lm",
+        "a_7Hn3Wc",
+        "a_4Tb8Vd"
+      ]
+    },
+    {
+      "id": "short",
+      "title": "Short games",
+      "kind": "a-kind-to-come",
+      "apps": [
+        "a_4Tb8Vd"
+      ]
     }
   ]
 }

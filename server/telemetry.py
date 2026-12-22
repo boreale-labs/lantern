@@ -1,7 +1,7 @@
 """Telemetry (SPEC.md § 5.10) for the reference server: what a document may hold, and what is kept of it.
 
 Kept in one file (schema 1), apart from the state: {"entries": [...], "ended": [{"user", "console", "homebrew",
-"consent"}], "count"}. A file of a newer schema, or unreadable, makes the family unavailable, and is never written
+"consent"}], "count", "rankings"}. A file of a newer schema, or unreadable, makes the family unavailable, and is never written
 over. Standard library only.
 """
 import json
@@ -10,8 +10,14 @@ import threading
 from datetime import date, datetime, timedelta, timezone
 
 SECTIONS = ("system", "apps", "homebrew", "play")
-USES = ("view", "statistics", "messages", "downloads", "history")
-MAIN = ("view", "statistics", "messages")       # `downloads` and `history` only add to these
+USES = ("view", "statistics", "messages", "rankings", "downloads", "history")
+MAIN = ("view", "statistics", "messages", "rankings")       # `downloads` and `history` only add to these
+RANKED = ("play", "apps")       # all that `rankings` reads of a document (L-5.10-44)
+RANKINGS = ("most-played", "rising", "most-installed", "most-downloaded")       # the kinds of § 6.5
+ACCOUNTS = 5            # limits.rankings_accounts (1 or more)
+PLAYED = 30             # minutes over the period from which an account counts for a game
+PERIOD = 4              # weeks of a ranking's period
+RANKING_APPS = (3, 20)  # of a ranking, as a caller gets it
 SIZE = 1 << 20          # limits.telemetry_size (64 KiB to 4 MiB)
 DAYS = 180              # limits.telemetry_days (30 to 366)
 WEEKS = 12              # that a document covers at most
@@ -165,12 +171,17 @@ def read(doc):
                                     "app": lambda v: isinstance(v, dict)}, {"refused": lambda v: isinstance(v, list)})
     out["uses"] = words(out["uses"], "uses")
     if not set(MAIN) & set(out["uses"]):
-        raise bad("uses holds one of view, statistics and messages at least.")
+        raise bad("uses holds one of view, statistics, messages and rankings at least.")
     if "history" in out["uses"]:
         days = doc.get("history_days", 0)
         if not (days is None or integer(days) and days):
             raise bad("history needs history_days: the days its user was told, or null without a limit.")
         out["history_days"] = days
+    if "rankings" in out["uses"]:
+        accounts = doc.get("rankings_accounts")
+        if not (integer(accounts) and accounts):
+            raise bad("rankings needs rankings_accounts: the number of accounts its user was told.")
+        out["rankings_accounts"] = accounts
     out["refused"] = words(out.get("refused", []), "refused")
     out["app"] = fields(out["app"], "app", {"name": name, "version": name}, {})
     for section, reader in READERS.items():
@@ -188,10 +199,86 @@ def shorter(a, b):
     return b if a is None else a if b is None else min(a, b)
 
 
-def in_effect(uses, offered):
-    """The uses that hold, in the text's order: none without one of MAIN."""
-    kept = [u for u in USES if u in uses and u in offered]
+def in_effect(uses, offered, told=1, accounts=1):
+    """The uses that hold, in the text's order: none without one of MAIN. `rankings` does not where its user was
+    `told` a number of accounts above the server's own, `accounts` (L-5.10-49)."""
+    kept = [u for u in USES if u in uses and u in offered and (u != "rankings" or (told or 1) <= accounts)]
     return kept if set(kept) & set(MAIN) else []
+
+
+def needed(uses):
+    """The sections that these uses read: `rankings` alone, two of them (L-5.10-44)."""
+    return RANKED if set(uses) & set(MAIN) == {"rankings"} else SECTIONS
+
+
+# --- Rankings -------------------------------------------------------------
+
+def week_of(day):
+    return "{}-W{:02}".format(*day.isocalendar())
+
+
+def period_of(day):
+    """The mondays of a ranking's period, when it is counted on `day`: weeks that are over."""
+    this = day - timedelta(days=day.weekday())
+    return [this - timedelta(weeks=n) for n in range(PERIOD, 0, -1)]
+
+
+def rankings(entries, accounts, day, names, downloads=()):
+    """{kind: [(platform, title_id), …]} counted on `day` (SPEC.md § 5.10), each list in its order.
+
+    `entries`: what consoles sent, {"account", "platform", "console", "device_id", "uses" (those in effect), "play"?,
+    "apps"?}; `accounts`: how many a game needs; `names`: {(platform, title_id): its name}, the library's games, the
+    only ones ranked; `downloads`: {"account", "device_id", "day", "platform", "title_id"} of the accounts' activity,
+    None when it does not reach back to the period's start: then there is no `most-downloaded`."""
+    now = [week_of(m) for m in period_of(day)]
+    past = [week_of(m - timedelta(weeks=PERIOD)) for m in period_of(day)]
+    entries = [e for e in entries if "rankings" in e["uses"]]
+    minutes, whole, installed = {}, set(), {}
+    for e in entries:
+        play, console = e.get("play"), (e["account"], e["platform"], e["console"])
+        if play:
+            covered = {week_of(monday(play["first_week"]) + timedelta(weeks=n)) for n in range(WEEKS)
+                       if monday(play["first_week"]) + timedelta(weeks=n) <= monday(play["last_week"])}
+            if {*now, *past} <= covered - set(play.get("partial", [])):
+                whole.add(console)
+            for t in play["titles"]:
+                for week, n in t["weeks"].items():      # two apps of one console tell the same minutes: the greater
+                    key = (*console, t["title_id"], week)
+                    minutes[key] = max(minutes.get(key, 0), n)
+        for a in e.get("apps", []):
+            if a["type"] == "base":
+                installed.setdefault((e["platform"], a["title_id"]), set()).add(e["account"])
+
+    def players(weeks, consoles=None):
+        """{game: the accounts that played it for PLAYED minutes or more in `weeks`, on `consoles` (None: all)}."""
+        sums = {}
+        for (account, platform, console, title, week), n in minutes.items():
+            if week in weeks and (consoles is None or (account, platform, console) in consoles):
+                key = (account, platform, title)
+                sums[key] = sums.get(key, 0) + n
+        out = {}
+        for (account, platform, title), n in sums.items():
+            if n >= PLAYED:
+                out.setdefault((platform, title), set()).add(account)
+        return out
+
+    def ordered(counted, by=len):
+        return sorted((g for g, who in counted.items() if g in names and len(who) >= accounts),
+                      key=lambda g: (-by(counted[g]), names[g].casefold(), g))
+    out = {"most-played": ordered(players(now))}
+    then, before = players(now, whole), players(past, whole)
+    risen = {g: len(who) - len(before.get(g, ())) for g, who in then.items()}
+    out["rising"] = sorted((g for g in ordered(then) if risen[g] > 0), key=lambda g: -risen[g])
+    out["most-installed"] = ordered(installed)
+    if downloads is not None:
+        agreed = {(e["account"], e["device_id"]) for e in entries if "downloads" in e["uses"]}
+        first, last = period_of(day)[0].isoformat(), (period_of(day)[-1] + timedelta(days=6)).isoformat()
+        got = {}
+        for d in downloads:
+            if (d["account"], d["device_id"]) in agreed and first <= d["day"] <= last:
+                got.setdefault((d["platform"], d["title_id"]), set()).add(d["account"])
+        out["most-downloaded"] = ordered(got)
+    return out
 
 
 class Telemetry:
@@ -200,12 +287,13 @@ class Telemetry:
 
     PUBLIC = ("platform", "console", "homebrew", "received", "device", "device_id", "refused", "stopped")
 
-    def __init__(self, path, load, save, sections=SECTIONS, uses=(), size=SIZE, days=DAYS, history_days=365):
+    def __init__(self, path, load, save, sections=SECTIONS, uses=(), size=SIZE, days=DAYS, history_days=365,
+                 rankings_accounts=ACCOUNTS):
         """`load(path)` and `save(path, document)`: the server's own, for a file with a schema. Without `uses`, the
         owner has turned telemetry off: what is kept is still read and erased, and nothing more is taken."""
         self.path, self.save = path, save
         self.sections, self.uses, self.size, self.days = tuple(sections), tuple(uses), size, days
-        self.history_days, self.devices = history_days, None
+        self.history_days, self.devices, self.rankings_accounts = history_days, None, rankings_accounts
         self.lock = threading.RLock()
         doc = load(path)
         self.available = doc is not None or not path.exists()
@@ -237,7 +325,8 @@ class Telemetry:
     def limits(self):
         return {"telemetry_size": self.size, "telemetry_days": self.days,
                 **({"telemetry_history_days": self.history_days}
-                   if "history" in self.uses and self.history_days is not None else {})}
+                   if "history" in self.uses and self.history_days is not None else {}),
+                **({"rankings_accounts": self.rankings_accounts} if "rankings" in self.uses else {})}
 
     # What goes by itself.
 
@@ -251,11 +340,13 @@ class Telemetry:
             before, known = json.dumps(self.doc), self.devices() if self.devices else None
             limit = (self.now() - timedelta(days=self.days)).strftime("%Y-%m-%dT%H:%M:00Z")
             for e in list(self.doc["entries"]):
-                e["uses"] = in_effect(e["uses"], self.uses)
+                e["uses"] = in_effect(e["uses"], self.uses, e.get("rankings_accounts"), self.rankings_accounts)
                 unused = bool(self.uses) and not e["uses"]      # kept for uses that ended alone (L-5.10-42)
                 for section in SECTIONS:
                     if unused or section not in self.sections:
                         e["document"].pop(section, None)
+                if self.uses:
+                    self.forget_unread(e)
                 if "history" not in e["uses"]:
                     e.pop("history", None)
                 if known is not None and e["device_id"] not in known:
@@ -264,6 +355,8 @@ class Telemetry:
                     self.doc["entries"].remove(e)
                 elif "history" in e:
                     self.trim(e["history"])
+            if "rankings" not in self.uses:
+                self.doc.pop("rankings", None)      # at once (L-5.10-56)
             if json.dumps(self.doc) != before:
                 self.write()
 
@@ -302,7 +395,29 @@ class Telemetry:
         out = {"consent": e["consent"], "uses": e["uses"], "refused": e["refused"], **e["document"]}
         if "history" in e:
             out["history_days"] = e["history"]["days"]
+        if "rankings" in e["uses"]:
+            out["rankings_accounts"] = e["rankings_accounts"]
         return out
+
+    def ranked(self, names, downloads):
+        """{"calculated", "period": [first week, last week], "accounts", "kinds": {kind: [[platform, title_id], …]}}:
+        the rankings of the week, counted once and kept (L-5.10-54), or again when the owner changed the number of
+        accounts. `names`: the library's games; `downloads(first)`: those since that day, or None (rankings())."""
+        with self.lock:
+            self.sweep()
+            today, kept = self.now().date(), self.doc.get("rankings")
+            weeks = period_of(today)
+            period = [week_of(weeks[0]), week_of(weeks[-1])]
+            if not (isinstance(kept, dict) and kept.get("period") == period
+                    and kept.get("accounts") == self.rankings_accounts):
+                entries = [{**{k: e[k] for k in ("platform", "console", "device_id", "uses")}, "account": e["user"],
+                            **{s: e["document"][s] for s in RANKED if s in e["document"]}} for e in self.doc["entries"]]
+                kinds = rankings(entries, self.rankings_accounts, today, names, downloads(weeks[0]))
+                kept = self.doc["rankings"] = {"calculated": today.isoformat(), "period": period,
+                                               "accounts": self.rankings_accounts,
+                                               "kinds": {k: [list(g) for g in games] for k, games in kinds.items()}}
+                self.write()
+            return kept
 
     # Writing.
 
@@ -314,19 +429,22 @@ class Telemetry:
             if {**key, "consent": doc["consent"]} in self.doc["ended"]:
                 raise Refused(410, "gone", "Its user stopped this telemetry: nothing more is taken until they agree again.")
             stopped = list(old["stopped"]) if old and old["consent"] == doc["consent"] else []
-            uses = in_effect([u for u in doc["uses"] if u not in stopped], self.uses)
+            uses = in_effect([u for u in doc["uses"] if u not in stopped], self.uses, doc.get("rankings_accounts"),
+                             self.rankings_accounts)
             if not uses:
                 raise Refused(403, "forbidden", "This server makes none of these uses of telemetry.")
-            kept = {"app": doc["app"], **{s: doc[s] for s in self.sections if s in doc and s not in stopped}}
+            kept = {"app": doc["app"], **{s: doc[s] for s in self.sections
+                                           if s in doc and s not in stopped and s in needed(uses)}}
             if old is None and len(self.of(user)) >= ENTRIES:
                 raise Refused(413, "too_large", f"This account has {ENTRIES} entries of telemetry here: stop one first.")
             n = self.doc["count"] = int(self.doc.get("count") or 0) + 1
             entry = {**key, "n": n, "platform": platform, "consent": doc["consent"],
                      "received": self.now().strftime("%Y-%m-%dT%H:%M:00Z"), "device": device, "device_id": device_id,
                      "uses": uses, "refused": [s for s in doc["refused"] if s in self.sections], "stopped": stopped,
-                     "document": kept}
+                     "document": kept, **({"rankings_accounts": doc["rankings_accounts"]} if "rankings" in uses else {})}
             if "history" in uses:
-                for section in entry["refused"]:        # refused, a section goes from the history too
+                for section in {*entry["refused"], *SECTIONS} - {s for s in needed(uses) if s not in entry["refused"]}:
+                    # Refused, or read by no use left, a section goes from the history too.
                     if old is not None:
                         self.forget_section(old, section)
                 entry["history"] = self.history(old, kept, doc["history_days"])
@@ -388,15 +506,24 @@ class Telemetry:
                 return False
             if choice not in e["stopped"]:
                 e["stopped"].append(choice)
-            e["uses"] = in_effect([u for u in e["uses"] if u != choice], self.uses)
+            e["uses"] = in_effect([u for u in e["uses"] if u != choice], self.uses, e.get("rankings_accounts"),
+                                  self.rankings_accounts)
             if choice in SECTIONS:
                 self.forget_section(e, choice)
+            if self.uses:
+                self.forget_unread(e)
             if "history" not in e["uses"]:
                 e.pop("history", None)
             if choice in USES and not e["uses"] and self.uses:
                 self.end(e)
             self.write()
             return True
+
+    def forget_unread(self, e):
+        """What no use in effect reads (L-5.10-44)."""
+        for section in SECTIONS:
+            if section not in needed(e["uses"]):
+                self.forget_section(e, section)
 
     @staticmethod
     def forget_section(e, section):

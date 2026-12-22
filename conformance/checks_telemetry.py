@@ -1,9 +1,10 @@
 """The conformance suite's checks of telemetry (SPEC.md § 5.10, feature `telemetry`): what the server says of it, the
-entries, a document sent, replaced, refused, stopped in part and whole, and never put back. A mixin of run.py's
+entries, a document sent, replaced, refused, stopped in part and whole, and never put back; and the rankings that
+come of it (§ 6.5). A mixin of run.py's
 Suite, as checks_messages.py is.
 
 The suite sends the telemetry of a console that does not exist, whose id it draws, for an app of its own, HOMEBREW,
-with a made-up game, and erases it. It never touches another entry. It asks for the uses the server announces, so
+with a made-up game that no library has, so that no ranking holds it, and erases it. It never touches another entry. It asks for the uses the server announces, so
 that for the time of the run an administrator may see that console.
 """
 import copy
@@ -65,6 +66,12 @@ class Telemetry:
             expect(days is None or isinstance(days, int) and not isinstance(days, bool) and days >= 1,
                    f"limits.telemetry_history_days {days!r}: 1 at least, or absent for no limit")
             note = f"; a history of {days} days" if days else "; a history without a limit"
+        if "rankings" in said["uses"]:
+            n = limits.get("rankings_accounts")
+            expect(isinstance(n, int) and not isinstance(n, bool) and n >= 1,
+                   f"limits.rankings_accounts {n!r}: 1 at least, with the use rankings")
+            expect(set(said["sections"]) & set(client.TELEMETRY_RANKED), "rankings, and neither play nor apps is wanted")
+            note += f"; rankings from {n} account{'s' * (n > 1)}"
         return f"uses {', '.join(said['uses']) or 'none'}; sections {', '.join(said['sections'])}{note}"
 
     def telemetry_list(self):
@@ -111,6 +118,7 @@ class Telemetry:
         limit = self.hello["limits"].get("telemetry_history_days")
         return {"schema": 1, "consent": secrets.token_urlsafe(18), "uses": uses, "refused": [],
                 **({"history_days": limit} if "history" in uses else {}),
+                **({"rankings_accounts": self.hello["limits"].get("rankings_accounts", 1)} if "rankings" in uses else {}),
                 "app": {"name": "Lantern conformance", "version": "1"},
                 "system": {"model": "conformance", "version": "1.2.3"},
                 "apps": [{"title_id": GAME, "app_id": GAME, "type": "base", "version_code": 0, "version_name": "1.0.0"}],
@@ -164,6 +172,8 @@ class Telemetry:
             "without uses": without("uses"),
             "for no use but what adds to others": {**good, "uses": ["downloads"]},
             "with a history, without history_days": {**without("history_days"), "uses": [*MAIN, "history"]},
+            "with rankings, without rankings_accounts": {**without("rankings_accounts"), "uses": [*MAIN]},
+            "with rankings of 0 accounts": {**good, "uses": [*MAIN], "rankings_accounts": 0},
             "with a section both sent and refused": {**good, "refused": ["system"]},
             "with an app_id twice": {**good, "apps": good["apps"] * 2},
             "with a game of play twice": play(titles=good["play"]["titles"] * 2),
@@ -282,6 +292,66 @@ class Telemetry:
         entry = self.telemetry_ok(console, {**less, "uses": [u for u in uses if u != "history"]}, 200)
         expect("history" not in entry and "history" not in entry["uses"], "a history after a document without it")
         return "the fewer of the days agreed and the server's; erased when a document comes without it"
+
+    def c_telemetry_rankings(self):
+        """The number of accounts agreed to, and what is kept for that use alone."""
+        uses, sections = self.telemetry_uses(), self.telemetry_sections()
+        if "rankings" not in uses:
+            raise Skip("the server makes no ranking")
+        n, console = self.hello["limits"]["rankings_accounts"], drawn()
+        alone = self.telemetry_document(uses=["rankings"])
+        entry = self.telemetry_ok(console, alone, 201)
+        read = [s for s in sections if s in client.TELEMETRY_RANKED]
+        expect(entry["uses"] == ["rankings"] and set(entry["sections"]) == set(read),
+               f"for rankings alone: uses {entry['uses']}, sections {entry['sections']}, expected {read}")
+        kept = self.telemetry_read(console)["telemetry"]
+        expect(not set(kept) & (set(SECTIONS) - set(read)), "for rankings alone, another section was kept")
+        expect(kept.get("rankings_accounts") == n, f"rankings_accounts reads {kept.get('rankings_accounts')!r}, sent {n}")
+        if n > 1:       # told a lower number than the server's: it holds
+            entry = self.telemetry_ok(console, {**alone, "rankings_accounts": 1}, 200)
+            expect(entry["uses"] == ["rankings"], f"told 1 account, for {n}: uses {entry['uses']}")
+        safer = drawn()
+        self.expect_problem(self.telemetry_put(safer, {**alone, "rankings_accounts": n + 1}), [403], {"forbidden"})
+        self.telemetry_gone(safer)
+        other = next((u for u in uses if u in MAIN and u != "rankings"), None)
+        if other:
+            entry = self.telemetry_ok(safer, {**alone, "uses": [other, "rankings"], "rankings_accounts": n + 1}, 201)
+            expect(entry["uses"] == [other], f"told {n + 1} accounts, for {n}: uses {entry['uses']}, expected {other} alone")
+        return f"in effect from {n} account{'s' * (n > 1)}, never for who was told more"
+
+    def c_sections_rankings(self):
+        """The rankings among the sections (§ 6.5, § 5.10)."""
+        def ranked(hello, auth):
+            if hello is None or not self.features(hello)["sections"]:
+                return []
+            r = self.http.request("GET", self.api("/v1/sections"), auth=auth)
+            expect(r.status == 200, f"{r}, expected 200" + problem_detail(r))
+            self.validate(r.json(), "sections", str(r))
+            return [s for s in r.json()["sections"] if s.get("kind") in client.RANKINGS]
+        mine = ranked(self.hello, "token")
+        for s in ranked(self.hello_anon, "none"):
+            raise Fail(f"{s['kind']} is given without a token")
+        kinds = [s["kind"] for s in mine]
+        expect(len(kinds) == len(set(kinds)), f"a kind twice: {kinds}")
+        said = self.hello.get("telemetry")
+        expect(not mine or said is None or "rankings" in said["uses"], f"{kinds}, and telemetry.uses lacks rankings")
+        games = {a["id"]: (a["platform"], a["title_id"]) for a in self.apps or []}
+        for s in mine:
+            apps, what = s["apps"], s["kind"]
+            expect(3 <= len(apps) <= 20, f"{what}: {len(apps)} apps, expected 3 to 20")
+            if games:
+                expect(set(apps) <= set(games), f"{what}: an app that /v1/apps does not list")
+                expect(len({games[a] for a in apps}) == len(apps), f"{what}: a game twice")
+            if what == "most-installed":
+                continue
+            first, last = (client.week_start(s["period"][k]) for k in ("first_week", "last_week"))
+            expect(first is not None and last is not None and last - first == timedelta(weeks=3),
+                   f"{what}: period {s['period']}, expected 4 weeks")
+            expect(last + timedelta(days=7) <= datetime.fromisoformat(s["calculated"]).date(),
+                   f"{what}: counted on {s['calculated']}, before {s['period']['last_week']} was over")
+        if not mine:
+            raise Skip("no ranking to read: the server makes none, or too few games have enough accounts")
+        return f"{', '.join(kinds)}"
 
     def c_telemetry_erase(self):
         """Erases what the suite sent, whatever failed before."""
