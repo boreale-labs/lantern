@@ -419,6 +419,95 @@ class NewFamilies:
             s.close()
         return f"ended {time.monotonic() - t0:.1f} s after the device was revoked"
 
+    def capped_titles(self, cap, saves):
+        """[(platform, title_id, hidden)]: a title the cap hides and one it shows, when there are such: of the
+        library, or an unrated one of the suite's own. With `saves`, none whose backups are already as many as the
+        server keeps, so that none of the user's is dropped."""
+        kept = (self.hello.get("limits") or {}).get("saves_kept_per_title", 0)
+        full = []
+        if saves:
+            _, doc = self.get_json(self.api("/v1/saves"), "saves")
+            held = [(s["platform"], s["title_id"]) for s in doc["saves"]]
+            full = [t for t in set(held) if held.count(t) >= kept]
+        sheets, out = self.sheets(), {}
+        for title in [*sorted({(a["platform"], a["title_id"]) for a in self.library()}),
+                      self.own_title(self.sample_platform())]:
+            if title not in full:
+                out.setdefault(client.above_cap(sheets.get(title, []), cap), title)
+        return [(*title, hidden) for hidden, title in sorted(out.items(), reverse=True)]
+
+    def c_events_rating_cap(self):
+        """A backup kept and a request made, then withdrawn, of a title above the cap and of one within it: a device
+        with the cap hears of the second alone, the suite's own token of both."""
+        if "admin" not in self.scopes() or not self.features(self.hello)["admin"]:
+            raise Skip("needs the scope admin, to approve a device of the suite's own with a cap")
+        kinds = [k for k in ("saves", "requests") if k in self.scopes() and self.features(self.hello)[k]]
+        if not kinds:
+            raise Skip("neither saves nor requests for this caller: no event names a title")
+        cap = self.pick_cap()
+        titles = self.capped_titles(cap, "saves" in kinds)
+        if not any(hidden for *_, hidden in titles):
+            raise Skip(f"no title above the cap {cap} to make an event of")
+        seed, public, r = self.keyed_pairing(["library", *kinds])
+        expect(r.status == 200, f"{r}, expected 200" + problem_detail(r))
+        found = self.waiting(r.json()["code"])
+        d = self.http.request("POST", self.api(f"/v1/admin/pairings/{quote(found['id'], safe='')}"),
+                              body={"schema": 1, "decision": "approve", "scopes": ["library", *kinds], "rating_cap": cap})
+        expect(d.status == 204, f"{d}, expected 204" + problem_detail(d))
+        token = self.collect(r.json()["poll"], seed)["token"]
+        made, undo = [], []         # [(event, its id, title_id, hidden)], and what to delete
+        try:
+            now = self.http.request("GET", self.api("/v1/changes"), token=token, seed=seed)
+            expect(now.status == 200, f"{now}, expected 200" + problem_detail(now))
+            for platform, tid, hidden in titles:
+                if "saves" in kinds:
+                    data = self.save_archive(200)
+                    digest = base64.b64encode(hashlib.sha256(data).digest()).decode()
+                    r = self.http.request("POST", self.api(f"/v1/saves/{quote(tid, safe='')}"), body=data,
+                                          platform=platform, headers={
+                                              "Content-Type": "application/zip", "Lantern-Save-Kind": "account",
+                                              "Lantern-Note": quote("Lantern conformance"),
+                                              "Content-Digest": f"sha-256=:{digest}:"})
+                    expect(r.status == 201, f"{r}, expected 201" + problem_detail(r))
+                    sid = r.json()["save_id"]
+                    made.append(("save", sid, tid, hidden))
+                    undo.append((f"/v1/saves/{quote(tid, safe='')}/{quote(sid, safe='')}", platform))
+                if "requests" in kinds:
+                    r = self.http.request("POST", self.api("/v1/requests"), platform=platform,
+                                          body={"schema": 1, "platform": platform, "title_id": tid})
+                    expect(r.status in (200, 201), f"{r}, expected 201" + problem_detail(r))
+                    if r.status == 201:         # 200: the user's own open request, left alone
+                        made.append(("request", r.json()["id"], tid, hidden))
+                        undo.append((f"/v1/requests/{quote(r.json()['id'], safe='')}", platform))
+            while undo:
+                path, platform = undo.pop()
+                r = self.http.request("DELETE", self.api(path), platform=platform)
+                expect(r.status == 204, f"{r}, expected 204" + problem_detail(r))
+            path = self.api(f"/v1/changes?since={quote(now.json()['since'], safe='')}&wait=0")
+            heard = []
+            for who in ({}, {"token": token, "seed": seed}):
+                r = self.http.request("GET", path, **who)
+                expect(r.status == 200, f"{r}, expected 200" + problem_detail(r))
+                heard.append([(e["event"], e["data"].get("save_id" if e["event"] == "save" else "id"))
+                              for e in r.json().get("events", [])])
+            for kind, ident, tid, hidden in made:
+                expect((kind, ident) in heard[0], f"no event {kind} {ident} of {tid} for the suite's own token")
+                if hidden:
+                    expect((kind, ident) not in heard[1], f"a token of the cap {cap} got the event {kind} of {tid}, "
+                           "a title above it")
+                else:
+                    expect((kind, ident) in heard[1], f"a token of the cap {cap} did not get the event {kind} of {tid}, "
+                           "a title within it")
+        finally:
+            for path, platform in undo:
+                self.http.request("DELETE", self.api(path), platform=platform)
+            mine = client.key_fingerprint(base64.b64encode(public).decode())
+            for device in self.admin_walk(self.api("/v1/admin/devices"), "admin-devices"):
+                if device.get("key") == mine:
+                    self.http.request("DELETE", self.api(f"/v1/admin/devices/{quote(device['id'], safe='')}"))
+        told = ", ".join(f"{kind} of {tid} {'hidden' if hidden else 'sent'}" for kind, _, tid, hidden in made)
+        return f"cap {cap}: {told}"
+
     # Mirrors and grants (SPEC.md § 19).
 
     def grant_key(self):

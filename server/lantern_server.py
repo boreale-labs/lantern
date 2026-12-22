@@ -3988,6 +3988,8 @@ class Handler(BaseHTTPRequestHandler):
         if kind == "shutdown":
             return e["data"]
         platform = self.events_platform
+        if kind in ("request", "save") and self.title_hidden(audience.get("platform"), e["data"].get("title_id")):
+            return None         # above the cap, whoever's it is, for an admin too
         if kind == "request" and self.may("admin"):
             # An admin sees every account's requests change (SPEC.md § 11, § 18.2), with whose they are.
             if platform is not None and audience.get("platform") not in (None, platform):
@@ -4019,8 +4021,6 @@ class Handler(BaseHTTPRequestHandler):
         if "user" in audience and audience["user"] != self.account.get("name"):
             return None
         if platform is not None and audience.get("platform") not in (None, platform):
-            return None
-        if kind == "save" and self.title_hidden(audience.get("platform"), e["data"].get("title_id")):
             return None
         return e["data"]
 

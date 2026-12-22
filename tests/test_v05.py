@@ -334,6 +334,38 @@ class Events(Live):
         self.assertEqual(got["save"]["save_id"], entry["save_id"])
         self.assertEqual(got["sync"], {"schema": 1, "collection": "wishes", "rev": 1})
 
+    def test_rating_cap(self):
+        """L-5.6-1, L-11-6, L-18.2-1: no event of a backup or a request of a title above the cap, for the account's
+        own devices and for an admin's; those of a title within it, and of one no rating is known of, are sent."""
+        moss, frostline, unknown = "0100EFEF00020000", "0100ABCD00010000", "0100FFFF00090000"       # PEGI 16, 7, none
+        own = {"schema": 1, "device": "Mila's Switch", "scopes": ["library", "saves", "requests"]}
+        full = self.srv.pair_keyed("mila", own)[:2]
+        capped = self.srv.pair_keyed("mila", own, rating_cap={"age": 12})[:2]
+        strict = self.srv.pair_keyed("mila", own, rating_cap={"age": 12, "unrated": "hide"})[:2]
+        admin = self.srv.pair_keyed("mila", EVERY_SCOPE, rating_cap={"age": 12})[:2]
+        now = self.call("/api/lantern/v1/changes", who=full)[2]["since"]
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as z:
+            z.writestr("save.dat", b"Moss")
+        data = out.getvalue()
+        digest = base64.b64encode(hashlib.sha256(data).digest()).decode()
+        for title in (moss, frostline, unknown):
+            self.assertEqual(self.call(f"/api/lantern/v1/saves/{title}?platform=switch", "POST", data, who=full, headers={
+                "Content-Type": "application/zip", "Content-Digest": f"sha-256=:{digest}:"})[0], 201)
+            status, _, made = self.call("/api/lantern/v1/requests", "POST", {
+                "schema": 1, "platform": "switch", "title_id": title}, who=full)
+            self.assertEqual(status, 201)
+            self.assertEqual(self.call(f"/api/lantern/v1/requests/{made['id']}", "DELETE", who=full)[0], 204)
+
+        def heard(who):
+            doc = self.call(f"/api/lantern/v1/changes?since={now}&wait=0", who=who)[2]
+            return [(e["event"], e["data"]["title_id"]) for e in doc["events"]]
+        each = ("save", "request", "request")       # kept; made, then withdrawn
+        self.assertEqual(heard(full), [(e, t) for t in (moss, frostline, unknown) for e in each])
+        self.assertEqual(heard(capped), [(e, t) for t in (frostline, unknown) for e in each])
+        self.assertEqual(heard(strict), [(e, frostline) for e in each])
+        self.assertEqual(heard(admin), [(e, t) for t in (frostline, unknown) for e in each])
+
 
 class Peers(Live):
     """SPEC.md § 19: grants, mirrors, a peer."""

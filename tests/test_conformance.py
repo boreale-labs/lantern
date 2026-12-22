@@ -240,7 +240,7 @@ class SuiteAgainstReference(unittest.TestCase):
                                      "signatures.unsigned", "signatures.invalid", "signatures.stale",
                                      "signatures.replayed", "signatures.digest", "pairing.key", "requests.delete",
                                      "admin.users", "admin.users-write", "admin.pairings", "admin.rating-cap",
-                                     "messages.write", "messages.admin", "messages.event", "messages.rate-limit",
+                                     "events.rating-cap", "messages.write", "messages.admin", "messages.event", "messages.rate-limit",
                                      "messages.limits", "messages.list", "messages.refused", "apps.consoles",
                                      "homebrew.consoles-first", "admin.refuse", "admin.devices", "admin.invitations", "language.problem",
                                      "compression.files", "limits.depth", "budget.cold-start", "app-backups.limits",
