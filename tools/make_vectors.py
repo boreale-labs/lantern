@@ -40,8 +40,8 @@ decides.
 - messages.json: a message of the server (§ 5.9): what a client shows of it, the plain text of its
   blocks, the host of a link, and its image before it is decoded;
 - telemetry.json: telemetry (§ 5.10): the minutes of a week, 0 told from what is
-  not known, what a client asks its user and may send, and the documents a
-  server takes or refuses;
+  not known, what a client asks its user and may send, the documents a
+  server takes or refuses, and the rankings it counts;
 - grants.json: grants (§ 19.3), and what a peer decides of each (§ 19.4);
 - sync-merge.json: sync's merge rule (§ 20.4), item by item, numbers of
   several forms included;
@@ -70,6 +70,7 @@ import tempfile
 import threading
 import types
 import zlib
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -1215,7 +1216,11 @@ def telemetry_vectors():
     more = {"sections": [*two["sections"], "play"], "uses": [*two["uses"], "history"]}
     yes = {"told": two, "sections": ["system"], "uses": ["view", "messages"]}
     kept = {"told": more, **more, "history_days": 30}
-    plans = [{"name": n, "telemetry": t, "history_days": d, "agreed": a, **client.telemetry_plan(t, d, a)} for n, t, d, a in (
+    ranked = {"sections": ["system", "apps", "play"], "uses": ["view", "rankings"]}
+    five = {"told": ranked, **ranked, "rankings_accounts": 5}
+    alone = {**five, "uses": ["rankings"]}
+    plans = [{"name": n, "telemetry": t, "history_days": d, "rankings_accounts": next(iter(k), None), "agreed": a,
+              **client.telemetry_plan(t, d, a, *k)} for n, t, d, a, *k in (
         ("Never asked: all of it, and nothing leaves", two, None, None),
         ("Answered, one section refused: not asked again, and not sent", two, None, yes),
         ("A section and a use were added: they alone are asked, the rest goes on", more, 365, yes),
@@ -1229,7 +1234,17 @@ def telemetry_vectors():
         ("A longer history than was told: asked again, the shorter goes on", more, 365, kept),
         ("A history without a limit, and one was told: asked again", more, None, kept),
         ("A shorter history: nothing to ask", more, 7, kept),
-        ("No limit was told, and there is one now: nothing to ask", more, 365, {**kept, "history_days": None}))]
+        ("No limit was told, and there is one now: nothing to ask", more, 365, {**kept, "history_days": None}),
+        ("Rankings, never asked: the number of accounts is told", ranked, None, None, 5),
+        ("Rankings without their number: read as 1", ranked, None, None),
+        ("Rankings added to what was agreed: asked alone, the rest goes on", ranked, None,
+         {"told": {**ranked, "uses": ["view"]}, "sections": ["system", "apps", "play"], "uses": ["view"]}, 5),
+        ("The same number: nothing to ask", ranked, None, five, 5),
+        ("Fewer accounts than were told: asked again, and not sent until then", ranked, None, five, 3),
+        ("Their number is gone: read as 1, asked again", ranked, None, five),
+        ("More accounts than were told: nothing to ask, the number told is sent", ranked, None, five, 10),
+        ("Rankings alone: only play and apps are sent", ranked, None, alone, 5),
+        ("Rankings alone, for fewer accounts: nothing is sent until the answer", ranked, None, alone, 1))]
 
     # What a server takes, and what it keeps.
     def of(**play):
@@ -1245,6 +1260,10 @@ def telemetry_vectors():
              {**no_play, "uses": ["view", "history"], "history_days": (1 << 53) - 1}, None),
             ("A history, and no duration", {**no_play, "uses": ["view", "history"]}, 400),
             ("A history of 0 days", {**no_play, "uses": ["view", "history"], "history_days": 0}, 400),
+            ("Rankings alone", {**doc, "uses": ["rankings"], "rankings_accounts": 5}, None),
+            ("Rankings, and no number of accounts", {**doc, "uses": ["view", "rankings"]}, 400),
+            ("Rankings of 0 accounts", {**doc, "uses": ["view", "rankings"], "rankings_accounts": 0}, 400),
+            ("A number of accounts without rankings: not kept", {**no_play, "rankings_accounts": 5}, None),
             ("downloads alone", {**no_play, "uses": ["downloads"]}, 400), ("No use", {**no_play, "uses": []}, 400),
             ("No consent", {k: v for k, v in doc.items() if k != "consent"}, 400),
             ("A section sent and refused", {**doc, "refused": ["play"]}, 400),
@@ -1272,15 +1291,84 @@ def telemetry_vectors():
         entries.append({"name": name, "entry": {
             **entry, "size": size, "uses": uses, "sections": [s for s in sections if s in kept], "refused": [], "stopped": [],
             "telemetry": {"consent": no_play["consent"], "uses": uses, "refused": [], **kept}}})
+    # What a server counts (L-5.10-44 to L-5.10-54), on Wednesday 2026-12-23: 2026-W48 to W51, against W44 to W47.
+    day, library = date(2026, 12, 23), {"0100ABCD00010000": "Frostline Tales", "0100ABCD00020000": "Copper Harbor",
+                                        "0100ABCD00030000": "Moss & Ember", "0100ABCD00040000": "Lantern Bay"}
+    frost, copper, moss, bay = library
+    absent = "0100ABCD00090000"
+
+    def shared(account, console="a", uses=("rankings",), told=1, first="2026-W43", last="2026-W52", partial=("2026-W43", "2026-W52"),
+               installed=(), homebrew="org.example.shelf", **weeks):
+        """An entry; `weeks`: {the last digits of a game's id: {week: minutes}}."""
+        out = {"account": account, "platform": "switch", "console": console, "homebrew": homebrew,
+               "device_id": f"d_{account}_{console}", "uses": list(uses), "rankings_accounts": told}
+        if weeks:
+            out["play"] = {"first_week": first, "last_week": last, "partial": list(partial), "titles": [
+                {"title_id": f"0100ABCD00{g[1:]}0000", "weeks": w} for g, w in weeks.items()]}
+        if installed:
+            out["apps"] = [{"title_id": t, "app_id": t, "type": "base", "version_code": 0} for t in installed]
+        return out
+
+    def got(account, title, on, console="a"):
+        return {"account": account, "device_id": f"d_{account}_{console}", "platform": "switch", "title_id": title, "day": on}
+    both, now, old = ("rankings", "downloads"), "2026-W50", "2026-W46"
+    counted = []
+    for name, accounts, shares, downloads in (
+            ("In the order of accounts, not of minutes; equal, of names", 1, [
+                shared("lea", _01={now: 6000}, _02={now: 45}, _03={now: 40}), shared("ines", _02={now: 60}, _03={now: 50}),
+                shared("mila", _03={now: 30}, _04={now: 900})], []),
+            ("Two accounts at least", 2, [
+                shared("lea", told=2, _01={now: 60}, _02={now: 60}), shared("ines", told=2, _02={now: 60})], []),
+            ("An account counts once, however many consoles", 2, [
+                shared("lea", told=2, _01={now: 60}), shared("lea", "b", told=2, _01={now: 60})], []),
+            ("Minutes under 30 in all: not counted; added up over weeks and consoles", 1, [
+                shared("lea", _01={now: 29}, _02={now: 15, "2026-W51": 15}, _03={now: 15}), shared("lea", "b", _03={now: 15})], []),
+            ("Two apps of one console tell the same minutes: not added up", 1, [
+                shared("lea", _01={now: 20}), shared("lea", homebrew="org.example.frostline-notes", _01={now: 20})], []),
+            ("The week that is not over, and those before the period, are not in it", 1, [
+                shared("lea", _01={"2026-W52": 500}, _02={"2026-W47": 500}, _03={"2026-W48": 30}, _04={"2026-W51": 30})], []),
+            ("Its user was told 5 accounts, and 1 is enough now: not counted", 1, [
+                shared("lea", told=5, installed=[frost], _01={now: 60}), shared("ines", _02={now: 60})], []),
+            ("Its user was told fewer accounts than are needed: counted", 1, [shared("lea", told=1, _01={now: 60})], []),
+            ("Another use is not this one", 1, [shared("lea", uses=("view", "statistics"), installed=[frost], _01={now: 60})], []),
+            ("A game that the library lacks", 1, [
+                shared("lea", installed=[absent, frost], _09={now: 60})], []),
+            ("Rising: against the four weeks before; what did not rise is not in it", 1, [
+                shared("lea", _01={now: 60}, _02={now: 60, old: 60}, _03={old: 60}),
+                shared("ines", _01={now: 60}, _02={now: 60}), shared("mila", _02={now: 60, old: 60}, _04={now: 60})], []),
+            ("Rising: a console that does not cover both periods whole is not counted", 1, [
+                shared("lea", first="2026-W47", _01={now: 60}), shared("ines", partial=["2026-W45"], _02={now: 60}),
+                shared("mila", _03={now: 60})], []),
+            ("Installed: the base game, by account, without play", 1, [
+                shared("lea", installed=[frost, copper]), shared("ines", installed=[copper]),
+                {**shared("mila"), "apps": [{"title_id": moss, "app_id": "0100ABCD00030800", "type": "update", "version_code": 65536}]}], []),
+            ("Downloaded: with downloads too, by that device, within the period", 1, [
+                shared("lea", uses=both), shared("ines", uses=both), shared("mila")], [
+                got("lea", frost, "2026-11-23"), got("lea", copper, "2026-12-20"), got("ines", copper, "2026-12-01"),
+                got("lea", moss, "2026-11-22"), got("ines", moss, "2026-12-21"), got("mila", bay, "2026-12-01"),
+                got("lea", bay, "2026-12-01", "b")]),
+            ("The activity does not reach back to the period's start: no such list", 1, [
+                shared("lea", uses=both, installed=[frost])], None)):
+        kinds = telemetry.rankings([{**e, "uses": telemetry.in_effect(e["uses"], telemetry.USES, e["rankings_accounts"], accounts)}
+                                    for e in shares], accounts, day, {("switch", t): n for t, n in library.items()}, downloads)
+        counted.append({"name": name, "accounts": accounts, "entries": shares, "downloads": downloads,
+                        "rankings": {k: [t for _, t in games] for k, games in kinds.items()}})
+    period = [telemetry.week_of(m) for m in telemetry.period_of(day)]
+    rankings = {"calculated": day.isoformat(), "period": {"first_week": period[0], "last_week": period[-1]},
+                "library": [{"platform": "switch", "title_id": t, "name": n} for t, n in library.items()], "cases": counted}
     return {"about": "Telemetry (SPEC.md § 5.10). `minutes`: the minutes of a game in a week, by the document named, one "
                      "of `sent`: null when they are not known, which is never 0, and `whole` false when the week is not "
                      "covered whole. `plans`: from the handshake's `telemetry`, limits.telemetry_history_days (null: no "
-                     "limit) and what its user answered before (null: never asked; `told`: what the screen named), what a "
+                     "limit), limits.rankings_accounts (null: absent, which is 1) and what its user answered before (null: never asked; `told`: what the screen named), what a "
                      "client asks and what it may send. `documents`: what a server that asks for every section answers, "
                      "and what it keeps, before it leaves out the uses it does not make. `entries`: answers to GET "
-                     "/v1/telemetry/{console}/{homebrew}, each of which a client reads.",
+                     "/v1/telemetry/{console}/{homebrew}, each of which a client reads. `rankings`: counted on the day "
+                     "`calculated` over `period`, of the games of `library`, each needing `accounts` accounts: from "
+                     "`entries` (what consoles sent, each with its account and the uses its user accepted, all offered by "
+                     "the server) and `downloads` (of the accounts' activity, by day; null: kept for less than the "
+                     "period), every list in its order and whole, before the 3 to 20 apps that a section holds.",
             "sent": {"play": doc, "no_play": no_play}, "minutes": minutes, "plans": plans, "documents": documents,
-            "entries": entries}
+            "entries": entries, "rankings": rankings}
 
 
 def everything():

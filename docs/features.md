@@ -94,9 +94,12 @@ The protocol's features, version by version, moved out of the README. [SPEC.md](
   encrypted with the key and the recovery phrase of their encrypted saves, and never in clear: off until the server's
   owner turns it on, and closed to new ones when they say so. **Telemetry**: the family `telemetry`, by which a
   console tells its server its system, its games and homebrew with their versions, and the minutes played each week,
-  in clear, for the uses that the server names (see a console, statistics, choosing whom a message goes to, downloads,
-  a history). Nothing leaves before its user agreed to each part, refusing is as easy, what is added is asked again,
-  and stopping erases. Additions only: `schema` stays 1.
+  in clear, for the uses that the server names (see a console, statistics, choosing whom a message goes to, rankings,
+  downloads, a history). Nothing leaves before its user agreed to each part, refusing is as easy, what is added is asked again,
+  and stopping erases. **Rankings**: the games most played, rising, most installed and most downloaded on a server,
+  as sections that its accounts see, counted once a week from those who agreed to it and never saying who or how many;
+  the server's owner chooses how many accounts a game needs, from 1, the consent screen says it, and a lower number is
+  asked again. Additions only: `schema` stays 1.
 - **What 0.11 adds**: TLS 1.2 at least on both sides, `Strict-Transport-Security` for a server that browsers
   reach, a `uid` that is a random UUID of version 4 or 7 in lower case, and `immutable` for what an address names
   by its SHA-256; the suite checks them. Annex E says that no name is registered with IANA.

@@ -487,8 +487,8 @@ return the same document, with or without a token. [L-4.2-1]
   (§ 5.9); with `app_backups`,
   `app_backup_size`, `app_backups_kept` and, where it takes no new one,
   `app_backups_new` at `false` (§ 9.5); with `telemetry`, `telemetry_size`,
-  `telemetry_days` and, where a history has an end, `telemetry_history_days`
-  (§ 5.10).
+  `telemetry_days` and, where a history has an end, `telemetry_history_days`,
+  and with the use `rankings`, `rankings_accounts` (§ 5.10).
 - `telemetry`, with the family `telemetry`: the sections the server wants, and
   what it does with them (§ 5.10).
 - `peers`, with the family `peers`: the public key of the server's grants
@@ -912,7 +912,7 @@ A server MUST hide from a capped token every title above its cap (or
 unrated, with `unrated` `hide`), the apps of such a title, and each
 homebrew above it, everywhere: [L-5.6-1]
 
-- listings, what is missing, updates and changes (§ 6.2–6.4, § 8.5) leave
+- listings, what is missing, updates, changes and sections (§ 6.2–6.5, § 8.5) leave
   them out; a page's `total` counts only what the token sees;
 - `GET <base>/v1/titles/{title_id}`, `GET <base>/v1/homebrew/{id}`, a
   hidden app's or homebrew's file, and a cheat set of a hidden title give
@@ -1532,7 +1532,7 @@ family is above 0:
 
 ```json
 "telemetry": {"sections": ["system", "apps", "homebrew", "play"],
-              "uses": ["view", "statistics", "messages", "downloads", "history"]}
+              "uses": ["view", "statistics", "messages", "rankings", "downloads", "history"]}
 ```
 
 `sections` are those it wants, and `uses` what it does with them:
@@ -1542,7 +1542,8 @@ family is above 0:
 | `view` | Shows it to its administrators, console by console, with the account's and the device's names. |
 | `statistics` | Counts it with the other consoles'. |
 | `messages` | Chooses by it whom an administrator's message goes to, which the message says (§ 5.9). |
-| `downloads` | For `statistics` and `messages`, looks also at what this console downloaded, in the account's activity (§ 5.8). |
+| `rankings` | Counts the games it played and has among those of the other accounts, in lists that every user of the server sees (**Rankings**, below). |
+| `downloads` | For `statistics`, `messages` and `rankings`, looks also at what this console downloaded, in the account's activity (§ 5.8). |
 | `history` | Keeps what changed on this console, and not only its last state. |
 
 - A server that offers this family MUST give `telemetry`, and in `limits`
@@ -1579,7 +1580,9 @@ family is above 0:
   MUST ask again, for that alone, before it sends a section, accepts a use, or
   lets a history be kept for longer than its user was told, no limit being the
   longest; [L-5.10-10] until they answer, what they agreed to before goes on as it was. What
-  they were told once and refused is not an addition.
+  they were told once and refused is not an addition. Rankings under a lower
+  number of accounts than they were told are one, and wait for the answer
+  (`L-5.10-50`).
 - A client MUST let its user stop each section and each use, and all of it, as
   easily as they agreed, and say that stopping erases. [L-5.10-11] It tells the
   server at once or, offline, as soon as it can; it sends no document before
@@ -1591,8 +1594,8 @@ family is above 0:
 
 ```json
 {"schema": 1, "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
- "uses": ["view", "statistics", "messages", "history"], "history_days": 365,
- "refused": [],
+ "uses": ["view", "statistics", "messages", "rankings", "history"], "history_days": 365,
+ "rankings_accounts": 5, "refused": [],
  "app": {"name": "ExampleShelf", "version": "2.7.0"},
  "system": {"model": "switch-oled", "version": "23.0.1",
             "custom": {"name": "atmosphere", "version": "1.12.0"},
@@ -1612,12 +1615,14 @@ family is above 0:
   client each time its user agrees to something, and only then. A client MUST
   keep the same one until they do. [L-5.10-14] It lets the server tell a console
   that has not heard yet that its user stopped from one whose user agreed again.
-- `uses`: those its user accepted, one of `view`, `statistics` and
-  `messages` at least: `downloads` and `history` only add to them.
+- `uses`: those its user accepted, one of `view`, `statistics`, `messages` and
+  `rankings` at least: `downloads` and `history` only add to them.
 - `history_days`, REQUIRED with `history`: the days its user was told, or
   `null` when they were told that there is no limit. [L-5.10-15] A server takes
   any number of days, and gives it back as it came: one that goes back further
   than its calendar erases nothing.
+- `rankings_accounts`, REQUIRED with `rankings`: the number of accounts its
+  user was told, 1 or more. [L-5.10-48]
 - `refused`: the sections the server wants and the user refused. A section that
   is **refused** is absent and listed here; one with **nothing** in it is
   there, and empty; one that is absent and not listed is **not known**: this
@@ -1657,8 +1662,8 @@ share it on one console: a server then counts that console once.
 
 - A server MUST answer `400` to a document that has a field of another form
   than above, an `app_id` or a game of `play` twice, a section both present and refused, more than
-  12 weeks or a week outside those it covers, none of the three uses, or
-  `history` without `history_days`; and `413` to one above
+  12 weeks or a week outside those it covers, none of the four uses,
+  `history` without `history_days`, or `rankings` without `rankings_accounts`; and `413` to one above
   `limits.telemetry_size`; and keep what it had. [L-5.10-20]
 - It MUST NOT keep a field that this text does not define, nor a section
   that it does not ask for; [L-5.10-21] a client that sends too much by mistake
@@ -1666,8 +1671,8 @@ share it on one console: a server then counts that console once.
   `413` when that is reached, and drops none.
 - The uses **in effect** are those of the document that the server offers and
   that were not stopped (below). A server MUST make no other use of the
-  document. [L-5.10-22] When none of `view`, `statistics` and `messages` is
-  left, it MUST answer `403` `forbidden` and keep nothing of it. [L-5.10-23]
+  document. [L-5.10-22] When none of `view`, `statistics`, `messages` and
+  `rankings` is left, it MUST answer `403` `forbidden` and keep nothing of it. [L-5.10-23]
 - A document takes the place of the one before, whole. The server dates it
   when it receives it: a console's clock may be wrong.
 - A client SHOULD send one a day at most, and one when its user changes a
@@ -1703,7 +1708,8 @@ share it on one console: a server then counts that console once.
   games that the cap hides, in `apps` and in `play` (§ 5.6). [L-5.10-26]
 - Beside the account, only its administrators read telemetry, on the server's
   own pages, and only for a use in effect. A server MUST NOT give it to
-  another account, a peer or another server. [L-5.10-27]
+  another account, a peer or another server. [L-5.10-27] A ranking is not it: it
+  says nothing of anyone (`L-5.10-53`).
 
 **Stopping.** On the console that sent it, from another one, or on the server's
 page (`account_url`, § 4.2):
@@ -1711,7 +1717,7 @@ page (`account_url`, § 4.2):
 - `{choice}` is a use or a section. A server MUST stop it at once, erase what
   it kept for it alone (the section; for `history`, the history), and list it
   in `stopped`. [L-5.10-28] It gives `404` where there is no such entry. When none of `view`,
-  `statistics` and `messages` is left, all is stopped, as below. A console may
+  `statistics`, `messages` and `rankings` is left, all is stopped, as below. A console may
   also stop one by sending a document without that use, or with that section
   refused, which erases as much.
 - To stop it all MUST erase the document and its history at once, and the
@@ -1757,6 +1763,72 @@ page (`account_url`, § 4.2):
 it is (§ 5.8), for as long as `limits.activity_days` says, and for the devices
 whose entry has that use in effect. Whoever erases their activity takes it
 from there too. A server MUST NOT use it so for the others. [L-5.10-41]
+
+**Rankings.** With `rankings`, a server gives lists of its games to its users,
+as sections (§ 6.5) whose `kind` says what was counted:
+
+| `kind` | In the order of | It reads |
+|---|---|---|
+| `most-played` | The accounts that played the game for 30 minutes or more over the period. | `play` |
+| `rising` | How many more accounts did than over the period before, of the same length; a game that did not rise is not in it. Only a console whose document covers every week of both, and none in part, is counted. | `play` |
+| `most-installed` | The accounts that have the game installed (its `base`), on the day of the count. | `apps` |
+| `most-downloaded` | The accounts that downloaded the game over the period, by the devices for which `downloads` is in effect too. | The activity (§ 5.8) |
+
+A server gives those it wants. A person who refused a section is only left out
+of the lists that read it. A later version adds kinds that read these same
+things; one that would read another needs a use of its own, since nobody agreed
+to it here.
+
+- *What it reads.* For `rankings`, a server MUST read nothing of a document but
+  `play` and `apps`, and where it is the only one of the four uses in effect,
+  keep no other section. [L-5.10-44] A client whose user accepted that one alone
+  MUST send no other section. [L-5.10-45] A server that offers `rankings` wants
+  one of these two at least.
+- *How many accounts.* A game is in a list only when enough accounts count for
+  it: the fewer they are, the easier it is to guess who. The server's owner
+  chooses how many, from 1, which suits people who know each other; 5 is a fair
+  default, and 10 where they do not. A server that offers `rankings` MUST give
+  that number in `limits.rankings_accounts`, [L-5.10-46] and MUST leave out of
+  each list a game with fewer (of the period itself, for `rising`). [L-5.10-52]
+- *What its user is told.* Before its user agrees, a client MUST say that every
+  user of the server sees these lists, and what that number means: that a game
+  needs so many accounts or, at 1 or 2, that others may guess who plays.
+  [L-5.10-58] A limit
+  that is absent MUST be read as 1, never as a safer number. [L-5.10-47]
+- *A lower number is another agreement.* While `rankings_accounts` of a document
+  is above the server's own number, `rankings` MUST NOT be in effect for it, with
+  what follows for a use that is not. [L-5.10-49] A client that reads a number
+  below the one its user was told MUST ask again, for that alone, and leave the
+  use out of what it sends until they answer. [L-5.10-50] A higher number asks
+  nothing.
+- *Accounts, not minutes.* An account MUST count once for a game, whatever its
+  consoles, its apps and its minutes: [L-5.10-51] its consoles' minutes are added
+  up, and where two apps of one console tell the same week of a game, the greater
+  is taken. A server that knows that two `title_id`s are editions of one game may
+  count them as one.
+- *What is never said.* A server MUST NOT give a number of accounts, a number of
+  minutes, a rise or a name with a ranking, in its title neither. [L-5.10-53]
+  Games that are equal come in the order of their names, which tells nothing of
+  the minutes.
+- *When.* A period is 4 ISO 8601 weeks that are over, and the one before is the 4
+  weeks before these. A server MUST count once a week at most, [L-5.10-54] so that
+  no list shows what one person just changed; but it counts again, or takes the
+  lists away, as soon as its owner raises the number. It gives `most-downloaded`
+  only when it still had the whole period of the activity (`limits.activity_days`).
+- *To whom.* A server MUST give a ranking only to a token of an active account,
+  [L-5.10-55] never to a caller without one, even where its library is public.
+  What the caller may not see is left out as everywhere (§ 5.6), and a list holds
+  3 to 20 apps of the server's library, as it is given; with fewer, it is not
+  given.
+- *Stopping.* What a person stops is not in the next count, a week later at most;
+  the lists already made name nobody, and a client says so. When the owner turns
+  the use off, the lists MUST go at once. [L-5.10-56]
+- A section drawn from telemetry or from the accounts' activity, whatever its
+  `kind`, and without one too, MUST follow all of this. [L-5.10-57] One that comes
+  from nobody, such as the owner's own choice or the last games added, does not
+  need to.
+
+Test vectors: `rankings` of `vectors/telemetry.json`.
 
 No event tells of telemetry, and it is not in the account's activity.
 
@@ -2002,7 +2074,28 @@ the events of § 18 (§ 18.3).
 
 `GET <base>/v1/sections` → `{"schema":1, "sections":[{"id":"new",
 "title":"New", "apps":["a_…", …]}, …]}`: shelves the server curates. A
-client MAY show them next to its own.
+client MAY show them next to its own. The order of `apps` is the shelf's: a client
+that shows it as one SHOULD keep it. [L-6.5-1]
+
+A section may also say what it is:
+
+```json
+{"id": "played", "title": "Most played", "kind": "most-played",
+ "period": {"first_week": "2026-W48", "last_week": "2026-W51"}, "calculated": "2026-12-21",
+ "apps": ["a_7Hn3Wc", "a_9Qx2Lm", "a_4Tb8Vd"]}
+```
+
+- `kind`: a lower-case word of 32 characters at most, letters, digits and `-`.
+  This text defines the rankings `most-played`, `rising`, `most-installed` and
+  `most-downloaded` (§ 5.10), whose first app is the first of the list; a client
+  that knows one may show it under its own words. A later version adds kinds: a
+  client MUST treat a section whose `kind` it does not know as one without, with
+  its `title`. [L-6.5-2]
+- `period`: the first and the last week counted, ISO 8601 weeks (§ 5.10);
+  `calculated`: the day of the count, in UTC.
+- A server MUST give at most one section of each of these four kinds, with 3 to
+  20 apps, one per game, `calculated` and, but for `most-installed`, `period`.
+  [L-6.5-3]
 
 ### 6.6 Files
 
@@ -2944,6 +3037,7 @@ A client MUST bound what it reads. [L-13-1] A server MUST stay within:
 | A message's `rich`, `actions`, `image` (§ 5.9) | `limits.message_rich` blocks, 64 at most, each 32 items, each 64 runs; 3 buttons, 4 choices, a label 80 bytes, a `url` 512 bytes; `limits.message_image`, 512 KiB at most, 1280 by 720 pixels |
 | `seen` (§ 5.9) | 100 ids |
 | Telemetry (§ 5.10) | `limits.telemetry_size`, 4 MiB at most; 12 weeks, 64 `modules`; a version 64 bytes |
+| A ranking (§ 6.5) | 20 apps |
 | `tags` of a title or a homebrew | 32, each 64 bytes |
 | A port's `requires_data` | 256 files, each `accept` list 32 |
 | A cheat set | 1 MiB |
@@ -2996,7 +3090,8 @@ What an address names by the SHA-256 of what it carries never changes: the serve
 - Telemetry, which the server reads, leaves a console only once its user agreed
   to each section and each use, for that server; it holds no name, no
   identifier of the hardware and no time finer than a week, and stopping it
-  erases it (§ 5.10).
+  erases it (§ 5.10). The rankings that users see are counted from those who
+  agreed to it, and say neither who nor how many.
 - A file taken from a mirror or a peer is checked as one from the server;
   a peer serves only files, by their hash, to the holders of a grant
   (§ 19).
@@ -3165,7 +3260,8 @@ on the LAN that lies, a peer that answers slowly or never).
 - Not protected: telemetry, once sent: a server can use it otherwise than it
   says, copy it or keep it, and no rule of this text can stop it, which is why
   a person agrees server by server; the weeks and the games it holds, which in a
-  household tell who was there; a list of downloads, for as long as the server keeps it:
+  household tell who was there; a ranking, where it takes few accounts, or where
+  everyone plays the same game, from which others guess who plays (§ 5.10); a list of downloads, for as long as the server keeps it:
   its owner can read it, or keep more than it says; the messages, which its
   administrators read, and an account's removal of one hides from itself alone (§ 5.9); when a message's image is read, which hints that
   the message was shown (§ 5.9); the metadata of an encrypted backup (its title, times,
@@ -3270,7 +3366,7 @@ reference peer.
 | `+sync` | Sync: collections, the merge rule, deletion (§ 20) |
 | `+encrypted_saves` | End-to-end encrypted backups kept as sent (§ 9.4) |
 | `+app_backups` | An app's own backups, always encrypted: kept as sent, refused in clear, limited, erased (§ 9.5) |
-| `+telemetry` | Telemetry: what the server says, a document kept, refused, stopped and erased, and never put back (§ 5.10) |
+| `+telemetry` | Telemetry: what the server says, a document kept, refused, stopped and erased, and never put back; the rankings made of it (§ 5.10) |
 | `+deltas` | Differential updates: chunk indexes, their route and the chunks they name (§ 22) |
 | `Lantern Static` | A static library: its layout, documents and files (§ 21), without the routes a server has |
 
@@ -4613,9 +4709,16 @@ device's own zone.
 - Ask on one screen, once the device is paired: "Living room shelf offers", then
   a line for each thing: this console's information (system, games, homebrew,
   time played by week); writing to you by it, and by your downloads; the history
-  of this console and how long it is kept; and, where the server has
+  of this console and how long it is kept; counting its games in the lists that
+  every user of the server sees (rankings); and, where the server has
   `limits.message_views` (§ 5.9), telling it which of its messages you saw. Under them: "The people who run this
   server see it, with this console's name. Nothing has left yet."
+- For rankings, say the number in words. At 5: "A game is only in a list when at
+  least 5 accounts play it, have it or downloaded it. Nobody sees who, nor how
+  much." At 1 or 2: "Few accounts are enough for a game to be in a list: the
+  other users may guess that it is you." When it goes down, show that line
+  again, alone. When its user stops: "Your games leave the lists at the next
+  count, within a week."
 - Three buttons of one size: *Turn all on*, *Choose*, *No thanks*. In *Choose*,
   every line starts at "No". Closing the screen is "later": show it once more,
   then leave it in the settings.
@@ -4623,7 +4726,8 @@ device's own zone.
 - Where parental controls protect the app, put the screen behind their PIN.
 - When the server adds something, show the screen again with that alone.
 - Keep with the agreement what the screen said: the sections and uses known
-  then, those accepted, the days of history, and the `consent` drawn.
+  then, those accepted, the days of history, the number of accounts of the
+  rankings, and the `consent` drawn.
 - A document is read back from `GET`, not from what the app would send now:
   the screen "What this server has" shows what it has.
 - Where the feature is at 0 and the token's `scopes` (§ 4.2) lack `account`,
@@ -4720,6 +4824,7 @@ Each word is the one the text uses; the section after it defines it.
 - **Pinning**: keeping the whole SHA-256 of a server's key for its `uid` and refusing any other (§ 5.3).
 - **Platform** and **profile**: the platform an app runs on, and the part of Annex A that says what differs for it: ids, formats, paths and roots (§ 4.3).
 - **Scope**: what a token lets its device do: `library`, `saves`, `cheats`, `cheats.write`, `requests`, `admin`, `sync.read`, `sync.write`, `account`, `messages`, `app_backups` (§ 4.2).
+- **Ranking**: a section whose order comes from what the accounts that agreed to it play, have or download (§ 5.10, § 6.5).
 - **Save key**: 32 random bytes that a user's devices hold and no server sees, which opens their encrypted backups; written down, it is the recovery phrase (§ 9.4).
 - **Schema**: the integer in every document that says its shape, which a reader that does not know it skips (§ 3.2).
 - **Seed**: bytes of an older version that a client holds and takes chunks from to put a newer file together (§ 22.3).
@@ -4754,6 +4859,7 @@ A reading aid for § 15 and § 16, from the requirements that carry the weight. 
 - sends an app's backup only to the server its user chose, and shows the phrase before the first (`L-9.5-2`, `L-9.5-12`, `L-9.5-16`);
 - asks its user before it syncs anything (`L-20.1-1`);
 - sends no telemetry before its user agreed to each part of it, on a screen where refusing is as easy, and asks again for what is added (`L-5.10-6` to `L-5.10-10`);
+- says who sees the rankings and how many accounts a game needs, and asks again when that number goes down (`L-5.10-47`, `L-5.10-50`, `L-5.10-58`);
 - puts no name, identifier of the hardware, day or hour in it (`L-5.10-18`, `L-5.10-19`);
 - bounds everything it reads (`L-13-1`).
 
@@ -4767,6 +4873,7 @@ A reading aid for § 15 and § 16, from the requirements that carry the weight. 
 - gives a conversation to its account and the administrators alone, limits what an account writes, and erases messages in time (`L-5.9-5`, `L-5.9-13`, `L-5.9-19`);
 - keeps which messages were seen only for who agreed, and erases it when they stop (`L-5.9-57` to `L-5.9-59`);
 - uses telemetry only as its user accepted, erases what they stop at once, and never takes it back from a console asleep (`L-5.10-22`, `L-5.10-28` to `L-5.10-31`);
+- counts in a ranking only who agreed to that number of accounts, gives it to accounts alone, and never says who or how many (`L-5.10-49`, `L-5.10-52`, `L-5.10-53`, `L-5.10-55`);
 - gives a grant only for a file the caller may read, for fifteen minutes at most (`L-19.3-1`, `L-19.3-2`);
 - keeps an encrypted backup's bytes as sent (`L-9.4-4`, `L-9.5-8`);
 - offers apps' backups only once its owner turned them on, and refuses one in clear (`L-9.5-1`, `L-9.5-5`).
@@ -5305,3 +5412,15 @@ None. The well-known URI suffix `lantern` (§ 4.2) and the `Lantern-*` request a
     Vectors: `vectors/messages.json`.
   - An older client ignores all of it, shows `body` whole and reads `quiet` as `info`. An older server
     announces none of it: an admin app then sends a plain text, and a client asks for no view.
+- Next (not numbered yet): rankings. Additions only: `schema` stays 1.
+  - The use `rankings` of telemetry (§ 5.10): the games most played, rising, most installed and most
+    downloaded among the accounts that agreed, in lists that every account of the server sees
+    (`L-5.10-44` to `L-5.10-58`). It stands alone, without `view` or `statistics`, and then only `play`
+    and `apps` leave the console. `downloads` may add to it.
+  - `limits.rankings_accounts` (§ 4.2): how many accounts a game needs, which the server's owner chooses from
+    1; `rankings_accounts` of a document says the number its user was told, and a lower one is asked again.
+  - `kind`, `period` and `calculated` of a section, and its order (§ 6.5, `L-6.5-1` to `L-6.5-3`). Level
+    `+telemetry` (§ 17) covers them. Advice in Annex B.18. Vectors: `plans`, `documents` and `rankings` of
+    `vectors/telemetry.json`.
+  - An older client does not know the use, so that it does not agree to it and is not counted, and shows a
+    ranking as a shelf with its title. An older server offers no such use: a client asks nothing.

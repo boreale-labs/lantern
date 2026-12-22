@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "sections": [
+    {
+      "id": "installed",
+      "title": "Most installed",
+      "kind": "most-installed",
+      "apps": [
+        "a_9Qx2Lm",
+        "a_7Hn3Wc",
+        "a_4Tb8Vd"
+      ]
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 {
- "about": "Telemetry (SPEC.md § 5.10). `minutes`: the minutes of a game in a week, by the document named, one of `sent`: null when they are not known, which is never 0, and `whole` false when the week is not covered whole. `plans`: from the handshake's `telemetry`, limits.telemetry_history_days (null: no limit) and what its user answered before (null: never asked; `told`: what the screen named), what a client asks and what it may send. `documents`: what a server that asks for every section answers, and what it keeps, before it leaves out the uses it does not make. `entries`: answers to GET /v1/telemetry/{console}/{homebrew}, each of which a client reads.",
+ "about": "Telemetry (SPEC.md § 5.10). `minutes`: the minutes of a game in a week, by the document named, one of `sent`: null when they are not known, which is never 0, and `whole` false when the week is not covered whole. `plans`: from the handshake's `telemetry`, limits.telemetry_history_days (null: no limit), limits.rankings_accounts (null: absent, which is 1) and what its user answered before (null: never asked; `told`: what the screen named), what a client asks and what it may send. `documents`: what a server that asks for every section answers, and what it keeps, before it leaves out the uses it does not make. `entries`: answers to GET /v1/telemetry/{console}/{homebrew}, each of which a client reads. `rankings`: counted on the day `calculated` over `period`, of the games of `library`, each needing `accounts` accounts: from `entries` (what consoles sent, each with its account and the uses its user accepted, all offered by the server) and `downloads` (of the accounts' activity, by day; null: kept for less than the period), every list in its order and whole, before the 3 to 20 apps that a section holds.",
  "sent": {
   "play": {
    "schema": 1,
@@ -149,6 +149,7 @@
     ]
    },
    "history_days": null,
+   "rankings_accounts": null,
    "agreed": null,
    "ask": {
     "sections": [
@@ -175,6 +176,7 @@
     ]
    },
    "history_days": null,
+   "rankings_accounts": null,
    "agreed": {
     "told": {
      "sections": [
@@ -220,6 +222,7 @@
     ]
    },
    "history_days": 365,
+   "rankings_accounts": null,
    "agreed": {
     "told": {
      "sections": [
@@ -271,6 +274,7 @@
     ]
    },
    "history_days": null,
+   "rankings_accounts": null,
    "agreed": {
     "told": {
      "sections": [
@@ -300,6 +304,7 @@
     ]
    },
    "history_days": null,
+   "rankings_accounts": null,
    "agreed": {
     "told": {
      "sections": [
@@ -344,6 +349,7 @@
     ]
    },
    "history_days": 365,
+   "rankings_accounts": null,
    "agreed": {
     "told": {
      "sections": [
@@ -378,6 +384,7 @@
     "uses": []
    },
    "history_days": null,
+   "rankings_accounts": null,
    "agreed": null,
    "ask": null,
    "send": null
@@ -397,6 +404,7 @@
     ]
    },
    "history_days": null,
+   "rankings_accounts": null,
    "agreed": {
     "told": {
      "sections": [
@@ -442,6 +450,7 @@
     ]
    },
    "history_days": 365,
+   "rankings_accounts": null,
    "agreed": {
     "told": {
      "sections": [
@@ -503,6 +512,7 @@
     ]
    },
    "history_days": null,
+   "rankings_accounts": null,
    "agreed": {
     "told": {
      "sections": [
@@ -564,6 +574,7 @@
     ]
    },
    "history_days": 7,
+   "rankings_accounts": null,
    "agreed": {
     "told": {
      "sections": [
@@ -619,6 +630,7 @@
     ]
    },
    "history_days": 365,
+   "rankings_accounts": null,
    "agreed": {
     "told": {
      "sections": [
@@ -658,6 +670,430 @@
     ],
     "history_days": null
    }
+  },
+  {
+   "name": "Rankings, never asked: the number of accounts is told",
+   "telemetry": {
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "rankings"
+    ]
+   },
+   "history_days": null,
+   "rankings_accounts": 5,
+   "agreed": null,
+   "ask": {
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "rankings"
+    ],
+    "rankings_accounts": 5
+   },
+   "send": null
+  },
+  {
+   "name": "Rankings without their number: read as 1",
+   "telemetry": {
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "rankings"
+    ]
+   },
+   "history_days": null,
+   "rankings_accounts": null,
+   "agreed": null,
+   "ask": {
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "rankings"
+    ],
+    "rankings_accounts": 1
+   },
+   "send": null
+  },
+  {
+   "name": "Rankings added to what was agreed: asked alone, the rest goes on",
+   "telemetry": {
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "rankings"
+    ]
+   },
+   "history_days": null,
+   "rankings_accounts": 5,
+   "agreed": {
+    "told": {
+     "sections": [
+      "system",
+      "apps",
+      "play"
+     ],
+     "uses": [
+      "view"
+     ]
+    },
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view"
+    ]
+   },
+   "ask": {
+    "sections": [],
+    "uses": [
+     "rankings"
+    ],
+    "rankings_accounts": 5
+   },
+   "send": {
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view"
+    ]
+   }
+  },
+  {
+   "name": "The same number: nothing to ask",
+   "telemetry": {
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "rankings"
+    ]
+   },
+   "history_days": null,
+   "rankings_accounts": 5,
+   "agreed": {
+    "told": {
+     "sections": [
+      "system",
+      "apps",
+      "play"
+     ],
+     "uses": [
+      "view",
+      "rankings"
+     ]
+    },
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "rankings"
+    ],
+    "rankings_accounts": 5
+   },
+   "ask": null,
+   "send": {
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "rankings"
+    ],
+    "rankings_accounts": 5
+   }
+  },
+  {
+   "name": "Fewer accounts than were told: asked again, and not sent until then",
+   "telemetry": {
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "rankings"
+    ]
+   },
+   "history_days": null,
+   "rankings_accounts": 3,
+   "agreed": {
+    "told": {
+     "sections": [
+      "system",
+      "apps",
+      "play"
+     ],
+     "uses": [
+      "view",
+      "rankings"
+     ]
+    },
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "rankings"
+    ],
+    "rankings_accounts": 5
+   },
+   "ask": {
+    "sections": [],
+    "uses": [
+     "rankings"
+    ],
+    "rankings_accounts": 3
+   },
+   "send": {
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view"
+    ]
+   }
+  },
+  {
+   "name": "Their number is gone: read as 1, asked again",
+   "telemetry": {
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "rankings"
+    ]
+   },
+   "history_days": null,
+   "rankings_accounts": null,
+   "agreed": {
+    "told": {
+     "sections": [
+      "system",
+      "apps",
+      "play"
+     ],
+     "uses": [
+      "view",
+      "rankings"
+     ]
+    },
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "rankings"
+    ],
+    "rankings_accounts": 5
+   },
+   "ask": {
+    "sections": [],
+    "uses": [
+     "rankings"
+    ],
+    "rankings_accounts": 1
+   },
+   "send": {
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view"
+    ]
+   }
+  },
+  {
+   "name": "More accounts than were told: nothing to ask, the number told is sent",
+   "telemetry": {
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "rankings"
+    ]
+   },
+   "history_days": null,
+   "rankings_accounts": 10,
+   "agreed": {
+    "told": {
+     "sections": [
+      "system",
+      "apps",
+      "play"
+     ],
+     "uses": [
+      "view",
+      "rankings"
+     ]
+    },
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "rankings"
+    ],
+    "rankings_accounts": 5
+   },
+   "ask": null,
+   "send": {
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "rankings"
+    ],
+    "rankings_accounts": 5
+   }
+  },
+  {
+   "name": "Rankings alone: only play and apps are sent",
+   "telemetry": {
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "rankings"
+    ]
+   },
+   "history_days": null,
+   "rankings_accounts": 5,
+   "agreed": {
+    "told": {
+     "sections": [
+      "system",
+      "apps",
+      "play"
+     ],
+     "uses": [
+      "view",
+      "rankings"
+     ]
+    },
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "rankings"
+    ],
+    "rankings_accounts": 5
+   },
+   "ask": null,
+   "send": {
+    "sections": [
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "rankings"
+    ],
+    "rankings_accounts": 5
+   }
+  },
+  {
+   "name": "Rankings alone, for fewer accounts: nothing is sent until the answer",
+   "telemetry": {
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "rankings"
+    ]
+   },
+   "history_days": null,
+   "rankings_accounts": 1,
+   "agreed": {
+    "told": {
+     "sections": [
+      "system",
+      "apps",
+      "play"
+     ],
+     "uses": [
+      "view",
+      "rankings"
+     ]
+    },
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "rankings"
+    ],
+    "rankings_accounts": 5
+   },
+   "ask": {
+    "sections": [],
+    "uses": [
+     "rankings"
+    ],
+    "rankings_accounts": 1
+   },
+   "send": null
   }
  ],
  "documents": [
@@ -971,6 +1407,194 @@
    },
    "status": 400,
    "code": "bad_request"
+  },
+  {
+   "name": "Rankings alone",
+   "document": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "rankings"
+    ],
+    "refused": [],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    },
+    "play": {
+     "first_week": "2026-W50",
+     "last_week": "2027-W01",
+     "partial": [
+      "2026-W50",
+      "2027-W01"
+     ],
+     "titles": [
+      {
+       "title_id": "0100ABCD00010000",
+       "weeks": {
+        "2026-W51": 340,
+        "2027-W01": 95
+       }
+      }
+     ]
+    },
+    "rankings_accounts": 5
+   },
+   "kept": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "rankings"
+    ],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "refused": [],
+    "rankings_accounts": 5,
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    },
+    "play": {
+     "first_week": "2026-W50",
+     "last_week": "2027-W01",
+     "titles": [
+      {
+       "title_id": "0100ABCD00010000",
+       "weeks": {
+        "2026-W51": 340,
+        "2027-W01": 95
+       }
+      }
+     ],
+     "partial": [
+      "2026-W50",
+      "2027-W01"
+     ]
+    }
+   }
+  },
+  {
+   "name": "Rankings, and no number of accounts",
+   "document": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "view",
+     "rankings"
+    ],
+    "refused": [],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    },
+    "play": {
+     "first_week": "2026-W50",
+     "last_week": "2027-W01",
+     "partial": [
+      "2026-W50",
+      "2027-W01"
+     ],
+     "titles": [
+      {
+       "title_id": "0100ABCD00010000",
+       "weeks": {
+        "2026-W51": 340,
+        "2027-W01": 95
+       }
+      }
+     ]
+    }
+   },
+   "status": 400,
+   "code": "bad_request"
+  },
+  {
+   "name": "Rankings of 0 accounts",
+   "document": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "view",
+     "rankings"
+    ],
+    "refused": [],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    },
+    "play": {
+     "first_week": "2026-W50",
+     "last_week": "2027-W01",
+     "partial": [
+      "2026-W50",
+      "2027-W01"
+     ],
+     "titles": [
+      {
+       "title_id": "0100ABCD00010000",
+       "weeks": {
+        "2026-W51": 340,
+        "2027-W01": 95
+       }
+      }
+     ]
+    },
+    "rankings_accounts": 0
+   },
+   "status": 400,
+   "code": "bad_request"
+  },
+  {
+   "name": "A number of accounts without rankings: not kept",
+   "document": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "view",
+     "messages"
+    ],
+    "refused": [],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    },
+    "rankings_accounts": 5
+   },
+   "kept": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "view",
+     "messages"
+    ],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "refused": [],
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    }
+   }
   },
   {
    "name": "downloads alone",
@@ -1482,5 +2106,1194 @@
     }
    }
   }
- ]
+ ],
+ "rankings": {
+  "calculated": "2026-12-23",
+  "period": {
+   "first_week": "2026-W48",
+   "last_week": "2026-W51"
+  },
+  "library": [
+   {
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "name": "Frostline Tales"
+   },
+   {
+    "platform": "switch",
+    "title_id": "0100ABCD00020000",
+    "name": "Copper Harbor"
+   },
+   {
+    "platform": "switch",
+    "title_id": "0100ABCD00030000",
+    "name": "Moss & Ember"
+   },
+   {
+    "platform": "switch",
+    "title_id": "0100ABCD00040000",
+    "name": "Lantern Bay"
+   }
+  ],
+  "cases": [
+   {
+    "name": "In the order of accounts, not of minutes; equal, of names",
+    "accounts": 1,
+    "entries": [
+     {
+      "account": "lea",
+      "platform": "switch",
+      "console": "a",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_lea_a",
+      "uses": [
+       "rankings"
+      ],
+      "rankings_accounts": 1,
+      "play": {
+       "first_week": "2026-W43",
+       "last_week": "2026-W52",
+       "partial": [
+        "2026-W43",
+        "2026-W52"
+       ],
+       "titles": [
+        {
+         "title_id": "0100ABCD00010000",
+         "weeks": {
+          "2026-W50": 6000
+         }
+        },
+        {
+         "title_id": "0100ABCD00020000",
+         "weeks": {
+          "2026-W50": 45
+         }
+        },
+        {
+         "title_id": "0100ABCD00030000",
+         "weeks": {
+          "2026-W50": 40
+         }
+        }
+       ]
+      }
+     },
+     {
+      "account": "ines",
+      "platform": "switch",
+      "console": "a",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_ines_a",
+      "uses": [
+       "rankings"
+      ],
+      "rankings_accounts": 1,
+      "play": {
+       "first_week": "2026-W43",
+       "last_week": "2026-W52",
+       "partial": [
+        "2026-W43",
+        "2026-W52"
+       ],
+       "titles": [
+        {
+         "title_id": "0100ABCD00020000",
+         "weeks": {
+          "2026-W50": 60
+         }
+        },
+        {
+         "title_id": "0100ABCD00030000",
+         "weeks": {
+          "2026-W50": 50
+         }
+        }
+       ]
+      }
+     },
+     {
+      "account": "mila",
+      "platform": "switch",
+      "console": "a",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_mila_a",
+      "uses": [
+       "rankings"
+      ],
+      "rankings_accounts": 1,
+      "play": {
+       "first_week": "2026-W43",
+       "last_week": "2026-W52",
+       "partial": [
+        "2026-W43",
+        "2026-W52"
+       ],
+       "titles": [
+        {
+         "title_id": "0100ABCD00030000",
+         "weeks": {
+          "2026-W50": 30
+         }
+        },
+        {
+         "title_id": "0100ABCD00040000",
+         "weeks": {
+          "2026-W50": 900
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "downloads": [],
+    "rankings": {
+     "most-played": [
+      "0100ABCD00030000",
+      "0100ABCD00020000",
+      "0100ABCD00010000",
+      "0100ABCD00040000"
+     ],
+     "rising": [
+      "0100ABCD00030000",
+      "0100ABCD00020000",
+      "0100ABCD00010000",
+      "0100ABCD00040000"
+     ],
+     "most-installed": [],
+     "most-downloaded": []
+    }
+   },
+   {
+    "name": "Two accounts at least",
+    "accounts": 2,
+    "entries": [
+     {
+      "account": "lea",
+      "platform": "switch",
+      "console": "a",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_lea_a",
+      "uses": [
+       "rankings"
+      ],
+      "rankings_accounts": 2,
+      "play": {
+       "first_week": "2026-W43",
+       "last_week": "2026-W52",
+       "partial": [
+        "2026-W43",
+        "2026-W52"
+       ],
+       "titles": [
+        {
+         "title_id": "0100ABCD00010000",
+         "weeks": {
+          "2026-W50": 60
+         }
+        },
+        {
+         "title_id": "0100ABCD00020000",
+         "weeks": {
+          "2026-W50": 60
+         }
+        }
+       ]
+      }
+     },
+     {
+      "account": "ines",
+      "platform": "switch",
+      "console": "a",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_ines_a",
+      "uses": [
+       "rankings"
+      ],
+      "rankings_accounts": 2,
+      "play": {
+       "first_week": "2026-W43",
+       "last_week": "2026-W52",
+       "partial": [
+        "2026-W43",
+        "2026-W52"
+       ],
+       "titles": [
+        {
+         "title_id": "0100ABCD00020000",
+         "weeks": {
+          "2026-W50": 60
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "downloads": [],
+    "rankings": {
+     "most-played": [
+      "0100ABCD00020000"
+     ],
+     "rising": [
+      "0100ABCD00020000"
+     ],
+     "most-installed": [],
+     "most-downloaded": []
+    }
+   },
+   {
+    "name": "An account counts once, however many consoles",
+    "accounts": 2,
+    "entries": [
+     {
+      "account": "lea",
+      "platform": "switch",
+      "console": "a",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_lea_a",
+      "uses": [
+       "rankings"
+      ],
+      "rankings_accounts": 2,
+      "play": {
+       "first_week": "2026-W43",
+       "last_week": "2026-W52",
+       "partial": [
+        "2026-W43",
+        "2026-W52"
+       ],
+       "titles": [
+        {
+         "title_id": "0100ABCD00010000",
+         "weeks": {
+          "2026-W50": 60
+         }
+        }
+       ]
+      }
+     },
+     {
+      "account": "lea",
+      "platform": "switch",
+      "console": "b",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_lea_b",
+      "uses": [
+       "rankings"
+      ],
+      "rankings_accounts": 2,
+      "play": {
+       "first_week": "2026-W43",
+       "last_week": "2026-W52",
+       "partial": [
+        "2026-W43",
+        "2026-W52"
+       ],
+       "titles": [
+        {
+         "title_id": "0100ABCD00010000",
+         "weeks": {
+          "2026-W50": 60
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "downloads": [],
+    "rankings": {
+     "most-played": [],
+     "rising": [],
+     "most-installed": [],
+     "most-downloaded": []
+    }
+   },
+   {
+    "name": "Minutes under 30 in all: not counted; added up over weeks and consoles",
+    "accounts": 1,
+    "entries": [
+     {
+      "account": "lea",
+      "platform": "switch",
+      "console": "a",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_lea_a",
+      "uses": [
+       "rankings"
+      ],
+      "rankings_accounts": 1,
+      "play": {
+       "first_week": "2026-W43",
+       "last_week": "2026-W52",
+       "partial": [
+        "2026-W43",
+        "2026-W52"
+       ],
+       "titles": [
+        {
+         "title_id": "0100ABCD00010000",
+         "weeks": {
+          "2026-W50": 29
+         }
+        },
+        {
+         "title_id": "0100ABCD00020000",
+         "weeks": {
+          "2026-W50": 15,
+          "2026-W51": 15
+         }
+        },
+        {
+         "title_id": "0100ABCD00030000",
+         "weeks": {
+          "2026-W50": 15
+         }
+        }
+       ]
+      }
+     },
+     {
+      "account": "lea",
+      "platform": "switch",
+      "console": "b",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_lea_b",
+      "uses": [
+       "rankings"
+      ],
+      "rankings_accounts": 1,
+      "play": {
+       "first_week": "2026-W43",
+       "last_week": "2026-W52",
+       "partial": [
+        "2026-W43",
+        "2026-W52"
+       ],
+       "titles": [
+        {
+         "title_id": "0100ABCD00030000",
+         "weeks": {
+          "2026-W50": 15
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "downloads": [],
+    "rankings": {
+     "most-played": [
+      "0100ABCD00020000",
+      "0100ABCD00030000"
+     ],
+     "rising": [
+      "0100ABCD00020000",
+      "0100ABCD00030000"
+     ],
+     "most-installed": [],
+     "most-downloaded": []
+    }
+   },
+   {
+    "name": "Two apps of one console tell the same minutes: not added up",
+    "accounts": 1,
+    "entries": [
+     {
+      "account": "lea",
+      "platform": "switch",
+      "console": "a",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_lea_a",
+      "uses": [
+       "rankings"
+      ],
+      "rankings_accounts": 1,
+      "play": {
+       "first_week": "2026-W43",
+       "last_week": "2026-W52",
+       "partial": [
+        "2026-W43",
+        "2026-W52"
+       ],
+       "titles": [
+        {
+         "title_id": "0100ABCD00010000",
+         "weeks": {
+          "2026-W50": 20
+         }
+        }
+       ]
+      }
+     },
+     {
+      "account": "lea",
+      "platform": "switch",
+      "console": "a",
+      "homebrew": "org.example.frostline-notes",
+      "device_id": "d_lea_a",
+      "uses": [
+       "rankings"
+      ],
+      "rankings_accounts": 1,
+      "play": {
+       "first_week": "2026-W43",
+       "last_week": "2026-W52",
+       "partial": [
+        "2026-W43",
+        "2026-W52"
+       ],
+       "titles": [
+        {
+         "title_id": "0100ABCD00010000",
+         "weeks": {
+          "2026-W50": 20
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "downloads": [],
+    "rankings": {
+     "most-played": [],
+     "rising": [],
+     "most-installed": [],
+     "most-downloaded": []
+    }
+   },
+   {
+    "name": "The week that is not over, and those before the period, are not in it",
+    "accounts": 1,
+    "entries": [
+     {
+      "account": "lea",
+      "platform": "switch",
+      "console": "a",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_lea_a",
+      "uses": [
+       "rankings"
+      ],
+      "rankings_accounts": 1,
+      "play": {
+       "first_week": "2026-W43",
+       "last_week": "2026-W52",
+       "partial": [
+        "2026-W43",
+        "2026-W52"
+       ],
+       "titles": [
+        {
+         "title_id": "0100ABCD00010000",
+         "weeks": {
+          "2026-W52": 500
+         }
+        },
+        {
+         "title_id": "0100ABCD00020000",
+         "weeks": {
+          "2026-W47": 500
+         }
+        },
+        {
+         "title_id": "0100ABCD00030000",
+         "weeks": {
+          "2026-W48": 30
+         }
+        },
+        {
+         "title_id": "0100ABCD00040000",
+         "weeks": {
+          "2026-W51": 30
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "downloads": [],
+    "rankings": {
+     "most-played": [
+      "0100ABCD00040000",
+      "0100ABCD00030000"
+     ],
+     "rising": [
+      "0100ABCD00040000",
+      "0100ABCD00030000"
+     ],
+     "most-installed": [],
+     "most-downloaded": []
+    }
+   },
+   {
+    "name": "Its user was told 5 accounts, and 1 is enough now: not counted",
+    "accounts": 1,
+    "entries": [
+     {
+      "account": "lea",
+      "platform": "switch",
+      "console": "a",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_lea_a",
+      "uses": [
+       "rankings"
+      ],
+      "rankings_accounts": 5,
+      "play": {
+       "first_week": "2026-W43",
+       "last_week": "2026-W52",
+       "partial": [
+        "2026-W43",
+        "2026-W52"
+       ],
+       "titles": [
+        {
+         "title_id": "0100ABCD00010000",
+         "weeks": {
+          "2026-W50": 60
+         }
+        }
+       ]
+      },
+      "apps": [
+       {
+        "title_id": "0100ABCD00010000",
+        "app_id": "0100ABCD00010000",
+        "type": "base",
+        "version_code": 0
+       }
+      ]
+     },
+     {
+      "account": "ines",
+      "platform": "switch",
+      "console": "a",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_ines_a",
+      "uses": [
+       "rankings"
+      ],
+      "rankings_accounts": 1,
+      "play": {
+       "first_week": "2026-W43",
+       "last_week": "2026-W52",
+       "partial": [
+        "2026-W43",
+        "2026-W52"
+       ],
+       "titles": [
+        {
+         "title_id": "0100ABCD00020000",
+         "weeks": {
+          "2026-W50": 60
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "downloads": [],
+    "rankings": {
+     "most-played": [
+      "0100ABCD00020000"
+     ],
+     "rising": [
+      "0100ABCD00020000"
+     ],
+     "most-installed": [],
+     "most-downloaded": []
+    }
+   },
+   {
+    "name": "Its user was told fewer accounts than are needed: counted",
+    "accounts": 1,
+    "entries": [
+     {
+      "account": "lea",
+      "platform": "switch",
+      "console": "a",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_lea_a",
+      "uses": [
+       "rankings"
+      ],
+      "rankings_accounts": 1,
+      "play": {
+       "first_week": "2026-W43",
+       "last_week": "2026-W52",
+       "partial": [
+        "2026-W43",
+        "2026-W52"
+       ],
+       "titles": [
+        {
+         "title_id": "0100ABCD00010000",
+         "weeks": {
+          "2026-W50": 60
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "downloads": [],
+    "rankings": {
+     "most-played": [
+      "0100ABCD00010000"
+     ],
+     "rising": [
+      "0100ABCD00010000"
+     ],
+     "most-installed": [],
+     "most-downloaded": []
+    }
+   },
+   {
+    "name": "Another use is not this one",
+    "accounts": 1,
+    "entries": [
+     {
+      "account": "lea",
+      "platform": "switch",
+      "console": "a",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_lea_a",
+      "uses": [
+       "view",
+       "statistics"
+      ],
+      "rankings_accounts": 1,
+      "play": {
+       "first_week": "2026-W43",
+       "last_week": "2026-W52",
+       "partial": [
+        "2026-W43",
+        "2026-W52"
+       ],
+       "titles": [
+        {
+         "title_id": "0100ABCD00010000",
+         "weeks": {
+          "2026-W50": 60
+         }
+        }
+       ]
+      },
+      "apps": [
+       {
+        "title_id": "0100ABCD00010000",
+        "app_id": "0100ABCD00010000",
+        "type": "base",
+        "version_code": 0
+       }
+      ]
+     }
+    ],
+    "downloads": [],
+    "rankings": {
+     "most-played": [],
+     "rising": [],
+     "most-installed": [],
+     "most-downloaded": []
+    }
+   },
+   {
+    "name": "A game that the library lacks",
+    "accounts": 1,
+    "entries": [
+     {
+      "account": "lea",
+      "platform": "switch",
+      "console": "a",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_lea_a",
+      "uses": [
+       "rankings"
+      ],
+      "rankings_accounts": 1,
+      "play": {
+       "first_week": "2026-W43",
+       "last_week": "2026-W52",
+       "partial": [
+        "2026-W43",
+        "2026-W52"
+       ],
+       "titles": [
+        {
+         "title_id": "0100ABCD00090000",
+         "weeks": {
+          "2026-W50": 60
+         }
+        }
+       ]
+      },
+      "apps": [
+       {
+        "title_id": "0100ABCD00090000",
+        "app_id": "0100ABCD00090000",
+        "type": "base",
+        "version_code": 0
+       },
+       {
+        "title_id": "0100ABCD00010000",
+        "app_id": "0100ABCD00010000",
+        "type": "base",
+        "version_code": 0
+       }
+      ]
+     }
+    ],
+    "downloads": [],
+    "rankings": {
+     "most-played": [],
+     "rising": [],
+     "most-installed": [
+      "0100ABCD00010000"
+     ],
+     "most-downloaded": []
+    }
+   },
+   {
+    "name": "Rising: against the four weeks before; what did not rise is not in it",
+    "accounts": 1,
+    "entries": [
+     {
+      "account": "lea",
+      "platform": "switch",
+      "console": "a",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_lea_a",
+      "uses": [
+       "rankings"
+      ],
+      "rankings_accounts": 1,
+      "play": {
+       "first_week": "2026-W43",
+       "last_week": "2026-W52",
+       "partial": [
+        "2026-W43",
+        "2026-W52"
+       ],
+       "titles": [
+        {
+         "title_id": "0100ABCD00010000",
+         "weeks": {
+          "2026-W50": 60
+         }
+        },
+        {
+         "title_id": "0100ABCD00020000",
+         "weeks": {
+          "2026-W50": 60,
+          "2026-W46": 60
+         }
+        },
+        {
+         "title_id": "0100ABCD00030000",
+         "weeks": {
+          "2026-W46": 60
+         }
+        }
+       ]
+      }
+     },
+     {
+      "account": "ines",
+      "platform": "switch",
+      "console": "a",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_ines_a",
+      "uses": [
+       "rankings"
+      ],
+      "rankings_accounts": 1,
+      "play": {
+       "first_week": "2026-W43",
+       "last_week": "2026-W52",
+       "partial": [
+        "2026-W43",
+        "2026-W52"
+       ],
+       "titles": [
+        {
+         "title_id": "0100ABCD00010000",
+         "weeks": {
+          "2026-W50": 60
+         }
+        },
+        {
+         "title_id": "0100ABCD00020000",
+         "weeks": {
+          "2026-W50": 60
+         }
+        }
+       ]
+      }
+     },
+     {
+      "account": "mila",
+      "platform": "switch",
+      "console": "a",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_mila_a",
+      "uses": [
+       "rankings"
+      ],
+      "rankings_accounts": 1,
+      "play": {
+       "first_week": "2026-W43",
+       "last_week": "2026-W52",
+       "partial": [
+        "2026-W43",
+        "2026-W52"
+       ],
+       "titles": [
+        {
+         "title_id": "0100ABCD00020000",
+         "weeks": {
+          "2026-W50": 60,
+          "2026-W46": 60
+         }
+        },
+        {
+         "title_id": "0100ABCD00040000",
+         "weeks": {
+          "2026-W50": 60
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "downloads": [],
+    "rankings": {
+     "most-played": [
+      "0100ABCD00020000",
+      "0100ABCD00010000",
+      "0100ABCD00040000"
+     ],
+     "rising": [
+      "0100ABCD00010000",
+      "0100ABCD00020000",
+      "0100ABCD00040000"
+     ],
+     "most-installed": [],
+     "most-downloaded": []
+    }
+   },
+   {
+    "name": "Rising: a console that does not cover both periods whole is not counted",
+    "accounts": 1,
+    "entries": [
+     {
+      "account": "lea",
+      "platform": "switch",
+      "console": "a",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_lea_a",
+      "uses": [
+       "rankings"
+      ],
+      "rankings_accounts": 1,
+      "play": {
+       "first_week": "2026-W47",
+       "last_week": "2026-W52",
+       "partial": [
+        "2026-W43",
+        "2026-W52"
+       ],
+       "titles": [
+        {
+         "title_id": "0100ABCD00010000",
+         "weeks": {
+          "2026-W50": 60
+         }
+        }
+       ]
+      }
+     },
+     {
+      "account": "ines",
+      "platform": "switch",
+      "console": "a",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_ines_a",
+      "uses": [
+       "rankings"
+      ],
+      "rankings_accounts": 1,
+      "play": {
+       "first_week": "2026-W43",
+       "last_week": "2026-W52",
+       "partial": [
+        "2026-W45"
+       ],
+       "titles": [
+        {
+         "title_id": "0100ABCD00020000",
+         "weeks": {
+          "2026-W50": 60
+         }
+        }
+       ]
+      }
+     },
+     {
+      "account": "mila",
+      "platform": "switch",
+      "console": "a",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_mila_a",
+      "uses": [
+       "rankings"
+      ],
+      "rankings_accounts": 1,
+      "play": {
+       "first_week": "2026-W43",
+       "last_week": "2026-W52",
+       "partial": [
+        "2026-W43",
+        "2026-W52"
+       ],
+       "titles": [
+        {
+         "title_id": "0100ABCD00030000",
+         "weeks": {
+          "2026-W50": 60
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "downloads": [],
+    "rankings": {
+     "most-played": [
+      "0100ABCD00020000",
+      "0100ABCD00010000",
+      "0100ABCD00030000"
+     ],
+     "rising": [
+      "0100ABCD00030000"
+     ],
+     "most-installed": [],
+     "most-downloaded": []
+    }
+   },
+   {
+    "name": "Installed: the base game, by account, without play",
+    "accounts": 1,
+    "entries": [
+     {
+      "account": "lea",
+      "platform": "switch",
+      "console": "a",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_lea_a",
+      "uses": [
+       "rankings"
+      ],
+      "rankings_accounts": 1,
+      "apps": [
+       {
+        "title_id": "0100ABCD00010000",
+        "app_id": "0100ABCD00010000",
+        "type": "base",
+        "version_code": 0
+       },
+       {
+        "title_id": "0100ABCD00020000",
+        "app_id": "0100ABCD00020000",
+        "type": "base",
+        "version_code": 0
+       }
+      ]
+     },
+     {
+      "account": "ines",
+      "platform": "switch",
+      "console": "a",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_ines_a",
+      "uses": [
+       "rankings"
+      ],
+      "rankings_accounts": 1,
+      "apps": [
+       {
+        "title_id": "0100ABCD00020000",
+        "app_id": "0100ABCD00020000",
+        "type": "base",
+        "version_code": 0
+       }
+      ]
+     },
+     {
+      "account": "mila",
+      "platform": "switch",
+      "console": "a",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_mila_a",
+      "uses": [
+       "rankings"
+      ],
+      "rankings_accounts": 1,
+      "apps": [
+       {
+        "title_id": "0100ABCD00030000",
+        "app_id": "0100ABCD00030800",
+        "type": "update",
+        "version_code": 65536
+       }
+      ]
+     }
+    ],
+    "downloads": [],
+    "rankings": {
+     "most-played": [],
+     "rising": [],
+     "most-installed": [
+      "0100ABCD00020000",
+      "0100ABCD00010000"
+     ],
+     "most-downloaded": []
+    }
+   },
+   {
+    "name": "Downloaded: with downloads too, by that device, within the period",
+    "accounts": 1,
+    "entries": [
+     {
+      "account": "lea",
+      "platform": "switch",
+      "console": "a",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_lea_a",
+      "uses": [
+       "rankings",
+       "downloads"
+      ],
+      "rankings_accounts": 1
+     },
+     {
+      "account": "ines",
+      "platform": "switch",
+      "console": "a",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_ines_a",
+      "uses": [
+       "rankings",
+       "downloads"
+      ],
+      "rankings_accounts": 1
+     },
+     {
+      "account": "mila",
+      "platform": "switch",
+      "console": "a",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_mila_a",
+      "uses": [
+       "rankings"
+      ],
+      "rankings_accounts": 1
+     }
+    ],
+    "downloads": [
+     {
+      "account": "lea",
+      "device_id": "d_lea_a",
+      "platform": "switch",
+      "title_id": "0100ABCD00010000",
+      "day": "2026-11-23"
+     },
+     {
+      "account": "lea",
+      "device_id": "d_lea_a",
+      "platform": "switch",
+      "title_id": "0100ABCD00020000",
+      "day": "2026-12-20"
+     },
+     {
+      "account": "ines",
+      "device_id": "d_ines_a",
+      "platform": "switch",
+      "title_id": "0100ABCD00020000",
+      "day": "2026-12-01"
+     },
+     {
+      "account": "lea",
+      "device_id": "d_lea_a",
+      "platform": "switch",
+      "title_id": "0100ABCD00030000",
+      "day": "2026-11-22"
+     },
+     {
+      "account": "ines",
+      "device_id": "d_ines_a",
+      "platform": "switch",
+      "title_id": "0100ABCD00030000",
+      "day": "2026-12-21"
+     },
+     {
+      "account": "mila",
+      "device_id": "d_mila_a",
+      "platform": "switch",
+      "title_id": "0100ABCD00040000",
+      "day": "2026-12-01"
+     },
+     {
+      "account": "lea",
+      "device_id": "d_lea_b",
+      "platform": "switch",
+      "title_id": "0100ABCD00040000",
+      "day": "2026-12-01"
+     }
+    ],
+    "rankings": {
+     "most-played": [],
+     "rising": [],
+     "most-installed": [],
+     "most-downloaded": [
+      "0100ABCD00020000",
+      "0100ABCD00010000"
+     ]
+    }
+   },
+   {
+    "name": "The activity does not reach back to the period's start: no such list",
+    "accounts": 1,
+    "entries": [
+     {
+      "account": "lea",
+      "platform": "switch",
+      "console": "a",
+      "homebrew": "org.example.shelf",
+      "device_id": "d_lea_a",
+      "uses": [
+       "rankings",
+       "downloads"
+      ],
+      "rankings_accounts": 1,
+      "apps": [
+       {
+        "title_id": "0100ABCD00010000",
+        "app_id": "0100ABCD00010000",
+        "type": "base",
+        "version_code": 0
+       }
+      ]
+     }
+    ],
+    "downloads": null,
+    "rankings": {
+     "most-played": [],
+     "rising": [],
+     "most-installed": [
+      "0100ABCD00010000"
+     ]
+    }
+   }
+  ]
+ }
 }

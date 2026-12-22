@@ -148,6 +148,9 @@ without news (180 by default), and its history --telemetry-history-days (365;
 0 without a limit). This server has no page, neither for its owner, who reads
 the file, nor for a person to read their history: a real one has both.
 Without --telemetry, what was kept is still read and erased, until none is left.
+With the use rankings, /v1/sections gives the week's rankings (SPEC.md § 6.5), of
+the games that --rankings-accounts accounts or more (5) play, have or
+downloaded, to the devices of an account.
 
 Events (SPEC.md § 18): /v1/events streams them (Server-Sent Events), and
 /v1/changes?since=&wait= long-polls them, from a journal kept in memory,
@@ -198,7 +201,7 @@ Families offered: library, titles, changes, homebrew, cheats, saves,
 encrypted_saves, requests, admin, events, peers, sync, deltas and messages (to an account
 with the scope), app_backups (likewise, with --app-backups), telemetry (with --telemetry), account (to every device paired), and pairing and signatures
 when there are accounts.
-Sections stay at 0: their routes answer 404.
+Sections stay at 0 without the rankings of telemetry: their routes answer 404.
 
 library.json's and homebrew.json's entries may also give `atlas` (the
 game's Atlas id, a Wikidata item such as "Q900001", SPEC.md § 6.1),
@@ -342,13 +345,14 @@ FAMILIES = ("library", "titles", "changes", "sections", "homebrew", "saves", "ch
             "app_backups", "telemetry")
 OFFERED = {"library": 1, "titles": 1, "changes": 1, "homebrew": 1, "saves": 1, "cheats": 1,
            "requests": 1, "admin": 1, "events": 1, "peers": 1, "sync": 1, "encrypted_saves": 1,
-           "deltas": 1, "account": 1, "messages": 1, "app_backups": 1, "telemetry": 1}  # the schema written
+           "deltas": 1, "account": 1, "messages": 1, "app_backups": 1, "telemetry": 1,
+           "sections": 1}  # the schema written
 SCOPE_OF = {"library": "library", "titles": "library", "changes": "library", "homebrew": "library",
             "deltas": "library",
             "saves": "saves", "cheats": "cheats", "cheats.write": "cheats.write", "requests": "requests",
             "admin": "admin", "peers": "library", "sync": "sync.read", "sync.write": "sync.write",
             "encrypted_saves": "saves", "account.read": "account", "messages": "messages",
-            "app_backups": "app_backups", "telemetry": "account"}
+            "app_backups": "app_backups", "telemetry": "account", "sections": "library"}
 # Events (SPEC.md § 18): who may read each event, by the scope it needs; ready and shutdown go to every stream.
 EVENT_SCOPES = {"library": "library", "request": "requests", "save": "saves", "pairing": "admin", "sync": "sync.read",
                 "message": "messages"}
@@ -415,6 +419,8 @@ APP_BACKUP_LEAST = 104          # a header, and an empty chunk's tag
 APP_BACKUP_SIZE = 8 << 20       # limits.app_backup_size (1 to 64 MiB)
 APP_BACKUPS_KEPT = 10           # limits.app_backups_kept: per homebrew, platform and device
 APP_BACKUPS_TOTAL = 256 << 20   # bytes kept per account: 413 beyond, nothing dropped for it
+RANKING_TITLES = {"most-played": "Most played", "rising": "Rising", "most-installed": "Most installed",
+                  "most-downloaded": "Most downloaded"}
 TELEMETRY_TITLES = {400: "Bad request", 403: "Forbidden", 410: "Stopped", 413: "Too large"}
 PAGE_LIMIT = 500        # limits.page_size
 PAGE_DEFAULT = 100
@@ -3734,6 +3740,7 @@ class Handler(BaseHTTPRequestHandler):
         ("sync", ("DELETE",), "sync.write", "sync_erase"),
         ("sync/{}", ("GET", "HEAD"), "sync", "sync_read"),
         ("sync/{}", ("PATCH", "DELETE"), "sync.write", "sync_write"),
+        ("sections", ("GET", "HEAD"), "sections", "sections"),
         ("titles", ("GET", "HEAD"), "titles", "titles"),
         ("titles/changes", ("GET", "HEAD"), "titles", "title_changes"),
         ("titles/{}", ("GET", "HEAD"), "titles", "title"),
@@ -3901,10 +3908,13 @@ class Handler(BaseHTTPRequestHandler):
             raise not_found("This server keeps no app's backup.")       # until its owner turns it on (L-9.5-1)
         if family == "telemetry" and not self.server.telemetry.offered():
             raise not_found("This server takes no telemetry.")
-        if family in ("account", "account.read", "messages", "app_backups", "telemetry") and not self.server.accounts.pairing:
+        if family == "sections" and "rankings" not in self.server.telemetry.uses:
+            raise not_found("This server has no section.")
+        if family in ("account", "account.read", "messages", "app_backups", "telemetry", "sections") and not self.server.accounts.pairing:
             raise not_found("This server has no accounts.")
         if account["state"] == "anonymous" and (not self.server.accounts.public or family in (
-                "admin", "sync", "sync.write", "account", "account.read", "messages", "app_backups", "telemetry")):
+                "admin", "sync", "sync.write", "account", "account.read", "messages", "app_backups", "telemetry",
+                "sections")):       # its rankings are the accounts' (L-5.10-55)
             raise unauthorized(CHALLENGE, "This server asks for a token: pair this device first.")
         if account["state"] == "frozen":
             raise Problem(403, "account_frozen", "Account frozen", "This account may do nothing for now.")
@@ -5023,6 +5033,20 @@ class Handler(BaseHTTPRequestHandler):
 
     # Telemetry (SPEC.md § 5.10).
 
+    def sections(self, query):
+        """The week's rankings, of what this caller may see (SPEC.md § 6.5)."""
+        platform, (least, most) = self.platform(query), telemetry.RANKING_APPS
+        kept, bases = self.server.rankings()
+        out = []
+        for kind, games in kept["kinds"].items():
+            docs = [bases[tuple(g)] for g in games if tuple(g) in bases]
+            apps = [d["id"] for d in docs if platform in (None, d["platform"]) and not self.app_hidden(d)][:most]
+            if len(apps) >= least:
+                out.append({"id": kind, "title": RANKING_TITLES[kind], "kind": kind, "calculated": kept["calculated"],
+                            **({"period": dict(zip(("first_week", "last_week"), kept["period"], strict=True))}
+                               if kind != "most-installed" else {}), "apps": apps})
+        self.send_doc(200, {"schema": 1, "sections": out})
+
     def telemetry_list(self, query):
         kept, user = self.server.telemetry, self.account["name"]
         if self.method == "DELETE":
@@ -6022,6 +6046,27 @@ class LanternServer(ThreadingHTTPServer):
                                               targets=list(targets.values()))[0])
         return out
 
+    def rankings(self):
+        """(the week's rankings, as Telemetry.ranked() gives them; {(platform, title_id): the newest base app})."""
+        lib, bases = self.library, {}
+        with lib.lock:
+            for e in lib.apps.values():
+                d = e["doc"]
+                old = bases.get((d["platform"], d["title_id"]))
+                if d["type"] == "base" and (old is None or d["version_code"] > old["version_code"]):
+                    bases[d["platform"], d["title_id"]] = d
+
+        def downloads(first):
+            """Those of the activity since `first`, or None when it does not reach back that far."""
+            start = datetime.combine(first, datetime.min.time(), timezone.utc)
+            if self.telemetry.now() - start > timedelta(days=self.activity.days):
+                return None
+            with lib.lock:
+                return [{"account": user, "device_id": i.get("did"), "day": i["time"][:10], "platform": i["platform"],
+                         "title_id": i["title_id"]} for user, items in self.activity.table().items() for i in items
+                        if i.get("kind") == "download" and "title_id" in i]
+        return self.telemetry.ranked({g: d["name"] for g, d in bases.items()}, downloads), bases
+
     def delete_account(self, name):
         """Deletes an account and what is its (SPEC.md § 5.7): tokens, invitations, pairings waiting, save backups,
         requests, sync data, activity, messages and telemetry, at once."""
@@ -6149,6 +6194,9 @@ def main(argv=None):
                    help=f"days without news after which it is erased, 30 to 366 (default {telemetry.DAYS})")
     p.add_argument("--telemetry-history-days", type=int, default=365, metavar="N",
                    help="days a console's history is kept, for the use history (default 365; 0: without a limit)")
+    p.add_argument("--rankings-accounts", type=int, default=telemetry.ACCOUNTS, metavar="N",
+                   help="accounts a game needs to be in a ranking, for the use rankings: 1 or more (default "
+                        f"{telemetry.ACCOUNTS})")
     p.add_argument("--rescan", type=float, default=30.0, help="seconds between library scans (0: every request)")
     p.add_argument("--tls-cert", help="certificate chain (PEM); with --tls-key, HTTPS")
     p.add_argument("--tls-key", help="private key (PEM)")
@@ -6220,6 +6268,8 @@ def main(argv=None):
                 f"{', '.join(telemetry.MAIN)} at least (SPEC.md § 5.10)")
     if not 30 <= args.telemetry_days <= 366 or args.telemetry_history_days < 0:
         p.error("--telemetry-days is 30 to 366, and --telemetry-history-days 0 or more (SPEC.md § 5.10)")
+    if args.rankings_accounts < 1:
+        p.error("--rankings-accounts is 1 or more (SPEC.md § 5.10)")
     if bool(args.tls_cert) != bool(args.tls_key):
         p.error("--tls-cert and --tls-key go together")
     tls = spki = None
@@ -6271,7 +6321,8 @@ def main(argv=None):
                                activity_days=args.activity_days, messages={"days": args.message_days, "offered": message_parts},
                                app_backups=app_backups,
                                telemetry_options={"uses": telemetry.in_effect(uses, uses), "days": args.telemetry_days,
-                                                  "history_days": args.telemetry_history_days or None},
+                                                  "history_days": args.telemetry_history_days or None,
+                                                  "rankings_accounts": args.rankings_accounts},
                                sync=Sync(args.sync_file or Path(args.library) / ".lantern-sync.json"))
     except ValueError as e:
         p.error(str(e))

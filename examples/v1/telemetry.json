@@ -5,9 +5,11 @@
     "view",
     "statistics",
     "messages",
+    "rankings",
     "history"
   ],
   "history_days": 365,
+  "rankings_accounts": 5,
   "refused": [],
   "app": {
     "name": "ExampleShelf",
