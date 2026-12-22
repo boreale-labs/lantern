@@ -18,7 +18,8 @@ import lantern_client as client
 Fail = Skip = Blind = Warn = problem_detail = None
 
 APP = {"name": "Lantern conformance", "version": "1"}
-COUNTED = {"devices": "account", "saves": "saves", "requests": "requests"}     # account's totals, by scope (§ 5.8)
+COUNTED = {"devices": "account", "saves": "saves", "requests": "requests", "messages": "messages",
+           "unread": "messages"}     # account's totals, by scope (§ 5.8)
 BAD_UPDATES = ({}, {"device": ""}, {"device": "a\x07b"}, {"device": "x" * 513})
 
 

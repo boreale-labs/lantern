@@ -43,6 +43,10 @@ for the conformance suite to apply to what a server serves.
 - packages a device cannot use (§ 6.1): install_decision(), the format and
   `requires` tokens a client knows and meets, and included(), the update an
   installed app already contains; prefer_variant(), Annex B.15's choice;
+- the console a package is made for (§ 6.1, § 8.2, Annex A.1):
+  program_console(), what a Switch program states; consoles_of() and
+  console_check(), what a client says before a download and after it;
+  pick_for_console(), the package of a homebrew a console takes;
 - placed packages (Annex A.1): nup_files(), where a client writes a `nup` and in
   which parts.
 
@@ -54,6 +58,7 @@ import base64
 import hashlib
 import json
 import re
+import struct
 import unicodedata
 
 # Annex A: the roots a homebrew may write to, "{id}" its id, and the areas a
@@ -70,6 +75,10 @@ ROOTS = {
 ARCH_NAMES = ("aarch64", "armhf", "x86", "x86_64", "riscv64")
 ARCH = re.compile(r"^[a-z0-9_]{1,32}$")
 ONE_ARCH = ("switch", "3ds", "vita", "ps4")
+CONSOLES = {"switch": ("switch1", "switch2")}   # the profiles that name several consoles (Annex A)
+CONSOLE = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
+CONSOLES_LIMIT = 8          # a package's consoles, a homebrew's console_packages (§ 13)
+PROGRAM_HEAD = 0x1000       # how much of an .nro or an .ovl says its console (Annex A.1)
 GENRES = ("action", "adventure", "rpg", "strategy", "simulation", "sports", "racing", "puzzle", "platformer",
           "shooter", "fighting", "music", "party", "education", "other")
 TAGS_LIMIT = 32
@@ -544,6 +553,55 @@ def system_version_name(value):
     return f"{value >> 26}.{(value >> 20) & 0x3F}.{(value >> 16) & 0xF}"
 
 
+def packages_of(entry):
+    """Every package of a homebrew (SPEC.md § 8.2): `package`, those of other architectures, those of other consoles."""
+    return [entry["package"], *(entry.get("packages") or []), *(entry.get("console_packages") or [])]
+
+
+def program_console(head):
+    """The console a Switch program states it was built for (Annex A.1), from its first PROGRAM_HEAD bytes: "switch1"
+    or "switch2", or None when it states none: most first-Switch programs, and the oldest Switch 2 ones."""
+    if len(head) < 0x80 or head[0x10:0x14] != b"NRO0":
+        return None
+    at = struct.unpack_from("<I", head, 4)[0]
+    if head[at:at + 4] != b"MOD0":
+        return None
+    for at in range(at + 0x1C, at + 0x1C + 8 * 0x0C, 0x0C):
+        record = head[at:at + 0x0C]
+        if len(record) == 0x0C and record[:4] == b"OUN0":
+            return {1: "switch1", 2: "switch2"}.get(struct.unpack_from("<I", record, 4)[0])
+        if record[:3] != b"LNY":
+            return None
+    return None
+
+
+def consoles_of(package):
+    """The consoles an app or a homebrew's package gives (§ 6.1), or None when it gives none a client can read."""
+    named = package.get("consoles")
+    if isinstance(named, list) and 1 <= len(named) <= CONSOLES_LIMIT and all(
+            isinstance(c, str) and CONSOLE.match(c) for c in named):
+        return named
+    return None
+
+
+def console_check(package, mine, stated=None):
+    """What a client on the console `mine` (None: it cannot tell) says of a package: "unsaid" (nothing to say),
+    "listed" (made for this console) or "other" (made for another one: said before the download, or before the
+    installation once the file is read; L-6.1-12 to L-6.1-15). `stated`: what the file received states, which holds
+    over the field."""
+    named = [stated] if stated else consoles_of(package)
+    if mine is None or named is None:
+        return "unsaid"
+    return "listed" if mine in named else "other"
+
+
+def pick_for_console(entry, mine):
+    """The package of a homebrew a client on the console `mine` takes (§ 8.2, L-8.2-13): the one that lists it, else
+    `package`."""
+    packages = [entry["package"], *(entry.get("console_packages") or [])]
+    return next((p for p in packages if mine is not None and mine in (consoles_of(p) or ())), packages[0])
+
+
 def system_check(app, device):
     """What a client does with an app's `min_system` (SPEC.md § 6.1) on a device whose system version is `device`
     (a dotted version, or None when the client cannot read it): ("ok" | "warn" | "refusable", text). "warn" and
@@ -593,10 +651,13 @@ def nup_files(title, app_id, version_code, size, fat32):
     return parts
 
 
-def prefer_variant(variants):
-    """The variant a client installs by default among apps that share an app_id and a version_code (Annex B.15):
-    the fewest `requires`, then the smallest `size`, then the smaller `id` so that two clients agree."""
-    return min(variants, key=lambda a: (len(a.get("requires") or []), a["size"], a["id"]))
+def prefer_variant(variants, console=None):
+    """The variant a client on `console` installs by default among apps that share an app_id and a version_code
+    (Annex B.15): made for it, then not said, then for another; the fewest `requires`, then the smallest `size`,
+    then the smaller `id` so that two clients agree."""
+    order = ("listed", "unsaid", "other")
+    return min(variants, key=lambda a: (order.index(console_check(a, console)), len(a.get("requires") or []),
+                                        a["size"], a["id"]))
 
 
 def offer(entry, device):

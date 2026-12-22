@@ -587,6 +587,41 @@ paths:
       responses:
         "204": { description: "Erased." }
         default: { $ref: "#/components/responses/Problem" }
+  /v1/messages:
+    get:
+      summary: The account's messages with the server's administrators, newest first (§ 5.9, scope messages)
+      parameters: [ { $ref: "#/components/parameters/PageSize" }, { $ref: "#/components/parameters/AdminCursor" } ]
+      responses:
+        "200": { description: "A page of messages, with the count of unread ones.", content: { application/json: { schema: { $ref: "schemas/v1/messages.json" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      summary: Write to the server's administrators (§ 5.9, scope messages)
+      description: "A client_id already used with the same content gives the message kept, 200; with another content, 409."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "schemas/v1/message-create.json" } } } }
+      responses:
+        "200": { description: "The message this client_id already wrote.", content: { application/json: { schema: { $ref: "schemas/v1/message.json" } } } }
+        "201": { description: "The message.", content: { application/json: { schema: { $ref: "schemas/v1/message.json" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/messages/read:
+    post:
+      summary: Mark a message and those before it as read, for every device (§ 5.9, scope messages)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "schemas/v1/message-read.json" } } } }
+      responses:
+        "204": { description: "Read, up to that one; never taken back." }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/messages/{id}:
+    delete:
+      summary: Remove a message from the account's view, on all its devices (§ 5.9, scope messages)
+      parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+      responses:
+        "204": { description: "Removed from this view; the administrators keep it." }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
   /v1/admin/users:
     get:
       summary: The accounts (§ 5.7, scope admin)
@@ -692,4 +727,21 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/admin/messages:
+    get:
+      summary: Every account's messages and the announcements, newest first (§ 5.9, scope admin)
+      parameters: [ { name: user, in: query, description: "One account's conversation, without the announcements.", schema: { type: string, pattern: "^[A-Za-z0-9._-]{1,64}$" } }, { $ref: "#/components/parameters/PageSize" }, { $ref: "#/components/parameters/AdminCursor" } ]
+      responses:
+        "200": { description: "A page of messages, each with its user.", content: { application/json: { schema: { $ref: "schemas/v1/admin-messages.json" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      summary: Write to an account, or to everyone (§ 5.9, scope admin)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "schemas/v1/admin-message-create.json" } } } }
+      responses:
+        "200": { description: "The message this client_id already wrote.", content: { application/json: { schema: { $ref: "schemas/v1/message.json" } } } }
+        "201": { description: "The message.", content: { application/json: { schema: { $ref: "schemas/v1/message.json" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }

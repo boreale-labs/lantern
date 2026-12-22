@@ -70,10 +70,11 @@ class Running:
     """A reference server on a free port, over a fresh library."""
 
     def __init__(self, users=None, handler=ls.Handler, discovery=False, tls=False, large=False, mirror=None,
-                 folder=None, cors=(), about=None, activity_days=ls.ACTIVITY_DAYS):
+                 folder=None, cors=(), about=None, activity_days=ls.ACTIVITY_DAYS,
+                 messages=None):
         """`large` and `mirror`: library.make()'s; `folder`: where to make the library, else in a folder of its
         own; `cors`: the origins whose pages may read it (SPEC.md § 2.5); `about`: what ls.read_about() gives of
-        who runs it (§ 4.2), "library" for library.about()'s. Files up to 1 MiB are cut into chunks
+        who runs it (§ 4.2), "library" for library.about()'s; `messages`: ls.Messages's own arguments. Files up to 1 MiB are cut into chunks
         (SPEC.md § 22): the large game is not, so that a run need not wait for it."""
         self.tmp = tempfile.TemporaryDirectory()
         self.root = library.make(folder or Path(self.tmp.name) / "library", large, mirror)
@@ -95,7 +96,7 @@ class Running:
                                        quiet=True, handler=handler, tls=context, spki=spki,
                                        heartbeat=5,     # limits.heartbeat's least (SPEC.md § 18.4)
                                        beat=0.25,       # heartbeats written more often, for short runs
-                                       cors_origins=cors, activity_days=activity_days,
+                                       cors_origins=cors, activity_days=activity_days, messages=messages,
                                        about=ls.read_about(library.about(Path(self.tmp.name) / "about"))
                                        if about == "library" else about)
         self.port = self.server.server_address[1]
@@ -232,10 +233,12 @@ class SuiteAgainstReference(unittest.TestCase):
                                      "signatures.unsigned", "signatures.invalid", "signatures.stale",
                                      "signatures.replayed", "signatures.digest", "pairing.key", "requests.delete",
                                      "admin.users", "admin.users-write", "admin.pairings", "admin.rating-cap",
-                                     "admin.refuse", "admin.devices", "admin.invitations", "language.problem",
+                                     "messages.write", "messages.admin", "messages.event", "messages.rate-limit",
+                                     "messages.limits", "messages.list", "messages.refused", "apps.consoles",
+                                     "homebrew.consoles-first", "admin.refuse", "admin.devices", "admin.invitations", "language.problem",
                                      "compression.files", "limits.depth", "budget.cold-start"])
         self.assertIn("Levels reached (SPEC.md § 17, draft 0.11): Lantern Core +titles +homebrew +saves +cheats "
-                      "+requests +account +admin +events +peers +sync +encrypted_saves +deltas\n", report)
+                      "+requests +account +messages +admin +events +peers +sync +encrypted_saves +deltas\n", report)
         self.assertIn("4 backup(s) deleted", report)                     # two in clear, two encrypted (§ 9.4)
         self.assertIn("for another architecture", report)                # the Linux port's packages, read
         self.assertIn("posted, replaced and deleted", report)
@@ -373,8 +376,8 @@ class SuiteCatchesFaults(unittest.TestCase):
                 change(doc)
                 if not full:
                     doc["package"] = {k: v for k, v in doc["package"].items() if k != "manifest"}
-                    if "packages" in doc:
-                        doc["packages"] = [{k: v for k, v in p.items() if k != "manifest"} for p in doc["packages"]]
+                    for more in {"packages", "console_packages"} & set(doc):
+                        doc[more] = [{k: v for k, v in p.items() if k != "manifest"} for p in doc[more]]
                 return doc
         return Edited
 

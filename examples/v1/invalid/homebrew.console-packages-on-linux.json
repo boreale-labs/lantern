@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "id": "org.example.paperlamp",
+  "platform": "linux",
+  "kind": "game",
+  "name": "Paper Lamp",
+  "author": "Ines",
+  "genres": [
+    "puzzle"
+  ],
+  "tags": [
+    "origami",
+    "short"
+  ],
+  "version": "0.9.2",
+  "build": 902,
+  "license": "GPL-3.0-or-later",
+  "source": "https://code.example.org/ines/paperlamp",
+  "language": "en",
+  "summary": "A tiny puzzle about folding light.",
+  "updated": "2026-10-27T20:00:00Z",
+  "package": {
+    "format": "nro",
+    "file": "/api/lantern/v1/files/f_Pl7Mn2",
+    "size": 1048576,
+    "sha256": "9f2c41aa0b7e5d3c18f6a2b4c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1",
+    "manifest_sha256": "a46072d2ada76f31cad0b5500b8e6a4d14563ce118386fb4ec60212827f2d7dc",
+    "path": "/switch/org.example.paperlamp/org.example.paperlamp.nro"
+  },
+  "console_packages": [
+    {
+      "format": "nro",
+      "consoles": [
+        "switch2"
+      ],
+      "file": "/api/lantern/v1/files/f_Pl8Mn3",
+      "size": 1114112,
+      "sha256": "3d7a90be51c2f4e6a8b0d1c3e5f7092b4d6f8a1c3e5b7d9f0a2c4e6b8d1f3a5c",
+      "manifest_sha256": "e0fc4b24980a8523bf5ff90cf6c919484dd0dc6b8cc99d5138ff49c330892156",
+      "path": "/switch/org.example.paperlamp/org.example.paperlamp.nro"
+    }
+  ]
+}

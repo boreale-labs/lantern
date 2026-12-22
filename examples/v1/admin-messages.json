@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "total": 3,
+  "next": null,
+  "items": [
+    {
+      "id": "m_58",
+      "from": "server",
+      "author": "Camille",
+      "created": "2026-12-21T20:10:00Z",
+      "body": "It is there now, with its update.\nHave a good game!",
+      "language": "en",
+      "reply_to": "m_57",
+      "subject": {
+        "kind": "title",
+        "platform": "switch",
+        "title_id": "0100ABCD00010000",
+        "name": "Frostline Tales"
+      },
+      "level": "info",
+      "user": "lea"
+    },
+    {
+      "id": "m_57",
+      "from": "account",
+      "device": "Living room Switch",
+      "created": "2026-12-21T19:58:00Z",
+      "body": "Could you add Frostline Tales?",
+      "language": "en",
+      "user": "lea"
+    },
+    {
+      "id": "m_50",
+      "from": "server",
+      "announcement": true,
+      "created": "2026-12-18T08:00:00Z",
+      "body": "The server is closed on Sunday.",
+      "language": "en",
+      "level": "important",
+      "expires": "2026-12-28T00:00:00Z"
+    }
+  ]
+}

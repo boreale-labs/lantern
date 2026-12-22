@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+  "name": "Living room shelf",
+  "software": {
+    "name": "ExampleShelf",
+    "version": "2.7.0"
+  },
+  "base": "/api/lantern",
+  "versions": [
+    1
+  ],
+  "platforms": [
+    "switch",
+    "android"
+  ],
+  "motd": "New this week: two co-op games.",
+  "account": {
+    "name": "lea",
+    "state": "active",
+    "scopes": [
+      "library",
+      "saves",
+      "account",
+      "messages"
+    ],
+    "bound": true,
+    "rating_cap": {
+      "age": 12
+    }
+  },
+  "features": {
+    "library": 1,
+    "titles": 1,
+    "changes": 1,
+    "sections": 1,
+    "homebrew": 1,
+    "saves": 1,
+    "cheats": 1,
+    "requests": 0,
+    "pairing": 1,
+    "signatures": 1,
+    "admin": 0,
+    "events": 1,
+    "peers": 1,
+    "sync": 0,
+    "encrypted_saves": 1,
+    "deltas": 1,
+    "account": 1,
+    "messages": 1
+  },
+  "language": "en",
+  "about": {
+    "provider": "Camille",
+    "text": "The family's game shelf.",
+    "icon": {
+      "url": "/api/lantern/v1/server/icon/9f2c4b7a9f2c4b7a9f2c4b7a9f2c4b7a9f2c4b7a9f2c4b7a9f2c4b7a9f2c4b7a.png",
+      "sha256": "9f2c4b7a9f2c4b7a9f2c4b7a9f2c4b7a9f2c4b7a9f2c4b7a9f2c4b7a9f2c4b7a",
+      "type": "image/png",
+      "width": 256,
+      "size": 18234
+    },
+    "website": {
+      "url": "https://games.example.org/",
+      "external": true
+    },
+    "account_url": "https://shelf.example.org/account"
+  },
+  "auth": {
+    "bearer_only": true,
+    "skew": 300
+  },
+  "limits": {
+    "page_size": 500,
+    "save_body": 8388608,
+    "save_size": 1073741824,
+    "saves_kept_per_title": 10,
+    "heartbeat": 15,
+    "event_streams": 2,
+    "wait": 60,
+    "activity_days": 30,
+    "message_size": 8192,
+    "messages_per_minute": 10,
+    "messages_per_day": 100,
+    "messages_kept": 500,
+    "message_days": 90
+  },
+  "peers": {
+    "key": "Uuckp2eU24qJ8WLBXUoCj1vmEl2aUvzM44GnHHWfPL4=",
+    "grant_lifetime": 600
+  }
+}

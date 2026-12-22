@@ -48,7 +48,10 @@
         "url": "/api/lantern/v1/chunks/sha256/85592ec891f0b51408128247d9536981d6bf0d0d3df31e59ad2a31bf402abbc5",
         "size": 1064,
         "sha256": "cde75915c26f050a710ff6c0b904eadb91d8f064a1ff475621ee3b34a6be25a5"
-      }
+      },
+      "consoles": [
+        "switch2"
+      ]
     },
     {
       "id": "a_Tn5Vc2",

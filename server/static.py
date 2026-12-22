@@ -21,7 +21,7 @@ from pathlib import Path
 # The layout (SPEC.md § 21.1): each read route's file, below the root.
 HANDSHAKE = "lantern.json"
 NOT_STATIC = ("changes", "sections", "saves", "encrypted_saves", "requests", "pairing", "signatures", "admin",
-              "events", "peers", "sync", "account")
+              "events", "peers", "sync", "account", "messages")
 RELATIVE = re.compile(r"^(?![a-zA-Z][a-zA-Z0-9+.-]*:)(?!/)(?!.*(?:^|/)\.\.(?:/|$))[^\\?#]+$")
 
 
@@ -128,7 +128,7 @@ def export(server_module, library, out, page_size=100, language="en", name="Lant
                          if f.get("owner") == ("homebrew", p, e["doc"]["id"])}
                 full, short = (json.loads(json.dumps(ls.homebrew_view(e, f, prefs))) for f in (True, False))
                 for doc in (full, short):
-                    for package in [doc["package"], *doc.get("packages", [])]:
+                    for package in ls.packages_of(doc):
                         chunked(package, paths[package["sha256"]])
                 put(layout_path("entry", p, e["doc"]["id"]), {"schema": 1, **full})
                 listed.append(short)

@@ -453,7 +453,7 @@ class Sweep:
             raise Skip("no --fetch-mirrors given")
         files = [(a["sha256"], a["size"], a.get("mirrors", []), f"app {a['id']}") for a in self.apps or []]
         files += [(p["sha256"], p["size"], p.get("mirrors", []), f"homebrew {e['platform']}/{e['id']}")
-                  for e in self.homebrew or [] for p in [e["package"], *e.get("packages", [])]]
+                  for e in self.homebrew or [] for p in client.packages_of(e)]
         mirrors = [(sha, size, m["url"], where) for sha, size, ms, where in files for m in ms
                    if isinstance(m, dict) and client.mirror_ok(m.get("url"))]
         if not mirrors:

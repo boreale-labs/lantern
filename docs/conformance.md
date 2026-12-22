@@ -19,7 +19,8 @@ invitations and their limits, rating caps, and deleting an account; event
 streams and long polling, grants and mirrors (their bytes with `--fetch-mirrors`), sync,
 encrypted backups, DNS-SD (`--dns-sd`), a peer and its slots (`--peer`), requests
 declined and done, who runs the server and its icon, one's own account (its devices,
-its activity, signing out), the values and routes every server shares (I-JSON, times, `HEAD`,
+its activity, signing out), messages with the administrators, the console a package says it is made
+for, the values and routes every server shares (I-JSON, times, `HEAD`,
 queries, redirects, `If-Range`, `If-None-Match`), and the rate limits of pairing,
 last. Each check says PASS, FAIL,
 WARN (a SHOULD) or SKIP, with its SPEC.md section and the requirement ids it
@@ -30,7 +31,8 @@ of no game of the library, and deletes what it writes: save backups, a cheat
 set, a request, sync items; with `admin`, it also pairs devices and makes
 invitations, then revokes them, and with `--admin-writes` makes an account of
 its own, which it then deletes; with `account` too, a device it paired renames
-itself, reads a file and signs out. Last, it asks for pairing codes until the
+itself, reads a file and signs out; with `messages`, that account writes to the
+administrators and is answered (never an announcement). Last, it asks for pairing codes until the
 server answers 429, which leaves its address limited for a while. With
 `--static`, it checks a static library instead, at an address or in a
 folder, and prints `Lantern Static` when it passes.
@@ -53,7 +55,7 @@ packages and homebrew, for the platforms with a profile, with the families
 `library`, `titles`, `changes`, `homebrew`, `cheats` (writing included),
 `saves` and `encrypted_saves`, `requests` (declined or done by an admin),
 `events`, `peers`, `sync` and `deltas`, and
-`pairing`, `account` and `admin` when it has accounts; `sections` stays at 0. Its
+`pairing`, `account`, `messages` and `admin` when it has accounts; `sections` stays at 0. Its
 docstring says how it reads the folder. Standard library only; a
 reference, not a product:
 
@@ -79,7 +81,7 @@ python3 -m server.peer --folder ~/switch-sd --server https://shelf.example.org/ 
 - `--about FILE` says who runs the server (SPEC.md § 4.2): a provider, a
   text, a logo, a website, an account page; `--activity-days N` sets how long
   an account's activity is kept (SPEC.md § 5.8; 30 days by default, 0 for
-  none).
+  none), and `--message-days N` how long messages are (§ 5.9; 90 by default).
 - `--export DIR` writes the library as a static library (SPEC.md § 21),
   with its chunk indexes.
 - `--cors-origin ORIGIN` lets the pages of that origin read the server

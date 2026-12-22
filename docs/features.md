@@ -82,7 +82,10 @@ The protocol's features, version by version, moved out of the README. [SPEC.md](
   handshake (a provider, a text, an icon that a client checks before it decodes it, a website, an account page); the
   family `account`, by which a device signs out, renames itself, and shows its user their devices and what the server
   remembers of their activity, kept for a time they can read and erased when they ask; the name and version of the
-  client in a list of devices. Additions only: `schema` stays 1.
+  client in a list of devices. **Messages**: the family `messages`, by which a user and the server's administrators
+  write to each other, with announcements to everyone, a count of what is unread and an event that never holds the
+  text. And **the console a package is made for**: `consoles` on an app and on a homebrew's package (`switch1`,
+  `switch2`), and `console_packages`, one build of a homebrew per console. Additions only: `schema` stays 1.
 - **What 0.11 adds**: TLS 1.2 at least on both sides, `Strict-Transport-Security` for a server that browsers
   reach, a `uid` that is a random UUID of version 4 or 7 in lower case, and `immutable` for what an address names
   by its SHA-256; the suite checks them. Annex E says that no name is registered with IANA.

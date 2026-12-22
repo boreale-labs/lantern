@@ -22,9 +22,16 @@ The layout read here:
 
 The NACP has no integer version: a homebrew's `build` comes from its
 homebrew.json (SPEC.md Annex A.1), never from here.
+
+And which console it was built for (SPEC.md § 6.1, Annex A.1), from its first
+4 KiB: at 0x04, the offset of its MOD0 header; 0x1C bytes after that one, the
+records of its toolkit, 12 bytes each: libnx's LNY0 to LNY2, then libounce's
+OUN0, whose next word is 1 for the first Switch and 2 for a Switch 2. A program
+without that record says nothing, and neither does this reader.
 """
 import io
 import struct
+import zipfile
 import zlib
 
 HEADER = 0x80               # NroStart and NroHeader
@@ -34,6 +41,9 @@ TITLES = 0x3000             # the title block, 16 languages
 TITLES_FORMAT = 0x3215      # 0: as is; 1: Deflate-compressed (21.0.0+)
 INFLATED = 0x6000           # the compressed block inflates to 32 languages
 ENTRY = 0x300
+PROGRAM_HEAD = 0x1000       # how much of a program holds its toolkit's records
+MOD0_SIZE, RECORD, RECORDS = 0x1C, 0x0C, 8
+CONSOLES = {1: "switch1", 2: "switch2"}
 
 
 def text(raw, limit=512):
@@ -103,3 +113,40 @@ def title_block(nacp):
 def parse_nro(data):
     """read_nro() over bytes."""
     return read_nro(io.BytesIO(data), len(data))
+
+
+def built_for(head):
+    """The console the program whose first bytes are `head` states it was built for, or None."""
+    if len(head) < HEADER or head[0x10:0x14] != b"NRO0":
+        return None
+    at = struct.unpack_from("<I", head, 4)[0]
+    if head[at:at + 4] != b"MOD0":
+        return None
+    at += MOD0_SIZE
+    for _ in range(RECORDS):
+        record = head[at:at + RECORD]
+        if len(record) < RECORD:
+            return None
+        if record[:4] == b"OUN0":
+            return CONSOLES.get(struct.unpack_from("<I", record, 4)[0])
+        if record[:3] != b"LNY":
+            return None         # the code starts here
+        at += RECORD
+    return None
+
+
+def console_of(path):
+    """built_for() a file, an .nro or an .ovl."""
+    with open(path, "rb") as f:
+        return built_for(f.read(PROGRAM_HEAD))
+
+
+def console_of_zip(path):
+    """The console every program of a .zip states, or None when one states none or another (L-8.2-10)."""
+    found = set()
+    with zipfile.ZipFile(path) as z:
+        for name in z.namelist():
+            if name.lower().endswith((".nro", ".ovl")):
+                with z.open(name) as f:
+                    found.add(built_for(f.read(PROGRAM_HEAD)))
+    return found.pop() if len(found) == 1 else None

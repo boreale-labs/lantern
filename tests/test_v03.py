@@ -448,7 +448,7 @@ class Homebrew(unittest.TestCase):
         _, _, body = self.srv.request(f"{API}/homebrew?platform=3ds")
         self.assertEqual([e["platform"] for e in json.loads(body)["items"]], ["3ds"])
         _, _, body = self.srv.request(f"{API}/homebrew?q=lamp")
-        self.assertEqual([e["id"] for e in json.loads(body)["items"]], [library.PAPERLAMP])
+        self.assertEqual([e["id"] for e in json.loads(body)["items"]], [library.PAPERLAMP, library.TWINLAMP])
 
 
 class Signatures(unittest.TestCase):

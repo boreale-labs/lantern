@@ -1,0 +1,11 @@
+{
+  "id": "s_9f2c01aa_1044",
+  "event": "message",
+  "data": {
+    "schema": 1,
+    "id": "m_58",
+    "from": "server",
+    "unread": 1,
+    "body": "It is there now."
+  }
+}

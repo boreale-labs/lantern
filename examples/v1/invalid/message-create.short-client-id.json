@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "client_id": "42",
+  "body": "Could you add Frostline Tales?",
+  "language": "en",
+  "subject": {
+    "kind": "title",
+    "platform": "switch",
+    "title_id": "0100ABCD00010000"
+  }
+}
