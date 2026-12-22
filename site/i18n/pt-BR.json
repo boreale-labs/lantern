@@ -180,7 +180,7 @@
   "feat_sync_title": "Sincronização",
   "feat_sync": "Desejos e jogos instalados, mesclados item a item, só com a sua permissão.",
   "feat_e2e_title": "Backups de saves criptografados",
-  "feat_e2e": "Criptografados pelo console, com uma chave que o servidor nunca vê.",
+  "feat_e2e": "Criptografados pelo console, com uma chave que o servidor nunca vê. Os aplicativos podem guardar os próprios dados da mesma forma.",
   "feat_keys_title": "Tokens vinculados ao dispositivo",
   "feat_keys": "Uma chave criada no pareamento assina cada requisição: um token copiado não funciona em nenhum outro lugar.",
   "feat_admin_title": "Convites e API de administração",

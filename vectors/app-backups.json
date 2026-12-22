@@ -1,0 +1,155 @@
+{
+ "schema": 1,
+ "about": "Lantern test vectors (https://lantern.boreale.dev/spec/). Fictional keys, tokens and names; MIT.",
+ "vectors": "app-backups",
+ "description": "An app's own backups, scheme lantern-app-e2e-1 (SPEC.md § 9.5): the wrapping key each homebrew's id gives (HKDF-SHA-256, empty salt, 32 bytes), with the key id, which is § 9.4's; backups made with the file key and wrap nonce given (content in hex, or of the size given, byte i being i % 251), each chunk's tag; then bytes a reader refuses, made from the first backup by the operation said. The primitives, the recovery phrases and the QR texts are those of encrypted-saves.json. Fictional keys; hex.",
+ "magic": "LTNAPP01",
+ "chunk": 65536,
+ "header": 88,
+ "wrapping": [
+  {
+   "save_key": "392a8c10ab886703b2eae2d48b383195341285689a82579912dd225398671a31",
+   "key_id": "15d65cfba86a1bce",
+   "homebrew": "org.example.frostline",
+   "info": "lantern-app-e2e-1 wrap org.example.frostline",
+   "wrapping_key": "a5f20473ad0984439983337c94a75d5f577872f87843e87a9186fd872fd3e6c0"
+  },
+  {
+   "save_key": "392a8c10ab886703b2eae2d48b383195341285689a82579912dd225398671a31",
+   "key_id": "15d65cfba86a1bce",
+   "homebrew": "org.example.frostline-notes",
+   "info": "lantern-app-e2e-1 wrap org.example.frostline-notes",
+   "wrapping_key": "6fbeee607d09d1e7503f481a8e2e8c04454cfae1e714f947718f79366878bdc8"
+  },
+  {
+   "save_key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+   "key_id": "35fc8ba7d2ac8329",
+   "homebrew": "org.example.frostline",
+   "info": "lantern-app-e2e-1 wrap org.example.frostline",
+   "wrapping_key": "bbe331fbdafd15d4d3ebff84a38c107b21148dfe3e55bf21cf11e3fe23f74b8a"
+  },
+  {
+   "save_key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+   "key_id": "35fc8ba7d2ac8329",
+   "homebrew": "org.example.frostline-notes",
+   "info": "lantern-app-e2e-1 wrap org.example.frostline-notes",
+   "wrapping_key": "48d74ed49dc7074621ebff886a88944aa612e2660126f4f5d6cc21e517268cfc"
+  }
+ ],
+ "backups": [
+  {
+   "name": "A small document: one chunk",
+   "homebrew": "org.example.frostline",
+   "save_key": "392a8c10ab886703b2eae2d48b383195341285689a82579912dd225398671a31",
+   "file_key": "41a069bc527f6aee9a4d7d1a10524b473412e099b02542882c84554881e06519",
+   "wrap_nonce": "969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacad",
+   "content": "7b22736368656d61223a312c226d616465223a22323032362d31322d32325431393a33303a30305a222c22636f6e736f6c65223a224c6976696e6720726f6f6d20537769746368222c22656e7472696573223a5b5d7d",
+   "header": "4c544e415050303115d65cfba86a1bce969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacad5b9691ef6508fc9fb1e38a9d24c049c26e1fd2fed0ed0a525ba2c5f59f9348a8204be9dc21ba13523e977209cf8dd812",
+   "size": 190,
+   "sha256": "1e0c2f1ca1cb4f983bf6eeeb7d8930fca0295202720ed382a81b917e46c9d8aa",
+   "chunk_tags": [
+    "23f9dcace34c2770964de474093b3855"
+   ],
+   "encrypted": "4c544e415050303115d65cfba86a1bce969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacad5b9691ef6508fc9fb1e38a9d24c049c26e1fd2fed0ed0a525ba2c5f59f9348a8204be9dc21ba13523e977209cf8dd812297633544b3c8409305419bc026fda10c5564c259dc94c061a2518b268b54546a32d0e8bdd101a89c0fa3eb833cbea1f730673f1587920b80833f25f5a5fc304b81c8fe1094a9e0fc03434c742e40ca509cea277d62d23f9dcace34c2770964de474093b3855"
+  },
+  {
+   "name": "Nothing: one empty chunk, 104 bytes",
+   "homebrew": "org.example.frostline",
+   "save_key": "392a8c10ab886703b2eae2d48b383195341285689a82579912dd225398671a31",
+   "file_key": "41a069bc527f6aee9a4d7d1a10524b473412e099b02542882c84554881e06519",
+   "wrap_nonce": "969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacad",
+   "content": "",
+   "header": "4c544e415050303115d65cfba86a1bce969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacad5b9691ef6508fc9fb1e38a9d24c049c26e1fd2fed0ed0a525ba2c5f59f9348a8204be9dc21ba13523e977209cf8dd812",
+   "size": 104,
+   "sha256": "038aaef8f6f1326e9a305d18e169446959fe6c5ddf8721ef985a426f5353cb22",
+   "chunk_tags": [
+    "9af85af15c07566e750aa5225d09c0da"
+   ],
+   "encrypted": "4c544e415050303115d65cfba86a1bce969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacad5b9691ef6508fc9fb1e38a9d24c049c26e1fd2fed0ed0a525ba2c5f59f9348a8204be9dc21ba13523e977209cf8dd8129af85af15c07566e750aa5225d09c0da"
+  },
+  {
+   "name": "Two chunks: 65,536 and 100 bytes",
+   "homebrew": "org.example.frostline",
+   "save_key": "392a8c10ab886703b2eae2d48b383195341285689a82579912dd225398671a31",
+   "file_key": "41a069bc527f6aee9a4d7d1a10524b473412e099b02542882c84554881e06519",
+   "wrap_nonce": "969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacad",
+   "content": {
+    "size": 65636,
+    "byte_i": "i % 251"
+   },
+   "header": "4c544e415050303115d65cfba86a1bce969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacad5b9691ef6508fc9fb1e38a9d24c049c26e1fd2fed0ed0a525ba2c5f59f9348a8204be9dc21ba13523e977209cf8dd812",
+   "size": 65756,
+   "sha256": "aaa4f1e029ab011e0a2fffd147ac04a7ea643f9baa5416d4310860a3764183ed",
+   "chunk_tags": [
+    "43b8b63ab3a2a4e764db93b35aff6b9e",
+    "0a74ee768984fb15947aea36a34d3113"
+   ]
+  }
+ ],
+ "refused": [
+  {
+   "name": "Another homebrew's backup",
+   "operation": "read as org.example.frostline-notes's",
+   "save_key": "392a8c10ab886703b2eae2d48b383195341285689a82579912dd225398671a31",
+   "homebrew": "org.example.frostline-notes",
+   "data": "4c544e415050303115d65cfba86a1bce969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacad5b9691ef6508fc9fb1e38a9d24c049c26e1fd2fed0ed0a525ba2c5f59f9348a8204be9dc21ba13523e977209cf8dd812297633544b3c8409305419bc026fda10c5564c259dc94c061a2518b268b54546a32d0e8bdd101a89c0fa3eb833cbea1f730673f1587920b80833f25f5a5fc304b81c8fe1094a9e0fc03434c742e40ca509cea277d62d23f9dcace34c2770964de474093b3855",
+   "opens": false
+  },
+  {
+   "name": "A save's backup (§ 9.4) given for the app's",
+   "operation": "the same content, sealed as lantern-save-e2e-1",
+   "save_key": "392a8c10ab886703b2eae2d48b383195341285689a82579912dd225398671a31",
+   "homebrew": "org.example.frostline",
+   "data": "4c544e453245303115d65cfba86a1bce969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacad3bd3b6e9796a2c62687c7d1072f4cfc68f35a1f2301d945cd69f4da4c6caf81b497f11e148234b81b64967dcac58f4eb297633544b3c8409305419bc026fda10c5564c259dc94c061a2518b268b54546a32d0e8bdd101a89c0fa3eb833cbea1f730673f1587920b80833f25f5a5fc304b81c8fe1094a9e0fc03434c742e40ca509cea277d62db02ae77b53ee9b8bd6b27c35d9cc4486",
+   "opens": false
+  },
+  {
+   "name": "A save's backup under the app's first bytes",
+   "operation": "the same, its bytes 0-7 replaced by LTNAPP01",
+   "save_key": "392a8c10ab886703b2eae2d48b383195341285689a82579912dd225398671a31",
+   "homebrew": "org.example.frostline",
+   "data": "4c544e415050303115d65cfba86a1bce969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacad3bd3b6e9796a2c62687c7d1072f4cfc68f35a1f2301d945cd69f4da4c6caf81b497f11e148234b81b64967dcac58f4eb297633544b3c8409305419bc026fda10c5564c259dc94c061a2518b268b54546a32d0e8bdd101a89c0fa3eb833cbea1f730673f1587920b80833f25f5a5fc304b81c8fe1094a9e0fc03434c742e40ca509cea277d62db02ae77b53ee9b8bd6b27c35d9cc4486",
+   "opens": false
+  },
+  {
+   "name": "Another save key",
+   "operation": "read with the second key",
+   "save_key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+   "homebrew": "org.example.frostline",
+   "data": "4c544e415050303115d65cfba86a1bce969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacad5b9691ef6508fc9fb1e38a9d24c049c26e1fd2fed0ed0a525ba2c5f59f9348a8204be9dc21ba13523e977209cf8dd812297633544b3c8409305419bc026fda10c5564c259dc94c061a2518b268b54546a32d0e8bdd101a89c0fa3eb833cbea1f730673f1587920b80833f25f5a5fc304b81c8fe1094a9e0fc03434c742e40ca509cea277d62d23f9dcace34c2770964de474093b3855",
+   "opens": false
+  },
+  {
+   "name": "A byte of the wrapped file key changed",
+   "operation": "flip bit 0 of byte 40",
+   "save_key": "392a8c10ab886703b2eae2d48b383195341285689a82579912dd225398671a31",
+   "homebrew": "org.example.frostline",
+   "data": "4c544e415050303115d65cfba86a1bce969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacad5a9691ef6508fc9fb1e38a9d24c049c26e1fd2fed0ed0a525ba2c5f59f9348a8204be9dc21ba13523e977209cf8dd812297633544b3c8409305419bc026fda10c5564c259dc94c061a2518b268b54546a32d0e8bdd101a89c0fa3eb833cbea1f730673f1587920b80833f25f5a5fc304b81c8fe1094a9e0fc03434c742e40ca509cea277d62d23f9dcace34c2770964de474093b3855",
+   "opens": false
+  },
+  {
+   "name": "A byte of the chunk changed",
+   "operation": "flip bit 0 of byte 90",
+   "save_key": "392a8c10ab886703b2eae2d48b383195341285689a82579912dd225398671a31",
+   "homebrew": "org.example.frostline",
+   "data": "4c544e415050303115d65cfba86a1bce969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacad5b9691ef6508fc9fb1e38a9d24c049c26e1fd2fed0ed0a525ba2c5f59f9348a8204be9dc21ba13523e977209cf8dd812297632544b3c8409305419bc026fda10c5564c259dc94c061a2518b268b54546a32d0e8bdd101a89c0fa3eb833cbea1f730673f1587920b80833f25f5a5fc304b81c8fe1094a9e0fc03434c742e40ca509cea277d62d23f9dcace34c2770964de474093b3855",
+   "opens": false
+  },
+  {
+   "name": "Cut short",
+   "operation": "drop the last byte",
+   "save_key": "392a8c10ab886703b2eae2d48b383195341285689a82579912dd225398671a31",
+   "homebrew": "org.example.frostline",
+   "data": "4c544e415050303115d65cfba86a1bce969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacad5b9691ef6508fc9fb1e38a9d24c049c26e1fd2fed0ed0a525ba2c5f59f9348a8204be9dc21ba13523e977209cf8dd812297633544b3c8409305419bc026fda10c5564c259dc94c061a2518b268b54546a32d0e8bdd101a89c0fa3eb833cbea1f730673f1587920b80833f25f5a5fc304b81c8fe1094a9e0fc03434c742e40ca509cea277d62d23f9dcace34c2770964de474093b38",
+   "opens": false
+  },
+  {
+   "name": "In clear",
+   "operation": "the content itself",
+   "save_key": "392a8c10ab886703b2eae2d48b383195341285689a82579912dd225398671a31",
+   "homebrew": "org.example.frostline",
+   "data": "7b22736368656d61223a312c226d616465223a22323032362d31322d32325431393a33303a30305a222c22636f6e736f6c65223a224c6976696e6720726f6f6d20537769746368222c22656e7472696573223a5b5d7d",
+   "opens": false
+  }
+ ]
+}

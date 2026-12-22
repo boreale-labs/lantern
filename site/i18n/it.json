@@ -180,7 +180,7 @@
   "feat_sync_title": "Sincronizzazione",
   "feat_sync": "Desideri e giochi installati, uniti voce per voce, solo con il tuo consenso.",
   "feat_e2e_title": "Backup dei salvataggi cifrati",
-  "feat_e2e": "Cifrati dalla console, con una chiave che il server non vede mai.",
+  "feat_e2e": "Cifrati dalla console, con una chiave che il server non vede mai. Le app possono salvare i propri dati allo stesso modo.",
   "feat_keys_title": "Token legati al dispositivo",
   "feat_keys": "Una chiave creata all'abbinamento firma ogni richiesta: un token copiato non funziona da nessun'altra parte.",
   "feat_admin_title": "Inviti e API di amministrazione",

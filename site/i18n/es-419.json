@@ -180,7 +180,7 @@
   "feat_sync_title": "Sincronización",
   "feat_sync": "Deseos y juegos instalados, fusionados elemento a elemento, solo si lo aceptas.",
   "feat_e2e_title": "Copias de partidas cifradas",
-  "feat_e2e": "Cifradas por la consola, con una clave que el servidor nunca ve.",
+  "feat_e2e": "Cifradas por la consola, con una clave que el servidor nunca ve. Las aplicaciones pueden guardar sus propios datos de la misma forma.",
   "feat_keys_title": "Tokens vinculados al dispositivo",
   "feat_keys": "Una clave creada al emparejar firma cada petición: un token copiado no sirve en ningún otro sitio.",
   "feat_admin_title": "Invitaciones y API de administración",

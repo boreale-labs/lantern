@@ -47,7 +47,8 @@
     "encrypted_saves": 1,
     "deltas": 1,
     "account": 1,
-    "messages": 1
+    "messages": 1,
+    "app_backups": 0
   },
   "language": "en",
   "about": {

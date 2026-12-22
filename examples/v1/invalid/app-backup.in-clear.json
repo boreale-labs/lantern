@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "platform": "switch",
+  "homebrew": "org.example.frostline",
+  "backup_id": "b_07",
+  "created": "2026-12-22T19:30:00Z",
+  "size": 26728,
+  "sha256": "5b1f5b1f5b1f5b1f5b1f5b1f5b1f5b1f5b1f5b1f5b1f5b1f5b1f5b1f5b1f5b1f",
+  "device": "Living room Switch",
+  "device_id": "d_4kP9"
+}

@@ -76,6 +76,7 @@ DIAGRAMS = {
                          ("sections", "6.5"), ("deltas", "22")]),
             ("saves", [("saves", "9"), ("encrypted_saves", "9.4")]),
             ("cheats · cheats.write", [("cheats", "10")]),
+            ("app_backups", [("app_backups", "9.5")]),
             ("requests", [("requests", "11")]),
             ("sync.read · sync.write", [("sync", "20")]),
             ("account", [("account", "5.8")]),

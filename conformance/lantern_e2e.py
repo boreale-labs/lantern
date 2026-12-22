@@ -1,5 +1,6 @@
-"""End-to-end encrypted save backups (SPEC.md § 9.4), scheme
-`lantern-save-e2e-1`, as a small reference in pure Python (standard library
+"""End-to-end encrypted backups, of saves (SPEC.md § 9.4), scheme
+`lantern-save-e2e-1`, and of an app's own data (§ 9.5), scheme
+`lantern-app-e2e-1`, as a small reference in pure Python (standard library
 only), for client authors to read, for the test vectors
 (tools/make_vectors.py) and for the conformance suite, which encrypts the
 backups it sends.
@@ -11,7 +12,8 @@ backups it sends.
 - key_id() and wrapping_key(): what comes of a save key;
 - encrypt() and decrypt(): a backup, its 88-byte header (the wrapped file
   key) and its chunks of 64 KiB, each sealed with its counter and whether it
-  is the last (age's STREAM, with XChaCha20-Poly1305);
+  is the last (age's STREAM, with XChaCha20-Poly1305); with `homebrew`, an
+  app's own backup, whose first bytes and wrapping key are its own;
 - phrase() and key_from_phrase(), qr_text() and key_from_qr(): the save key
   as a recovery phrase in the pairing alphabet, with a 24-bit check, or as a
   QR code's text.
@@ -26,6 +28,8 @@ import struct
 
 SCHEME = "lantern-save-e2e-1"
 MAGIC = b"LTNE2E01"
+APP_SCHEME = "lantern-app-e2e-1"     # an app's own backup (SPEC.md § 9.5)
+APP_MAGIC = b"LTNAPP01"
 HEADER = 88                 # magic 8, key id 8, wrap nonce 24, wrapped file key 32 + 16
 CHUNK = 65536
 TAG = 16
@@ -53,8 +57,11 @@ def key_id(save_key):
     return hkdf_sha256(save_key, b"lantern-save-e2e-1 key id", 8).hex()
 
 
-def wrapping_key(save_key):
-    return hkdf_sha256(save_key, b"lantern-save-e2e-1 wrap")
+def wrapping_key(save_key, homebrew=None):
+    """What wraps the file keys: of the backups of saves, or of the homebrew of that id (SPEC.md § 9.5)."""
+    if homebrew is None:
+        return hkdf_sha256(save_key, b"lantern-save-e2e-1 wrap")
+    return hkdf_sha256(save_key, b"lantern-app-e2e-1 wrap " + homebrew.encode("ascii"))
 
 
 # ChaCha20, HChaCha20 and Poly1305 (RFC 8439, draft-irtf-cfrg-xchacha-03).
@@ -167,10 +174,10 @@ def chunk_nonce(index, last):
     return bytes(16) + index.to_bytes(7, "big") + (b"\x01" if last else b"\x00")
 
 
-def header(save_key, file_key, wrap_nonce):
+def header(save_key, file_key, wrap_nonce, homebrew=None):
     """The 88-byte header: magic, key id, the wrap's nonce, and the file key sealed by the wrapping key."""
-    start = MAGIC + bytes.fromhex(key_id(save_key))
-    return start + wrap_nonce + xchacha20poly1305_seal(wrapping_key(save_key), wrap_nonce, file_key, start)
+    start = (MAGIC if homebrew is None else APP_MAGIC) + bytes.fromhex(key_id(save_key))
+    return start + wrap_nonce + xchacha20poly1305_seal(wrapping_key(save_key, homebrew), wrap_nonce, file_key, start)
 
 
 def encrypted_size(size):
@@ -179,10 +186,11 @@ def encrypted_size(size):
     return HEADER + size + TAG * chunks
 
 
-def encrypt(save_key, archive, file_key, wrap_nonce):
+def encrypt(save_key, archive, file_key, wrap_nonce, homebrew=None):
     """The encrypted backup of `archive` (bytes). `file_key` (32 bytes) and `wrap_nonce` (24) are random, new
-    for each backup (SPEC.md § 9.4): given here, so that the same ones give the same bytes (a resumed upload)."""
-    head = header(save_key, file_key, wrap_nonce)
+    for each backup (SPEC.md § 9.4): given here, so that the same ones give the same bytes (a resumed upload).
+    `homebrew`: the id of the homebrew whose own backup it is (§ 9.5); None for a save's."""
+    head = header(save_key, file_key, wrap_nonce, homebrew)
     pieces = [archive[i:i + CHUNK] for i in range(0, len(archive), CHUNK)] or [b""]
     out = [head]
     for i, piece in enumerate(pieces):
@@ -190,23 +198,25 @@ def encrypt(save_key, archive, file_key, wrap_nonce):
     return b"".join(out)
 
 
-def read_header(data):
+def read_header(data, app=False):
     """(key id, wrap nonce, wrapped file key) of an encrypted backup's header; Refused when it is not one."""
-    if len(data) < HEADER or data[:8] != MAGIC:
-        raise Refused("not a lantern-save-e2e-1 backup: no LTNE2E01 header")
+    scheme, magic = (APP_SCHEME, APP_MAGIC) if app else (SCHEME, MAGIC)
+    if len(data) < HEADER or data[:8] != magic:
+        raise Refused(f"not a {scheme} backup: no {magic.decode()} header")
     return data[8:16].hex(), data[16:40], data[40:88]
 
 
-def decrypt(save_key, data):
+def decrypt(save_key, data, homebrew=None):
     """The archive of an encrypted backup; Refused when its key id is another key's, its header or a chunk does
-    not open, its last chunk is not marked last, or it goes on after it (SPEC.md § 9.4)."""
-    kid, wrap_nonce, wrapped = read_header(data)
+    not open, its last chunk is not marked last, or it goes on after it (SPEC.md § 9.4); or, with
+    `homebrew`, when it is not that homebrew's own backup (§ 9.5)."""
+    kid, wrap_nonce, wrapped = read_header(data, homebrew is not None)
     if kid != key_id(save_key):
         raise Refused(f"a backup of the key {kid}, not of {key_id(save_key)}")
     head = data[:HEADER]
-    file_key = xchacha20poly1305_open(wrapping_key(save_key), wrap_nonce, wrapped, head[:16])
+    file_key = xchacha20poly1305_open(wrapping_key(save_key, homebrew), wrap_nonce, wrapped, head[:16])
     if file_key is None:
-        raise Refused("the file key does not open: another key, or a header changed")
+        raise Refused("the file key does not open: another key, another homebrew's backup, or a header changed")
     body, out, index, pos = data[HEADER:], [], 0, 0
     while True:
         sealed = body[pos:pos + CHUNK + TAG]

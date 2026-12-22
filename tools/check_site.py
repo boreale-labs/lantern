@@ -265,7 +265,7 @@ def main() -> None:
     errors += check_schemas(site)
     errors += check_navigation(site)
     for level in ("core", "titles", "homebrew", "saves", "cheats", "requests", "account", "messages", "admin", "events", "peers",
-                  "sync", "encrypted_saves", "deltas", "static"):
+                  "sync", "encrypted_saves", "app_backups", "deltas", "static"):
         if not list((site / "assets" / "badges").glob(f"lantern-*-{level}.svg")):
             errors.append(f"assets/badges: no badge for {level}")
     for path in sorted(site.rglob("*")):

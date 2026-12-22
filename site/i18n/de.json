@@ -180,7 +180,7 @@
   "feat_sync_title": "Synchronisierung",
   "feat_sync": "Wunschliste und installierte Spiele, Eintrag für Eintrag zusammengeführt, nur mit Ihrer Zustimmung.",
   "feat_e2e_title": "Verschlüsselte Spielstand-Sicherungen",
-  "feat_e2e": "Von der Konsole verschlüsselt, mit einem Schlüssel, den der Server nie sieht.",
+  "feat_e2e": "Von der Konsole verschlüsselt, mit einem Schlüssel, den der Server nie sieht. Apps können ihre eigenen Daten ebenso sichern.",
   "feat_keys_title": "An das Gerät gebundene Tokens",
   "feat_keys": "Ein beim Koppeln erzeugter Schlüssel signiert jede Anfrage: Ein kopiertes Token funktioniert nirgends sonst.",
   "feat_admin_title": "Einladungen und Verwaltungs-API",
