@@ -142,6 +142,6 @@ The protocol's features, version by version, moved out of the README. [SPEC.md](
   description](../openapi.yaml)** of every route; `tools/check_schemas.py`
   checks them, in CI too.
 
-[PlayShelf](https://shelf.boreale.dev/?utm_source=github&utm_medium=readme),
+[Pulka](https://shelf.boreale.dev/?utm_source=github&utm_medium=readme),
 a homebrew package manager for the Nintendo Switch, will be the first
 client.

@@ -3,7 +3,7 @@
 // phone, the cards' glow and the sections' reveal) is boreale-site's
 // chrome.js; the header's two menus and the language chosen are its
 // boreale.js and lang.js. One dark look, Boréale's, as PlayGuard's and
-// PlayShelf's.
+// Pulka's.
 'use strict';
 
 // The copy buttons (the home page's request, the demo's address): a button

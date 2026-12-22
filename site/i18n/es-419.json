@@ -38,7 +38,7 @@
   "server_text": "Sirve el saludo inicial y la biblioteca, y el emparejamiento si tu servidor es privado; agrega fichas de juegos, homebrews, copias de partidas, trucos o eventos cuando quieras y decláralos en sus funciones. Un servidor cabe en un fin de semana, y una biblioteca que solo se lee puede ser simples archivos.",
   "client_title": "Escribir un cliente",
   "client_text": "Encuentra los servidores de la red local, indica tu plataforma, lee sus funciones, recorre la biblioteca página a página y verifica el SHA-256 de cada descarga. Un cliente cabe en unos cientos de líneas de C++.",
-  "first_client": "El primer cliente será PlayShelf, un gestor de paquetes homebrew para Nintendo Switch.",
+  "first_client": "El primer cliente será Pulka, un gestor de paquetes homebrew para Nintendo Switch.",
   "own_title": "Para tus propios juegos",
   "own_text": "Lantern lleva lo que tiene tu servidor, entre él y tu consola. No busca nada ni distribuye nada: no es una forma de conseguir juegos, y sus servidores son para los juegos que posees.",
   "licences_eyebrow": "Licencias",

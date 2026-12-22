@@ -38,7 +38,7 @@
   "server_text": "Servez la poignée de main et la ludothèque, et l'appairage si votre serveur est privé ; ajoutez fiches de jeux, homebrews, sauvegardes, cheats ou événements quand vous voulez, et déclarez-les dans ses fonctions. Un serveur tient en un week-end, et une ludothèque qu'on ne fait que lire peut n'être que des fichiers.",
   "client_title": "Écrire un client",
   "client_text": "Trouvez les serveurs du réseau local, nommez votre plateforme, lisez leurs fonctions, parcourez la ludothèque page à page et vérifiez le SHA-256 de chaque téléchargement. Un client tient en quelques centaines de lignes de C++.",
-  "first_client": "Le premier client sera PlayShelf, un gestionnaire de paquets homebrew pour la Nintendo Switch.",
+  "first_client": "Le premier client sera Pulka, un gestionnaire de paquets homebrew pour la Nintendo Switch.",
   "own_title": "Pour vos propres jeux",
   "own_text": "Lantern transporte ce que contient votre serveur, entre lui et votre console. Il ne trouve rien et ne distribue rien : ce n'est pas un moyen d'obtenir des jeux, et ses serveurs sont faits pour les jeux que vous possédez.",
   "licences_eyebrow": "Licences",

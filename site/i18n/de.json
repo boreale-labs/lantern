@@ -38,7 +38,7 @@
   "server_text": "Den Handshake und die Bibliothek ausliefern, dazu die Kopplung, wenn der Server privat ist; Spieldaten, Homebrew, Spielstand-Sicherungen, Cheats oder Ereignisse nach Belieben ergänzen und in den Funktionen erklären. Ein Server passt in ein Wochenende, und eine Bibliothek, die man nur liest, kann aus einfachen Dateien bestehen.",
   "client_title": "Einen Client schreiben",
   "client_text": "Server im lokalen Netz finden, die eigene Plattform nennen, ihre Funktionen lesen, die Bibliothek seitenweise durchgehen und den SHA-256 jedes Downloads prüfen. Ein Client passt in ein paar hundert Zeilen C++.",
-  "first_client": "Der erste Client wird PlayShelf, ein Homebrew-Paketmanager für die Nintendo Switch.",
+  "first_client": "Der erste Client wird Pulka, ein Homebrew-Paketmanager für die Nintendo Switch.",
   "own_title": "Für die eigenen Spiele",
   "own_text": "Lantern trägt, was der eigene Server hat, zwischen ihm und der Konsole hin und her. Es findet nichts und verteilt nichts: Es ist kein Weg, an Spiele zu kommen, und seine Server sind für die Spiele, die man besitzt.",
   "licences_eyebrow": "Lizenzen",

@@ -51,7 +51,7 @@ python3 -m server --library ~/games
 
 ## 📦 Install
 
-Lantern is a text, not a program: nothing to install. Implementing it takes the [JSON Schemas](schemas/v1/), the [OpenAPI description](openapi.yaml), the [test vectors](vectors/) and the [conformance suite](conformance/run.py), all to be released with each version of the text (no version is released yet; [how releases will be built and checked](docs/releases-and-figures.md)). Client and server libraries are in [lantern-sdk](https://github.com/boreale-labs/lantern-sdk) (coming soon), and [PlayShelf](https://shelf.boreale.dev/?utm_source=github&utm_medium=readme) will be the first client.
+Lantern is a text, not a program: nothing to install. Implementing it takes the [JSON Schemas](schemas/v1/), the [OpenAPI description](openapi.yaml), the [test vectors](vectors/) and the [conformance suite](conformance/run.py), all to be released with each version of the text (no version is released yet; [how releases will be built and checked](docs/releases-and-figures.md)). Client and server libraries are in [lantern-sdk](https://github.com/boreale-labs/lantern-sdk) (coming soon), and [Pulka](https://shelf.boreale.dev/?utm_source=github&utm_medium=readme) will be the first client.
 
 ## 📖 Documentation
 
