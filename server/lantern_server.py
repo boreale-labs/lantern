@@ -141,6 +141,14 @@ folder, an index.json and the encrypted bytes as sent; one that does not
 begin with its scheme's header and key id is refused, never kept. 10 per
 homebrew, platform and device, 8 MiB each and 256 MiB per account at most.
 
+Telemetry (SPEC.md § 5.10): only with --telemetry and the uses its owner
+makes of it, for the devices with the scope account; kept in
+<library>/.lantern-telemetry.json (telemetry.py), --telemetry-days days
+without news (180 by default), and its history --telemetry-history-days (365;
+0 without a limit). This server has no page, neither for its owner, who reads
+the file, nor for a person to read their history: a real one has both.
+Without --telemetry, what was kept is still read and erased, until none is left.
+
 Events (SPEC.md § 18): /v1/events streams them (Server-Sent Events), and
 /v1/changes?since=&wait= long-polls them, from a journal kept in memory,
 whose ids are /v1/changes's tokens: a library changed (at a scan), a request
@@ -188,7 +196,7 @@ not know are kept.
 
 Families offered: library, titles, changes, homebrew, cheats, saves,
 encrypted_saves, requests, admin, events, peers, sync, deltas and messages (to an account
-with the scope), app_backups (likewise, with --app-backups), account (to every device paired), and pairing and signatures
+with the scope), app_backups (likewise, with --app-backups), telemetry (with --telemetry), account (to every device paired), and pairing and signatures
 when there are accounts.
 Sections stay at 0: their routes answer 404.
 
@@ -201,7 +209,8 @@ says it is made for: this server cannot read a package's encrypted meta) and, fo
 
 Deleting an account (SPEC.md § 5.7): only one the administration API made;
 one of users.json gives 409 (remove it there). Its tokens, invitations,
-pairings waiting, backups, its apps' too, requests, sync data, activity and messages go with it.
+pairings waiting, backups, its apps' too, requests, sync data, activity, messages and
+telemetry go with it.
 
 One's own account (SPEC.md § 5.8): /v1/account and its routes, for every
 device paired; its devices and activity need the scope account, which an
@@ -303,7 +312,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 try:
-    from server import cdc, ed25519, icon, mdns, ncz, nro, signatures, texts
+    from server import cdc, ed25519, icon, mdns, ncz, nro, signatures, telemetry, texts
 except ImportError:     # run as server/lantern_server.py
     import cdc
     import ed25519
@@ -312,6 +321,7 @@ except ImportError:     # run as server/lantern_server.py
     import ncz
     import nro
     import signatures
+    import telemetry
     import texts
 
 try:                    # Python 3.14 and later: zstd in the standard library (SPEC.md § 2.1)
@@ -323,16 +333,16 @@ VERSION = "0.11.0"
 BASE = "/api/lantern"
 FAMILIES = ("library", "titles", "changes", "sections", "homebrew", "saves", "cheats", "requests", "pairing",
             "signatures", "admin", "events", "peers", "sync", "encrypted_saves", "deltas", "account", "messages",
-            "app_backups")
+            "app_backups", "telemetry")
 OFFERED = {"library": 1, "titles": 1, "changes": 1, "homebrew": 1, "saves": 1, "cheats": 1,
            "requests": 1, "admin": 1, "events": 1, "peers": 1, "sync": 1, "encrypted_saves": 1,
-           "deltas": 1, "account": 1, "messages": 1, "app_backups": 1}  # the schema written
+           "deltas": 1, "account": 1, "messages": 1, "app_backups": 1, "telemetry": 1}  # the schema written
 SCOPE_OF = {"library": "library", "titles": "library", "changes": "library", "homebrew": "library",
             "deltas": "library",
             "saves": "saves", "cheats": "cheats", "cheats.write": "cheats.write", "requests": "requests",
             "admin": "admin", "peers": "library", "sync": "sync.read", "sync.write": "sync.write",
             "encrypted_saves": "saves", "account.read": "account", "messages": "messages",
-            "app_backups": "app_backups"}
+            "app_backups": "app_backups", "telemetry": "account"}
 # Events (SPEC.md § 18): who may read each event, by the scope it needs; ready and shutdown go to every stream.
 EVENT_SCOPES = {"library": "library", "request": "requests", "save": "saves", "pairing": "admin", "sync": "sync.read",
                 "message": "messages"}
@@ -395,6 +405,7 @@ APP_BACKUP_LEAST = 104          # a header, and an empty chunk's tag
 APP_BACKUP_SIZE = 8 << 20       # limits.app_backup_size (1 to 64 MiB)
 APP_BACKUPS_KEPT = 10           # limits.app_backups_kept: per homebrew, platform and device
 APP_BACKUPS_TOTAL = 256 << 20   # bytes kept per account: 413 beyond, nothing dropped for it
+TELEMETRY_TITLES = {400: "Bad request", 403: "Forbidden", 410: "Stopped", 413: "Too large"}
 PAGE_LIMIT = 500        # limits.page_size
 PAGE_DEFAULT = 100
 BODY_LIMIT = 1 << 20    # a request document, well under SPEC.md § 13's 32 MiB
@@ -2933,6 +2944,12 @@ class Tokens:
         with self.store.lock:
             return [(device_id(k), r) for k, r in self.table().items() if self.live(r)]
 
+    def known(self):
+        """The ids of the devices that have a token, expired ones too: not revoked."""
+        self.store.reload_tokens()
+        with self.store.lock:
+            return {device_id(k) for k in self.table()}
+
     def update(self, did, **fields):
         """Changes fields of device `did`'s record; the record, or None when its token is gone."""
         with self.store.lock:
@@ -3579,6 +3596,9 @@ class Handler(BaseHTTPRequestHandler):
         ("account/devices/current", ("PATCH",), "account", "account_rename"),
         ("account/devices/current", ("DELETE",), None, "account_sign_out"),     # a frozen account's too (L-5.8-7)
         ("account/activity", ("GET", "HEAD", "DELETE"), "account.read", "account_activity"),
+        ("telemetry", ("GET", "HEAD", "DELETE"), "telemetry", "telemetry_list"),
+        ("telemetry/{}/{}", ("GET", "HEAD", "PUT", "DELETE"), "telemetry", "telemetry_one"),
+        ("telemetry/{}/{}/{}", ("DELETE",), "telemetry", "telemetry_choice"),
         ("messages", ("GET", "HEAD", "POST"), "messages", "messages"),
         ("messages/read", ("POST",), "messages", "messages_read"),
         ("messages/{}", ("DELETE",), "messages", "message_delete"),
@@ -3708,10 +3728,12 @@ class Handler(BaseHTTPRequestHandler):
             raise not_found("Sync is unavailable on this server for now.")
         if family == "app_backups" and (self.server.app_backups is None or not self.server.app_backups.available):
             raise not_found("This server keeps no app's backup.")       # until its owner turns it on (L-9.5-1)
-        if family in ("account", "account.read", "messages", "app_backups") and not self.server.accounts.pairing:
+        if family == "telemetry" and not self.server.telemetry.offered():
+            raise not_found("This server takes no telemetry.")
+        if family in ("account", "account.read", "messages", "app_backups", "telemetry") and not self.server.accounts.pairing:
             raise not_found("This server has no accounts.")
         if account["state"] == "anonymous" and (not self.server.accounts.public or family in (
-                "admin", "sync", "sync.write", "account", "account.read", "messages", "app_backups")):
+                "admin", "sync", "sync.write", "account", "account.read", "messages", "app_backups", "telemetry")):
             raise unauthorized(CHALLENGE, "This server asks for a token: pair this device first.")
         if account["state"] == "frozen":
             raise Problem(403, "account_frozen", "Account frozen", "This account may do nothing for now.")
@@ -3792,6 +3814,9 @@ class Handler(BaseHTTPRequestHandler):
             doc["limits"].update(self.server.messages.limits())
         if self.may("app_backups"):
             doc["limits"].update(self.server.app_backups.limits())
+        if self.may("telemetry"):
+            doc["limits"].update(self.server.telemetry.limits())
+            doc["telemetry"] = self.server.telemetry.announce()
         self.send_doc(200, doc)
 
     def about(self, language=None):
@@ -4742,6 +4767,8 @@ class Handler(BaseHTTPRequestHandler):
             totals["saves"] = len(self.server.saves.list(name))
         if self.may("app_backups"):
             totals["app_backups"] = len(self.server.app_backups.of(name))
+        if self.may("telemetry"):
+            totals["telemetry"] = len(self.server.telemetry.of(name))
         if self.may("requests"):
             totals["requests"] = len(self.own_requests())
         if self.may("messages"):
@@ -4784,6 +4811,7 @@ class Handler(BaseHTTPRequestHandler):
         if record is None:
             return False
         self.server.activity.add(record["user"], did, record.get("device") or "?", "signed_out")
+        self.server.telemetry.sweep()       # what this device sent goes with it (L-5.10-33)
         with self.server.library.changed:
             self.server.library.changed.notify_all()    # its streams end at once (§ 18.1)
         return True
@@ -4800,6 +4828,59 @@ class Handler(BaseHTTPRequestHandler):
                            or "homebrew" in i and self.homebrew_hidden(
                                (homebrew.get((i["platform"], i["homebrew"])) or {}).get("doc", {})))]
         self.send_doc(200, self.server.library.page(entries, "name", size, cursor, ("account-activity", user)))
+
+    # Telemetry (SPEC.md § 5.10).
+
+    def telemetry_list(self, query):
+        kept, user = self.server.telemetry, self.account["name"]
+        if self.method == "DELETE":
+            kept.stop(user)
+            return self.send_head(204, None, {})
+        _, size, cursor = self.listing_args(query, ("name",))
+        entries = [{"doc": kept.public(e), "keys": {"name": (-e["n"],)}} for e in kept.of(user)]
+        self.send_doc(200, self.server.library.page(entries, "name", size, cursor, ("telemetry", user)))
+
+    def telemetry_one(self, query, console, homebrew):
+        self.telemetry_ids(console, homebrew)
+        kept, user = self.server.telemetry, self.account["name"]
+        if self.method == "DELETE":
+            kept.stop(user, console, homebrew)
+            return self.send_head(204, None, {})
+        if self.method == "PUT":
+            platform = self.platform(query, required=True)
+            doc = self.request_document(self.body(kept.size))
+            try:
+                entry, new = kept.put(user, console, homebrew, platform, self.record.get("device") or "?",
+                                      self.device(), telemetry.read(doc))
+            except telemetry.Refused as e:
+                raise Problem(e.status, e.code, TELEMETRY_TITLES[e.status], e.detail) from None
+            return self.send_doc(201 if new else 200, {"schema": 1, **entry})
+        entry = kept.find(user, console, homebrew)
+        if entry is None:
+            raise not_found("Nothing is kept of this console for this app.")
+        doc = kept.document(entry)
+        if self.cap():      # as the account's activity (L-5.10-26)
+            platform = entry["platform"]
+            if "apps" in doc:
+                doc["apps"] = [a for a in doc["apps"] if not self.title_hidden(platform, a["title_id"])]
+            if "play" in doc:
+                doc["play"] = {**doc["play"], "titles": [t for t in doc["play"]["titles"]
+                                                         if not self.title_hidden(platform, t["title_id"])]}
+        self.send_doc(200, {"schema": 1, **kept.public(entry), "telemetry": doc})
+
+    def telemetry_choice(self, query, console, homebrew, choice):
+        self.telemetry_ids(console, homebrew)
+        if choice not in telemetry.USES + telemetry.SECTIONS:
+            raise not_found("Neither a use nor a section of telemetry.")
+        if not self.server.telemetry.stop_choice(self.account["name"], console, homebrew, choice):
+            raise not_found("Nothing is kept of this console for this app.")
+        self.send_head(204, None, {})
+
+    @staticmethod
+    def telemetry_ids(console, homebrew):
+        if not (telemetry.CONSOLE.match(console) and HOMEBREW_ID.match(homebrew)):
+            raise bad_request("A console's id is 22 to 64 letters, digits, _ and -, and an app's is a homebrew's "
+                              "(SPEC.md § 5.10).")
 
     # Messages (SPEC.md § 5.9).
 
@@ -5525,7 +5606,8 @@ class LanternServer(ThreadingHTTPServer):
                  quiet=False, handler=Handler, tls=None, spki=None, token_lifetime=None, saves=None,
                  bound_only=False, motd=None, skew=signatures.SKEW, sync=None, heartbeat=HEARTBEAT,
                  event_streams=EVENT_STREAMS, wait_limit=WAIT_LIMIT, stream_max=STREAM_MAX, beat=None,
-                 cors_origins=(), about=None, activity_days=ACTIVITY_DAYS, messages=None, app_backups=None):
+                 cors_origins=(), about=None, activity_days=ACTIVITY_DAYS, messages=None, app_backups=None,
+                 telemetry_options=None):
         """`tls`: an ssl.SSLContext; without it, only a loopback address (SPEC.md § 2).
         `spki`: the SHA-256 of the certificate's key, for /pair (SPEC.md § 5.3).
         `saves`: a Saves, by default in the library's .lantern-saves/.
@@ -5539,7 +5621,8 @@ class LanternServer(ThreadingHTTPServer):
         for every one; none by default. `about`: what read_about() gives (SPEC.md § 4.2). `activity_days`:
         limits.activity_days, 0 to 90 (SPEC.md § 5.8). `messages`: what Messages takes beside the library, its
         limits (SPEC.md § 5.9). `app_backups`: an AppBackups, for a server whose owner turned them on; none by
-        default (SPEC.md § 9.5)."""
+        default (SPEC.md § 9.5). `telemetry_options`: what telemetry.Telemetry takes beside its file, its uses first:
+        none by default, so that it is off (SPEC.md § 5.10)."""
         if tls is None and not is_loopback(address[0]):
             raise ValueError(f"plain HTTP only on a loopback address, not {address[0] or 'every address'}: "
                              "give --tls-cert and --tls-key (SPEC.md § 2)")
@@ -5555,6 +5638,10 @@ class LanternServer(ThreadingHTTPServer):
         self.app_backups = app_backups
         self.rescan, self.quiet = rescan, quiet
         self.tokens = Tokens(library)
+        self.telemetry = telemetry.Telemetry(library.root / ".lantern-telemetry.json",
+                                             lambda path: read_versioned(path, "telemetry file"), write_json,
+                                             **(telemetry_options or {}))
+        self.telemetry.devices = self.tokens.known
         accounts.attach(library)
         self.invitations = Invitations(library)
         self.about, self.activity = about, Activity(library, activity_days)
@@ -5614,7 +5701,7 @@ class LanternServer(ThreadingHTTPServer):
 
     def delete_account(self, name):
         """Deletes an account and what is its (SPEC.md § 5.7): tokens, invitations, pairings waiting, save backups,
-        requests, sync data, activity and messages, at once."""
+        requests, sync data, activity, messages and telemetry, at once."""
         self.accounts.delete(name)      # 409 for an account of users.json
         self.tokens.revoke_user(name)
         self.invitations.revoke_user(name)
@@ -5630,6 +5717,7 @@ class LanternServer(ThreadingHTTPServer):
         self.sync.forget(name)
         self.activity.erase(name)
         self.messages.forget(name)
+        self.telemetry.forget(name)
         with lib.changed:
             lib.changed.notify_all()    # its streams end at once
 
@@ -5731,6 +5819,13 @@ def main(argv=None):
                    help="keep the backups that apps make of their own data, encrypted on the device, for the accounts "
                         "with the scope app_backups (SPEC.md § 9.5); closed: only read and erase those kept; "
                         "off by default")
+    p.add_argument("--telemetry", metavar="USES",
+                   help="take what consoles tell about themselves once their user agreed (SPEC.md § 5.10), for these "
+                        f"uses, comma-separated: {', '.join(telemetry.USES)}. Off by default")
+    p.add_argument("--telemetry-days", type=int, default=telemetry.DAYS, metavar="N",
+                   help=f"days without news after which it is erased, 30 to 366 (default {telemetry.DAYS})")
+    p.add_argument("--telemetry-history-days", type=int, default=365, metavar="N",
+                   help="days a console's history is kept, for the use history (default 365; 0: without a limit)")
     p.add_argument("--rescan", type=float, default=30.0, help="seconds between library scans (0: every request)")
     p.add_argument("--tls-cert", help="certificate chain (PEM); with --tls-key, HTTPS")
     p.add_argument("--tls-key", help="private key (PEM)")
@@ -5790,6 +5885,12 @@ def main(argv=None):
         p.error("--activity-days is 0 to 90 (SPEC.md § 5.8)")
     if not 1 <= args.message_days <= 365:
         p.error("--message-days is 1 to 365 (SPEC.md § 5.9)")
+    uses = [u.strip() for u in (args.telemetry or "").split(",") if u.strip()]
+    if args.telemetry is not None and (not set(uses) <= set(telemetry.USES) or not telemetry.in_effect(uses, uses)):
+        p.error(f"--telemetry lists uses among {', '.join(telemetry.USES)}, one of "
+                f"{', '.join(telemetry.MAIN)} at least (SPEC.md § 5.10)")
+    if not 30 <= args.telemetry_days <= 366 or args.telemetry_history_days < 0:
+        p.error("--telemetry-days is 30 to 366, and --telemetry-history-days 0 or more (SPEC.md § 5.10)")
     if bool(args.tls_cert) != bool(args.tls_key):
         p.error("--tls-cert and --tls-key go together")
     tls = spki = None
@@ -5840,6 +5941,8 @@ def main(argv=None):
                                about=read_about(Path(args.about)) if args.about else None,
                                activity_days=args.activity_days, messages={"days": args.message_days},
                                app_backups=app_backups,
+                               telemetry_options={"uses": telemetry.in_effect(uses, uses), "days": args.telemetry_days,
+                                                  "history_days": args.telemetry_history_days or None},
                                sync=Sync(args.sync_file or Path(args.library) / ".lantern-sync.json"))
     except ValueError as e:
         p.error(str(e))

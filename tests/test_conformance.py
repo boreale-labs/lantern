@@ -37,6 +37,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 import library
 
 from server import lantern_server as ls
+from server.telemetry import USES
 
 sys.path.insert(0, str(ROOT / "conformance"))
 import lantern_client as client
@@ -71,11 +72,12 @@ class Running:
 
     def __init__(self, users=None, handler=ls.Handler, discovery=False, tls=False, large=False, mirror=None,
                  folder=None, cors=(), about=None, activity_days=ls.ACTIVITY_DAYS,
-                 messages=None, app_backups=False):
+                 messages=None, app_backups=False, telemetry=None):
         """`large` and `mirror`: library.make()'s; `folder`: where to make the library, else in a folder of its
         own; `cors`: the origins whose pages may read it (SPEC.md § 2.5); `about`: what ls.read_about() gives of
         who runs it (§ 4.2), "library" for library.about()'s; `messages`: ls.Messages's own arguments;
-        `app_backups`: whether they are on, or ls.AppBackups's own arguments (§ 9.5). Files up to 1 MiB are cut into
+        `app_backups`: whether they are on, or ls.AppBackups's own arguments (§ 9.5); `telemetry`:
+        telemetry.Telemetry's own, its uses first (§ 5.10). Files up to 1 MiB are cut into
         chunks (SPEC.md § 22): the large game is not, so that a run need not wait for it."""
         self.tmp = tempfile.TemporaryDirectory()
         self.root = library.make(folder or Path(self.tmp.name) / "library", large, mirror)
@@ -101,6 +103,7 @@ class Running:
                                        app_backups=None if app_backups is False else ls.AppBackups(
                                            self.root / ".lantern-saves" / "app-backups",      # as the command line does
                                            **(app_backups if isinstance(app_backups, dict) else {})),
+                                       telemetry_options=telemetry,
                                        about=ls.read_about(library.about(Path(self.tmp.name) / "about"))
                                        if about == "library" else about)
         self.port = self.server.server_address[1]
@@ -223,7 +226,7 @@ class SuiteAgainstReference(unittest.TestCase):
 
     def test_private_with_every_scope(self):
         """A token bound to its device key, holding every scope: every level (SPEC.md § 17)."""
-        srv = Running(USERS, app_backups={"kept": 3})
+        srv = Running(USERS, app_backups={"kept": 3}, telemetry={"uses": USES})
         self.addCleanup(srv.close)
         token, _, key = srv.pair_keyed("mila", EVERY_SCOPE)
         report = self.passes(srv, "--token", token, "--key", key, "--admin-writes",
@@ -242,10 +245,12 @@ class SuiteAgainstReference(unittest.TestCase):
                                      "homebrew.consoles-first", "admin.refuse", "admin.devices", "admin.invitations", "language.problem",
                                      "compression.files", "limits.depth", "budget.cold-start", "app-backups.limits",
                                      "app-backups.list", "app-backups.refused", "app-backups.cycle",
-                                     "app-backups.kept", "app-backups.erase"])
+                                     "app-backups.kept", "app-backups.erase", "telemetry.limits",
+                                     "telemetry.list", "telemetry.refused", "telemetry.cycle", "telemetry.uses",
+                                     "telemetry.stop", "telemetry.end", "telemetry.history", "telemetry.erase"])
         self.assertIn("Levels reached (SPEC.md § 17, draft 0.11): Lantern Core +titles +homebrew +saves +cheats "
                       "+requests +account +messages +admin +events +peers +sync +encrypted_saves +app_backups "
-                      "+deltas\n", report)
+                      "+telemetry +deltas\n", report)
         self.assertIn("4 backup(s) deleted", report)                     # two in clear, two encrypted (§ 9.4)
         self.assertIn("for another architecture", report)                # the Linux port's packages, read
         self.assertIn("posted, replaced and deleted", report)
@@ -256,6 +261,7 @@ class SuiteAgainstReference(unittest.TestCase):
         self.assertEqual(srv.server.saves.index["uploads"], {})
         self.assertEqual(srv.server.app_backups.index["backups"], [])
         self.assertEqual(list((srv.server.app_backups.folder / "data").glob("*")), [])
+        self.assertEqual(srv.server.telemetry.doc["entries"], [])
         devices = srv.server.tokens.devices()                               # nor a device: only its own token
         self.assertEqual([r["device"] for _, r in devices], ["Mila's Switch"])
         self.assertEqual(srv.server.invitations.listed(), [])

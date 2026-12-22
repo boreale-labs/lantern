@@ -56,7 +56,7 @@ packages and homebrew, for the platforms with a profile, with the families
 `saves` and `encrypted_saves`, `requests` (declined or done by an admin),
 `events`, `peers`, `sync` and `deltas`, and
 `pairing`, `account`, `messages` and `admin` when it has accounts, and `app_backups` when
-its owner asks for it (`--app-backups open`); `sections` stays at 0. Its
+its owner asks for it (`--app-backups open`), and `telemetry` when they name its uses (`--telemetry`); `sections` stays at 0. Its
 docstring says how it reads the folder. Standard library only; a
 reference, not a product:
 
@@ -86,6 +86,11 @@ python3 -m server.peer --folder ~/switch-sd --server https://shelf.example.org/ 
 - `--app-backups open` keeps the backups that apps make of their own data, encrypted
   on the device (§ 9.5); it is off by default. `--app-backups closed` takes no
   new one, and still gives and erases those it has.
+- `--telemetry USES` takes the telemetry that users agree to send (§ 5.10), for the uses named, such as
+  `view,statistics,messages,downloads,history`; it is off by default, and what was kept before is still given and
+  erased. `--telemetry-days N` erases what a console silent for so long sent (180), and `--telemetry-history-days N`
+  bounds the history (365; 0 for no limit). The reference keeps it and applies every choice, but has no page that
+  shows it: that is a product's work.
 - `--export DIR` writes the library as a static library (SPEC.md § 21),
   with its chunk indexes.
 - `--cors-origin ORIGIN` lets the pages of that origin read the server

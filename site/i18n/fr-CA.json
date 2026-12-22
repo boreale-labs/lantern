@@ -178,7 +178,7 @@
   "feat_sharing_title": "Partage local",
   "feat_sharing": "Une console qui possède un jeu le passe à une autre, avec une autorisation du serveur et chaque octet vérifié.",
   "feat_sync_title": "Synchronisation",
-  "feat_sync": "Envies et jeux installés, fusionnés élément par élément, seulement avec votre accord.",
+  "feat_sync": "Envies et jeux installés, fusionnés élément par élément, seulement avec votre accord. Un serveur peut aussi demander les versions, les jeux et le temps de jeu d'une console : rien ne part sans votre accord, et arrêter efface tout.",
   "feat_e2e_title": "Sauvegardes chiffrées",
   "feat_e2e": "Chiffrées par la console, avec une clé que le serveur ne voit jamais. Les applications peuvent sauvegarder leurs propres données de la même façon.",
   "feat_keys_title": "Jetons liés à l'appareil",

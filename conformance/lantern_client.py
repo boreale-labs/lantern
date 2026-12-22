@@ -37,6 +37,8 @@ for the conformance suite to apply to what a server serves.
   one before it uses it; delta_plan() and assemble(), a file put together
   from the chunks of what the client holds and ranges of the file, checked
   chunk by chunk, then whole;
+- telemetry (§ 5.10): telemetry_plan(), what a client asks its user and what it
+  may send, and minutes_played(), which tells 0 from what is not known;
 - static libraries (§ 21.3): find_library(), the server or the static
   library an address names;
 - version codes (Annex A): version_code() and version_name() per profile;
@@ -60,6 +62,7 @@ import json
 import re
 import struct
 import unicodedata
+from datetime import date
 
 # Annex A: the roots a homebrew may write to, "{id}" its id, and the areas a
 # port's data_root may lie in (the user approves that folder once).
@@ -1351,3 +1354,58 @@ def version_name(platform, code):
     if platform in ("vita", "ps4"):
         return f"{code // 100:02d}.{code % 100:02d}"
     return None
+
+
+# --- Telemetry (SPEC.md § 5.10) --------------------------------------------
+
+TELEMETRY_SECTIONS = ("system", "apps", "homebrew", "play")
+TELEMETRY_USES = ("view", "statistics", "messages", "downloads", "history")
+TELEMETRY_MAIN = ("view", "statistics", "messages")      # `downloads` and `history` only add to these
+
+
+def week_start(week):
+    """The Monday of an ISO 8601 week such as 2026-W52; None when there is no such week."""
+    m = re.fullmatch(r"([0-9]{4})-W([0-9]{2})", week) if isinstance(week, str) else None
+    try:
+        return date.fromisocalendar(int(m[1]), int(m[2]), 1) if m else None
+    except ValueError:
+        return None
+
+
+def minutes_played(document, title_id, week):
+    """(minutes of a game in a week, whether the week is covered whole) by a telemetry document; (None, False) when
+    it is not known, which is never 0 (L-5.10-17)."""
+    play, day = document.get("play"), week_start(week)
+    if not play or day is None or not week_start(play["first_week"]) <= day <= week_start(play["last_week"]):
+        return None, False
+    found = next((t["weeks"] for t in play["titles"] if t["title_id"] == title_id), {})
+    return found.get(week, 0), week not in play.get("partial", [])
+
+
+def longer(a, b):
+    """Whether a history of `a` days is longer than one of `b`, None being no limit."""
+    return b is not None and (a is None or a > b)
+
+
+def telemetry_plan(telemetry, history_days, agreed=None):
+    """What a client asks its user and what it may send (L-5.10-4, L-5.10-6, L-5.10-10), from the handshake's
+    `telemetry` and limits.telemetry_history_days (None when it is absent), and from what it kept of the last
+    answer: {"told": {"sections", "uses"}, "sections", "uses", "history_days"}, None before the first one.
+    → {"ask": {"sections", "uses", "history_days"?}, or None; "send": {"sections", "uses", "history_days"?}, or None}."""
+    wanted = [s for s in TELEMETRY_SECTIONS if s in telemetry["sections"]]
+    offered = [u for u in TELEMETRY_USES if u in telemetry["uses"]]
+    if not set(offered) & set(TELEMETRY_MAIN):
+        return {"ask": None, "send": None}
+    agreed = agreed or {"told": {"sections": [], "uses": []}, "sections": [], "uses": []}
+    ask = {"sections": [s for s in wanted if s not in agreed["told"]["sections"]],
+           "uses": [u for u in offered if u not in agreed["told"]["uses"]]}
+    if "history" in offered and "history" in agreed["uses"] and longer(history_days, agreed["history_days"]):
+        ask["uses"].append("history")
+    if "history" in ask["uses"]:
+        ask["history_days"] = history_days
+    send = {"sections": [s for s in wanted if s in agreed["sections"]],
+            "uses": [u for u in offered if u in agreed["uses"]]}
+    if "history" in send["uses"]:
+        send["history_days"] = agreed["history_days"]
+    return {"ask": ask if ask["sections"] or ask["uses"] else None,
+            "send": send if set(send["uses"]) & set(TELEMETRY_MAIN) else None}

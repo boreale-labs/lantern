@@ -178,7 +178,7 @@
   "feat_sharing_title": "Compartilhamento local",
   "feat_sharing": "Um console que tem um jogo o passa para outro, com uma autorização do servidor e cada byte verificado.",
   "feat_sync_title": "Sincronização",
-  "feat_sync": "Desejos e jogos instalados, mesclados item a item, só com a sua permissão.",
+  "feat_sync": "Desejos e jogos instalados, mesclados item a item, só com a sua permissão. Um servidor também pode pedir as versões, os jogos e o tempo de jogo de um console: nada é enviado sem a sua permissão, e parar apaga tudo.",
   "feat_e2e_title": "Backups de saves criptografados",
   "feat_e2e": "Criptografados pelo console, com uma chave que o servidor nunca vê. Os aplicativos podem guardar os próprios dados da mesma forma.",
   "feat_keys_title": "Tokens vinculados ao dispositivo",

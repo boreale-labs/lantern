@@ -178,7 +178,7 @@
   "feat_sharing_title": "Compartir en local",
   "feat_sharing": "Una consola que tiene un juego se lo pasa a otra, con un permiso del servidor y cada byte comprobado.",
   "feat_sync_title": "Sincronización",
-  "feat_sync": "Deseos y juegos instalados, fusionados elemento a elemento, solo si lo aceptas.",
+  "feat_sync": "Deseos y juegos instalados, fusionados elemento a elemento, solo si lo aceptas. Un servidor también puede pedir las versiones, los juegos y el tiempo de juego de una consola: no se envía nada sin tu permiso, y al detenerlo se borra todo.",
   "feat_e2e_title": "Copias de partidas cifradas",
   "feat_e2e": "Cifradas por la consola, con una clave que el servidor nunca ve. Las aplicaciones pueden guardar sus propios datos de la misma forma.",
   "feat_keys_title": "Tokens vinculados al dispositivo",

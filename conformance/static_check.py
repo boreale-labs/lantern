@@ -19,7 +19,7 @@ limit_problems = icon_problem = client = None                  # run.py's too
 JSON_LIMIT = 32 << 20                           # SPEC.md § 13: a JSON document
 RELATIVE = re.compile(r"^(?![a-zA-Z][a-zA-Z0-9+.-]*:)(?!/)(?!.*(?:^|/)\.\.(?:/|$))[^\\?#]+$")
 NOT_STATIC = ("changes", "sections", "saves", "encrypted_saves", "requests", "pairing", "signatures", "admin",
-              "events", "peers", "sync", "account", "messages", "app_backups")
+              "events", "peers", "sync", "account", "messages", "app_backups", "telemetry")
 
 
 def fold(text):

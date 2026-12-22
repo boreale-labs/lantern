@@ -2448,6 +2448,504 @@
         "encryption"
       ]
     },
+    "week": {
+      "description": "An ISO 8601 week, of the console's own time zone (SPEC.md § 5.10).",
+      "type": "string",
+      "pattern": "^[0-9]{4}-W(?:0[1-9]|[1-4][0-9]|5[0-3])$"
+    },
+    "telemetry_section": {
+      "description": "A section of telemetry (SPEC.md § 5.10): system, apps, homebrew or play. A later version adds some: a client sends none that it does not know.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,31}$"
+    },
+    "telemetry_use": {
+      "description": "What a server does with telemetry (SPEC.md § 5.10): view, statistics, messages, downloads or history. A later version adds some: a client agrees to none that it does not know.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,31}$"
+    },
+    "console_id": {
+      "description": "A console's id in telemetry (SPEC.md § 5.10): drawn at random by the client, for one server and account.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{22,64}$"
+    },
+    "version_text": {
+      "description": "A version, as people read it (SPEC.md § 5.10, § 13: 64 bytes at most).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$"
+    },
+    "history_days": {
+      "description": "The days a history is kept (SPEC.md § 5.10); null, without a limit.",
+      "oneOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "telemetry_module": {
+      "description": "What runs in the background of a console (SPEC.md § 5.10).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "common.json#/$defs/homebrew_id"
+        },
+        "name": {
+          "$ref": "common.json#/$defs/name",
+          "minLength": 1
+        },
+        "version": {
+          "$ref": "common.json#/$defs/version_text"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "telemetry_system": {
+      "description": "A console's system (SPEC.md § 5.10).",
+      "type": "object",
+      "properties": {
+        "model": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,31}$",
+          "description": "A word of the profile (Annex A)."
+        },
+        "version": {
+          "$ref": "common.json#/$defs/version_text"
+        },
+        "custom": {
+          "type": "object",
+          "description": "The modified system, its name a word of the profile.",
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+            },
+            "version": {
+              "$ref": "common.json#/$defs/version_text"
+            }
+          },
+          "required": [
+            "name"
+          ]
+        },
+        "modules": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "$ref": "common.json#/$defs/telemetry_module"
+          }
+        },
+        "serial": false,
+        "region": false,
+        "language": false
+      }
+    },
+    "telemetry_app": {
+      "description": "An app installed on a console (SPEC.md § 5.10, § 6.1).",
+      "type": "object",
+      "properties": {
+        "title_id": {
+          "$ref": "common.json#/$defs/id"
+        },
+        "app_id": {
+          "$ref": "common.json#/$defs/id"
+        },
+        "type": {
+          "$ref": "common.json#/$defs/app_type"
+        },
+        "version_code": {
+          "$ref": "common.json#/$defs/uint53"
+        },
+        "version_name": {
+          "$ref": "common.json#/$defs/version_text"
+        }
+      },
+      "required": [
+        "title_id",
+        "app_id",
+        "type",
+        "version_code"
+      ]
+    },
+    "telemetry_homebrew": {
+      "description": "A homebrew on a console (SPEC.md § 5.10): by its id or, without one, its name.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "common.json#/$defs/homebrew_id"
+        },
+        "name": {
+          "$ref": "common.json#/$defs/name",
+          "minLength": 1
+        },
+        "version": {
+          "$ref": "common.json#/$defs/version_text"
+        },
+        "build": {
+          "$ref": "common.json#/$defs/uint53"
+        },
+        "source": {
+          "enum": [
+            "server",
+            "manual"
+          ]
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "id"
+          ]
+        },
+        {
+          "required": [
+            "name"
+          ]
+        }
+      ]
+    },
+    "telemetry_play": {
+      "description": "Minutes played, by game and by week (SPEC.md § 5.10): a week not covered is not known, never 0.",
+      "type": "object",
+      "properties": {
+        "first_week": {
+          "$ref": "common.json#/$defs/week"
+        },
+        "last_week": {
+          "$ref": "common.json#/$defs/week"
+        },
+        "partial": {
+          "type": "array",
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.json#/$defs/week"
+          },
+          "description": "The weeks covered in part."
+        },
+        "titles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title_id": {
+                "$ref": "common.json#/$defs/id"
+              },
+              "weeks": {
+                "type": "object",
+                "maxProperties": 12,
+                "propertyNames": {
+                  "$ref": "common.json#/$defs/week"
+                },
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10080
+                }
+              },
+              "days": false,
+              "user": false
+            },
+            "required": [
+              "title_id",
+              "weeks"
+            ]
+          }
+        }
+      },
+      "required": [
+        "first_week",
+        "last_week",
+        "titles"
+      ]
+    },
+    "telemetry": {
+      "description": "What a console tells a server about itself (SPEC.md § 5.10), once its user agreed.",
+      "type": "object",
+      "properties": {
+        "consent": {
+          "$ref": "common.json#/$defs/client_id"
+        },
+        "uses": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.json#/$defs/telemetry_use"
+          },
+          "minItems": 1,
+          "contains": {
+            "enum": [
+              "view",
+              "statistics",
+              "messages"
+            ]
+          }
+        },
+        "history_days": {
+          "$ref": "common.json#/$defs/history_days"
+        },
+        "refused": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.json#/$defs/telemetry_section"
+          }
+        },
+        "app": {
+          "$ref": "common.json#/$defs/client_app"
+        },
+        "system": {
+          "$ref": "common.json#/$defs/telemetry_system"
+        },
+        "apps": {
+          "type": "array",
+          "items": {
+            "$ref": "common.json#/$defs/telemetry_app"
+          }
+        },
+        "homebrew": {
+          "type": "array",
+          "items": {
+            "$ref": "common.json#/$defs/telemetry_homebrew"
+          }
+        },
+        "play": {
+          "$ref": "common.json#/$defs/telemetry_play"
+        }
+      },
+      "required": [
+        "consent",
+        "uses",
+        "app"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "contains": {
+                  "const": "history"
+                }
+              }
+            },
+            "required": [
+              "uses"
+            ]
+          },
+          "then": {
+            "required": [
+              "history_days"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "refused": {
+                "contains": {
+                  "const": "system"
+                }
+              }
+            },
+            "required": [
+              "refused"
+            ]
+          },
+          "then": {
+            "properties": {
+              "system": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "refused": {
+                "contains": {
+                  "const": "apps"
+                }
+              }
+            },
+            "required": [
+              "refused"
+            ]
+          },
+          "then": {
+            "properties": {
+              "apps": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "refused": {
+                "contains": {
+                  "const": "homebrew"
+                }
+              }
+            },
+            "required": [
+              "refused"
+            ]
+          },
+          "then": {
+            "properties": {
+              "homebrew": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "refused": {
+                "contains": {
+                  "const": "play"
+                }
+              }
+            },
+            "required": [
+              "refused"
+            ]
+          },
+          "then": {
+            "properties": {
+              "play": false
+            }
+          }
+        }
+      ]
+    },
+    "telemetry_entry": {
+      "description": "What a server keeps of one console and app (SPEC.md § 5.10), without the document.",
+      "type": "object",
+      "properties": {
+        "platform": {
+          "$ref": "common.json#/$defs/platform"
+        },
+        "console": {
+          "$ref": "common.json#/$defs/console_id"
+        },
+        "homebrew": {
+          "$ref": "common.json#/$defs/homebrew_id"
+        },
+        "received": {
+          "$ref": "common.json#/$defs/minute"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 4194304,
+          "description": "Of the document kept, in bytes."
+        },
+        "device": {
+          "$ref": "common.json#/$defs/name"
+        },
+        "device_id": {
+          "$ref": "common.json#/$defs/opaque"
+        },
+        "uses": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.json#/$defs/telemetry_use"
+          },
+          "description": "Those in effect."
+        },
+        "sections": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.json#/$defs/telemetry_section"
+          },
+          "description": "Those kept."
+        },
+        "refused": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.json#/$defs/telemetry_section"
+          }
+        },
+        "stopped": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}$"
+          },
+          "description": "The uses and sections stopped at the server."
+        },
+        "history": {
+          "type": "object",
+          "properties": {
+            "since": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            "days": {
+              "$ref": "common.json#/$defs/history_days"
+            }
+          },
+          "required": [
+            "since",
+            "days"
+          ]
+        }
+      },
+      "required": [
+        "platform",
+        "console",
+        "homebrew",
+        "received",
+        "size",
+        "device",
+        "device_id",
+        "uses",
+        "sections",
+        "refused",
+        "stopped"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "uses": {
+                "contains": {
+                  "const": "history"
+                }
+              }
+            },
+            "required": [
+              "uses"
+            ]
+          },
+          "then": {
+            "required": [
+              "history"
+            ]
+          },
+          "else": {
+            "properties": {
+              "history": false
+            }
+          }
+        }
+      ]
+    },
     "sync_time": {
       "description": "When a sync item changed (SPEC.md § 20.2): UTC, to the millisecond.",
       "type": "string",

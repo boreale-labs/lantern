@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "platform": "switch",
+  "console": "Q7rT2mXv9KpLw4ZsB1nYcE",
+  "homebrew": "org.example.shelf",
+  "received": "2026-12-22T19:30:00Z",
+  "size": 1184,
+  "device": "Living room Switch",
+  "device_id": "d_4kP9",
+  "uses": [
+    "view",
+    "statistics",
+    "history"
+  ],
+  "sections": [
+    "system",
+    "apps",
+    "homebrew",
+    "play"
+  ],
+  "refused": [],
+  "stopped": [
+    "messages"
+  ],
+  "history": {
+    "since": "2026-12-01",
+    "days": 365
+  },
+  "telemetry": {
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+      "view",
+      "statistics",
+      "messages",
+      "history"
+    ],
+    "history_days": 365,
+    "refused": [],
+    "app": {
+      "name": "ExampleShelf",
+      "version": "2.7.0"
+    },
+    "system": {
+      "model": "switch-oled",
+      "version": "23.0.1",
+      "custom": {
+        "name": "atmosphere",
+        "version": "1.12.0"
+      },
+      "modules": [
+        {
+          "id": "org.example.agent",
+          "name": "Example agent",
+          "version": "0.4.0"
+        }
+      ]
+    },
+    "apps": [
+      {
+        "title_id": "0100ABCD00010000",
+        "app_id": "0100ABCD00010000",
+        "type": "base",
+        "version_code": 0
+      },
+      {
+        "title_id": "0100ABCD00010000",
+        "app_id": "0100ABCD00010800",
+        "type": "update",
+        "version_code": 196608,
+        "version_name": "1.3.0"
+      }
+    ],
+    "homebrew": [
+      {
+        "id": "org.example.frostline",
+        "version": "1.4.0",
+        "build": 10400,
+        "source": "server"
+      },
+      {
+        "name": "Pocket Radio",
+        "version": "0.6.0",
+        "source": "manual"
+      }
+    ],
+    "play": {
+      "first_week": "2026-W50",
+      "last_week": "2026-W52",
+      "partial": [
+        "2026-W50",
+        "2026-W52"
+      ],
+      "titles": [
+        {
+          "title_id": "0100ABCD00010000",
+          "weeks": {
+            "2026-W51": 340,
+            "2026-W52": 95
+          }
+        }
+      ]
+    }
+  }
+}

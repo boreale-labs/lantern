@@ -37,6 +37,9 @@ decides.
 - app-backups.json: an app's own backups (§ 9.5): the wrapping key of each
   homebrew, backups whole, and those a reader refuses, a save's and another
   homebrew's among them;
+- telemetry.json: telemetry (§ 5.10): the minutes of a week, 0 told from what is
+  not known, what a client asks its user and may send, and the documents a
+  server takes or refuses;
 - grants.json: grants (§ 19.3), and what a peer decides of each (§ 19.4);
 - sync-merge.json: sync's merge rule (§ 20.4), item by item, numbers of
   several forms included;
@@ -76,7 +79,7 @@ import lantern_e2e as e2e
 from server import cdc
 from server import ed25519 as server_ed25519
 from server import lantern_server as ls
-from server import static
+from server import static, telemetry
 
 OUT = ROOT / "vectors"
 SEED = bytes.fromhex("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")    # RFC 8032 § 7.1, test 1
@@ -1086,12 +1089,89 @@ def static_vectors():
                paths=[{"path": p_, "accepted": ok} for p_, ok in paths])
 
 
+def telemetry_vectors():
+    doc = {"schema": 1, "consent": "Zk3vQ0s1T9bXhR7mWc2LpA", "uses": ["view", "messages"], "refused": [],
+           "app": {"name": "ExampleShelf", "version": "2.7.0"}, "system": {"model": "switch-oled", "version": "23.0.1"},
+           "play": {"first_week": "2026-W50", "last_week": "2027-W01", "partial": ["2026-W50", "2027-W01"],
+                    "titles": [{"title_id": "0100ABCD00010000", "weeks": {"2026-W51": 340, "2027-W01": 95}}]}}
+    game, other = "0100ABCD00010000", "0100ABCD00020000"
+    no_play = {k: v for k, v in doc.items() if k != "play"}
+    minutes = []
+    for name, sent, title, week in (
+            ("Played that week", doc, game, "2026-W51"), ("Not played in a week covered: 0", doc, game, "2026-W52"),
+            ("A week covered in part: at least this", doc, game, "2027-W01"),
+            ("A week covered in part, no minute seen", doc, game, "2026-W50"),
+            ("A game absent from titles: 0", doc, other, "2026-W51"), ("Before first_week: not known", doc, game, "2026-W49"),
+            ("After last_week: not known", doc, game, "2027-W02"),
+            ("2026 has 53 weeks: 2026-W53 is before 2027-W01", doc, game, "2026-W53"),
+            ("2027 has 52 weeks: no such week", doc, game, "2027-W53"), ("Without play: not known", no_play, game, "2026-W51")):
+        value, whole = client.minutes_played(sent, title, week)
+        minutes.append({"name": name, "document": "play" if sent is doc else "no_play", "title_id": title, "week": week,
+                        "minutes": value, "whole": whole})
+
+    # What a client asks, and what it may send.
+    two = {"sections": ["system", "apps"], "uses": ["view", "messages"]}
+    more = {"sections": [*two["sections"], "play"], "uses": [*two["uses"], "history"]}
+    yes = {"told": two, "sections": ["system"], "uses": ["view", "messages"]}
+    kept = {"told": more, **more, "history_days": 30}
+    plans = [{"name": n, "telemetry": t, "history_days": d, "agreed": a, **client.telemetry_plan(t, d, a)} for n, t, d, a in (
+        ("Never asked: all of it, and nothing leaves", two, None, None),
+        ("Answered, one section refused: not asked again, and not sent", two, None, yes),
+        ("A section and a use were added: they alone are asked, the rest goes on", more, 365, yes),
+        ("All refused: nothing to ask, nothing to send", two, None, {"told": two, "sections": [], "uses": []}),
+        ("A use the server stopped offering: not sent", {**two, "uses": ["view"]}, None, yes),
+        ("Only a use that adds to others is left: nothing is sent", more, 365,
+         {"told": more, "sections": ["system"], "uses": ["history"], "history_days": 365}),
+        ("The server takes nothing: nothing is asked", {**two, "uses": []}, None, None),
+        ("A section and a use this client does not know: neither asked nor sent",
+         {"sections": [*two["sections"], "future"], "uses": [*two["uses"], "future"]}, None, yes),
+        ("A longer history than was told: asked again, the shorter goes on", more, 365, kept),
+        ("A history without a limit, and one was told: asked again", more, None, kept),
+        ("A shorter history: nothing to ask", more, 7, kept),
+        ("No limit was told, and there is one now: nothing to ask", more, 365, {**kept, "history_days": None}))]
+
+    # What a server takes, and what it keeps.
+    def of(**play):
+        return {**doc, "play": {**doc["play"], **play}}
+    apps = [{"title_id": game, "app_id": game, "type": "base", "version_code": 0}]
+    documents = []
+    for name, sent, code in (
+            ("Whole", doc, None), ("Without play", no_play, None),
+            ("Unknown fields: not kept", {**no_play, "serial": "fictional", "app": {**doc["app"], "language": "fr"}}, None),
+            ("A use and a section to come: kept as names", {**no_play, "uses": ["view", "future"], "refused": ["later"]}, None),
+            ("A history without a limit", {**no_play, "uses": ["view", "history"], "history_days": None}, None),
+            ("A history, and no duration", {**no_play, "uses": ["view", "history"]}, 400),
+            ("A history of 0 days", {**no_play, "uses": ["view", "history"], "history_days": 0}, 400),
+            ("downloads alone", {**no_play, "uses": ["downloads"]}, 400), ("No use", {**no_play, "uses": []}, 400),
+            ("No consent", {k: v for k, v in doc.items() if k != "consent"}, 400),
+            ("A section sent and refused", {**doc, "refused": ["play"]}, 400),
+            ("An app_id twice", {**no_play, "apps": apps * 2}, 400), ("A game of play twice", of(titles=doc["play"]["titles"] * 2), 400),
+            ("13 weeks", of(first_week="2026-W42", partial=[]), 400), ("12 weeks", of(first_week="2026-W43", partial=[]), None),
+            ("A week outside those covered", of(first_week="2026-W52", partial=[]), 400),
+            ("A day in place of a week", of(titles=[{"title_id": game, "weeks": {"2026-12-15": 5}}]), 400),
+            ("More minutes than a week has", of(titles=[{"title_id": game, "weeks": {"2026-W51": 10081}}]), 400)):
+        try:
+            result = {"kept": {"schema": 1, **telemetry.read(sent)}}
+        except telemetry.Refused as e:
+            result = {"status": e.status, "code": e.code}
+        assert result.get("status") == code, (name, result)
+        documents.append({"name": name, "document": sent, **result})
+    return {"about": "Telemetry (SPEC.md § 5.10). `minutes`: the minutes of a game in a week, by the document named, one "
+                     "of `sent`: null when they are not known, which is never 0, and `whole` false when the week is not "
+                     "covered whole. `plans`: from the handshake's `telemetry`, limits.telemetry_history_days (null: no "
+                     "limit) and what its user answered before (null: never asked; `told`: what the screen named), what a "
+                     "client asks and what it may send. `documents`: what a server that asks for every section answers, "
+                     "and what it keeps, before it leaves out the uses it does not make.",
+            "sent": {"play": doc, "no_play": no_play}, "minutes": minutes, "plans": plans, "documents": documents}
+
+
 def everything():
     return {"signatures": signature_vectors(), "homebrew-signatures": homebrew_vectors(), "spki": spki_vectors(), "peer-pinning": peer_pinning_vectors(),
             "server-icon": icon_vectors(),
             "paths": path_vectors(), "version-codes": version_vectors(), "requires": requires_vectors(),
             "app-requires": app_requires_vectors(), "min-system": min_system_vectors(),
             "consoles": consoles_vectors(), "nup-placement": nup_vectors(), "rating-caps": cap_vectors(), "ed25519-refused": ed25519_vectors(), "encrypted-saves": e2e_vectors(), "app-backups": app_backup_vectors(),
+            "telemetry": telemetry_vectors(),
             "grants": grant_vectors(), "sync-merge": sync_vectors(), "static-layout": static_vectors(),
             "canonical-json": canonical_vectors(), "chunks": chunk_vectors()}
 

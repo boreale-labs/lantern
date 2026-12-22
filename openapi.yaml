@@ -118,6 +118,8 @@ components:
       in: header
       description: "zstd, br or gzip on JSON, which a server should offer; never applied to files (SPEC.md § 2.1)."
       schema: { type: string }
+    TelemetryConsole: { name: console, in: path, required: true, description: "An id the client drew at random for the console, never the hardware's own.", schema: { $ref: "schemas/v1/common.json#/$defs/console_id" } }
+    TelemetryHomebrew: { name: homebrew, in: path, required: true, description: "The id of the app that sends (§ 8.1).", schema: { $ref: "schemas/v1/common.json#/$defs/homebrew_id" } }
     AdminCursor:
       name: cursor
       in: query
@@ -629,6 +631,52 @@ paths:
       summary: Erase it, for every device (§ 5.8, scope account)
       responses:
         "204": { description: "Erased." }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/telemetry:
+    get:
+      summary: What the server keeps of the account's consoles, the last received first (§ 5.10, scope account)
+      parameters: [ { $ref: "#/components/parameters/PageSize" }, { $ref: "#/components/parameters/AdminCursor" } ]
+      responses:
+        "200": { description: "A page of entries, one per console and app: not their documents.", content: { application/json: { schema: { $ref: "schemas/v1/telemetry-entries.json" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      summary: Stop all the account's telemetry, and erase it (§ 5.10, scope account)
+      responses:
+        "204": { description: "Erased, with its history, or there was none." }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/telemetry/{console}/{homebrew}:
+    parameters: [ { $ref: "#/components/parameters/TelemetryConsole" }, { $ref: "#/components/parameters/TelemetryHomebrew" } ]
+    get:
+      summary: What is kept of a console for an app, with its document (§ 5.10, scope account)
+      responses:
+        "200": { description: "The entry, and in `telemetry` the document as it is kept.", content: { application/json: { schema: { $ref: "schemas/v1/telemetry-entry.json" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    put:
+      summary: Send a console's telemetry in place of the last, up to limits.telemetry_size (§ 5.10, scope account)
+      description: "Only what its user agreed to. A platform is required: Lantern-Platform or ?platform=, else 400. 403 when the server makes none of its uses, 410 when its user stopped this agreement."
+      parameters: [ { $ref: "#/components/parameters/Platform" }, { $ref: "#/components/parameters/PlatformQuery" } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "schemas/v1/telemetry.json" } } } }
+      responses:
+        "200": { description: "Kept in place of the last: what is in effect.", content: { application/json: { schema: { $ref: "schemas/v1/telemetry-entry.json" } } } }
+        "201": { description: "The first one kept: what is in effect.", content: { application/json: { schema: { $ref: "schemas/v1/telemetry-entry.json" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "410": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      summary: Stop a console's telemetry for an app, and erase it (§ 5.10, scope account)
+      responses:
+        "204": { description: "Erased, with its history, or there was none." }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/telemetry/{console}/{homebrew}/{choice}:
+    parameters: [ { $ref: "#/components/parameters/TelemetryConsole" }, { $ref: "#/components/parameters/TelemetryHomebrew" }, { name: choice, in: path, required: true, description: "A use or a section.", schema: { anyOf: [ { $ref: "schemas/v1/common.json#/$defs/telemetry_use" }, { $ref: "schemas/v1/common.json#/$defs/telemetry_section" } ] } } ]
+    delete:
+      summary: Stop one use or one section, and erase what it kept (§ 5.10, scope account)
+      responses:
+        "204": { description: "Stopped, until its user agrees again." }
+        "404": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
   /v1/messages:
     get:
