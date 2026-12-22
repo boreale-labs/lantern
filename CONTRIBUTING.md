@@ -74,8 +74,11 @@ it is behind, is just as welcome.
   of SPEC.md is CC BY 4.0, everything else MIT.
 
 `ci-ok` sums the checks up (`.github/workflows/ci.yml`), and is green once each
-one passed or had no file of its own changed. Pull requests are merged as one
-squashed commit.
+one passed or had no file of its own changed: `main` requires it. A new check
+goes into its `needs`; a folder that a check starts to read goes into that
+check's list, in the `changes` job, or a change there would not start it.
+
+Pull requests are merged as one squashed commit.
 
 ## Code of conduct
 
