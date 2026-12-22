@@ -6,7 +6,7 @@
 
 **Lantern&nbsp;·&nbsp;protocol&nbsp;·&nbsp;game&nbsp;libraries**
 
-[![conformance](https://github.com/boreale-labs/lantern/actions/workflows/conformance.yml/badge.svg)](https://github.com/boreale-labs/lantern/actions/workflows/conformance.yml)
+[![ci](https://github.com/boreale-labs/lantern/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/boreale-labs/lantern/actions/workflows/ci.yml)
 [![status: Draft](https://img.shields.io/badge/status-Draft-orange.svg)](SPEC.md)
 [![license: MIT and CC BY 4.0](https://img.shields.io/badge/license-MIT%20%2B%20CC%20BY%204.0-blue.svg)](#-license-and-credits)
 

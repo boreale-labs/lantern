@@ -1,4 +1,4 @@
-# ruff (https://docs.astral.sh/ruff/), run by the "lint" job of .github/workflows/reuse.yml and by
+# ruff (https://docs.astral.sh/ruff/), run by the "lint" job of .github/workflows/ci.yml and by
 # `ruff check .`: pyflakes' and pycodestyle's errors, which are bugs and not taste (an unused variable or
 # import, an undefined name, a bare except, a comparison to None); the style is not ruff's to decide.
 extend-exclude = ["library"]   # submodules, with their own checks

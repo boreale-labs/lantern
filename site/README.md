@@ -33,7 +33,7 @@ SITE_AXE=axe.min.js python3 library/boreale-site/tools/site_layout.py build   # 
 - The Content-Security-Policy allows nothing but the site itself: no inline script or style, no font or script from elsewhere; the one address a page may send to is Umami's (`connect-src`).
 - No e-mail address anywhere: contact goes through the repository's issues (`check_site.py` checks it).
 
-`.github/workflows/site.yml` checks the submodule out (`submodules: true`), builds and checks the site for each pull request touching it (a move of `library/boreale-site` included), and publishes main's on GitHub Pages (*Settings › Pages › Source: GitHub Actions*; the custom domain is written in `build/CNAME` too).
+`.github/workflows/site.yml` checks the submodule out (`submodules: true`), builds and checks the site for each pull request touching it (a move of `library/boreale-site` included), and `ci.yml`, which calls it, publishes main's on GitHub Pages (*Settings › Pages › Source: GitHub Actions*; the custom domain is written in `build/CNAME` too).
 
 ## The social preview
 

@@ -73,7 +73,9 @@ it is behind, is just as welcome.
 - Every file says its licence ([REUSE](https://reuse.software/)): the text
   of SPEC.md is CC BY 4.0, everything else MIT.
 
-Pull requests are merged as one squashed commit.
+`ci-ok` sums the checks up (`.github/workflows/ci.yml`), and is green once each
+one passed or had no file of its own changed. Pull requests are merged as one
+squashed commit.
 
 ## Code of conduct
 
