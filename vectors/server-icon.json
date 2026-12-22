@@ -1,0 +1,162 @@
+{
+ "schema": 1,
+ "about": "Lantern test vectors (https://lantern.boreale.dev/spec/). Fictional keys, tokens and names; MIT.",
+ "vectors": "server-icon",
+ "description": "A server's icon (SPEC.md § 4.2, L-4.2-13, L-4.2-15): `icon`, what the handshake's `about.icon` says of it, `data`, the bytes its address gave (base64), and the first thing a client finds wrong before it decodes anything, in this order: `size` (not `size` bytes, or above 256 KiB), `sha256`, `type` (not a PNG or a JPEG, or not the one said), `animated`, `dimensions` (not a square of `width` pixels, 64 to 512). With a `problem`, a client shows something of its own and no error; null: it may decode and show it. The PNGs and JPEGs are whole images any decoder reads.",
+ "cases": [
+  {
+   "name": "A PNG of 64 pixels a side, the smallest",
+   "icon": {
+    "type": "image/png",
+    "width": 64,
+    "size": 128,
+    "sha256": "45026d8c1b9db747cc8e2ddc3a5938e7e22d6d8f43e54652768ef3411ab6a05f"
+   },
+   "data": "iVBORw0KGgoAAAANSUhEUgAAAEAAAABAAQAAAACCEkxzAAAAR0lEQVR4AWMYBaOAgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgQEAAkAAAcvH3g0AAAAASUVORK5CYII=",
+   "problem": null
+  },
+  {
+   "name": "A PNG of 512 pixels a side, the largest",
+   "icon": {
+    "type": "image/png",
+    "width": 512,
+    "size": 529,
+    "sha256": "1206d69419d2724fde4c9c9d30f1c79ea16f31ea2d32992de124ee866181f098"
+   },
+   "data": "iVBORw0KGgoAAAANSUhEUgAAAgAAAAIAAQAAAADcA+lXAAAB2ElEQVR4AWMYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgAACCAAABfR1nvgAAAABJRU5ErkJggg==",
+   "problem": null
+  },
+  {
+   "name": "A JPEG",
+   "icon": {
+    "type": "image/jpeg",
+    "width": 64,
+    "size": 156,
+    "sha256": "ef27ce00c4ecb4eedb8aafdf0588b869cd5aef5554bbe12e1f6e7aa2b1d83e8b"
+   },
+   "data": "/9j/2wBDAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQH/wAALCABAAEABAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AAAAAAAAAAAAAAAAAAAAAAP/Z",
+   "problem": null
+  },
+  {
+   "name": "Another image than the one described",
+   "icon": {
+    "type": "image/png",
+    "width": 64,
+    "size": 128,
+    "sha256": "ef27ce00c4ecb4eedb8aafdf0588b869cd5aef5554bbe12e1f6e7aa2b1d83e8b"
+   },
+   "data": "iVBORw0KGgoAAAANSUhEUgAAAEAAAABAAQAAAACCEkxzAAAAR0lEQVR4AWMYBaOAgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgQEAAkAAAcvH3g0AAAAASUVORK5CYII=",
+   "problem": "sha256"
+  },
+  {
+   "name": "More bytes than its size",
+   "icon": {
+    "type": "image/png",
+    "width": 64,
+    "size": 128,
+    "sha256": "45026d8c1b9db747cc8e2ddc3a5938e7e22d6d8f43e54652768ef3411ab6a05f"
+   },
+   "data": "iVBORw0KGgoAAAANSUhEUgAAAEAAAABAAQAAAACCEkxzAAAAR0lEQVR4AWMYBaOAgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgQEAAkAAAcvH3g0AAAAASUVORK5CYIIA",
+   "problem": "size"
+  },
+  {
+   "name": "Cut short",
+   "icon": {
+    "type": "image/png",
+    "width": 64,
+    "size": 128,
+    "sha256": "45026d8c1b9db747cc8e2ddc3a5938e7e22d6d8f43e54652768ef3411ab6a05f"
+   },
+   "data": "iVBORw0KGgoAAAANSUhEUgAAAEAAAABAAQAAAACCEkxzAAAAR0lEQVR4AWMYBaOAgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgQEA",
+   "problem": "size"
+  },
+  {
+   "name": "A JPEG said to be a PNG",
+   "icon": {
+    "type": "image/png",
+    "width": 64,
+    "size": 156,
+    "sha256": "ef27ce00c4ecb4eedb8aafdf0588b869cd5aef5554bbe12e1f6e7aa2b1d83e8b"
+   },
+   "data": "/9j/2wBDAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQH/wAALCABAAEABAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AAAAAAAAAAAAAAAAAAAAAAP/Z",
+   "problem": "type"
+  },
+  {
+   "name": "A GIF said to be a PNG",
+   "icon": {
+    "type": "image/png",
+    "width": 64,
+    "size": 14,
+    "sha256": "12987c701ca37da0a4a169d07ae4e06a02aa946d6ebebc270b2ea694eb93738b"
+   },
+   "data": "R0lGODlhQABAAAAAADs=",
+   "problem": "type"
+  },
+  {
+   "name": "An SVG said to be a PNG",
+   "icon": {
+    "type": "image/png",
+    "width": 64,
+    "size": 64,
+    "sha256": "853570ca4470900a70f47b6a46fae09d451ef19d509dfc6670702da0ed7a1f7a"
+   },
+   "data": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIvPg==",
+   "problem": "type"
+  },
+  {
+   "name": "An animated PNG",
+   "icon": {
+    "type": "image/png",
+    "width": 64,
+    "size": 186,
+    "sha256": "e81873c9dd8a0e4cba2b46a9d4c28fc69d4f0fa3c195418e81b445baccd9e091"
+   },
+   "data": "iVBORw0KGgoAAAANSUhEUgAAAEAAAABAAQAAAACCEkxzAAAACGFjVEwAAAABAAAAALQt6aAAAAAaZmNUTAAAAAAAAABAAAAAQAAAAAAAAAAAAAEACgAAs5X8NQAAAEdJREFUeAFjGAWjgIGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYEBAAJAAAHLx94NAAAAAElFTkSuQmCC",
+   "problem": "animated"
+  },
+  {
+   "name": "Not square",
+   "icon": {
+    "type": "image/png",
+    "width": 64,
+    "size": 200,
+    "sha256": "42dd65a9cd18ef8eb016f56bf63190f21b98e410ce3fd77b7c0ad4a60eff355f"
+   },
+   "data": "iVBORw0KGgoAAAANSUhEUgAAAEAAAABIAQAAAABuQc4eAAAAj0lEQVR4AWMYBaOAgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgQEAAogAAR97JhUAAAAASUVORK5CYII=",
+   "problem": "dimensions"
+  },
+  {
+   "name": "Smaller than 64 pixels",
+   "icon": {
+    "type": "image/png",
+    "width": 32,
+    "size": 225,
+    "sha256": "ee82302e76858129ed763a67841acf81fdb51de81d6e5e8e18da808617f27b96"
+   },
+   "data": "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgAQAAAABbAUdZAAAAqElEQVR4AWNgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGAAAACgAAGNMW51AAAAAElFTkSuQmCC",
+   "problem": "dimensions"
+  },
+  {
+   "name": "Larger than 512 pixels",
+   "icon": {
+    "type": "image/png",
+    "width": 1024,
+    "size": 1153,
+    "sha256": "fa8e710c87079a39aa58410e938aae47031f96832c99566125ad2cbfbf2c863e"
+   },
+   "data": "iVBORw0KGgoAAAANSUhEUgAABAAAAAQAAQAAAABXZhYuAAAESElEQVR4AWMYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRgEDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwAEHgABYECB6wAAAABJRU5ErkJggg==",
+   "problem": "dimensions"
+  },
+  {
+   "name": "Another side than its width says",
+   "icon": {
+    "type": "image/png",
+    "width": 64,
+    "size": 190,
+    "sha256": "e36c2050ddbba7d2a888d65851d08fc116ff569156e2b156c6c2d84c87112be3"
+   },
+   "data": "iVBORw0KGgoAAAANSUhEUgAAAIAAAACAAQAAAADrRVxmAAAAhUlEQVR4AWMYBaNgFIyCUTAKRsEoYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgAAAIgAABfh1wEgAAAABJRU5ErkJggg==",
+   "problem": "dimensions"
+  }
+ ]
+}

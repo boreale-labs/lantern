@@ -3,10 +3,15 @@
   "device": "Lea's Switch",
   "scopes": [
     "library",
-    "saves"
+    "saves",
+    "account"
   ],
   "key": {
     "alg": "ed25519",
     "public_key": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+  },
+  "app": {
+    "name": "ExampleShelf",
+    "version": "2.7.0"
   }
 }

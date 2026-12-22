@@ -21,7 +21,7 @@ from pathlib import Path
 # The layout (SPEC.md § 21.1): each read route's file, below the root.
 HANDSHAKE = "lantern.json"
 NOT_STATIC = ("changes", "sections", "saves", "encrypted_saves", "requests", "pairing", "signatures", "admin",
-              "events", "peers", "sync")
+              "events", "peers", "sync", "account")
 RELATIVE = re.compile(r"^(?![a-zA-Z][a-zA-Z0-9+.-]*:)(?!/)(?!.*(?:^|/)\.\.(?:/|$))[^\\?#]+$")
 
 
@@ -63,8 +63,10 @@ def pages(items, size, kind, platform, wrap):
     return out
 
 
-def export(server_module, library, out, page_size=100, language="en", name="Lantern library"):
-    """Writes `library` (a Library) as a static library into `out`; a summary of what it wrote."""
+def export(server_module, library, out, page_size=100, language="en", name="Lantern library",
+           about=None):
+    """Writes `library` (a Library) as a static library into `out`; a summary of what it wrote. `about`: what
+    the server's read_about() gives (SPEC.md § 4.2); its icon is one of the library's files (§ 21.2)."""
     ls = server_module
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -144,12 +146,26 @@ def export(server_module, library, out, page_size=100, language="en", name="Lant
         features = {f: 0 for f in ls.FAMILIES}
         features.update(library=1, titles=1, homebrew=1, cheats=1 if by_title else 0, deltas=1 if indexes else 0)
         generated = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        put(HANDSHAKE, {"schema": 1, "uid": library.uid, "name": name,
-                        "software": {"name": "Lantern reference server", "version": ls.VERSION},
-                        "base": ".", "versions": [1], "platforms": platforms, "language": language,
-                        "account": {"state": "anonymous", "scopes": ["library", "cheats"] if by_title else ["library"]},
-                        "features": features, "limits": {"page_size": page_size},
-                        "static": {"generated": generated, "page_size": page_size}})
+        hello = {"schema": 1, "uid": library.uid, "name": name,
+                 "software": {"name": "Lantern reference server", "version": ls.VERSION},
+                 "base": ".", "versions": [1], "platforms": platforms, "language": language,
+                 "account": {"state": "anonymous", "scopes": ["library", "cheats"] if by_title else ["library"]},
+                 "features": features, "limits": {"page_size": page_size},
+                 "static": {"generated": generated, "page_size": page_size}}
+        about = dict(about or {})
+        about.pop("account_url", None)      # no account here (§ 21.2)
+        if about.get("text"):
+            about["text"], _ = ls.localized(about["text"], prefs)
+        if about.get("website"):
+            about["website"] = {"url": about["website"], "external": True}
+        if about.get("icon"):
+            icon = about["icon"]
+            about["icon"] = {"url": layout_path("blob", ident=icon["sha256"]), "sha256": icon["sha256"],
+                             "type": icon["type"], "width": icon["width"], "size": len(icon["data"])}
+            blobs[icon["sha256"]] = icon["data"]
+        if about:
+            hello["about"] = about
+        put(HANDSHAKE, hello)
     for rel, doc in files.items():
         target = out / rel
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -161,5 +177,8 @@ def export(server_module, library, out, page_size=100, language="en", name="Lant
     for key, path in blobs.items():
         target = out / (layout_path("cheat", ident=key[1]) if isinstance(key, tuple) else layout_path("blob", ident=key))
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(path, target)
+        if isinstance(path, bytes):
+            target.write_bytes(path)
+        else:
+            shutil.copyfile(path, target)
     return {"documents": len(files), "files": len(blobs), "indexes": len(indexes), "platforms": platforms}

@@ -78,6 +78,7 @@ DIAGRAMS = {
             ("cheats · cheats.write", [("cheats", "10")]),
             ("requests", [("requests", "11")]),
             ("sync.read · sync.write", [("sync", "20")]),
+            ("account", [("account", "5.8")]),
             ("admin", [("admin", "5.7")]),
             ("@feat_any", [("pairing", "5.2"), ("signatures", "5.4"), ("events", "18"), ("peers", "19")]),
         ],

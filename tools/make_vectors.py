@@ -12,6 +12,7 @@ decides.
 - homebrew-signatures.json: manifests' canonical bytes and digests
   (§ 8.2), and the bytes an author signs, with their signatures (§ 8.4);
 - peer-pinning.json: a peer's pin, announcement and certificate, and the state a client puts it in (§ 19.6);
+- server-icon.json: a server's icon (§ 4.2) and what a client decides of it before it decodes it;
 - spki.json: certificates and their SPKI fingerprints, whole and short
   (§ 5.3);
 - paths.json: device paths accepted and refused (§ 8.2);
@@ -52,11 +53,13 @@ against the reference, both ways. Standard library only.
 import base64
 import hashlib
 import json
+import struct
 import subprocess
 import sys
 import tempfile
 import threading
 import types
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -188,6 +191,71 @@ def homebrew_vectors():
                "the bytes an author signs and the signature (§ 8.4), by a fictional author's key; the last entry's "
                "build was changed after signing, and does not verify.",
                author_seed=AUTHOR.hex(), manifests=out, signed=entries)
+
+
+def zeros(n):
+    """`n` zero bytes as a zlib stream (RFC 1950), its deflate written by hand, so that every zlib gives the same
+    vectors: one literal, then matches of 258 bytes at a distance of 1, then literals, in the fixed codes."""
+    literal, match, end = "00110000", "11000101" + "00000", "0000000"
+    runs, left = divmod(n - 1, 258)
+    bits = "1" + "10" + literal + match * runs + literal * left + end     # the last block, of the fixed codes
+    bits += "0" * (-len(bits) % 8)
+    raw = bytes(int(bits[i:i + 8][::-1], 2) for i in range(0, len(bits), 8))
+    return b"\x78\x01" + raw + struct.pack(">HH", n % 65521, 1)
+
+
+def black_png(width, height, animated=False):
+    """A black PNG, one bit a pixel; `animated`: an APNG of one frame (its acTL and fcTL before the pixels)."""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    frames = chunk(b"acTL", struct.pack(">II", 1, 0)) + chunk(
+        b"fcTL", struct.pack(">IIIIIHHBB", 0, width, height, 0, 0, 1, 10, 0, 0)) if animated else b""
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 1, 0, 0, 0, 0)) + frames
+            + chunk(b"IDAT", zeros((width + 7) // 8 * height + height)) + chunk(b"IEND", b""))
+
+
+def grey_jpeg(side):
+    """A grey JPEG of `side` pixels (a multiple of 8), a baseline one of a single component: in each block, no DC
+    difference and no AC coefficient, two bits at 0 with the two tables of one code it carries."""
+    def segment(marker, data):
+        return bytes([0xFF, marker]) + struct.pack(">H", len(data) + 2) + data
+    one_code = bytes([1] + [0] * 15 + [0])      # one code, of one bit, for the value 0
+    return (b"\xff\xd8" + segment(0xDB, b"\0" + b"\1" * 64)
+            + segment(0xC0, struct.pack(">BHHB", 8, side, side, 1) + bytes([1, 0x11, 0]))
+            + segment(0xC4, b"\x00" + one_code) + segment(0xC4, b"\x10" + one_code)
+            + segment(0xDA, bytes([1, 1, 0, 0, 63, 0])) + bytes((side // 8) ** 2 * 2 // 8) + b"\xff\xd9")
+
+
+def icon_vectors():
+    png, jpeg = black_png(64, 64), grey_jpeg(64)
+    gif = b"GIF89a" + struct.pack("<HHBBB", 64, 64, 0, 0, 0) + b";"
+    svg = b'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"/>'
+    cases = [       # (name, the bytes received, what about.icon says that they are not)
+        ("A PNG of 64 pixels a side, the smallest", png, {}),
+        ("A PNG of 512 pixels a side, the largest", black_png(512, 512), {"width": 512}),
+        ("A JPEG", jpeg, {"type": "image/jpeg"}),
+        ("Another image than the one described", black_png(64, 64), {"sha256": hashlib.sha256(jpeg).hexdigest()}),
+        ("More bytes than its size", png + b"\0", {"size": len(png), "sha256": hashlib.sha256(png).hexdigest()}),
+        ("Cut short", png[:-20], {"size": len(png), "sha256": hashlib.sha256(png).hexdigest()}),
+        ("A JPEG said to be a PNG", jpeg, {}),
+        ("A GIF said to be a PNG", gif, {}),
+        ("An SVG said to be a PNG", svg, {}),
+        ("An animated PNG", black_png(64, 64, animated=True), {}),
+        ("Not square", black_png(64, 72), {}),
+        ("Smaller than 64 pixels", black_png(32, 32), {"width": 32}),
+        ("Larger than 512 pixels", black_png(1024, 1024), {"width": 1024}),
+        ("Another side than its width says", black_png(128, 128), {}),
+    ]
+    out = []
+    for name, data, said in cases:
+        icon = {"type": "image/png", "width": 64, "size": len(data), "sha256": hashlib.sha256(data).hexdigest(), **said}
+        out.append({"name": name, "icon": icon, "data": b64(data), "problem": client.icon_problem(data, icon)})
+    return doc("server-icon", "A server's icon (SPEC.md § 4.2, L-4.2-13, L-4.2-15): `icon`, what the handshake's "
+               "`about.icon` says of it, `data`, the bytes its address gave (base64), and the first thing a client finds "
+               "wrong before it decodes anything, in this order: `size` (not `size` bytes, or above 256 KiB), `sha256`, "
+               "`type` (not a PNG or a JPEG, or not the one said), `animated`, `dimensions` (not a square of `width` "
+               "pixels, 64 to 512). With a `problem`, a client shows something of its own and no error; null: it may "
+               "decode and show it. The PNGs and JPEGs are whole images any decoder reads.", cases=out)
 
 
 def peer_pinning_vectors():
@@ -886,6 +954,7 @@ def static_vectors():
 
 def everything():
     return {"signatures": signature_vectors(), "homebrew-signatures": homebrew_vectors(), "spki": spki_vectors(), "peer-pinning": peer_pinning_vectors(),
+            "server-icon": icon_vectors(),
             "paths": path_vectors(), "version-codes": version_vectors(), "requires": requires_vectors(),
             "app-requires": app_requires_vectors(), "min-system": min_system_vectors(), "nup-placement": nup_vectors(), "rating-caps": cap_vectors(), "ed25519-refused": ed25519_vectors(), "encrypted-saves": e2e_vectors(),
             "grants": grant_vectors(), "sync-merge": sync_vectors(), "static-layout": static_vectors(),

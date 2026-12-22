@@ -107,8 +107,8 @@ TRANSLATIONS = {"fr": "SPEC.fr.md", "fr-CA": "SPEC.fr.md"}
 REQ = re.compile(r"\[(L-(?:\d+(?:\.\d+)?|[A-Z](?:\.\d+)?)-\d+)\]")
 DRAFT = "0.11"   # the draft the badges name (SPEC.md § 17)
 LEVELS = [("core", "Core"), ("titles", "+titles"), ("homebrew", "+homebrew"), ("saves", "+saves"),
-          ("cheats", "+cheats"), ("requests", "+requests"), ("admin", "+admin"), ("events", "+events"),
-          ("peers", "+peers"), ("sync", "+sync"), ("encrypted_saves", "+encrypted_saves"), ("deltas", "+deltas"),
+          ("cheats", "+cheats"), ("requests", "+requests"), ("account", "+account"), ("admin", "+admin"),
+          ("events", "+events"), ("peers", "+peers"), ("sync", "+sync"), ("encrypted_saves", "+encrypted_saves"), ("deltas", "+deltas"),
           ("static", "Static")]
 # SPEC.md's section of errors, whatever its number: "## 12. Errors".
 ERRORS_HEADING = re.compile(r"## (\d+)\. Errors$")

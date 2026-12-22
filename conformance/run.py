@@ -27,13 +27,15 @@ page of the origin --origin names (preflights, the headers of every
 answer), the web platform, and a pairing's poll after a slow_down; and what 0.9
 adds (checks_v09.py): the format filter of the listing, and what is missing
 for a device that says the formats it reads and the requires it provides,
-with the versions an app includes counted as installed. With --static, it checks a static library instead
+with the versions an app includes counted as installed; and who runs
+the server and one's own account (checks_account.py): `about` and its icon,
+the account's devices and activity, signing out. With --static, it checks a static library instead
 (static_check.py). Each check prints PASS, FAIL, WARN (a SHOULD not met) or
 SKIP, with the SPEC.md section it comes from and the requirement ids it
 covers (SPEC.md § 3.5); the exit code is 1 when one fails. At the end it
 prints the conformance levels the server reaches (SPEC.md § 17): `Lantern
 Core`, then `+titles`, `+homebrew`, `+saves`, `+cheats`, `+requests`,
-`+admin`, `+events`, `+peers`, `+sync`, `+encrypted_saves` and `+deltas`;
+`+account`, `+admin`, `+events`, `+peers`, `+sync`, `+encrypted_saves` and `+deltas`;
 or `Lantern Static` for a static library.
 
 The token is one a device got by pairing (SPEC.md § 5.2), and --key the file
@@ -51,7 +53,9 @@ devices of its own through the administration API (one approved with a
 rating cap, one refused), makes an invitation and redeems it, and revokes
 what it paired and made; with --admin-writes, it also makes an account of
 its own, `lantern-conformance-…`, freezes and thaws it, pairs a device to it
-by an invitation, and deletes it (SPEC.md § 5.7). With `sync.write`, it
+by an invitation, and deletes it (SPEC.md § 5.7). With `account` too, a device
+it paired renames itself, reads a file and signs out; what the account's
+activity (§ 5.8) remembers of it stays. With `sync.write`, it
 writes wishes for title ids of its own and deletes them (a deletion stays
 listed, as § 20.5 keeps it). Last, it asks for pairing codes and redeems
 wrong invitation codes until the server answers 429 (--rate-probe at most):
@@ -90,6 +94,7 @@ from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import checks_account
 import checks_v05
 import checks_v06
 import checks_v07
@@ -109,8 +114,8 @@ READABLE = "zstd, gzip" if zstd is not None else "gzip"
 
 VERSION = "0.11.0"
 FAMILIES = ("library", "titles", "changes", "sections", "homebrew", "saves", "cheats", "requests", "pairing",
-            "signatures", "admin", "events", "peers", "sync", "encrypted_saves", "deltas")
-LEVELS = ("core", "titles", "homebrew", "saves", "cheats", "requests", "admin", "events", "peers", "sync",
+            "signatures", "admin", "events", "peers", "sync", "encrypted_saves", "deltas", "account")
+LEVELS = ("core", "titles", "homebrew", "saves", "cheats", "requests", "account", "admin", "events", "peers", "sync",
           "encrypted_saves", "deltas")    # SPEC.md § 17; and Lantern Static, for a static library
 LEVEL_NAMES = {"core": "Lantern Core", **{x: "+" + x for x in LEVELS[1:]}}
 BUDGET = 256 << 10      # a cold start's JSON, as it travels (SPEC.md Annex B.8)
@@ -144,6 +149,7 @@ PROBES = {
     "requests": ("GET", "/v1/requests", None, "requests"),
     "pairing": ("POST", "/v1/pairing", PAIRING, "pairing-code"),
     "admin": ("GET", "/v1/admin/users?page_size=1", None, "admin-users"),
+    "account": ("GET", "/v1/account", None, "account"),
     "peers": ("GET", "/v1/grants/sha256/{sha256}", None, "grant"),
     "sync": ("GET", "/v1/sync", None, "sync"),
 }
@@ -251,6 +257,12 @@ REQS = {
     # Draft 0.11 (checks_v11.py).
     "transport.tls": ["L-2-10"], "transport.hsts": ["L-2-11"], "handshake.uid": ["L-4.2-9"],
     "cache.immutable": ["L-14-5"],
+    # Who runs a server, and one's own account (checks_account.py).
+    "handshake.about": ["L-4.2-11", "L-4.2-13", "L-4.2-14"], "pairing.unknown-scope": ["L-5.2-16"],
+    "account.offered": ["L-5.8-1"], "account.view": ["L-5.8-2", "L-5.8-4"],
+    "account.devices": ["L-5.8-3", "L-5.8-4"], "account.activity": ["L-5.8-12"], "account.device": ["L-5.8-5"],
+    "account.download": ["L-5.8-11"], "account.sign-out": ["L-5.8-6"],
+    "account.own": ["L-5.8-3", "L-5.8-7", "L-5.8-13", "L-5.8-14"],
 }
 # Rules only a client keeps: the suite cannot see them (SPEC.md § 17).
 CLIENT_RULES = [
@@ -265,8 +277,13 @@ CLIENT_RULES = [
     ("3.2", ["L-3.2-3", "L-3.2-4"], "A reader treats a newer schema as absent and never writes it back"),
     ("3.4", ["L-3.4-5"], "A client records a Deprecation for its developers"),
     ("4.1", ["L-4.1-5"], "Discovery is a hint: nothing is trusted because of a reply"),
+    ("4.2", ["L-4.2-10"], "A reader ignores a scope it does not know"),
+    ("4.2", ["L-4.2-15"], "A server's icon is bounded and checked (SHA-256, format, dimensions) before it is decoded"),
+    ("4.2", ["L-4.2-16", "L-4.2-17"], "A server's name and logo are never shown as a verification; its pages open on "
+     "request, without a token"),
     ("4.3", ["L-4.3-7"], "Nothing is installed of a platform without a profile"),
     ("5.2", ["L-5.2-12", "L-5.2-13"], "verify_complete drawn as a QR code, the code and fingerprint beside it"),
+    ("5.2", ["L-5.2-17"], "The user names their device; the name proposed tells two apart, never a hardware identifier"),
     ("5.3", ["L-5.3-1"], "The device shows the short fingerprint of the key it sees, next to the code"),
     ("5.3", ["L-5.3-3", "L-5.3-4"], "The key compared at pairing is pinned; a changed key fails"),
     ("5.4", ["L-5.4-2", "L-5.4-3"], "A key sent at pairing, and every request of its token signed"),
@@ -274,6 +291,9 @@ CLIENT_RULES = [
     ("5.4", ["L-5.4-4", "L-5.4-5"], "The private key stays on the device, where the system protects keys"),
     ("5.4", ["L-5.4-8"], "A stale signature is signed again once, at the server's Date"),
     ("5.7", ["L-5.7-5"], "An admin app shows each waiting pairing's code and the server's fingerprint"),
+    ("5.8", ["L-5.8-8", "L-5.8-9"], "Signing out asks the server, then erases the token and the key whatever it "
+     "answers, and says when the access may remain"),
+    ("5.8", ["L-5.8-10"], "An activity of a kind the client does not know is skipped"),
     ("6.1", ["L-6.1-2"], "Nothing is installed or matched by an Atlas id alone"),
     ("6.1", ["L-6.1-3", "L-6.1-4"], "An app of a format, or with a requires token, the client does not know or "
      "cannot satisfy is not installed (it may be listed as unavailable)"),
@@ -335,9 +355,11 @@ UNSEEN = {
     "L-6.1-7": "whether a package states its system version is in its own content meta, which the suite does not read",
     "L-3.4-3": "a Sunset is in the future of a run", "L-3.4-4": "as is an older schema's last day",
     "L-4.1-2": "the suite asks from one network",
+    "L-4.2-12": "what a server's owner chose to publish is known to them alone",
     "L-2-12": "a server's TLS groups are its library's; the suite offers none of its own to try",
     "L-5.1-3": "what a server keeps is inside it",
     "L-5.2-2": "the protocol has no route for it, which is what the rule says",
+    "L-5.2-18": "why a server grants or refuses something is inside it",
     "L-5.2-14": "a code is typed on the server's own page, behind its sign-in",
     "L-18.2-2": "a server stops when its owner says, not the suite",
     "L-18.4-4": "a poll waits 30 seconds at least, and keeps its place until it answers",
@@ -495,7 +517,8 @@ class Client:
         return res
 
 
-class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v09.Nine, checks_v11.Eleven, static_check.StaticChecks):
+class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v09.Nine, checks_v11.Eleven, checks_account.Account,
+            static_check.StaticChecks):
     version = VERSION
 
     def __init__(self, args):
@@ -616,6 +639,8 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
         self.check("handshake.anonymous", "4.2", "Without credentials: account anonymous", self.c_anonymous)
         self.check("handshake.account", "4.2", "With a token: the account and its state", self.c_account)
         self.check("handshake.platforms", "4.3", "platforms: names, the same for every caller", self.c_platforms)
+        self.check("handshake.about", "4.2", "about: the same for every caller; its icon, without a token, as a client "
+                   "checks it", self.c_about)
         self.check("handshake.auth", "5.4", "signatures and auth: the same for every caller, offered with pairing",
                    self.c_auth)
         self.check("auth.unknown-token", "5.1", "An unknown token gives 401 with WWW-Authenticate: Bearer",
@@ -645,6 +670,10 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
                        "a signed one 202", self.c_pairing_key)
             self.check("pairing.bearer-only", "5.4", "A server that takes only bound tokens refuses a pairing without "
                        "a key: 400 key_required", self.c_bearer_only)
+            self.check("pairing.unknown-scope", "5.2", "A scope the server does not know is ignored; asked alone, 400",
+                       self.c_unknown_scope)
+            self.check("account.offered", "5.8", "A server that issues tokens offers account, to them alone",
+                       self.c_account_offered, level="should")
         if mine["library"]:
             self.check("apps.first-page", "6.2", "GET <base>/v1/apps is a valid page", self.c_first_page)
         for family in FAMILIES:
@@ -854,8 +883,27 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
                        self.c_admin_invitations)
             self.check("admin.requests", "11", "Requests decided: declined with a reason the requester reads, then "
                        "final; done; an event at each change", self.c_admin_requests)
+            if mine["account"]:
+                self.level = "account"
+                self.check("account.own", "5.8", "An account sees its own devices and activity alone, erases it, and "
+                           "signs out even frozen", self.c_account_own)
+                self.level = "admin"
             self.check("admin.users-delete", "5.7", "An account deleted: confirmed by its name, its token and "
                        "invitations dead, its sync data erased", self.c_admin_users_delete)
+        self.level = "account"
+        if mine["account"]:
+            self.check("account.view", "5.8", "The account and the calling device, as the handshake says; no count "
+                       "beyond the token's scopes", self.c_account_view)
+            self.check("account.devices", "5.8", "The account's devices, the caller's marked, no other account's",
+                       self.c_account_devices)
+            self.check("account.activity", "5.8", "The account's activity: newest first, none older than "
+                       "limits.activity_days", self.c_account_activity)
+            self.check("account.device", "5.8", "A device of the suite's own renames itself; an empty or bad name "
+                       "gives 400", self.c_account_device)
+            self.check("account.download", "5.8", "A file read in several requests is one download",
+                       self.c_account_download)
+            self.check("account.sign-out", "5.8", "It signs out: 204, its token dead at once, its stream ended",
+                       self.c_account_sign_out)
         self.level = "events"
         if mine["events"]:
             self.check("events.stream", "18.1", "The stream: retry, ready and its id, never compressed; limits",
@@ -2634,12 +2682,14 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
             return {"age": ages[0] - 1}
         return {"age": 18, "unrated": "hide"}
 
-    def keyed_pairing(self, scopes, invitation=None):
+    def keyed_pairing(self, scopes, invitation=None, app=None):
         seed, public = client.ed25519_keypair()
         body = {"schema": 1, "device": "Lantern conformance " + secrets.token_hex(3), "scopes": scopes,
                 "key": {"alg": "ed25519", "public_key": base64.b64encode(public).decode()}}
         if invitation:
             body["invitation"] = invitation
+        if app:
+            body["app"] = app
         return seed, public, self.http.request("POST", self.api("/v1/pairing"), auth="none", body=body)
 
     def waiting(self, code):
@@ -2903,12 +2953,13 @@ def bind_checks():
     checks_v05.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, Response=Response, Client=Client,
                     check_repr_digest=lambda r, d: check_repr_digest(r, d), problem_detail=lambda r: problem_detail(r))
     static_check.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, Client=Client, client=client,
-                      limit_problems=lambda doc: limit_problems(doc))
+                      limit_problems=lambda doc: limit_problems(doc), icon_problem=client.icon_problem)
     checks_v06.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r),
                     TITLES_AT_ONCE=TITLES_AT_ONCE)
     checks_v07.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_v09.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_v11.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
+    checks_account.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
 
 
 bind_checks()

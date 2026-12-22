@@ -25,6 +25,8 @@ for the conformance suite to apply to what a server serves.
   in pure Python), key_thumbprint(), signature_base() and sign(), which
   give a request its Content-Digest, Signature-Input and Signature;
 - rating caps (§ 5.6): rating_age() and above_cap(), what a server hides;
+- a server's icon (§ 4.2): icon_problem(), what a client checks before it
+  decodes it;
 - grants (§ 19.3): grant_payload() and read_grant(), what a peer checks
   before it serves a file, and mirror_ok(), the mirrors a client may read
   (§ 19.2);
@@ -764,6 +766,52 @@ def sign(seed, method, uri, authorization=None, body=b"", created=None, nonce=No
     if digest:
         headers["Content-Digest"] = digest
     return headers
+
+
+# A server's icon (SPEC.md § 4.2).
+
+ICON_LIMIT = 256 * 1024
+ICON_SIDES = (64, 512)
+
+
+def icon_shape(data):
+    """(type, width, height, animated) of an image, read from its first bytes and headers without decoding it;
+    None when it is neither a PNG nor a JPEG."""
+    if data[:8] == b"\x89PNG\r\n\x1a\n" and data[8:16] == b"\0\0\0\rIHDR":
+        at, animated = 8, False
+        while data[at + 4:at + 8] not in (b"", b"IDAT", b"IEND"):    # an APNG's acTL comes before its pixels
+            animated = animated or data[at + 4:at + 8] == b"acTL"
+            at += 12 + int.from_bytes(data[at:at + 4], "big")
+        return "image/png", int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big"), animated
+    if data[:3] == b"\xff\xd8\xff":
+        at = 2
+        while at + 9 <= len(data) and data[at] == 0xFF:
+            if data[at + 1] == 0xFF:                    # a fill byte
+                at += 1
+                continue
+            if 0xC0 <= data[at + 1] <= 0xCF and data[at + 1] not in (0xC4, 0xC8, 0xCC):    # the frame's header
+                return ("image/jpeg", int.from_bytes(data[at + 7:at + 9], "big"),
+                        int.from_bytes(data[at + 5:at + 7], "big"), False)
+            at += 2 + int.from_bytes(data[at + 2:at + 4], "big")
+    return None
+
+
+def icon_problem(data, icon):
+    """What is wrong with the bytes `data` of a server's `icon` (about.icon, § 4.2): "size", "sha256", "type",
+    "animated" or "dimensions"; None when a client may decode and show it. A client reads icon["size"] bytes and
+    one more at most, 256 KiB at most: a longer answer has the wrong size already."""
+    if len(data) != icon["size"] or len(data) > ICON_LIMIT:
+        return "size"
+    if hashlib.sha256(data).hexdigest() != icon["sha256"]:
+        return "sha256"
+    shape = icon_shape(data)
+    if shape is None or shape[0] != icon["type"]:
+        return "type"
+    if shape[3]:
+        return "animated"
+    if not shape[1] == shape[2] == icon["width"] or not ICON_SIDES[0] <= shape[1] <= ICON_SIDES[1]:
+        return "dimensions"
+    return None
 
 
 # Grants and mirrors (SPEC.md § 19).

@@ -420,17 +420,24 @@ return the same document, with or without a token. [L-4.2-1]
  "versions": [1],
  "platforms": ["switch", "android"],
  "motd": "New this week: two co-op games.", "language": "en",
- "account": {"name": "lea", "state": "active", "scopes": ["library", "saves"],
+ "about": {"provider": "Camille", "text": "The family's game shelf.",
+           "icon": {"url": "<base>/v1/server/icon/9f2c….png", "sha256": "9f2c…",
+                    "type": "image/png", "width": 256, "size": 18234},
+           "website": {"url": "https://games.example.org/", "external": true},
+           "account_url": "https://shelf.example.org/account"},
+ "account": {"name": "lea", "state": "active", "scopes": ["library", "saves", "account"],
              "bound": true, "rating_cap": {"age": 12}},
  "features": {"library": 1, "titles": 1, "changes": 1, "sections": 1,
               "homebrew": 1, "saves": 1, "cheats": 1, "requests": 0,
               "pairing": 1, "signatures": 1, "admin": 0, "events": 1,
-              "peers": 1, "sync": 0, "encrypted_saves": 1, "deltas": 1},
+              "peers": 1, "sync": 0, "encrypted_saves": 1, "deltas": 1,
+              "account": 1},
  "auth": {"bearer_only": true, "skew": 300},
  "peers": {"key": "<base64 of 32 bytes>", "grant_lifetime": 600},
  "limits": {"page_size": 500, "save_body": 8388608,
             "save_size": 1073741824, "saves_kept_per_title": 10,
-            "heartbeat": 15, "event_streams": 2, "wait": 60}}
+            "heartbeat": 15, "event_streams": 2, "wait": 60,
+            "activity_days": 30}}
 ```
 
 - `uid`: a UUID that never changes for this server. A client uses it to
@@ -442,17 +449,21 @@ return the same document, with or without a token. [L-4.2-1]
   list every platform of an app, a homebrew or a cheat set it serves, and
   be the same for every caller. [L-4.2-2]
 - `motd`, optional: a message for people, in `language` (§ 2.2).
+- `about`, optional: how the server presents itself, below.
 - `account.state`: `anonymous` (no token), `active`, or `frozen` (the
   account exists but may do nothing; `motd` says why). Without a token, the
   handshake MUST answer `200` with `account.state` `anonymous`. [L-4.2-3]
 - `account.scopes`: what this caller may do: `library`, `saves`,
-  `cheats`, `cheats.write`, `requests`, `admin`, `sync.read`, `sync.write`.
-  `library` covers every read of the catalogue: apps, titles and homebrew.
+  `cheats`, `cheats.write`, `requests`, `admin`, `sync.read`, `sync.write`,
+  `account`. `library` covers every read of the catalogue: apps, titles and
+  homebrew. A later version adds scopes: a reader MUST ignore one it does not
+  know, in any document that lists some, and read the rest. [L-4.2-10]
 - `account.bound`: whether the caller's token is bound to a device key
   (§ 5.4); `account.rating_cap`: the rating cap its token carries, if any
   (§ 5.6).
 - `features.<family>`: the `schema` the server writes for that family, or
-  `0` when it does not offer it **to this caller**. [L-4.2-4] `pairing` and
+  `0` when it does not offer it **to this caller**. [L-4.2-4] A family that is
+  absent is at 0: the server is older than it. `pairing` and
   `signatures` MUST be the same for every caller, anonymous included:
   whoever can reach the server can ask to pair. [L-4.2-5]
 - `auth` (§ 5.4): `bearer_only`, whether the server still issues and takes
@@ -464,7 +475,7 @@ return the same document, with or without a token. [L-4.2-1]
   `saves_kept_per_title`, how many backups the server keeps per title,
   platform and account before it drops the oldest (§ 9.1); with `events`,
   `heartbeat`, `event_streams` and `wait` (§ 18.4); with `sync`,
-  `sync_items` (§ 20.5).
+  `sync_items` (§ 20.5); with `account`, `activity_days` (§ 5.8).
 - `peers`, with the family `peers`: the public key of the server's grants
   and their lifetime (§ 19.3). `static`, in a static library's handshake
   only (§ 21.2).
@@ -475,8 +486,45 @@ return the same document, with or without a token. [L-4.2-1]
   MUST give `401` here as elsewhere (§ 5.1): only its absence gives that
   document. [L-4.2-6]
 - A route of a family at 0 MUST answer `404` (the server does not offer it)
-  or `401`/`403` (not to this caller), never `2xx`. [L-4.2-7] A route of a
+  or `401`/`403` (not to this caller), never `2xx`, but for the sign-out of a
+  frozen account's device (§ 5.8). [L-4.2-7] A route of a
   family above 0 MUST answer as this text says. [L-4.2-8]
+
+**What a server says of itself.** `about` is for the screen where a user
+signs in and for a client's credits ("Library provided by Camille"). Each of
+its fields is optional, and so is the whole:
+
+- `provider`: who runs the server, a name for people; `text`: a few words
+  about it, in the handshake's `language` (§ 2.2).
+- `icon`: the server's logo: `url`, on the server's origin; `sha256` and
+  `size`, of its bytes; `type`, `image/png` or `image/jpeg`; `width`, the side
+  of the square, in pixels.
+- `website`: `{"url", "external": true}`, a page elsewhere; `account_url`: the
+  page where a person signs in to their account on this server. Both are HTTPS.
+
+Its rules:
+
+- `about` MUST be the same for every caller, but for the language of its
+  `text`, and with or without a token. [L-4.2-11] Whoever reaches the server
+  thus reads it: a server MUST publish in it only what its owner chose to,
+  never a name or an address it found by itself (an account's, the
+  system's). [L-4.2-12]
+- The icon MUST be a PNG or a JPEG, not animated, square, of 64 to 512 pixels
+  a side and 256 KiB at most, as its `type`, `width`, `size` and `sha256`
+  say. [L-4.2-13] The server MUST serve it without asking for a token, at an
+  address of its origin that holds its SHA-256, [L-4.2-14] so that it is
+  cached as § 14 says (`L-14-5`).
+- A client that shows the icon MUST read no more than `size` bytes, 256 KiB
+  at most, and check its SHA-256, its real format and its dimensions before
+  it decodes it. [L-4.2-15] When anything differs, or the icon does not come,
+  it shows something of its own instead, such as the name's initial, and no
+  error. Test vectors: `vectors/server-icon.json`.
+- A name and a logo prove nothing: anyone can copy them. A client MUST NOT
+  present them as a verification of the server, and keeps the fingerprint
+  shown where § 5.3 asks for it. [L-4.2-16]
+- A client MUST open `website` and `account_url` only when its user asks, and
+  send them no token or signature. [L-4.2-17]
+- Discovery (§ 4.1) carries none of this: a client reads the handshake.
 
 ### 4.3 Platforms
 
@@ -554,7 +602,8 @@ public one MAY, for what it gives beyond anonymous calls.
    "verify_complete":"https://shelf.example.org/pair?code=KQ4M-7TXD",
    "poll":"<base>/v1/pairing/p_…", "interval":5, "expires":600}`. `key`
    is the device's public key (§ 5.4); `invitation`, a code of an
-   invitation (§ 5.5).
+   invitation (§ 5.5); `app`, the client's own name and version,
+   `{"name":"ExampleShelf", "version":"2.7.0"}`. The last three are optional.
 2. The device shows the code, the address `verify`, and the short
    fingerprint of the server's key (§ 5.3). The user opens `verify` on
    another device, signs in there by the server's own means, enters the
@@ -589,6 +638,17 @@ public one MAY, for what it gives beyond anonymous calls.
   give in `Retry-After` the seconds left until it answers again: a client
   that waits as long as `Retry-After` says, then `interval` between its
   polls, always gets its token. [L-5.2-15]
+
+- A server MUST ignore the scopes asked for that it does not know, and pair
+  the device for the others; it answers `400` `bad_request` when it knows
+  none of them. [L-5.2-16] A client thus asks at once for all it can use, on a
+  server of any age, and reads in `scopes` what it got.
+- `device` is the name its user knows the device by: a client SHOULD let its
+  user choose it, and propose one that tells two devices apart, never a
+  hardware identifier. [L-5.2-17]
+- `app` is what the client says of itself, for people who read a list of
+  devices. It proves nothing: a server MUST NOT grant or refuse anything
+  because of it. [L-5.2-18]
 
 **With a QR code.** `verify_complete` is `verify` with the code in its
 query (RFC 8628's `verification_uri_complete`), so that the user need not
@@ -842,7 +902,8 @@ homebrew above it, everywhere: [L-5.6-1]
 - `GET <base>/v1/titles/{title_id}`, `GET <base>/v1/homebrew/{id}`, a
   hidden app's or homebrew's file, and a cheat set of a hidden title give
   `404`, as if the server had none; `GET <base>/v1/titles?ids=` lists
-  hidden ids in `unknown`; title changes (§ 7.3) leave them out.
+  hidden ids in `unknown`; title changes (§ 7.3) leave them out;
+- the account's activity (§ 5.8) leaves out what is about them.
 
 - The handshake's `account.rating_cap` MUST show the cap to its token.
   [L-5.6-2] No route lets a device change it.
@@ -862,10 +923,10 @@ with `cursor` and `page_size`.
 | `GET <base>/v1/admin/users` | The accounts: `{"name":"lea", "state":"active", "scopes":["library","saves"], "devices":2, "created":"…"}`. |
 | `POST <base>/v1/admin/users` | `{"schema":1, "name":"sam", "scopes":["library"]}` → `201` the account; `409` `conflict` when the name is taken. |
 | `PATCH <base>/v1/admin/users/{name}` | `{"schema":1, "state":"frozen"}`, or `"active"`, and `scopes` → `200` the account. |
-| `DELETE <base>/v1/admin/users/{name}?confirm=<name>` | Deletes the account → `204`: its devices, invitations and waiting pairings, its save backups, requests and sync data. |
-| `GET <base>/v1/admin/devices?user=` | The devices, one token each: `{"id":"d_…", "user":"lea", "device":"Lea's Switch", "scopes":[…], "created":"…", "bound":true, "key":"<short fingerprint>", "rating_cap":{…}, "invitation":"i_…", "expires":"…"}`. |
+| `DELETE <base>/v1/admin/users/{name}?confirm=<name>` | Deletes the account → `204`: its devices, invitations and waiting pairings, its save backups, requests, sync data and activity. |
+| `GET <base>/v1/admin/devices?user=` | The devices, one token each: `{"id":"d_…", "user":"lea", "device":"Lea's Switch", "scopes":[…], "created":"…", "bound":true, "key":"<short fingerprint>", "rating_cap":{…}, "invitation":"i_…", "expires":"…"}`, and, when the server knows them, `app` (§ 5.2) and `last_used` (§ 5.8). |
 | `DELETE <base>/v1/admin/devices/{id}` | Revokes the device's token → `204`. |
-| `GET <base>/v1/admin/pairings` | The pairings waiting for approval: `{"id":"pr_…", "code":"KQ4M-7TXD", "device":"Lea's Switch", "scopes":[…], "key":"<short fingerprint>", "created":"…", "expires":"…"}`. |
+| `GET <base>/v1/admin/pairings` | The pairings waiting for approval: `{"id":"pr_…", "code":"KQ4M-7TXD", "device":"Lea's Switch", "scopes":[…], "key":"<short fingerprint>", "created":"…", "expires":"…"}`, and `app` when the device gave it. |
 | `POST <base>/v1/admin/pairings/{id}` | `{"schema":1, "decision":"approve", "user":"lea", "scopes":["library"], "rating_cap":{"age":12}}` → `204`; `"decision":"refuse"` → `204`, and the device's poll gets `410`. |
 | `GET <base>/v1/admin/invitations` | The invitations that can still be redeemed (§ 5.5). |
 | `POST <base>/v1/admin/invitations` | `{"schema":1, "user":"sam", "scopes":["library"], "expires":"2026-11-06T18:00:00Z", "devices":2, "rating_cap":{"age":12}, "note":"…"}` → `201` the invitation, with its `code` and `link`. |
@@ -900,11 +961,125 @@ slip of the finger deletes nothing; an admin app asks its user to type it.
   only reads), and says so in `detail`.
 - A deletion MUST take effect at once and whole: the account's tokens give
   `401` from their next request, its invitations `410`, its pairings
-  waiting are refused, and its save backups, requests and sync data
-  (§ 20) are erased; the name then gives `404` on this family's routes.
+  waiting are refused, and its save backups, requests, sync data
+  (§ 20) and activity (§ 5.8) are erased; the name then gives `404` on this family's routes.
   [L-5.7-7] An account later made with the same name inherits nothing of
   it.
 - A deletion cannot be undone: the protocol keeps no account in a bin.
+
+### 5.8 One's own account (feature `account`)
+
+What a person sees and does about their own account from a device: who they
+are signed in as, sign out, their devices, and what the server remembers of
+their activity. What concerns another account is § 5.7's.
+
+| Route | Needs | What |
+|---|---|---|
+| `GET <base>/v1/account` | a token | The account and the calling device, below. |
+| `DELETE <base>/v1/account/devices/current` | a token, even of a frozen account | Signs the device out → `204`. |
+| `PATCH <base>/v1/account/devices/current` | a token | `{"schema":1, "device":"Living room Switch"}`, `app`, or both: renames the calling device, or says its client's new version → `200` the device. |
+| `GET <base>/v1/account/devices` | scope `account` | The account's devices, the last paired first: a page, as in § 6.2. |
+| `GET <base>/v1/account/activity` | scope `account` | The account's activity, newest first: a page, as in § 6.2. |
+| `DELETE <base>/v1/account/activity` | scope `account` | Erases it → `204`. |
+
+A server that issues tokens SHOULD offer this family, so that a device can
+sign out. [L-5.8-1] `features.account` is above 0 for every caller with a
+token whose account is active, whatever its scopes, and 0 for the others.
+`401` and `403` are those of § 5.1. A token never gains a scope: a device
+paired before its client asked for `account` pairs again to get it. The scope
+opens nothing but the account's own data, so that a server MAY give it to the
+accounts it already has without asking its owner.
+
+**The account.**
+
+```json
+{"schema": 1, "name": "lea", "state": "active", "created": "2026-10-30T18:00:00Z",
+ "scopes": ["library", "saves", "requests", "account"],
+ "device": {"id": "d_4kP9", "device": "Living room Switch", "current": true,
+            "app": {"name": "ExampleShelf", "version": "2.7.0"},
+            "scopes": ["library", "saves", "account"], "bound": true,
+            "created": "2026-11-02T09:12:03Z", "last_used": "2026-12-21T20:03:00Z",
+            "rating_cap": {"age": 12}},
+ "totals": {"devices": 2, "saves": 14}}
+```
+
+- `device` is the caller's, with the scopes and the `rating_cap` of its
+  token. `scopes`, at the top, are the account's, and `created` when it was
+  made: `scopes` tells a client what pairing again could give it.
+- `totals` counts what the token may list, and nothing else: `devices` with
+  the scope `account`, `saves` with `saves`, `requests` with `requests`. A
+  server MUST leave out a count, and the account's own `scopes`, for a token
+  that lacks the scope: `account` for `scopes`. [L-5.8-2]
+
+**Devices.** Each item is as `device` above; `expires` too when its token
+does. `current` is `true` on the caller's, and absent from the others.
+`last_used` is when a request last came with its token.
+
+- A server MUST list the caller's account's devices, and no other's. [L-5.8-3]
+- No route of this family changes or signs out another device than the
+  caller's: a console lost, or a child's, cannot shut the others out. That is
+  done on the server's own page (`account_url`, § 4.2) or by § 5.7.
+- A server MUST NOT give in this family's documents a network address, a
+  hardware identifier, a token or a key, and gives `last_used` to the minute
+  at most (its seconds are `00`). [L-5.8-4]
+- A name is as at pairing (§ 5.2): a server MUST answer `400` to a `PATCH`
+  with neither `device` nor `app`, or with a name that is empty, longer than
+  § 13 allows or holding a control character. [L-5.8-5] A renamed device keeps
+  its `id`, its token and its scopes.
+
+**Signing out.** The device asks, then forgets:
+
+- A server MUST answer `204`, and revoke the token and the binding of its key
+  at once: the next request with it gives `401`, and its event stream ends as
+  § 18.1 says. [L-5.8-6] It MUST do so for a frozen account's device too.
+  [L-5.8-7] Nothing of the account is erased: its backups, its requests and
+  its sync data stay.
+- A client that signs out MUST ask the server first, whatever
+  `features.account` says, then erase its token and its private key whatever
+  the answer, or without one. [L-5.8-8] Unless it got `204` (or `401`: the
+  token was already dead), it SHOULD tell its user that the access still
+  exists on the server, and where to remove it. [L-5.8-9] What is installed
+  on the device, and its saves, do not change.
+- A `401` `unauthorized` on another request means that the access was removed
+  elsewhere, or expired: a client says so and offers to pair again, rather
+  than show an error.
+
+**Activity.** What the server remembers that the account's devices did, for
+the account to read and erase:
+
+```json
+{"schema": 1, "total": 2, "next": null, "items": [
+  {"id": "a_91", "kind": "download", "time": "2026-12-21T20:03:00Z", "device": "Living room Switch",
+   "platform": "switch", "title_id": "0100ABCD00010000", "name": "Frostline Tales"},
+  {"id": "a_90", "kind": "signed_in", "time": "2026-12-21T19:58:00Z", "device": "Living room Switch"}]}
+```
+
+| `kind` | When | With |
+|---|---|---|
+| `signed_in` | A device was paired | |
+| `signed_out` | A device signed out, or its token was revoked | |
+| `download` | A device read a file of an app or a homebrew | `platform`, `title_id` or `homebrew` (its id), `name` |
+| `save` | A backup was kept | `platform`, `title_id`, `name` |
+| `request` | A game was asked for (§ 11) | `platform`, `title_id`, `name` |
+
+- `device` is the device's name when it happened; `name`, the title's or the
+  homebrew's, when the server knows it. A later version adds kinds: a client
+  MUST skip an item whose `kind` it does not know. [L-5.8-10]
+- However many requests a download takes (ranges, a resumed one), a server
+  MUST keep one item for it: one per device and per title or homebrew within
+  a day. [L-5.8-11]
+- `limits.activity_days` says how many days the server keeps an item, 0 to
+  90; at 0 it keeps none, and the list is empty. A server that offers this
+  family MUST give it, and erase an item once it is older. [L-5.8-12] 30 is
+  a fair default. A client that shows the activity says that the server keeps
+  it, and for how long.
+- A server MUST list the caller's account's activity, and no other's, and
+  within the token's rating cap (§ 5.6). [L-5.8-13]
+- `DELETE` MUST erase every item at once, for every device. [L-5.8-14] What
+  happens afterwards is kept as before.
+- An account several people share shows each of them what the others did: an
+  account per person avoids it. The server's owner holds the machine and can
+  read what it keeps (§ 16).
 
 ## 6. Library (feature `library`)
 
@@ -1895,6 +2070,7 @@ A client MUST bound what it reads. [L-13-1] A server MUST stay within:
 | A port's `requires_data` | 256 files, each `accept` list 32 |
 | A cheat set | 1 MiB |
 | A discovery datagram | 1200 bytes |
+| The server's icon (§ 4.2) | 256 KiB, 512 pixels a side |
 | `Signature-Input`, `Signature` | 1 KiB each |
 | An event's `data` (§ 18) | 4 KiB |
 | A file's `mirrors` (§ 19.2) | 8 |
@@ -1922,7 +2098,7 @@ that depend on the platform or the language also vary on
 `Lantern-Platform` and `Accept-Language`, and compressed ones on
 `Accept-Encoding` (§ 2.1). [L-14-2]
 
-What an address names by the SHA-256 of what it carries never changes: the images of § 7.1, the chunk indexes of § 22.1 and the files of a static library or a peer (§ 19.2, § 21). A server SHOULD answer these with a long `max-age` and `immutable` (RFC 8246), `private` as the others when the caller's grants decide who may read them, so that a client never revalidates them. [L-14-5]
+What an address names by the SHA-256 of what it carries never changes: the server's icon (§ 4.2), the images of § 7.1, the chunk indexes of § 22.1 and the files of a static library or a peer (§ 19.2, § 21). A server SHOULD answer these with a long `max-age` and `immutable` (RFC 8246), `private` as the others when the caller's grants decide who may read them, so that a client never revalidates them. [L-14-5]
 
 ## 15. Security and privacy
 
@@ -1941,7 +2117,10 @@ What an address names by the SHA-256 of what it carries never changes: the image
 - A file taken from a mirror or a peer is checked as one from the server;
   a peer serves only files, by their hash, to the holders of a grant
   (§ 19).
-- Discovery is a hint, never a proof (§ 4.1).
+- What a server remembers of an account's activity is that account's to read
+  and erase, for 90 days at most, without a network address (§ 5.8).
+- Discovery is a hint, never a proof (§ 4.1). Nor are a server's name and
+  logo (§ 4.2).
 - A server cannot change a client's settings or add headers to its later
   requests.
 - A client checks a download's SHA-256 before installing it (§ 6.6), and a
@@ -1989,7 +2168,8 @@ DNS answer or discovery reply, someone recording the traffic).
   never fetched from the network (§ 8.6); a server cannot change a
   client's settings (§ 15); credentials never go to external addresses
   (§ 7.1); every document is bounded (§ 13) and read by the `schema` rule
-  (§ 3.2).
+  (§ 3.2); its icon is checked before it is decoded, and never shown as a
+  verification (§ 4.2).
 - Not protected: games and unsigned homebrew are what the server says they
   are: install them only from a server you trust. A server sees what its
   clients ask for, may hold back an update or lie about a game's sheet or
@@ -2000,7 +2180,9 @@ DNS answer or discovery reply, someone recording the traffic).
 
 - Protected: a token bound to its device's key is useless without it
   (§ 5.4); every device has its own token, which the user revokes from
-  the server's page or an admin app (§ 5.1, § 5.7); the server keeps only
+  the server's page or an admin app (§ 5.1, § 5.7), and which its own device
+  gives up by signing out (§ 5.8), without a way to sign out the others; the
+  server keeps only
   hashes of tokens (§ 5.1); scopes and a rating cap limit what a token can
   do (§ 5.1, § 5.6); a poll address that leaks gives nothing (§ 5.4).
 - Forged signatures: a key or an R of small order, or a signature not
@@ -2074,14 +2256,16 @@ on the LAN that lies, a peer that answers slowly or never).
 - Not protected: a stream tells its caller when something it may see
   changed, and so when the server's owner is at work on the library.
 
-**A curious server, for what it keeps of the user** (§ 9.4, § 20).
+**A curious server, for what it keeps of the user** (§ 5.8, § 9.4, § 20).
 
 - Protected: nothing of what a console holds leaves it for sync without
   its user's consent, given by name for `installed` (§ 20.1); the user
   deletes what the server keeps, at once, and a console asleep cannot put
-  it back (§ 20.3, § 20.5); a backup encrypted on the device is bytes the
+  it back (§ 20.3, § 20.5); the account's activity is erased with age, and by
+  its user when they ask (§ 5.8); a backup encrypted on the device is bytes the
   server cannot read, by a key it never sees (§ 9.4).
-- Not protected: the metadata of an encrypted backup (its title, times,
+- Not protected: a list of downloads, for as long as the server keeps it:
+  its owner can read it, or keep more than it says; the metadata of an encrypted backup (its title, times,
   sizes and device), and what a server keeps while sync is on; a server
   may delete a backup, withhold one or give back an older one; a user who
   loses both their save key and its phrase loses their encrypted backups.
@@ -2149,7 +2333,8 @@ from outside; each check names the ids it covers. The rules it cannot see
 (a client's, or a server's inside) are listed by id on the site's
 [traceability page](https://lantern.boreale.dev/requirements/). With a
 token, it writes only what it then deletes: save backups, a cheat set, a
-request, sync items, the devices it pairs and the invitations it makes,
+request, sync items, the devices it pairs and the invitations it makes
+(what an account's activity remembers of them stays, § 5.8),
 and, with `--admin-writes`, an account of its own, which it then deletes
 (§ 5.7). With `--static`, it checks a static library (§ 21) instead of a
 server, at an address or in a folder; with `--peer`, a peer (§ 19.4), its
@@ -2173,6 +2358,7 @@ reference peer.
 | `+saves` | Save backups (§ 9) |
 | `+cheats` | Cheats, and writing them when offered (§ 10) |
 | `+requests` | Requests (§ 11) |
+| `+account` | One's own account: signing out, devices, activity (§ 5.8) |
 | `+admin` | Administration, invitations, rating caps, deleting accounts (§ 5.5–5.7), and deciding requests when requests are offered (§ 11) |
 | `+events` | Events: the stream, long polling and their limits (§ 18) |
 | `+peers` | Grants and mirrors (§ 19.2, § 19.3); with `--peer`, the peer's profile (§ 19.4) |
@@ -2196,7 +2382,7 @@ badges and the registry of implementations are
 registry by a pull request with its report.
 
 **Test vectors** (`vectors/`), for the libraries of clients and servers:
-signed requests (§ 5.4), homebrew signatures (§ 8.4), SPKI fingerprints
+signed requests (§ 5.4), homebrew signatures (§ 8.4), a server's icon (§ 4.2), SPKI fingerprints
 (§ 5.3), paths (§ 8.2), `version_code` per profile (Annex A),
 requirements (§ 8.7), an app's `requires` and `includes` (§ 6.1, § 6.3), rating caps (§ 5.6), encrypted backups and recovery
 phrases (§ 9.4), grants (§ 19.3), sync's merge rule (§ 20.4), canonical
@@ -2719,8 +2905,10 @@ the size of its pages. Its `base` is `.`: the root.
   "scopes":["library","cheats"]}` (without `cheats` when it has none), and
   give 0 in `features` to every family a static library cannot offer:
   `changes`, `sections`, `saves`, `encrypted_saves`, `requests`,
-  `pairing`, `signatures`, `admin`, `events`, `peers` and `sync`.
-  [L-21.2-1]
+  `pairing`, `signatures`, `account`, `admin`, `events`, `peers` and `sync`
+  (or leave it out). [L-21.2-1]
+- It may carry `about` (§ 4.2), whose icon is a file of the library
+  (`v1/blobs/sha256/<hex>`); it has no `account_url`.
 - `cheats`, when above 0, is read only (§ 10). `deltas` may be above 0: a
   static library holds the chunk indexes of its files (§ 22). `limits`
   gives `page_size` alone.
@@ -3487,6 +3675,7 @@ The text is long, and a client or a server does not need all of it. The table sa
 Each word is the one the text uses; the section after it defines it.
 
 - **Account**: who a token belongs to, with its name, its state (`anonymous`, `active` or `frozen`) and its scopes (§ 4.2, § 5).
+- **Activity**: what a server remembers that an account's devices did, for that account to read and erase (§ 5.8).
 - **App**: a game, an update or an add-on of one platform that a library lists: its title id, app id, type, version, size, format, `sha256` and file (§ 6.1).
 - **Base**: the path under which a server serves its routes, given as `base` in its handshake (§ 2).
 - **Bearer-only token**: a token that no device key binds, so that whoever holds it can use it (§ 5.4).
@@ -3501,7 +3690,7 @@ Each word is the one the text uses; the section after it defines it.
 - **Peer**: a paired console that serves, on its network, the files of its server that it holds (§ 19.4).
 - **Pinning**: keeping the whole SHA-256 of a server's key for its `uid` and refusing any other (§ 5.3).
 - **Platform** and **profile**: the platform an app runs on, and the part of Annex A that says what differs for it: ids, formats, paths and roots (§ 4.3).
-- **Scope**: what a token lets its device do: `library`, `saves`, `cheats`, `cheats.write`, `requests`, `admin`, `sync.read`, `sync.write` (§ 4.2).
+- **Scope**: what a token lets its device do: `library`, `saves`, `cheats`, `cheats.write`, `requests`, `admin`, `sync.read`, `sync.write`, `account` (§ 4.2).
 - **Schema**: the integer in every document that says its shape, which a reader that does not know it skips (§ 3.2).
 - **Seed**: bytes of an older version that a client holds and takes chunks from to put a newer file together (§ 22.3).
 - **Static library**: a library served as files that change only when written again (§ 21).
@@ -3517,6 +3706,8 @@ A reading aid for § 15 and § 16, from the requirements that carry the weight. 
 - verifies the certificate or the key it pinned, and speaks plain HTTP only on loopback (`L-2-1`, `L-2-2`);
 - shows the key's short fingerprint at pairing, pins the whole SHA-256 and fails on another key (`L-5.3-1`, `L-5.3-3`, `L-5.3-4`);
 - signs every request that carries a bound token, and never sends its private key (`L-5.4-3`, `L-5.4-4`);
+- signs out by asking the server, then erases its token and key whatever the answer (`L-5.8-8`);
+- checks a server's icon before it decodes it, and never shows it as a verification (`L-4.2-15`, `L-4.2-16`);
 - checks a download's SHA-256, and for a file put together from chunks, each chunk and then the whole (`L-6.6-5`, `L-22.3-2`);
 - installs an app only when it knows its `format` and every `requires` token and can satisfy them, and never an update that an installed app already includes (`L-6.1-3`, `L-6.1-4`, `L-6.1-5`);
 - warns before downloading a package whose `min_system` is above the device's system version, and refuses it only when `exact` is true (`L-6.1-8`, `L-6.1-9`);
@@ -3533,6 +3724,7 @@ A reading aid for § 15 and § 16, from the requirements that carry the weight. 
 - refuses keys of small order, at pairing and in a signature (`L-5.4-12`, `L-8.4-5`);
 - lets a pairing code expire within ten minutes, limits attempts, and never approves through the device that pairs (`L-5.2-6`, `L-5.2-8`, `L-5.2-2`);
 - refuses an invitation that is unknown, expired, revoked or used up, counts its devices and limits attempts (`L-5.5-1`, `L-5.5-2`, `L-5.5-3`);
+- shows an account its own devices and activity alone, and forgets the activity in time (`L-5.8-3`, `L-5.8-12`, `L-5.8-13`);
 - gives a grant only for a file the caller may read, for fifteen minutes at most (`L-19.3-1`, `L-19.3-2`);
 - keeps an encrypted backup's bytes as sent (`L-9.4-4`).
 
@@ -3984,3 +4176,18 @@ None. The well-known URI suffix `lantern` (§ 4.2) and the `Lantern-*` request a
   - `includes` says what a `nup` holds. No new platform: a `nup` is a `switch`
     app, and Switch 2 games use the same ids.
   - Vectors: `vectors/app-requires.json`, `vectors/nup-placement.json` (the names and the parts).
+- Next (not numbered yet): who runs a server, and one's own account. Additions only:
+  `schema` stays 1.
+  - `about` in the handshake (§ 4.2, `L-4.2-11` to `L-4.2-17`): the server's provider, text, icon,
+    website and account page, readable without a token; an icon is a small PNG or JPEG that a client
+    checks before it decodes it. Vectors: `vectors/server-icon.json`.
+  - The family `account` (§ 5.8) and its scope: the account and its device, signing out (a frozen
+    account's device included), renaming the device, the account's devices, and its activity, kept
+    `limits.activity_days` and erased on demand. Level `+account` (§ 17).
+  - Pairing (§ 5.2): a server ignores the scopes it does not know (`L-5.2-16`), so that
+    asking for a new one never breaks a pairing; `app`, the client's name and version, which grants nothing (`L-5.2-18`). A reader
+    ignores a scope it does not know (`L-4.2-10`).
+  - `app` and `last_used` in § 5.7's devices, `app` in its pairings; deleting an account erases its
+    activity (`L-5.7-7`).
+  - An older client ignores all of it. With an older server, `features.account` is absent: a client
+    hides the account's screens, and its sign-out is local, which it says (`L-5.8-9`).

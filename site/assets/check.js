@@ -100,6 +100,12 @@
         if ('minItems' in schema && value.length < schema.minItems) fail('at least ' + schema.minItems + ' items');
         if ('maxItems' in schema && value.length > schema.maxItems) fail('at most ' + schema.maxItems + ' items');
         if (schema.uniqueItems && value.some((a, i) => value.some((b, j) => j > i && same(a, b)))) fail('items must be different');
+        if (schema.contains) {
+          const n = value.filter((item) => valid(schema.contains, item)).length;
+          const least = 'minContains' in schema ? schema.minContains : 1;
+          if (n < least) fail('at least ' + least + ' of its items must match');
+          if ('maxContains' in schema && n > schema.maxContains) fail('at most ' + schema.maxContains + ' of its items may match');
+        }
         const prefix = schema.prefixItems || [];
         value.forEach((item, i) => {
           const sub = i < prefix.length ? prefix[i] : schema.items;

@@ -550,6 +550,43 @@ paths:
         "204": { description: "Withdrawn." }
         "404": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
+  /v1/account:
+    get:
+      summary: The caller's own account and device (§ 5.8)
+      responses:
+        "200": { description: "The account, the calling device, and what the token may list, counted.", content: { application/json: { schema: { $ref: "schemas/v1/account.json" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/account/devices:
+    get:
+      summary: The account's devices, the last paired first (§ 5.8, scope account)
+      parameters: [ { $ref: "#/components/parameters/PageSize" }, { $ref: "#/components/parameters/AdminCursor" } ]
+      responses:
+        "200": { description: "A page of devices, the caller's said current.", content: { application/json: { schema: { $ref: "schemas/v1/account-devices.json" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/account/devices/current:
+    patch:
+      summary: Rename the calling device, or say its client's version (§ 5.8)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "schemas/v1/account-device-update.json" } } } }
+      responses:
+        "200": { description: "The device, its id, token and scopes unchanged.", content: { application/json: { schema: { $ref: "schemas/v1/account-device.json" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      summary: Sign the calling device out, a frozen account's too (§ 5.8)
+      responses:
+        "204": { description: "Its token is revoked: it gives 401 from now on." }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/account/activity:
+    get:
+      summary: What the server remembers of the account's devices, newest first (§ 5.8, scope account)
+      parameters: [ { $ref: "#/components/parameters/PageSize" }, { $ref: "#/components/parameters/AdminCursor" } ]
+      responses:
+        "200": { description: "A page of items, none older than limits.activity_days.", content: { application/json: { schema: { $ref: "schemas/v1/account-activity.json" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      summary: Erase it, for every device (§ 5.8, scope account)
+      responses:
+        "204": { description: "Erased." }
+        default: { $ref: "#/components/responses/Problem" }
   /v1/admin/users:
     get:
       summary: The accounts (§ 5.7, scope admin)
