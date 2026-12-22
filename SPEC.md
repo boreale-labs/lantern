@@ -481,7 +481,10 @@ return the same document, with or without a token. [L-4.2-1]
   `sync_items` (§ 20.5); with `account`, `activity_days` (§ 5.8);
   with `messages`, and to a caller with the scope `admin` when the server has
   messages, `message_size`, `messages_per_minute`, `messages_per_day`,
-  `messages_kept` and `message_days` (§ 5.9); with `app_backups`,
+  `messages_kept` and `message_days`, and what a message may hold beyond a
+  text, where the server takes it: `message_levels`, `message_displays`,
+  `message_actions`, `message_rich`, `message_image` and `message_views`
+  (§ 5.9); with `app_backups`,
   `app_backup_size`, `app_backups_kept` and, where it takes no new one,
   `app_backups_new` at `false` (§ 9.5); with `telemetry`, `telemetry_size`,
   `telemetry_days` and, where a history has an end, `telemetry_history_days`
@@ -916,7 +919,8 @@ homebrew above it, everywhere: [L-5.6-1]
   `404`, as if the server had none; `GET <base>/v1/titles?ids=` lists
   hidden ids in `unknown`; title changes (§ 7.3) leave them out;
 - the account's activity (§ 5.8) leaves out what is about them, and a
-  message (§ 5.9) keeps its text without its `subject`;
+  message (§ 5.9) keeps its text without its `subject` or the button that
+  opens or gets them;
 - an event about one of them is not sent (§ 18.2).
 
 - The handshake's `account.rating_cap` MUST show the cap to its token.
@@ -949,6 +953,8 @@ with `cursor` and `page_size`.
 | `POST <base>/v1/admin/requests/{id}` | `{"schema":1, "decision":"decline", "reason":"…"}` or `{"schema":1, "decision":"done"}` → `200` the request (§ 11). |
 | `GET <base>/v1/admin/messages?user=` | Every account's messages, or one's (§ 5.9), newest first, each with its `user`. |
 | `POST <base>/v1/admin/messages` | `{"schema":1, "client_id":"…", "user":"lea", "body":"…"}`, or `"everyone":true` instead of `user` → `201` the message (§ 5.9). |
+| `GET <base>/v1/admin/messages/{id}/recipients` | Whom a message of the server went to, with their answer, and when they saw it if they share that (§ 5.9). |
+| `PUT <base>/v1/admin/messages/images/{sha256}` | The bytes of a PNG or a JPEG, for the messages to come → `204` (§ 5.9). |
 
 - A server MUST answer every route of this family with `403` `forbidden`
   to a token without the scope `admin` (`401` without a token). [L-5.7-1]
@@ -992,6 +998,7 @@ their activity. What concerns another account is § 5.7's.
 | Route | Needs | What |
 |---|---|---|
 | `GET <base>/v1/account` | a token | The account and the calling device, below. |
+| `PATCH <base>/v1/account` | scope `messages` | `{"schema":1, "views":true}`, or `false`: whether the account tells which messages it saw (§ 5.9) → `200` the account. |
 | `DELETE <base>/v1/account/devices/current` | a token, even of a frozen account | Signs the device out → `204`. |
 | `PATCH <base>/v1/account/devices/current` | a token | `{"schema":1, "device":"Living room Switch"}`, `app`, or both: renames the calling device, or says its client's new version → `200` the device. |
 | `GET <base>/v1/account/devices` | scope `account` | The account's devices, the last paired first: a page, as in § 6.2. |
@@ -1016,15 +1023,19 @@ accounts it already has without asking its owner.
             "scopes": ["library", "saves", "account", "messages"], "bound": true,
             "created": "2026-11-02T09:12:03Z", "last_used": "2026-12-21T20:03:00Z",
             "rating_cap": {"age": 12}},
+ "views": false,
  "totals": {"devices": 2, "saves": 14, "messages": 6, "unread": 1}}
 ```
 
 - `device` is the caller's, with the scopes and the `rating_cap` of its
   token. `scopes`, at the top, are the account's, and `created` when it was
   made: `scopes` tells a client what pairing again could give it.
+- `views`, for a token with `messages` where the server has
+  `limits.message_views`: whether the account tells which messages it saw
+  (§ 5.9).
 - `totals` counts what the token may list, and nothing else: `devices` with
   the scope `account`, `saves` with `saves`, `requests` with `requests`,
-  `messages` and `unread` with `messages` (§ 5.9), `app_backups` with
+  `messages`, `unread` and `unread_quiet` with `messages` (§ 5.9), `app_backups` with
   `app_backups` (§ 9.5), `telemetry` with `account` (§ 5.10). A
   server MUST leave out a count, and the account's own `scopes`, for a token
   that lacks the scope: `account` for `scopes`. [L-5.8-2]
@@ -1110,13 +1121,17 @@ accounts do not write to each other.
 |---|---|---|
 | `GET <base>/v1/messages` | scope `messages` | The account's messages, newest first: a page, as in § 6.2, with `unread`. |
 | `POST <base>/v1/messages` | scope `messages` | Writes to the administrators → `201` the message. |
-| `POST <base>/v1/messages/read` | scope `messages` | `{"schema":1, "up_to":"m_58"}`: read, up to that one → `204`. |
+| `POST <base>/v1/messages/read` | scope `messages` | `{"schema":1, "up_to":"m_58"}`: read, up to that one → `204`. `seen` says which were shown whole, where the account agreed to it. |
+| `PUT <base>/v1/messages/{id}/answer` | scope `messages` | `{"schema":1, "choice":"yes"}`: the account's answer to a message that asks for one, in place of the one before → `204`. |
+| `GET <base>/v1/messages/images/{sha256}` | scope `messages` or `admin` | The image of a message. |
 | `DELETE <base>/v1/messages/{id}` | scope `messages` | Removes a message from the account's view → `204`. |
 | `GET <base>/v1/admin/messages?user=` | scope `admin` | Every account's messages and the announcements, newest first, or one account's conversation: a page. |
 | `POST <base>/v1/admin/messages` | scope `admin` | Writes to an account, or to everyone → `201` the message. |
+| `GET <base>/v1/admin/messages/{id}/recipients` | scope `admin` | Whom a message of the server went to, their answers, and the views they share: a page. |
+| `PUT <base>/v1/admin/messages/images/{sha256}` | scope `admin` | Keeps an image for the messages to come → `204`. |
 
 `features.messages` is above 0 for a token of an active account that holds
-the scope `messages`. The two admin routes belong to § 5.7's family: an admin
+the scope `messages`. The admin routes belong to § 5.7's family: an admin
 app knows that the server has them by `limits.message_size` (§ 4.2), and a
 server without messages answers them `404`. A device paired before its client
 asked for `messages` pairs again to get it, as for `account` (§ 5.8), and a
@@ -1148,8 +1163,8 @@ nothing but the account's own conversation.
 - `author`, optional: the name an administrator signs with, as given in that
   message. A server MUST NOT fill it by itself, from the name of the
   administrator's account say. [L-5.9-1]
-- `level`, on a message of the server: `info`, or `important`. A reader MUST
-  read a level it does not know, or none, as `info`. [L-5.9-2]
+- `level`, on a message of the server: `quiet`, `info`, or `important` (below).
+  A reader MUST read a level it does not know, or none, as `info`. [L-5.9-2]
 - `reply_to`, optional: the id of the message it answers, which may be gone.
 - `subject`, optional: what it is about: `{"kind":"title", "platform",
   "title_id"}` or `{"kind":"homebrew", "platform", "homebrew"}`, and its
@@ -1191,8 +1206,9 @@ as its only control character.
   counting nothing against the limits; [L-5.9-9] and with another content,
   with `409` `conflict`. [L-5.9-10] It remembers a `client_id` for as long as
   it keeps the message.
-- `level`, `expires`, `author` and `announcement` are the administrators': a
-  server MUST ignore them in an account's message. [L-5.9-11]
+- `level`, `expires`, `author`, `announcement`, and `display`, `rich`, `image`
+  and `actions` (below) are the administrators': a server MUST ignore them in
+  an account's message. [L-5.9-11]
 - A `reply_to` that names no message of the view gives `400`. A `subject` of
   a kind the server does not know is left out, and the message goes. A
   `subject` need not be in the library, which is what a person asks about
@@ -1206,7 +1222,8 @@ as its only control character.
 **Reading and removing.**
 
 - `unread` counts the messages of the server, announcements included, that
-  the account has not read. `POST …/read` marks `up_to` and everything
+  the account has not read; `unread_quiet`, given beside it by a server that
+  has the level `quiet`, how many of these are of that level. `POST …/read` marks `up_to` and everything
   before it as read, for every device; a server MUST NOT take it back when a
   device then names an older one. [L-5.9-14] An id that is not in the view
   gives `404`.
@@ -1218,7 +1235,8 @@ as its only control character.
 
 **The administrators' side.** `{"schema":1, "client_id", "user", "body"}`, or
 `"everyone": true` instead of `user`, with `language`, `subject`, `level`,
-`expires`, `author`, and `reply_to` (a message of that conversation).
+`expires`, `author`, and `reply_to` (a message of that conversation), and what
+the server announces beyond a text (below).
 
 - A server MUST refuse, with `400`, a message with both `user` and
   `everyone` or neither, an unknown `user`, an `expires` that is not in the
@@ -1227,7 +1245,7 @@ as its only control character.
   `messages_per_minute` and `messages_per_day` do not apply.
 - `GET` gives each message with its `user`, the account of the conversation,
   absent from an announcement, and without `read`: whether a person has read
-  a message is theirs. `?user=` keeps that account's conversation, without
+  a message is theirs, and what they agree to share is another thing (below). `?user=` keeps that account's conversation, without
   the announcements; an unknown one gives an empty page.
 - An announcement reaches every account that exists when it is made: an
   account made later MUST NOT see it. [L-5.9-17]
@@ -1245,9 +1263,225 @@ owner (§ 16), and says for how long:
 - A message is not in the account's activity (§ 5.8), and is erased with the
   account (§ 5.7).
 - For a token with a rating cap (§ 5.6), a server MUST leave out the
-  `subject` of a message when it would not give that title or homebrew to
+  `subject` of a message, and each button that opens or gets a title or a
+  homebrew, when it would not give that title or homebrew to
   that token, hidden or not in the library alike. [L-5.9-20] The text stays:
   a cap filters games, not what people write.
+
+**More than a text.** An administrator's message may also have a level and a
+way to be shown, a text in blocks, an image and buttons. All of it is an
+addition: `body` stays the whole text, which a client that knows nothing else
+shows as before, so whoever writes says everything in it. Each part exists only
+where the server announces it in `limits` (§ 4.2), to the callers that get
+`message_size`:
+
+| In `limits` | What the server takes | Absent |
+|---|---|---|
+| `message_levels` | The levels, `info` and `important` among them | `info` and `important` |
+| `message_displays` | The values of `display` | No `display` |
+| `message_actions` | The kinds of buttons | No `actions` |
+| `message_rich` | The most blocks in `rich`, 1 to 64 | No `rich` |
+| `message_image` | The most bytes in an image, 65536 to 524288 | No `image` |
+| `message_views` | `true`: which messages were seen, from who agrees | No view is taken |
+
+```json
+{"id": "m_61", "from": "server", "created": "2026-12-22T18:00:00Z", "level": "info", "read": false,
+ "body": "Frostline Tales 1.3.0\n\nIt repairs the saves of chapter 4.\n\n- Install it before you play\n- Your saves stay",
+ "language": "en", "expires": "2027-01-05T18:00:00Z", "display": "banner",
+ "rich": [{"kind": "heading", "runs": [{"text": "Frostline Tales 1.3.0"}]},
+          {"kind": "paragraph", "runs": [{"text": "It repairs "}, {"text": "the saves of chapter 4", "bold": true}, {"text": "."}]},
+          {"kind": "list", "items": [{"runs": [{"text": "Install it before you play"}]}, {"runs": [{"text": "Your saves stay"}]}]}],
+ "image": {"url": "<base>/v1/messages/images/3b7e…", "sha256": "3b7e…", "type": "image/png",
+           "width": 1280, "height": 720, "size": 214503},
+ "actions": [{"kind": "get_title", "platform": "switch", "title_id": "0100ABCD00010000",
+              "app_id": "0100ABCD00010800", "name": "Frostline Tales"},
+             {"kind": "answer", "choices": [{"id": "yes", "label": "It works"}, {"id": "no", "label": "Still broken"}],
+              "chosen": "yes"},
+             {"kind": "link", "url": "https://games.example.org/frostline", "label": "What changed"}],
+ "targeted": true, "targets": [{"console": "Q7rT2mXv9KpLw4ZsB1nYcE", "device": "Living room Switch"}]}
+```
+
+- A server MUST announce only what it takes and gives, and let its owner turn
+  each part off. [L-5.9-24] It MUST leave a part that it does not announce
+  out of every message, those written before included, and give a level that it
+  does not announce as `info`. [L-5.9-25]
+- A server MUST refuse, with `400`, an administrator's message that holds a part
+  it does not announce, a kind, a level or a `display` that is not in its
+  list, or one of another form than below. [L-5.9-26] A part is never dropped in silence: a
+  message to everyone cannot be taken back. An older server knows none of these
+  fields and ignores them, so an admin app MUST NOT send one that `limits` does
+  not announce. [L-5.9-27]
+- A client MUST show a message whose `display`, `rich`, `image` or button it does
+  not know, cannot show or does not want, without that part, and with its
+  whole text. [L-5.9-28]
+
+**The level and the way to be shown.**
+
+| `level` | Counts in a badge | What a client may do with it |
+|---|---|---|
+| `quiet` | No | Keep it in the list. |
+| `info` | Yes | Show it as `display` asks. |
+| `important` | Yes | The same, and keep it first until it is read. |
+
+| `display` | What the server wishes at most |
+|---|---|
+| `list` | The list, and nothing else. |
+| `brief` | A short notice that goes by itself. |
+| `banner` | A strip that stays until its user closes it. |
+| `poster` | The whole screen, when the app opens. |
+
+- `display` is a wish, and the most a client does: the client decides, with its
+  user. It MUST NOT show more than `display` says, more than `brief`
+  without a `display` it knows, nor more than the list for `quiet`. [L-5.9-29]
+- A client MUST let its user choose, server by server, how much a message may
+  show, down to the list alone; until they allow a poster for a server, it
+  shows that server's as a banner. [L-5.9-30]
+- A poster is shown only as the app opens, one at a time and only while unread,
+  so once for an account. A client MUST let one press close it at once. [L-5.9-31]
+  It MUST NOT show a message over a game, or outside the app. [L-5.9-32]
+- A server MUST refuse, with `400`, a `banner` or a `poster` without `expires`,
+  and a `quiet` message whose `display` is not `list`. [L-5.9-33]
+- A client leaves `unread_quiet` out of the count it shows, and gives no notice
+  of a `quiet` message.
+
+**A text in blocks.** `rich` is the same text as `body`, with its shape. It is not
+Markdown, and holds no markup, address or color:
+
+- `heading` and `paragraph` have `runs`; `list` has `items`, 1 to 32, each with
+  its `runs`. A run is a `text`, not empty, and `bold` when it is `true`. 1 to 64
+  runs, not blank together. `text` follows `body`'s rule on control characters; a
+  line feed is for a `paragraph` only.
+- The **plain text** of `rich` is each block's, with an empty line between two
+  blocks: the texts of its runs one after another; for a list, a line for each
+  item, `- ` and its runs. A server MUST refuse, with `400`, a `rich` whose plain
+  text is not `body`, character for character. [L-5.9-34] Nobody is then
+  told another thing than what an older client shows. An admin app writes `body`
+  from the blocks.
+- A client that meets a kind of block it does not know MUST show `body` in place
+  of the whole of `rich`, never the rest without it. [L-5.9-35]
+
+**An image.** One, which the text does without: PNG or JPEG, not animated, 64 to
+1280 pixels wide, 64 to 720 high, and `limits.message_image` bytes at most.
+
+- An administrator first sends its bytes, to an address that holds their SHA-256,
+  then a message with `"image": {"sha256": "…"}`. A server MUST refuse, with
+  `400`, bytes of another SHA-256 or that are not such an image, and a message
+  whose image it does not have; and, with `413`, one that is too large. [L-5.9-36]
+  It keeps for a day at least one that no message holds yet.
+- A server MUST serve it itself, at a path of its own origin, and only to an
+  account whose view holds a message with it, and to the scope `admin`. [L-5.9-37]
+  To another it is `404`. It erases it with the last message that holds it.
+- A client MUST take it only from the server's origin, following no redirect,
+  and check it as § 4.2 says of an icon (`L-4.2-15`), by these bounds, before it
+  decodes it. [L-5.9-38] When anything differs it shows the message without it,
+  and no error.
+- A server MUST NOT take the reading of an image for a view, below. [L-5.9-39]
+
+**The buttons.** `actions` holds 1 to 3, in the order to show them, of a closed
+list of kinds. None holds a command, a path or an argument of the server's own.
+
+| `kind` | With | What a press does |
+|---|---|---|
+| `open_title` | `platform`, `title_id` | Opens the title's sheet. |
+| `open_homebrew` | `platform`, `homebrew` | Opens the homebrew's sheet. |
+| `get_title` | `platform`, `title_id`, and `app_id` for one update or add-on | Opens the client's usual page to download it. |
+| `open_screen` | `screen`: `updates`, `downloads`, `requests`, `account` or `telemetry` | Opens that screen of the client. |
+| `answer` | `choices`: 2 to 4, each an `id` and a `label` | Shows the choices, and sends the one picked. |
+| `link` | `url`, HTTPS; `label`, optional | Shows the address, as text and a QR code, or opens the browser. |
+
+- The server adds the `name` of a title or a homebrew as it does to a `subject`
+  (`L-5.9-12`). The client words each button itself, but for the labels of an
+  `answer` and a `link`: 1 to 80 bytes, one line, plain text as `body` is.
+- A button MUST do nothing until its user presses it. [L-5.9-40] A client MUST NOT
+  download, install or delete anything on that press alone: `get_title` leads to
+  the page where the client asks what it always asks, with the same
+  checks. [L-5.9-41]
+- A client MUST NOT show a button of a kind or a screen that it does not know,
+  does not have, or that this device may not use. [L-5.9-42] An app that downloads
+  nothing shows no `get_title`.
+- A button MUST pass the same parental control as the screen it opens; where a
+  PIN protects the app, `answer` and `link` ask for it too. [L-5.9-43]
+- **A link.** `url` is 512 bytes at most, in ASCII, without a user or a password.
+  A client MUST show its whole host, in lower case, `xn--…` left as it is and with
+  its port when it has one, beside the `label` and before it opens anything, and send it no token or
+  signature. [L-5.9-44] A server MUST refuse another form with `400`, and a
+  client shows no button for it. [L-5.9-45]
+- **An answer.** At most one `answer` in a message. Its `id`s, each once, are 1 to 32 lower-case
+  letters, digits, `_` and `-`. A server MUST keep one answer for an account, the
+  last, for all its devices, give it back as `chosen` to that account, and answer
+  `400` to a choice that is not in the message, or to a message that asks
+  nothing. [L-5.9-46] A client says before the press that the
+  administrators see the answer, with the account's name.
+- A client MUST NOT tell the server that a button was pressed, but by the answer
+  its user picked. [L-5.9-47]
+
+**A message chosen by telemetry.** Where a console shares its telemetry for the use
+`messages` (§ 5.10), an administrator may choose by it whom to write to: every
+console on a system older than 23.0.1, say. That use is the agreement to be
+chosen, and there is no other. The choice is made on the server's own pages: this
+version gives no route for it.
+
+- A server MUST mark such a message `targeted`, and give in `targets` the
+  consoles of the account it was chosen for: `console`, the id of § 5.10, and
+  `device`, the name of the device that sent for it. [L-5.9-48] A message goes to an
+  account, once, however many of its consoles are chosen; `console` lets the app
+  say "for this console", or "for Living room Switch" on another.
+- A server MUST answer `400` to `targeted` or `targets` in a message posted
+  by an administrator. [L-5.9-49] What is not chosen by telemetry does not say it is.
+- A client MUST show, with a targeted message, that it was chosen from what a
+  console shares, and lead from there to stopping it: the use `messages` of each entry
+  of the account (§ 5.10), or the server's page (`account_url`, § 4.2) where its
+  token lacks `account`. [L-5.9-50]
+- When that use stops for a console, by whatever way, a server MUST choose it no
+  more from that moment, a message prepared and not sent yet included, and take it out of the
+  `targets` of the messages it keeps. [L-5.9-51] The message stays, and so do
+  the announcements to come: they go to everyone.
+
+**What was seen.** An administrator may want to know whether a message was seen. That
+is the person's to say, once for the account, and off until they do.
+
+- **Seen** means that the whole text of the message was on the screen: opened from
+  the list and read to its end, or in a poster. A client MUST NOT send as seen
+  a message that was only a notice, a banner, a line of the list, or marked
+  as read with others. [L-5.9-52] Seen does not say understood.
+- The agreement is `views`, in the account (§ 5.8), `false` until a `PATCH` sets it. A
+  server MUST NOT set it by itself, or for its administrators. [L-5.9-53]
+  It is apart from telemetry's, since announcements go to everyone, and
+  may be asked on the same screen: a client MUST ask as § 5.10 says
+  (`L-5.10-6` to `L-5.10-9`), naming it. [L-5.9-54] It MUST NOT take another
+  agreement for it. [L-5.9-55]
+- A client sends `seen` in `POST …/read`, 1 to 100 ids, with or without `up_to`,
+  and nothing else: no device, no time, no way it was shown. It MUST NOT send any
+  while `views` is `false`, nor ever a message seen before it was
+  set. [L-5.9-56] Offline, it keeps them and reads `views` again before it sends
+  them; when it is `false`, it erases them.
+- A server MUST keep nothing of `seen` for an account whose `views` is `false`,
+  while it takes `up_to` as ever and answers `204`. [L-5.9-57] It ignores an id
+  that is not of a message of the server in the view: a message may have gone since. It keeps
+  the first time only, its own clock's, to the minute (its seconds are `00`).
+- When `views` goes to `false`, or its owner turns `message_views` off, a server
+  MUST erase at once every view of the account, or of all of them, and set
+  `views` to `false`. [L-5.9-58] It answers `403` `forbidden` to
+  a `PATCH` to `true` while it does not announce `message_views`, and `200` to `false`.
+- A server MUST NOT tell its administrators what is read, `up_to`
+  included, nor that an account which does not share its views has not seen a message: they
+  are told that it does not share them. [L-5.9-59]
+
+**Whom it went to.** `GET …/admin/messages/{id}/recipients`, for a message of the server
+alone (`404` for another):
+
+```json
+{"schema": 1, "total": 2, "next": null, "items": [
+  {"user": "lea", "views": true, "seen": "2026-12-22T18:42:00Z",
+   "answer": {"choice": "yes", "time": "2026-12-22T18:43:00Z"}},
+  {"user": "sam", "views": false}]}
+```
+
+- The accounts it was written to and that still exist, by name. `views`, whether
+  the account shares them, is absent where `message_views` is; `seen` only with
+  `views` at `true`. An account that removed the message is listed as any other, and
+  nothing says so.
+- Views and answers are erased with their message and with their account.
 
 **Showing them.**
 
@@ -1255,9 +1489,10 @@ owner (§ 16), and says for how long:
   markup and keeps their direction (a right-to-left text, a direction
   override) from changing anything around them. [L-5.9-21]
 - A client MUST NOT open an address found in a message unless its user asks,
-  nor fetch anything for it. [L-5.9-22]
+  nor fetch anything for it but its `image`. [L-5.9-22]
 - A client MUST NOT change a setting, install, delete or send anything
-  because of what a message holds. [L-5.9-23] An `important` one is shown with
+  because of what a message holds: a button its user presses opens a screen,
+  or sends the answer they picked, and no more. [L-5.9-23] An `important` one is shown with
   more weight, never as a window that keeps its user from playing or from
   closing it.
 - A client shows that the administrators read the conversation, and never
@@ -1306,7 +1541,7 @@ family is above 0:
 |---|---|
 | `view` | Shows it to its administrators, console by console, with the account's and the device's names. |
 | `statistics` | Counts it with the other consoles'. |
-| `messages` | Chooses by it whom an administrator's message goes to (§ 5.9). |
+| `messages` | Chooses by it whom an administrator's message goes to, which the message says (§ 5.9). |
 | `downloads` | For `statistics` and `messages`, looks also at what this console downloaded, in the account's activity (§ 5.8). |
 | `history` | Keeps what changed on this console, and not only its last state. |
 
@@ -2697,6 +2932,8 @@ A client MUST bound what it reads. [L-13-1] A server MUST stay within:
 | A homebrew's `console_packages`, a package's `consoles` | 8 |
 | An app's backup (§ 9.5) | `limits.app_backup_size`, 64 MiB at most |
 | A message's `body` (§ 5.9) | `limits.message_size`, 4 KiB at most |
+| A message's `rich`, `actions`, `image` (§ 5.9) | `limits.message_rich` blocks, 64 at most, each 32 items, each 64 runs; 3 buttons, 4 choices, a label 80 bytes, a `url` 512 bytes; `limits.message_image`, 512 KiB at most, 1280 by 720 pixels |
+| `seen` (§ 5.9) | 100 ids |
 | Telemetry (§ 5.10) | `limits.telemetry_size`, 4 MiB at most; 12 weeks, 64 `modules`; a version 64 bytes |
 | `tags` of a title or a homebrew | 32, each 64 bytes |
 | A port's `requires_data` | 256 files, each `accept` list 32 |
@@ -2758,7 +2995,10 @@ What an address names by the SHA-256 of what it carries never changes: the serve
   and erase, for 90 days at most, without a network address (§ 5.8).
 - A message is read by its account and the server's administrators, never by
   another account, and is erased with age (§ 5.9). It is plain text: nothing in
-  it makes a client act.
+  it makes a client act, and its buttons, of a closed list, open a screen when
+  they are pressed.
+- Which messages a person saw is told to nobody until they agree to it, and
+  stopping erases it (§ 5.9).
 - Discovery is a hint, never a proof (§ 4.1). Nor are a server's name and
   logo (§ 4.2).
 - A server cannot change a client's settings or add headers to its later
@@ -2810,7 +3050,9 @@ DNS answer or discovery reply, someone recording the traffic).
   (§ 7.1); every document is bounded (§ 13) and read by the `schema` rule
   (§ 3.2); its icon is checked before it is decoded, and never shown as a
   verification (§ 4.2); a message is shown as plain text and makes a client do
-  nothing (§ 5.9).
+  nothing by itself: a button opens a screen that asks as ever, a link shows its
+  whole host first, an image comes from the server and is checked, and the
+  client decides how much of the screen a message takes (§ 5.9).
 - Not protected: what a message says: a server can write anything in it, an
   address to a false page included; games and unsigned homebrew are what the server says they
   are: install them only from a server you trust. A server sees what its
@@ -2908,13 +3150,16 @@ on the LAN that lies, a peer that answers slowly or never).
   server cannot read, by a key it never sees (§ 9.4), and an app's backup is
   never anything else (§ 9.5); telemetry leaves only after its user agreed to
   what the server says it does with it, and what they stop, from any of their
-  devices, is erased and not put back by a console asleep (§ 5.10).
+  devices, is erased and not put back by a console asleep (§ 5.10); a message
+  chosen by it says so and leads to stopping it, and which messages were seen is
+  told only by who agreed to it (§ 5.9).
 - Not protected: telemetry, once sent: a server can use it otherwise than it
   says, copy it or keep it, and no rule of this text can stop it, which is why
   a person agrees server by server; the weeks and the games it holds, which in a
   household tell who was there; a list of downloads, for as long as the server keeps it:
   its owner can read it, or keep more than it says; the messages, which its
-  administrators read, and an account's removal of one hides from itself alone (§ 5.9); the metadata of an encrypted backup (its title, times,
+  administrators read, and an account's removal of one hides from itself alone (§ 5.9); when a message's image is read, which hints that
+  the message was shown (§ 5.9); the metadata of an encrypted backup (its title, times,
   sizes and device) or of an app's (its homebrew, times, sizes and device), and what a server keeps while sync is on; a server
   may delete a backup, withhold one or give back an older one; a user who
   loses both their save key and its phrase loses their encrypted backups.
@@ -3009,7 +3254,7 @@ reference peer.
 | `+cheats` | Cheats, and writing them when offered (§ 10) |
 | `+requests` | Requests (§ 11) |
 | `+account` | One's own account: signing out, devices, activity (§ 5.8) |
-| `+messages` | Messages: a conversation, what is read, removing, the limits, and the administrators' side with `admin` (§ 5.9) |
+| `+messages` | Messages: a conversation, what is read, removing, the limits, and the administrators' side with `admin`; the blocks, images, buttons and views it announces (§ 5.9) |
 | `+admin` | Administration, invitations, rating caps, deleting accounts (§ 5.5–5.7), and deciding requests when requests are offered (§ 11) |
 | `+events` | Events: the stream, long polling and their limits (§ 18) |
 | `+peers` | Grants and mirrors (§ 19.2, § 19.3); with `--peer`, the peer's profile (§ 19.4) |
@@ -3037,7 +3282,7 @@ registry by a pull request with its report.
 **Test vectors** (`vectors/`), for the libraries of clients and servers:
 signed requests (§ 5.4), homebrew signatures (§ 8.4), a server's icon (§ 4.2), SPKI fingerprints
 (§ 5.3), paths (§ 8.2), `version_code` per profile (Annex A),
-requirements (§ 8.7), an app's `requires` and `includes` (§ 6.1, § 6.3), the consoles a package is made for (§ 6.1, § 8.2), rating caps (§ 5.6), telemetry (§ 5.10), encrypted backups and recovery
+requirements (§ 8.7), an app's `requires` and `includes` (§ 6.1, § 6.3), the consoles a package is made for (§ 6.1, § 8.2), rating caps (§ 5.6), what a client shows of a message (§ 5.9), telemetry (§ 5.10), encrypted backups and recovery
 phrases (§ 9.4), an app's own backups (§ 9.5), grants (§ 19.3), sync's merge rule (§ 20.4), canonical
 JSON (§ 2.3), the static layout (§ 21.1) and chunks and their indexes
 (§ 22), each case with what a reader decides.
@@ -3118,7 +3363,7 @@ data: {"schema":1,"id":"r_7Qm2","platform":"switch","title_id":"0100ABCD00010000
 | `pairing` | Scope `admin` | A pairing waiting for approval, as § 5.7 lists it: `{"schema":1, "id", "code", "device", "key", "expires"}`. |
 | `save` | Scope `saves`: the account's own backups | A backup kept: `{"schema":1, "platform", "title_id", "save_id", "created", "device"}` (§ 9). |
 | `sync` | Scope `sync.read`: the account's own | `{"schema":1, "collection":"wishes", "rev":42}`: a collection changed (§ 20). |
-| `message` | Scope `messages`: the account's own conversation, announcements included; scope `admin`: every account's, with its `user` | A message was written: `{"schema":1, "id", "from", "unread"}` (§ 5.9). When only what is read or removed changed, `{"schema":1, "unread"}`, without `id`, to the account alone. |
+| `message` | Scope `messages`: the account's own conversation, announcements included; scope `admin`: every account's, with its `user` | A message was written: `{"schema":1, "id", "from", "level", "unread", "unread_quiet"}` (§ 5.9). When only what is read, removed or answered changed, `{"schema":1, "unread"}`, without `id`, to the account alone. |
 | `shutdown` | Every stream | `{"schema":1, "retry":30}`: the server is stopping; the client connects again after `retry` seconds at least. |
 
 - A server MUST send a caller only the events of what it could read with
@@ -3134,9 +3379,10 @@ data: {"schema":1,"id":"r_7Qm2","platform":"switch","title_id":"0100ABCD00010000
   purpose. [L-18.2-2]
 - A `message` event MUST NOT hold the message's text, its author or its
   subject. [L-18.2-3] `unread` is the account's count when it happened, only
-  in the events of the scope `messages`; `user` is absent for an
+  in the events of the scope `messages`, as is `unread_quiet`, where the server has
+  the level `quiet`; `level` is there on a message of the server; `user` is absent for an
   announcement. A client that tells its user of a new message does so for an
-  event with an `id` whose `from` is `server`: the others only bring a count
+  event with an `id` whose `from` is `server` and whose `level` is not `quiet`: the others only bring a count
   or a screen up to date.
 - An event says what changed, never the documents: the client reads them
   from their routes, under their own rules, and an event's `data` stays
@@ -4303,7 +4549,7 @@ device's own zone.
 
 - Read the first page when the screen opens, and at each `message` event;
   follow `next` only as far as the first id already known, since older
-  messages do not change. Read again from the start when `total` does not add
+  messages do not change, but for `read`, `chosen` and `targets`. Read again from the start when `total` does not add
   up: messages are erased with age.
 - Keep a draft with its `client_id`, on the device, until the server
   answers: a send cut by sleep or by the network is then sent again without
@@ -4316,6 +4562,21 @@ device's own zone.
   do not, the server's owner has not given it.
 - Say how long messages are kept (`limits.message_days`), and that removing
   one hides it from this account only.
+- Offer, server by server: allow or not, the most it may show (list, notice,
+  banner, poster), whether an `important` one passes the rest, and one time of day for
+  a single banner that gathers what came. Put "Show less from this server" on
+  each banner and poster. These choices stay on the device: the server does not
+  learn them. Start at the banner.
+- Close a poster on the button that goes back, and ignore one that was already
+  held when it opened. Mark it as read once it was shown: it does not come again
+  on another device.
+- Word the buttons in the user's language and with the game's name: "Get Frostline Tales".
+  On a console, show a link as a QR code with its host under it.
+- Read an image when the message is listed rather than when it is opened, so
+  that its reading says less of what was seen; and keep it by its SHA-256.
+- An admin app writes the text first, whole: older clients show that alone. "Press
+  the button below" says nothing to them.
+- `vectors/messages.json` gives, case by case, what to show of a message.
 
 ### B.17 An app's own backups
 
@@ -4343,7 +4604,8 @@ device's own zone.
 - Ask on one screen, once the device is paired: "Living room shelf offers", then
   a line for each thing: this console's information (system, games, homebrew,
   time played by week); writing to you by it, and by your downloads; the history
-  of this console and how long it is kept. Under them: "The people who run this
+  of this console and how long it is kept; and, where the server has
+  `limits.message_views` (§ 5.9), telling it which of its messages you saw. Under them: "The people who run this
   server see it, with this console's name. Nothing has left yet."
 - Three buttons of one size: *Turn all on*, *Choose*, *No thanks*. In *Choose*,
   every line starts at "No". Closing the screen is "later": show it once more,
@@ -4443,6 +4705,7 @@ Each word is the one the text uses; the section after it defines it.
 - **Index** (of chunks): the document that lists a file's chunks, each by its size and SHA-256 (§ 22.1).
 - **Invitation**: a code or a link made by an admin, with which a device pairs without anyone signing in (§ 5.5).
 - **Message**: a plain text between an account and the server's administrators, or from them to everyone (§ 5.9).
+- **View**: that the whole text of a message was on an account's screen, told to the server only by who agreed to it (§ 5.9).
 - **Mirror**: another address that serves the same bytes of a file (§ 19.2).
 - **Peer**: a paired console that serves, on its network, the files of its server that it holds (§ 19.4).
 - **Pinning**: keeping the whole SHA-256 of a server's key for its `uid` and refusing any other (§ 5.3).
@@ -4472,6 +4735,9 @@ A reading aid for § 15 and § 16, from the requirements that carry the weight. 
 - warns before downloading a package whose `min_system` is above the device's system version, and refuses it only when `exact` is true (`L-6.1-8`, `L-6.1-9`);
 - says before the download that a package is made for another console, and goes by what the file states (`L-6.1-14`, `L-6.1-15`);
 - shows a message as plain text, opens nothing in it by itself and does nothing because of it (`L-5.9-21` to `L-5.9-23`);
+- lets a message's button act only when pressed, never downloads on that press alone, and shows a link's whole host (`L-5.9-40`, `L-5.9-41`, `L-5.9-44`);
+- decides itself how much a message shows, and never over a game (`L-5.9-29` to `L-5.9-32`);
+- says when a message was chosen by telemetry and leads to stopping it, and tells which it showed only once its user agreed (`L-5.9-50`, `L-5.9-54` to `L-5.9-56`);
 - places a `nup` under `/Games/`, through a `.part` file, in parts under 4 GiB on FAT32, and replaces an older version only once the new one is checked (`L-A.1-2` to `L-A.1-5`);
 - treats a mirror or a peer as untrusted and sends it no credential (`L-19.1-1`, `L-19.1-2`);
 - checks a homebrew's signature and pins its author's key (`L-8.4-2`, `L-8.4-3`);
@@ -4490,6 +4756,7 @@ A reading aid for § 15 and § 16, from the requirements that carry the weight. 
 - refuses an invitation that is unknown, expired, revoked or used up, counts its devices and limits attempts (`L-5.5-1`, `L-5.5-2`, `L-5.5-3`);
 - shows an account its own devices and activity alone, and forgets the activity in time (`L-5.8-3`, `L-5.8-12`, `L-5.8-13`);
 - gives a conversation to its account and the administrators alone, limits what an account writes, and erases messages in time (`L-5.9-5`, `L-5.9-13`, `L-5.9-19`);
+- keeps which messages were seen only for who agreed, and erases it when they stop (`L-5.9-57` to `L-5.9-59`);
 - uses telemetry only as its user accepted, erases what they stop at once, and never takes it back from a console asleep (`L-5.10-22`, `L-5.10-28` to `L-5.10-31`);
 - gives a grant only for a file the caller may read, for fifteen minutes at most (`L-19.3-1`, `L-19.3-2`);
 - keeps an encrypted backup's bytes as sent (`L-9.4-4`, `L-9.5-8`);
@@ -5004,3 +5271,20 @@ None. The well-known URI suffix `lantern` (§ 4.2) and the `Lantern-*` request a
     the account and to the scope `admin`. The cap wins: a `request` or a `save` of a title it hides is
     not sent (§ 5.6, § 11, § 18.2). The listing of § 11 does not change. The suite checks it
     (`events.rating-cap`).
+- Next (not numbered yet): richer messages. Additions only: `schema` stays 1.
+  - An administrator's message (§ 5.9) may have a level `quiet`, a `display` (from the list to a poster,
+    the client deciding), its text in blocks (`rich`, whose plain text is `body`), an image that the server
+    serves, and up to 3 buttons of a closed list, an answer among them (`L-5.9-24` to `L-5.9-47`). Each is
+    announced in `limits` (`message_levels`, `message_displays`, `message_rich`, `message_image`,
+    `message_actions`), and off where it is not. `L-5.9-11`, `L-5.9-20`, `L-5.9-22` and `L-5.9-23` speak of them too.
+  - `targeted` and `targets`: a message chosen by telemetry says so and leads to stopping it. The use
+    `messages` (§ 5.10) is the agreement to it (`L-5.9-48` to `L-5.9-51`).
+  - Views: `seen` in `POST /v1/messages/read`, whose `up_to` may then be absent, only for an account that set
+    `views` with `PATCH /v1/account` (§ 5.8), where the server has `limits.message_views`; stopping erases
+    them (`L-5.9-52` to `L-5.9-59`).
+  - Routes: `PUT /v1/messages/{id}/answer`, `GET /v1/messages/images/{sha256}`,
+    `GET /v1/admin/messages/{id}/recipients`, `PUT /v1/admin/messages/images/{sha256}`. `unread_quiet` beside
+    `unread`, and `level` in the event `message` (§ 18.2). No new scope. Advice in Annex B.16 and B.18.
+    Vectors: `vectors/messages.json`.
+  - An older client ignores all of it, shows `body` whole and reads `quiet` as `info`. An older server
+    announces none of it: an admin app then sends a plain text, and a client asks for no view.

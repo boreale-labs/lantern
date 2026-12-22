@@ -184,7 +184,7 @@
   "feat_keys_title": "Tokens bound to the device",
   "feat_keys": "A key made at pairing signs every request: a copied token works nowhere else.",
   "feat_admin_title": "Invitations and admin API",
-  "feat_admin": "Invite a few devices for a few days, approve a console from your phone, cap the ratings.",
+  "feat_admin": "Invite a few devices for a few days, approve a console from your phone, cap the ratings. Its administrators can write to you, with an image or buttons: a button acts only when you press it.",
   "since_05": "Since draft 0.5",
   "since_09": "Since draft 0.9",
   "since_07": "Since draft 0.7",

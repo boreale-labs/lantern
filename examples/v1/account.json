@@ -31,6 +31,7 @@
       "age": 12
     }
   },
+  "views": false,
   "totals": {
     "devices": 2,
     "saves": 14,

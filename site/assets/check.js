@@ -114,6 +114,9 @@
       }
       if (kind(value) === 'object') {
         for (const key of schema.required || []) if (!(key in value)) fail('"' + key + '" is required');
+        for (const [key, needed] of Object.entries(schema.dependentRequired || {})) {
+          if (key in value) for (const other of needed) if (!(other in value)) fail('"' + other + '" is required with "' + key + '"');
+        }
         const props = schema.properties || {};
         for (const [key, item] of Object.entries(value)) {
           const at = path + '.' + key;

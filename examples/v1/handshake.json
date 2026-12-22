@@ -85,7 +85,29 @@
     "messages_per_minute": 10,
     "messages_per_day": 100,
     "messages_kept": 500,
-    "message_days": 90
+    "message_days": 90,
+    "message_levels": [
+      "quiet",
+      "info",
+      "important"
+    ],
+    "message_displays": [
+      "list",
+      "brief",
+      "banner",
+      "poster"
+    ],
+    "message_actions": [
+      "open_title",
+      "open_homebrew",
+      "get_title",
+      "open_screen",
+      "answer",
+      "link"
+    ],
+    "message_rich": 32,
+    "message_image": 524288,
+    "message_views": true
   },
   "peers": {
     "key": "Uuckp2eU24qJ8WLBXUoCj1vmEl2aUvzM44GnHHWfPL4=",

@@ -32,7 +32,8 @@ backups for a homebrew id of its own, a cheat set, a request, sync items; with `
 invitations, then revokes them, and with `--admin-writes` makes an account of
 its own, which it then deletes; with `account` too, a device it paired renames
 itself, reads a file and signs out; with `messages`, that account writes to the
-administrators and is answered (never an announcement). Last, it asks for pairing codes until the
+administrators and is answered (never an announcement), with an image, a question and its answer, and its
+views shared then erased, when the server announces them. Last, it asks for pairing codes until the
 server answers 429, which leaves its address limited for a while. With
 `--static`, it checks a static library instead, at an address or in a
 folder, and prints `Lantern Static` when it passes.
@@ -83,6 +84,9 @@ python3 -m server.peer --folder ~/switch-sd --server https://shelf.example.org/ 
   text, a logo, a website, an account page; `--activity-days N` sets how long
   an account's activity is kept (SPEC.md § 5.8; 30 days by default, 0 for
   none), and `--message-days N` how long messages are (§ 5.9; 90 by default).
+- `--message-parts PARTS` names what an administrator's message may hold beyond a text (§ 5.9): `quiet`, `display`,
+  `rich`, `image`, `actions`, `views`; all by default, `none` for texts alone. Choosing whom a message goes to by
+  telemetry is a call of the server's own code (`tell_chosen`), for a product's page: no route does it.
 - `--app-backups open` keeps the backups that apps make of their own data, encrypted
   on the device (§ 9.5); it is off by default. `--app-backups closed` takes no
   new one, and still gives and erases those it has.

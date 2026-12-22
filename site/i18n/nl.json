@@ -184,7 +184,7 @@
   "feat_keys_title": "Tokens gebonden aan het apparaat",
   "feat_keys": "Een sleutel die bij het koppelen wordt gemaakt ondertekent elk verzoek: een gekopieerd token werkt nergens anders.",
   "feat_admin_title": "Uitnodigingen en beheer-API",
-  "feat_admin": "Nodig een paar apparaten een paar dagen uit, keur een console goed vanaf je telefoon, begrens de leeftijdsclassificaties.",
+  "feat_admin": "Nodig een paar apparaten een paar dagen uit, keur een console goed vanaf je telefoon, begrens de leeftijdsclassificaties. De beheerders kunnen je schrijven, met een afbeelding of knoppen: een knop doet pas iets als je erop drukt.",
   "since_05": "Sinds concept 0.5",
   "since_09": "Sinds concept 0.9",
   "since_07": "Sinds concept 0.7",

@@ -1,0 +1,1331 @@
+{
+ "schema": 1,
+ "about": "Lantern test vectors (https://lantern.boreale.dev/spec/). Fictional keys, tokens and names; MIT.",
+ "vectors": "messages",
+ "description": "A message of the server (SPEC.md § 5.9). `rich`: blocks, their plain text, what a server that takes them answers when it is `body` (`status`), and `readable` false where a client shows body in place of them all. `links`: the host a client shows beside a link's address, null when it shows no button and a server answers 400. `shown`: what a client does with a message, from the buttons and screens it has, the `most` its user lets this server show, whether the app is `opening` and whether a game is `playing`: the level read, whether it counts in a badge, the display, the text shown (`rich` or `body`), the places in `actions` of the buttons shown, and `stop`, whether it says that telemetry chose it and leads to stopping it. `images`: as server-icon.json's, by a message's bounds (512 KiB, 64 to 1280 pixels wide, 64 to 720 high).",
+ "rich": [
+  {
+   "name": "A heading, a paragraph and a list",
+   "rich": [
+    {
+     "kind": "heading",
+     "runs": [
+      {
+       "text": "Frostline Tales 1.3.0"
+      }
+     ]
+    },
+    {
+     "kind": "paragraph",
+     "runs": [
+      {
+       "text": "It repairs "
+      },
+      {
+       "text": "the saves",
+       "bold": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "kind": "list",
+     "items": [
+      {
+       "runs": [
+        {
+         "text": "One"
+        }
+       ]
+      },
+      {
+       "runs": [
+        {
+         "text": "Two, "
+        },
+        {
+         "text": "bold",
+         "bold": true
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "plain": "Frostline Tales 1.3.0\n\nIt repairs the saves.\n\n- One\n- Two, bold",
+   "status": 201,
+   "readable": true
+  },
+  {
+   "name": "A paragraph of two lines",
+   "rich": [
+    {
+     "kind": "paragraph",
+     "runs": [
+      {
+       "text": "One\nTwo"
+      }
+     ]
+    }
+   ],
+   "plain": "One\nTwo",
+   "status": 201,
+   "readable": true
+  },
+  {
+   "name": "Two lists: an empty line between them",
+   "rich": [
+    {
+     "kind": "list",
+     "items": [
+      {
+       "runs": [
+        {
+         "text": "One"
+        }
+       ]
+      },
+      {
+       "runs": [
+        {
+         "text": "Two, "
+        },
+        {
+         "text": "bold",
+         "bold": true
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "list",
+     "items": [
+      {
+       "runs": [
+        {
+         "text": "One"
+        }
+       ]
+      },
+      {
+       "runs": [
+        {
+         "text": "Two, "
+        },
+        {
+         "text": "bold",
+         "bold": true
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "plain": "- One\n- Two, bold\n\n- One\n- Two, bold",
+   "status": 201,
+   "readable": true
+  },
+  {
+   "name": "Markup is text",
+   "rich": [
+    {
+     "kind": "paragraph",
+     "runs": [
+      {
+       "text": "<b>not bold</b> **nor this**"
+      }
+     ]
+    }
+   ],
+   "plain": "<b>not bold</b> **nor this**",
+   "status": 201,
+   "readable": true
+  },
+  {
+   "name": "A kind to come: body is shown in place of it all",
+   "rich": [
+    {
+     "kind": "heading",
+     "runs": [
+      {
+       "text": "Frostline Tales 1.3.0"
+      }
+     ]
+    },
+    {
+     "kind": "table",
+     "rows": []
+    }
+   ],
+   "plain": null,
+   "status": 400,
+   "readable": false
+  },
+  {
+   "name": "A heading of two lines",
+   "rich": [
+    {
+     "kind": "heading",
+     "runs": [
+      {
+       "text": "One\nTwo"
+      }
+     ]
+    }
+   ],
+   "plain": null,
+   "status": 400,
+   "readable": true
+  },
+  {
+   "name": "A run without text",
+   "rich": [
+    {
+     "kind": "paragraph",
+     "runs": [
+      {
+       "text": "One"
+      },
+      {
+       "text": ""
+      }
+     ]
+    }
+   ],
+   "plain": null,
+   "status": 400,
+   "readable": true
+  },
+  {
+   "name": "Blank runs",
+   "rich": [
+    {
+     "kind": "paragraph",
+     "runs": [
+      {
+       "text": " "
+      },
+      {
+       "text": "\n"
+      }
+     ]
+    }
+   ],
+   "plain": null,
+   "status": 400,
+   "readable": true
+  },
+  {
+   "name": "No block",
+   "rich": [],
+   "plain": null,
+   "status": 400,
+   "readable": true
+  },
+  {
+   "name": "A list without items",
+   "rich": [
+    {
+     "kind": "list",
+     "items": []
+    }
+   ],
+   "plain": null,
+   "status": 400,
+   "readable": true
+  }
+ ],
+ "links": [
+  {
+   "name": "A name",
+   "url": "https://games.example.org/frostline?v=1.3#top",
+   "host": "games.example.org"
+  },
+  {
+   "name": "Its port is shown",
+   "url": "https://games.example.org:8443/",
+   "host": "games.example.org:8443"
+  },
+  {
+   "name": "Upper case: shown in lower case",
+   "url": "https://Games.Example.org",
+   "host": "games.example.org"
+  },
+  {
+   "name": "An address",
+   "url": "https://[2001:db8::1]/",
+   "host": "[2001:db8::1]"
+  },
+  {
+   "name": "A name in another script, as it is written",
+   "url": "https://xn--gmes-0qa.example.org/",
+   "host": "xn--gmes-0qa.example.org"
+  },
+  {
+   "name": "An @ after the host",
+   "url": "https://games.example.org/@camille",
+   "host": "games.example.org"
+  },
+  {
+   "name": "A user that looks like a host",
+   "url": "https://games.example.org@evil.example.net/",
+   "host": null
+  },
+  {
+   "name": "A password",
+   "url": "https://lea:secret@games.example.org/",
+   "host": null
+  },
+  {
+   "name": "Plain HTTP",
+   "url": "http://games.example.org/",
+   "host": null
+  },
+  {
+   "name": "Another scheme",
+   "url": "javascript:alert(1)",
+   "host": null
+  },
+  {
+   "name": "A letter that is not ASCII",
+   "url": "https://gаmes.example.org/",
+   "host": null
+  },
+  {
+   "name": "A backslash",
+   "url": "https://games.example.org\\@evil.example.net/",
+   "host": null
+  },
+  {
+   "name": "A space",
+   "url": "https://games.example.org/a b",
+   "host": null
+  },
+  {
+   "name": "A line feed",
+   "url": "https://games.example.org/\n",
+   "host": null
+  },
+  {
+   "name": "No host",
+   "url": "https:///frostline",
+   "host": null
+  },
+  {
+   "name": "513 bytes",
+   "url": "https://games.example.org/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "host": null
+  },
+  {
+   "name": "512 bytes",
+   "url": "https://games.example.org/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "host": "games.example.org"
+  }
+ ],
+ "shown": [
+  {
+   "name": "A text alone: as before",
+   "message": {
+    "id": "m_61",
+    "from": "server",
+    "created": "2026-12-22T18:00:00Z",
+    "body": "Frostline Tales 1.3.0",
+    "level": "info",
+    "read": false
+   },
+   "client": {
+    "actions": [
+     "open_title",
+     "open_homebrew",
+     "get_title",
+     "open_screen",
+     "answer",
+     "link"
+    ],
+    "screens": [
+     "updates",
+     "downloads",
+     "requests",
+     "account",
+     "telemetry"
+    ],
+    "most": "banner",
+    "opening": false,
+    "playing": false
+   },
+   "shown": {
+    "level": "info",
+    "badge": true,
+    "display": "brief",
+    "text": "body",
+    "actions": [],
+    "stop": false
+   }
+  },
+  {
+   "name": "A level to come reads as info",
+   "message": {
+    "id": "m_61",
+    "from": "server",
+    "created": "2026-12-22T18:00:00Z",
+    "body": "Frostline Tales 1.3.0",
+    "level": "urgent",
+    "read": false
+   },
+   "client": {
+    "actions": [
+     "open_title",
+     "open_homebrew",
+     "get_title",
+     "open_screen",
+     "answer",
+     "link"
+    ],
+    "screens": [
+     "updates",
+     "downloads",
+     "requests",
+     "account",
+     "telemetry"
+    ],
+    "most": "banner",
+    "opening": false,
+    "playing": false
+   },
+   "shown": {
+    "level": "info",
+    "badge": true,
+    "display": "brief",
+    "text": "body",
+    "actions": [],
+    "stop": false
+   }
+  },
+  {
+   "name": "quiet: the list, no badge, whatever is asked",
+   "message": {
+    "id": "m_61",
+    "from": "server",
+    "created": "2026-12-22T18:00:00Z",
+    "body": "Frostline Tales 1.3.0",
+    "level": "quiet",
+    "read": false,
+    "expires": "2027-01-05T18:00:00Z",
+    "display": "poster"
+   },
+   "client": {
+    "actions": [
+     "open_title",
+     "open_homebrew",
+     "get_title",
+     "open_screen",
+     "answer",
+     "link"
+    ],
+    "screens": [
+     "updates",
+     "downloads",
+     "requests",
+     "account",
+     "telemetry"
+    ],
+    "most": "poster",
+    "opening": true,
+    "playing": false
+   },
+   "shown": {
+    "level": "quiet",
+    "badge": false,
+    "display": "list",
+    "text": "body",
+    "actions": [],
+    "stop": false
+   }
+  },
+  {
+   "name": "A banner, allowed",
+   "message": {
+    "id": "m_61",
+    "from": "server",
+    "created": "2026-12-22T18:00:00Z",
+    "body": "Frostline Tales 1.3.0",
+    "level": "info",
+    "read": false,
+    "expires": "2027-01-05T18:00:00Z",
+    "display": "banner"
+   },
+   "client": {
+    "actions": [
+     "open_title",
+     "open_homebrew",
+     "get_title",
+     "open_screen",
+     "answer",
+     "link"
+    ],
+    "screens": [
+     "updates",
+     "downloads",
+     "requests",
+     "account",
+     "telemetry"
+    ],
+    "most": "banner",
+    "opening": false,
+    "playing": false
+   },
+   "shown": {
+    "level": "info",
+    "badge": true,
+    "display": "banner",
+    "text": "body",
+    "actions": [],
+    "stop": false
+   }
+  },
+  {
+   "name": "A banner, where its user lets this server show a notice at most",
+   "message": {
+    "id": "m_61",
+    "from": "server",
+    "created": "2026-12-22T18:00:00Z",
+    "body": "Frostline Tales 1.3.0",
+    "level": "info",
+    "read": false,
+    "expires": "2027-01-05T18:00:00Z",
+    "display": "banner"
+   },
+   "client": {
+    "actions": [
+     "open_title",
+     "open_homebrew",
+     "get_title",
+     "open_screen",
+     "answer",
+     "link"
+    ],
+    "screens": [
+     "updates",
+     "downloads",
+     "requests",
+     "account",
+     "telemetry"
+    ],
+    "most": "brief",
+    "opening": false,
+    "playing": false
+   },
+   "shown": {
+    "level": "info",
+    "badge": true,
+    "display": "brief",
+    "text": "body",
+    "actions": [],
+    "stop": false
+   }
+  },
+  {
+   "name": "important does not pass what its user allows",
+   "message": {
+    "id": "m_61",
+    "from": "server",
+    "created": "2026-12-22T18:00:00Z",
+    "body": "Frostline Tales 1.3.0",
+    "level": "important",
+    "read": false,
+    "expires": "2027-01-05T18:00:00Z",
+    "display": "banner"
+   },
+   "client": {
+    "actions": [
+     "open_title",
+     "open_homebrew",
+     "get_title",
+     "open_screen",
+     "answer",
+     "link"
+    ],
+    "screens": [
+     "updates",
+     "downloads",
+     "requests",
+     "account",
+     "telemetry"
+    ],
+    "most": "list",
+    "opening": false,
+    "playing": false
+   },
+   "shown": {
+    "level": "important",
+    "badge": true,
+    "display": "list",
+    "text": "body",
+    "actions": [],
+    "stop": false
+   }
+  },
+  {
+   "name": "A poster, not allowed: a banner",
+   "message": {
+    "id": "m_61",
+    "from": "server",
+    "created": "2026-12-22T18:00:00Z",
+    "body": "Frostline Tales 1.3.0",
+    "level": "info",
+    "read": false,
+    "expires": "2027-01-05T18:00:00Z",
+    "display": "poster"
+   },
+   "client": {
+    "actions": [
+     "open_title",
+     "open_homebrew",
+     "get_title",
+     "open_screen",
+     "answer",
+     "link"
+    ],
+    "screens": [
+     "updates",
+     "downloads",
+     "requests",
+     "account",
+     "telemetry"
+    ],
+    "most": "banner",
+    "opening": true,
+    "playing": false
+   },
+   "shown": {
+    "level": "info",
+    "badge": true,
+    "display": "banner",
+    "text": "body",
+    "actions": [],
+    "stop": false
+   }
+  },
+  {
+   "name": "A poster, allowed, as the app opens",
+   "message": {
+    "id": "m_61",
+    "from": "server",
+    "created": "2026-12-22T18:00:00Z",
+    "body": "Frostline Tales 1.3.0",
+    "level": "info",
+    "read": false,
+    "expires": "2027-01-05T18:00:00Z",
+    "display": "poster"
+   },
+   "client": {
+    "actions": [
+     "open_title",
+     "open_homebrew",
+     "get_title",
+     "open_screen",
+     "answer",
+     "link"
+    ],
+    "screens": [
+     "updates",
+     "downloads",
+     "requests",
+     "account",
+     "telemetry"
+    ],
+    "most": "poster",
+    "opening": true,
+    "playing": false
+   },
+   "shown": {
+    "level": "info",
+    "badge": true,
+    "display": "poster",
+    "text": "body",
+    "actions": [],
+    "stop": false
+   }
+  },
+  {
+   "name": "A poster, once the app is open: a banner",
+   "message": {
+    "id": "m_61",
+    "from": "server",
+    "created": "2026-12-22T18:00:00Z",
+    "body": "Frostline Tales 1.3.0",
+    "level": "info",
+    "read": false,
+    "expires": "2027-01-05T18:00:00Z",
+    "display": "poster"
+   },
+   "client": {
+    "actions": [
+     "open_title",
+     "open_homebrew",
+     "get_title",
+     "open_screen",
+     "answer",
+     "link"
+    ],
+    "screens": [
+     "updates",
+     "downloads",
+     "requests",
+     "account",
+     "telemetry"
+    ],
+    "most": "poster",
+    "opening": false,
+    "playing": false
+   },
+   "shown": {
+    "level": "info",
+    "badge": true,
+    "display": "banner",
+    "text": "body",
+    "actions": [],
+    "stop": false
+   }
+  },
+  {
+   "name": "Already read: the list",
+   "message": {
+    "id": "m_61",
+    "from": "server",
+    "created": "2026-12-22T18:00:00Z",
+    "body": "Frostline Tales 1.3.0",
+    "level": "info",
+    "read": true,
+    "expires": "2027-01-05T18:00:00Z",
+    "display": "poster"
+   },
+   "client": {
+    "actions": [
+     "open_title",
+     "open_homebrew",
+     "get_title",
+     "open_screen",
+     "answer",
+     "link"
+    ],
+    "screens": [
+     "updates",
+     "downloads",
+     "requests",
+     "account",
+     "telemetry"
+    ],
+    "most": "poster",
+    "opening": true,
+    "playing": false
+   },
+   "shown": {
+    "level": "info",
+    "badge": false,
+    "display": "list",
+    "text": "body",
+    "actions": [],
+    "stop": false
+   }
+  },
+  {
+   "name": "While a game runs: the list",
+   "message": {
+    "id": "m_61",
+    "from": "server",
+    "created": "2026-12-22T18:00:00Z",
+    "body": "Frostline Tales 1.3.0",
+    "level": "info",
+    "read": false,
+    "expires": "2027-01-05T18:00:00Z",
+    "display": "poster"
+   },
+   "client": {
+    "actions": [
+     "open_title",
+     "open_homebrew",
+     "get_title",
+     "open_screen",
+     "answer",
+     "link"
+    ],
+    "screens": [
+     "updates",
+     "downloads",
+     "requests",
+     "account",
+     "telemetry"
+    ],
+    "most": "poster",
+    "opening": true,
+    "playing": true
+   },
+   "shown": {
+    "level": "info",
+    "badge": true,
+    "display": "list",
+    "text": "body",
+    "actions": [],
+    "stop": false
+   }
+  },
+  {
+   "name": "A banner without an end: a notice",
+   "message": {
+    "id": "m_61",
+    "from": "server",
+    "created": "2026-12-22T18:00:00Z",
+    "body": "Frostline Tales 1.3.0",
+    "level": "info",
+    "read": false,
+    "display": "banner"
+   },
+   "client": {
+    "actions": [
+     "open_title",
+     "open_homebrew",
+     "get_title",
+     "open_screen",
+     "answer",
+     "link"
+    ],
+    "screens": [
+     "updates",
+     "downloads",
+     "requests",
+     "account",
+     "telemetry"
+    ],
+    "most": "banner",
+    "opening": false,
+    "playing": false
+   },
+   "shown": {
+    "level": "info",
+    "badge": true,
+    "display": "brief",
+    "text": "body",
+    "actions": [],
+    "stop": false
+   }
+  },
+  {
+   "name": "A display to come: a notice",
+   "message": {
+    "id": "m_61",
+    "from": "server",
+    "created": "2026-12-22T18:00:00Z",
+    "body": "Frostline Tales 1.3.0",
+    "level": "info",
+    "read": false,
+    "expires": "2027-01-05T18:00:00Z",
+    "display": "hologram"
+   },
+   "client": {
+    "actions": [
+     "open_title",
+     "open_homebrew",
+     "get_title",
+     "open_screen",
+     "answer",
+     "link"
+    ],
+    "screens": [
+     "updates",
+     "downloads",
+     "requests",
+     "account",
+     "telemetry"
+    ],
+    "most": "poster",
+    "opening": true,
+    "playing": false
+   },
+   "shown": {
+    "level": "info",
+    "badge": true,
+    "display": "brief",
+    "text": "body",
+    "actions": [],
+    "stop": false
+   }
+  },
+  {
+   "name": "Blocks",
+   "message": {
+    "id": "m_61",
+    "from": "server",
+    "created": "2026-12-22T18:00:00Z",
+    "body": "Frostline Tales 1.3.0",
+    "level": "info",
+    "read": false,
+    "rich": [
+     {
+      "kind": "heading",
+      "runs": [
+       {
+        "text": "Frostline Tales 1.3.0"
+       }
+      ]
+     }
+    ]
+   },
+   "client": {
+    "actions": [
+     "open_title",
+     "open_homebrew",
+     "get_title",
+     "open_screen",
+     "answer",
+     "link"
+    ],
+    "screens": [
+     "updates",
+     "downloads",
+     "requests",
+     "account",
+     "telemetry"
+    ],
+    "most": "banner",
+    "opening": false,
+    "playing": false
+   },
+   "shown": {
+    "level": "info",
+    "badge": true,
+    "display": "brief",
+    "text": "rich",
+    "actions": [],
+    "stop": false
+   }
+  },
+  {
+   "name": "A block to come: body, whole",
+   "message": {
+    "id": "m_61",
+    "from": "server",
+    "created": "2026-12-22T18:00:00Z",
+    "body": "Frostline Tales 1.3.0",
+    "level": "info",
+    "read": false,
+    "rich": [
+     {
+      "kind": "heading",
+      "runs": [
+       {
+        "text": "Frostline Tales 1.3.0"
+       }
+      ]
+     },
+     {
+      "kind": "table",
+      "rows": []
+     }
+    ]
+   },
+   "client": {
+    "actions": [
+     "open_title",
+     "open_homebrew",
+     "get_title",
+     "open_screen",
+     "answer",
+     "link"
+    ],
+    "screens": [
+     "updates",
+     "downloads",
+     "requests",
+     "account",
+     "telemetry"
+    ],
+    "most": "banner",
+    "opening": false,
+    "playing": false
+   },
+   "shown": {
+    "level": "info",
+    "badge": true,
+    "display": "brief",
+    "text": "body",
+    "actions": [],
+    "stop": false
+   }
+  },
+  {
+   "name": "Buttons",
+   "message": {
+    "id": "m_61",
+    "from": "server",
+    "created": "2026-12-22T18:00:00Z",
+    "body": "Frostline Tales 1.3.0",
+    "level": "info",
+    "read": false,
+    "actions": [
+     {
+      "kind": "get_title",
+      "platform": "switch",
+      "title_id": "0100ABCD00010000"
+     },
+     {
+      "kind": "open_screen",
+      "screen": "telemetry"
+     },
+     {
+      "kind": "link",
+      "url": "https://games.example.org/"
+     }
+    ]
+   },
+   "client": {
+    "actions": [
+     "open_title",
+     "open_homebrew",
+     "get_title",
+     "open_screen",
+     "answer",
+     "link"
+    ],
+    "screens": [
+     "updates",
+     "downloads",
+     "requests",
+     "account",
+     "telemetry"
+    ],
+    "most": "banner",
+    "opening": false,
+    "playing": false
+   },
+   "shown": {
+    "level": "info",
+    "badge": true,
+    "display": "brief",
+    "text": "body",
+    "actions": [
+     0,
+     1,
+     2
+    ],
+    "stop": false
+   }
+  },
+  {
+   "name": "An app that downloads nothing",
+   "message": {
+    "id": "m_61",
+    "from": "server",
+    "created": "2026-12-22T18:00:00Z",
+    "body": "Frostline Tales 1.3.0",
+    "level": "info",
+    "read": false,
+    "actions": [
+     {
+      "kind": "get_title",
+      "platform": "switch",
+      "title_id": "0100ABCD00010000"
+     },
+     {
+      "kind": "open_screen",
+      "screen": "telemetry"
+     },
+     {
+      "kind": "link",
+      "url": "https://games.example.org/"
+     }
+    ]
+   },
+   "client": {
+    "actions": [
+     "open_screen",
+     "answer",
+     "link"
+    ],
+    "screens": [
+     "account",
+     "telemetry"
+    ],
+    "most": "banner",
+    "opening": false,
+    "playing": false
+   },
+   "shown": {
+    "level": "info",
+    "badge": true,
+    "display": "brief",
+    "text": "body",
+    "actions": [
+     1,
+     2
+    ],
+    "stop": false
+   }
+  },
+  {
+   "name": "A kind and a screen to come, and a link refused: none of them",
+   "message": {
+    "id": "m_61",
+    "from": "server",
+    "created": "2026-12-22T18:00:00Z",
+    "body": "Frostline Tales 1.3.0",
+    "level": "info",
+    "read": false,
+    "actions": [
+     {
+      "kind": "run",
+      "command": "reboot"
+     },
+     {
+      "kind": "open_screen",
+      "screen": "store"
+     },
+     {
+      "kind": "link",
+      "url": "http://games.example.org/"
+     }
+    ]
+   },
+   "client": {
+    "actions": [
+     "open_title",
+     "open_homebrew",
+     "get_title",
+     "open_screen",
+     "answer",
+     "link"
+    ],
+    "screens": [
+     "updates",
+     "downloads",
+     "requests",
+     "account",
+     "telemetry",
+     "store"
+    ],
+    "most": "banner",
+    "opening": false,
+    "playing": false
+   },
+   "shown": {
+    "level": "info",
+    "badge": true,
+    "display": "brief",
+    "text": "body",
+    "actions": [],
+    "stop": false
+   }
+  },
+  {
+   "name": "Chosen by telemetry: it says so and leads to stopping it",
+   "message": {
+    "id": "m_61",
+    "from": "server",
+    "created": "2026-12-22T18:00:00Z",
+    "body": "Frostline Tales 1.3.0",
+    "level": "info",
+    "read": false,
+    "targeted": true,
+    "targets": [
+     {
+      "console": "Q7rT2mXv9KpLw4ZsB1nYcE",
+      "device": "Living room Switch"
+     }
+    ]
+   },
+   "client": {
+    "actions": [
+     "open_title",
+     "open_homebrew",
+     "get_title",
+     "open_screen",
+     "answer",
+     "link"
+    ],
+    "screens": [
+     "updates",
+     "downloads",
+     "requests",
+     "account",
+     "telemetry"
+    ],
+    "most": "banner",
+    "opening": false,
+    "playing": false
+   },
+   "shown": {
+    "level": "info",
+    "badge": true,
+    "display": "brief",
+    "text": "body",
+    "actions": [],
+    "stop": true
+   }
+  },
+  {
+   "name": "Chosen by telemetry, its consoles gone since",
+   "message": {
+    "id": "m_61",
+    "from": "server",
+    "created": "2026-12-22T18:00:00Z",
+    "body": "Frostline Tales 1.3.0",
+    "level": "info",
+    "read": false,
+    "targeted": true
+   },
+   "client": {
+    "actions": [
+     "open_title",
+     "open_homebrew",
+     "get_title",
+     "open_screen",
+     "answer",
+     "link"
+    ],
+    "screens": [
+     "updates",
+     "downloads",
+     "requests",
+     "account",
+     "telemetry"
+    ],
+    "most": "banner",
+    "opening": false,
+    "playing": false
+   },
+   "shown": {
+    "level": "info",
+    "badge": true,
+    "display": "brief",
+    "text": "body",
+    "actions": [],
+    "stop": true
+   }
+  }
+ ],
+ "images": [
+  {
+   "name": "A PNG",
+   "image": {
+    "type": "image/png",
+    "width": 128,
+    "height": 72,
+    "size": 263,
+    "sha256": "670387802bee540296e091f1188a327326526a6d5b832972ad87fe0958e45d69"
+   },
+   "data": "iVBORw0KGgoAAAANSUhEUgAAAIAAAABIAQAAAAAW/sC/AAAAzklEQVR4AWMYBaNgFIwCBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYABMgAAcJFu+MAAAAASUVORK5CYII=",
+   "problem": null
+  },
+  {
+   "name": "The largest",
+   "image": {
+    "type": "image/png",
+    "width": 1280,
+    "height": 720,
+    "size": 872,
+    "sha256": "c23c2d6a468497283192cee29a96fc8d7c1ec77f06fcf31bc6b10e55f77ed273"
+   },
+   "data": "iVBORw0KGgoAAAANSUhEUgAABQAAAALQAQAAAADnBuD7AAADL0lEQVR4AWMYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwAxN8AAR23TNwAAAAASUVORK5CYII=",
+   "problem": null
+  },
+  {
+   "name": "A JPEG",
+   "image": {
+    "type": "image/jpeg",
+    "width": 64,
+    "height": 64,
+    "size": 156,
+    "sha256": "ef27ce00c4ecb4eedb8aafdf0588b869cd5aef5554bbe12e1f6e7aa2b1d83e8b"
+   },
+   "data": "/9j/2wBDAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQH/wAALCABAAEABAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AAAAAAAAAAAAAAAAAAAAAAP/Z",
+   "problem": null
+  },
+  {
+   "name": "Another image than the one described",
+   "image": {
+    "type": "image/png",
+    "width": 128,
+    "height": 72,
+    "size": 263,
+    "sha256": "c23c2d6a468497283192cee29a96fc8d7c1ec77f06fcf31bc6b10e55f77ed273"
+   },
+   "data": "iVBORw0KGgoAAAANSUhEUgAAAIAAAABIAQAAAAAW/sC/AAAAzklEQVR4AWMYBaNgFIwCBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYABMgAAcJFu+MAAAAASUVORK5CYII=",
+   "problem": "sha256"
+  },
+  {
+   "name": "Cut short",
+   "image": {
+    "type": "image/png",
+    "width": 128,
+    "height": 72,
+    "size": 263,
+    "sha256": "670387802bee540296e091f1188a327326526a6d5b832972ad87fe0958e45d69"
+   },
+   "data": "iVBORw0KGgoAAAANSUhEUgAAAIAAAABIAQAAAAAW/sC/AAAAzklEQVR4AWMYBaNgFIwCBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYA",
+   "problem": "size"
+  },
+  {
+   "name": "A JPEG said to be a PNG",
+   "image": {
+    "type": "image/png",
+    "width": 64,
+    "height": 64,
+    "size": 156,
+    "sha256": "ef27ce00c4ecb4eedb8aafdf0588b869cd5aef5554bbe12e1f6e7aa2b1d83e8b"
+   },
+   "data": "/9j/2wBDAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQH/wAALCABAAEABAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AAAAAAAAAAAAAAAAAAAAAAP/Z",
+   "problem": "type"
+  },
+  {
+   "name": "An animated PNG",
+   "image": {
+    "type": "image/png",
+    "width": 128,
+    "height": 72,
+    "size": 321,
+    "sha256": "6b7e3d023c89a3bf22ec14dd298d55c481cdba95f16643b9c7e509cb4be3cd4c"
+   },
+   "data": "iVBORw0KGgoAAAANSUhEUgAAAIAAAABIAQAAAAAW/sC/AAAACGFjVEwAAAABAAAAALQt6aAAAAAaZmNUTAAAAAAAAACAAAAASAAAAAAAAAAAAAEACgAAqwUEygAAAM5JREFUeAFjGAWjYBSMAgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGAATIAAHCRbvjAAAAAElFTkSuQmCC",
+   "problem": "animated"
+  },
+  {
+   "name": "Wider than 1280 pixels",
+   "image": {
+    "type": "image/png",
+    "width": 1288,
+    "height": 72,
+    "size": 192,
+    "sha256": "4396c3d34d4314984d6dfee73ef562bda1841ca6c0b5403c2122421ab29c80f6"
+   },
+   "data": "iVBORw0KGgoAAAANSUhEUgAABQgAAABIAQAAAACSeyUIAAAAh0lEQVR4AWMYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMAAAC2QAAFRtyl9AAAAAElFTkSuQmCC",
+   "problem": "dimensions"
+  },
+  {
+   "name": "Higher than 720 pixels",
+   "image": {
+    "type": "image/png",
+    "width": 128,
+    "height": 728,
+    "size": 391,
+    "sha256": "64ff48a068eb75cc418439b3f41279e1e6fd2676866c2cc6a91db537b59ae52b"
+   },
+   "data": "iVBORw0KGgoAAAANSUhEUgAAAIAAAALYAQAAAACcB8fVAAABTklEQVR4AWMYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGwSgYBaNgFIyCUTAKRsEoGAWjYBSMglEwCkbBKBgFo2AUjIJRMApGAQMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwAwWAABgqTGTQAAAABJRU5ErkJggg==",
+   "problem": "dimensions"
+  },
+  {
+   "name": "Another height than it says",
+   "image": {
+    "type": "image/png",
+    "width": 128,
+    "height": 72,
+    "size": 143,
+    "sha256": "624c35d1d7714775537fd0f981c4953f0e7eb60505091de927f25d9af0a513b5"
+   },
+   "data": "iVBORw0KGgoAAAANSUhEUgAAAIAAAABQAQAAAAD5e0BJAAAAVklEQVR4AWMYBaNgFIyCUcDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwAAABVAAAYyD4gYAAAAASUVORK5CYII=",
+   "problem": "dimensions"
+  }
+ ]
+}

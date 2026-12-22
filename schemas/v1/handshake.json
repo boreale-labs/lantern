@@ -248,6 +248,67 @@
           "maximum": 365,
           "description": "Days a message is kept (SPEC.md § 5.9)."
         },
+        "message_levels": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}$"
+          },
+          "allOf": [
+            {
+              "contains": {
+                "const": "info"
+              }
+            },
+            {
+              "contains": {
+                "const": "important"
+              }
+            }
+          ],
+          "description": "The levels of a message the server takes; absent, info and important (SPEC.md § 5.9)."
+        },
+        "message_displays": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}$"
+          },
+          "description": "The values of display it takes; absent, none (SPEC.md § 5.9)."
+        },
+        "message_actions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}$"
+          },
+          "description": "The kinds of buttons it takes; absent, none (SPEC.md § 5.9)."
+        },
+        "message_rich": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64,
+          "description": "The most blocks in a message's rich text; absent, it takes none (SPEC.md § 5.9)."
+        },
+        "message_image": {
+          "type": "integer",
+          "minimum": 65536,
+          "maximum": 524288,
+          "description": "The largest image of a message, in bytes; absent, it takes none (SPEC.md § 5.9)."
+        },
+        "message_views": {
+          "const": true,
+          "description": "The server keeps which messages were seen, for the accounts that agree; absent, it does not (SPEC.md § 5.9)."
+        },
         "app_backup_size": {
           "type": "integer",
           "minimum": 1048576,

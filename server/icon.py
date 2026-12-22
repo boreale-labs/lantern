@@ -64,16 +64,20 @@ def jpeg_size(data):
         at += 2 + length
 
 
+def picture(data):
+    """(type, (width, height)) of a whole, still PNG or JPEG, or ValueError."""
+    if data.startswith(PNG):
+        return "image/png", png_size(data)
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg", jpeg_size(data)
+    raise ValueError("neither a PNG nor a JPEG")
+
+
 def describe(data):
     """(type, side in pixels) of an icon `about` may carry, or ValueError."""
     if len(data) > SIZE_LIMIT:
         raise ValueError(f"{len(data)} bytes, over {SIZE_LIMIT}")
-    if data.startswith(PNG):
-        kind, (width, height) = "image/png", png_size(data)
-    elif data.startswith(b"\xff\xd8\xff"):
-        kind, (width, height) = "image/jpeg", jpeg_size(data)
-    else:
-        raise ValueError("neither a PNG nor a JPEG")
+    kind, (width, height) = picture(data)
     if width != height or not SIDES[0] <= width <= SIDES[1]:
         raise ValueError(f"{width}x{height}: an icon is square, of {SIDES[0]} to {SIDES[1]} pixels a side")
     return kind, width
