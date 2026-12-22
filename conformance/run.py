@@ -231,6 +231,7 @@ REQS = {
     "events.stream": ["L-18.1-1", "L-18.1-2", "L-18.1-7", "L-18.4-1"], "events.heartbeat": ["L-18.1-6"],
     "events.resume": ["L-18.1-3", "L-18.1-10", "L-18.2-1", "L-18.3-2"], "events.bad-token": ["L-18.1-4"],
     "events.long-poll": ["L-18.3-1", "L-18.3-3"], "events.limit": ["L-18.4-2"], "events.revoked": ["L-18.1-8"],
+    "events.rating-cap": ["L-5.6-1", "L-11-6", "L-18.2-1"],
     "peers.handshake": ["L-19.3-3"], "peers.grant": ["L-19.3-1", "L-19.3-2"], "peers.mirrors": ["L-19.2-2"],
     "peer.refused": ["L-19.4-1", "L-19.4-5"], "peer.serves": ["L-19.4-2"], "peer.rate": ["L-19.4-4"],
     "peer.discovery": ["L-19.5-1", "L-19.5-3"],
@@ -1057,6 +1058,8 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
             self.check("events.limit", "18.4", "Beyond limits.event_streams: 429 with Retry-After", self.c_events_limit)
             self.check("events.revoked", "18.1", "A revoked device's stream ends by its next heartbeat",
                        self.c_events_revoked)
+            self.check("events.rating-cap", "18.2", "A rating cap: no event of a save or a request of a title it hides",
+                       self.c_events_rating_cap)
         self.level = "peers"
         if mine["peers"]:
             self.check("peers.handshake", "19.3", "peers: a grant key of 32 bytes, the same for every caller",

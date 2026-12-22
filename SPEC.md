@@ -920,7 +920,8 @@ homebrew above it, everywhere: [L-5.6-1]
   hidden ids in `unknown`; title changes (§ 7.3) leave them out;
 - the account's activity (§ 5.8) leaves out what is about them, and a
   message (§ 5.9) keeps its text without its `subject` or the button that
-  opens or gets them.
+  opens or gets them;
+- an event about one of them is not sent (§ 18.2).
 
 - The handshake's `account.rating_cap` MUST show the cap to its token.
   [L-5.6-2] No route lets a device change it.
@@ -2840,7 +2841,9 @@ or declines, and says why.
   whatever its status. A server MUST answer `204`, and `404` for another
   account's request or an unknown one. [L-11-2]
 - Every device of the account reads the same requests; the event `request`
-  (§ 18.2) tells them when one is made, changes status or is withdrawn.
+  (§ 18.2) tells them when one is made, changes status or is withdrawn,
+  except a device whose rating cap hides the title (§ 5.6): it gets no
+  event, and reads the request in this listing.
 
 **States.** A request goes only as this table says:
 
@@ -2868,7 +2871,8 @@ or declines, and says why.
   their listing, as the admin wrote it. [L-11-5] It is for people, in the
   admin's language: the server does not translate it.
 - A server MUST send the event `request` at each change of the table, to
-  the account's streams and to those of the scope `admin`. [L-11-6]
+  the account's streams and to those of the scope `admin`, but to none
+  whose rating cap hides the title (§ 18.2). [L-11-6]
 
 ## 12. Errors
 
@@ -3367,7 +3371,10 @@ data: {"schema":1,"id":"r_7Qm2","platform":"switch","title_id":"0100ABCD00010000
   one (`Lantern-Platform` or `?platform=`, § 4.3), and within its rating
   cap (§ 5.6). [L-18.2-1] A `library` event names only the families and
   platforms of which the caller sees a change; a change it cannot see gives
-  it no event.
+  it no event. An event that names a title (`request`, `save`) is not sent
+  to a token whose cap hides that title, be it the account's own request or
+  backup, or a token of the scope `admin`; a title the server does not have
+  is unrated, as in § 5.6.
 - A server SHOULD send `shutdown` to every stream before it stops on
   purpose. [L-18.2-2]
 - A `message` event MUST NOT hold the message's text, its author or its
@@ -5259,6 +5266,11 @@ None. The well-known URI suffix `lantern` (§ 4.2) and the `Lantern-*` request a
     Switch's words in Annex A.1.
   - An older client ignores all of it. With an older server, `features.telemetry` is absent: a client
     shows nothing and sends nothing.
+- Next (not numbered yet): events under a rating cap, a clarification: `schema` stays 1.
+  - `L-18.2-1` already kept a token's events within its cap, while `L-11-6` sent every `request` to
+    the account and to the scope `admin`. The cap wins: a `request` or a `save` of a title it hides is
+    not sent (§ 5.6, § 11, § 18.2). The listing of § 11 does not change. The suite checks it
+    (`events.rating-cap`).
 - Next (not numbered yet): richer messages. Additions only: `schema` stays 1.
   - An administrator's message (§ 5.9) may have a level `quiet`, a `display` (from the list to a poster,
     the client deciding), its text in blocks (`rich`, whose plain text is `body`), an image that the server
