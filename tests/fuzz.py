@@ -38,7 +38,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
-from server import cdc, ed25519, mdns, nro, peer, signatures
+from server import cdc, ed25519, mdns, nro, peer, signatures, telemetry
 from server import lantern_server as ls
 
 ls.log = lambda msg: None
@@ -346,10 +346,26 @@ def t_cut(rng):
     assert all(size // 4 < n <= 4 * size for _, n in cuts[:-1]) and all(0 < n <= 4 * size for _, n in cuts[-1:])
 
 
+TELEMETRY = json.loads((ROOT / "examples" / "v1" / "telemetry.json").read_text(encoding="utf-8"))
+
+
+def t_telemetry(rng):
+    """A telemetry document (SPEC.md § 5.10): refused with an answer, or read, and what is read reads the same."""
+    doc = json_mutant(rng, TELEMETRY)
+    if not isinstance(doc, dict):
+        return
+    try:
+        kept = telemetry.read(doc)
+    except telemetry.Refused as e:
+        assert e.status == 400
+        return
+    assert telemetry.read(kept) == kept
+
+
 TARGETS = {"document": t_document, "manifest": t_manifest, "nro": t_nro, "homebrew-json": t_homebrew_json,
            "rating-cap": t_rating_cap, "signature": t_signature, "headers": t_headers, "datagram": t_datagram,
            "grant": t_grant, "sync": t_sync, "encryption": t_encryption, "mdns": t_mdns, "peer-datagram": t_peer_datagram,
-           "canonical": t_canonical, "chunk-index": t_chunk_index, "cut": t_cut}
+           "canonical": t_canonical, "chunk-index": t_chunk_index, "cut": t_cut, "telemetry": t_telemetry}
 
 
 def run(target, iterations, seed):

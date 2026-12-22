@@ -178,7 +178,7 @@
   "feat_sharing_title": "Local sharing",
   "feat_sharing": "A console that holds a game passes it to another, with a grant from the server and every byte checked.",
   "feat_sync_title": "Sync",
-  "feat_sync": "Wishes and installed games, merged item by item, only once you agree.",
+  "feat_sync": "Wishes and installed games, merged item by item, only once you agree. A server can also ask for a console's versions, games and play time: nothing is sent unless you agree, and stopping erases it.",
   "feat_e2e_title": "Encrypted save backups",
   "feat_e2e": "Encrypted by the console, with a key the server never sees. Apps can back up their own data the same way.",
   "feat_keys_title": "Tokens bound to the device",

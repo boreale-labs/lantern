@@ -30,7 +30,8 @@ for a device that says the formats it reads and the requires it provides,
 with the versions an app includes counted as installed; and who runs
 the server and one's own account (checks_account.py): `about` and its icon,
 the account's devices and activity, signing out; and messages
-(checks_messages.py); and an app's own backups (checks_app_backups.py).
+(checks_messages.py); an app's own backups (checks_app_backups.py);
+and telemetry (checks_telemetry.py).
 With --static, it checks a static library instead
 (static_check.py). Each check prints PASS, FAIL, WARN (a SHOULD not met) or
 SKIP, with the SPEC.md section it comes from and the requirement ids it
@@ -38,7 +39,7 @@ covers (SPEC.md § 3.5); the exit code is 1 when one fails. At the end it
 prints the conformance levels the server reaches (SPEC.md § 17): `Lantern
 Core`, then `+titles`, `+homebrew`, `+saves`, `+cheats`, `+requests`,
 `+account`, `+messages`, `+admin`, `+events`, `+peers`, `+sync`, `+encrypted_saves`,
-`+app_backups` and `+deltas`;
+`+app_backups`, `+telemetry` and `+deltas`;
 or `Lantern Static` for a static library.
 
 The token is one a device got by pairing (SPEC.md § 5.2), and --key the file
@@ -100,6 +101,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import checks_account
 import checks_app_backups
 import checks_messages
+import checks_telemetry
 import checks_v05
 import checks_v06
 import checks_v07
@@ -120,9 +122,9 @@ READABLE = "zstd, gzip" if zstd is not None else "gzip"
 VERSION = "0.11.0"
 FAMILIES = ("library", "titles", "changes", "sections", "homebrew", "saves", "cheats", "requests", "pairing",
             "signatures", "admin", "events", "peers", "sync", "encrypted_saves", "deltas", "account", "messages",
-            "app_backups")
+            "app_backups", "telemetry")
 LEVELS = ("core", "titles", "homebrew", "saves", "cheats", "requests", "account", "messages", "admin", "events", "peers",
-          "sync", "encrypted_saves", "app_backups", "deltas")    # SPEC.md § 17; and Lantern Static, for a static library
+          "sync", "encrypted_saves", "app_backups", "telemetry", "deltas")    # SPEC.md § 17; and Lantern Static, for a static library
 LEVEL_NAMES = {"core": "Lantern Core", **{x: "+" + x for x in LEVELS[1:]}}
 BUDGET = 256 << 10      # a cold start's JSON, as it travels (SPEC.md Annex B.8)
 JSON_LIMIT = 32 << 20
@@ -158,6 +160,7 @@ PROBES = {
     "account": ("GET", "/v1/account", None, "account"),
     "messages": ("GET", "/v1/messages?page_size=1", None, "messages"),
     "app_backups": ("GET", "/v1/app-backups?page_size=1", None, "app-backups"),
+    "telemetry": ("GET", "/v1/telemetry?page_size=1", None, "telemetry-entries"),
     "peers": ("GET", "/v1/grants/sha256/{sha256}", None, "grant"),
     "sync": ("GET", "/v1/sync", None, "sync"),
 }
@@ -281,6 +284,11 @@ REQS = {
     "app-backups.limits": ["L-9.5-7"], "app-backups.list": ["L-9.5-4"],
     "app-backups.refused": ["L-9.5-5", "L-9.5-6", "L-9.5-7"], "app-backups.cycle": ["L-9.5-8", "L-9.5-9", "L-9.5-11"],
     "app-backups.closed": ["L-9.5-22"], "app-backups.kept": ["L-9.5-7"], "app-backups.erase": ["L-9.5-10", "L-9.5-11"],
+    # Telemetry (checks_telemetry.py).
+    "telemetry.limits": ["L-5.10-1"], "telemetry.list": ["L-5.10-25", "L-5.10-34"], "telemetry.closed": ["L-5.10-23"],
+    "telemetry.refused": ["L-5.10-15", "L-5.10-20"], "telemetry.cycle": ["L-5.10-16", "L-5.10-21"],
+    "telemetry.uses": ["L-5.10-22", "L-5.10-23"], "telemetry.stop": ["L-5.10-28", "L-5.10-30"],
+    "telemetry.end": ["L-5.10-29", "L-5.10-31"], "telemetry.history": ["L-5.10-36", "L-5.10-37"],
 }
 # Rules only a client keeps: the suite cannot see them (SPEC.md § 17).
 CLIENT_RULES = [
@@ -347,6 +355,15 @@ CLIENT_RULES = [
      "The archive of a backup is the same through every pass of an upload, checked by its chunks' tags"),
     ("9.4", ["L-9.4-6", "L-9.4-7", "L-9.4-8", "L-9.4-9"],
      "Profile and note left out of an encrypted backup; a phrase's check; the phrase shown on request only"),
+    ("5.10", ["L-5.10-4", "L-5.10-6", "L-5.10-7", "L-5.10-8", "L-5.10-9", "L-5.10-10", "L-5.10-13"],
+     "No telemetry before its user agreed to each part, for that server; no choice made for them, refusing as easy, asked again "
+     "for what is added alone"),
+    ("5.10", ["L-5.10-11", "L-5.10-12", "L-5.10-32"], "Stopping is as easy, is told to the server first, and what was "
+     "stopped there is the user's own choice"),
+    ("5.10", ["L-5.10-14", "L-5.10-18", "L-5.10-19"], "One consent per agreement; no name, hardware id, day or hour; a "
+     "console's id drawn at random"),
+    ("5.10", ["L-5.10-17", "L-5.10-24", "L-5.10-35"], "What is not known is not 0; one document a day; how long a history "
+     "is kept is said before"),
     ("9.5", ["L-9.5-2", "L-9.5-3", "L-9.5-12", "L-9.5-20", "L-9.5-21", "L-9.5-23"],
      "An app's backup goes only to the server its user chose, which offers it and takes new ones, with nothing said of it in clear"),
     ("9.5", ["L-9.5-13", "L-9.5-14"], "No token or key in a backup; its version, date and console inside it"),
@@ -382,6 +399,13 @@ CLIENT_RULES = [
 ]
 # A server's rules the suite cannot see from outside, and why.
 UNSEEN = {
+    "L-5.10-2": "what a server does with telemetry is seen inside it alone", "L-5.10-3": "as is what its owner can turn off",
+    "L-5.10-5": "as is what it kept when its owner turned it off", "L-5.10-42": "as is a use its owner took back",
+    "L-5.10-26": "a rating cap needs a game of the library that is above it, on a console of the suite's own",
+    "L-5.10-27": "whom a server gives telemetry to is seen inside it alone",
+    "L-5.10-33": "the suite sends with its own token, which it does not revoke",
+    "L-5.10-38": "a history has no route", "L-5.10-39": "a history has no route, but the server's own page",
+    "L-5.10-40": "a server's own backups are its owner's", "L-5.10-41": "what a server counts is seen inside it alone",
     "L-9.5-1": "whether a server's owner turned a family on is known to them alone",
     "L-3.1-1": "keeping an old major version needs one",
     "L-6.1-7": "whether a package states its system version is in its own content meta, which the suite does not read",
@@ -551,7 +575,8 @@ class Client:
 
 
 class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v09.Nine, checks_v11.Eleven, checks_account.Account,
-            checks_messages.Messages, checks_app_backups.AppBackups, static_check.StaticChecks):
+            checks_messages.Messages, checks_app_backups.AppBackups,
+            checks_telemetry.Telemetry, static_check.StaticChecks):
     version = VERSION
 
     def __init__(self, args):
@@ -918,6 +943,24 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
                        self.c_app_backups_kept)
             self.check("app-backups.erase", "9.5", "All of a homebrew's erased at once (204), no other's",
                        self.c_app_backups_erase)
+        self.level = "telemetry"
+        if mine["telemetry"]:
+            for cid, what, fn in (
+                    ("limits", "What the server wants, what it does with it, and its limits", self.c_telemetry_limits),
+                    ("list", "The account's entries: valid, the last received first, none too old", self.c_telemetry_list),
+                    ("closed", "No use announced: a document gives 403", self.c_telemetry_closed),
+                    ("refused", "A document of another form gives 400, too large 413; what was kept stays",
+                     self.c_telemetry_refused),
+                    ("cycle", "A document: kept without what is not defined, read back, replaced whole",
+                     self.c_telemetry_cycle),
+                    ("uses", "Only a use the server announces is in effect; without one, 403", self.c_telemetry_uses),
+                    ("stop", "A use or a section stopped is erased, and not put back by the same agreement",
+                     self.c_telemetry_stop),
+                    ("end", "All of it stopped is erased; the same agreement gives 410", self.c_telemetry_end),
+                    ("history", "A history: the fewer days, erased when a document comes without it",
+                     self.c_telemetry_history),
+                    ("erase", "What the suite sent is erased (204)", self.c_telemetry_erase)):
+                self.check(f"telemetry.{cid}", "5.10", what, fn)
         self.level = "admin"
         self.check("admin.refused", "5.7", "Without the scope admin, the administration API is refused",
                    self.c_admin_refused)
@@ -3056,6 +3099,7 @@ def bind_checks():
     checks_v11.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_messages.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_app_backups.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
+    checks_telemetry.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_account.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
 
 

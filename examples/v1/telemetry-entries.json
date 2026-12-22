@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "total": 2,
+  "next": null,
+  "items": [
+    {
+      "platform": "switch",
+      "console": "Q7rT2mXv9KpLw4ZsB1nYcE",
+      "homebrew": "org.example.shelf",
+      "received": "2026-12-22T19:30:00Z",
+      "size": 1184,
+      "device": "Living room Switch",
+      "device_id": "d_4kP9",
+      "uses": [
+        "view",
+        "statistics",
+        "history"
+      ],
+      "sections": [
+        "system",
+        "apps",
+        "homebrew",
+        "play"
+      ],
+      "refused": [],
+      "stopped": [
+        "messages"
+      ],
+      "history": {
+        "since": "2026-12-01",
+        "days": 365
+      }
+    },
+    {
+      "platform": "switch",
+      "console": "Q7rT2mXv9KpLw4ZsB1nYcE",
+      "homebrew": "org.example.guard",
+      "received": "2026-12-21T18:02:00Z",
+      "size": 310,
+      "device": "Living room Switch",
+      "device_id": "d_9sW2",
+      "uses": [
+        "view"
+      ],
+      "sections": [
+        "system"
+      ],
+      "refused": [
+        "play"
+      ],
+      "stopped": []
+    }
+  ]
+}

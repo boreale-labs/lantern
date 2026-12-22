@@ -178,7 +178,7 @@
   "feat_sharing_title": "Lokaal delen",
   "feat_sharing": "Een console met een spel geeft het door aan een andere, met een machtiging van de server en elke byte gecontroleerd.",
   "feat_sync_title": "Synchronisatie",
-  "feat_sync": "Verlanglijst en geïnstalleerde spellen, item voor item samengevoegd, alleen met jouw toestemming.",
+  "feat_sync": "Verlanglijst en geïnstalleerde spellen, item voor item samengevoegd, alleen met jouw toestemming. Een server kan ook vragen naar de versies, spellen en speeltijd van een console: er wordt niets verstuurd zonder jouw toestemming, en stoppen wist alles.",
   "feat_e2e_title": "Versleutelde back-ups van saves",
   "feat_e2e": "Door de console versleuteld, met een sleutel die de server nooit ziet. Apps kunnen hun eigen gegevens op dezelfde manier bewaren.",
   "feat_keys_title": "Tokens gebonden aan het apparaat",

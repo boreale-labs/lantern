@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "total": 1,
+  "next": null,
+  "items": [
+    {
+      "platform": "switch",
+      "console": "XAW10012345678",
+      "homebrew": "org.example.shelf",
+      "received": "2026-12-22T19:30:00Z",
+      "size": 1184,
+      "device": "Living room Switch",
+      "device_id": "d_4kP9",
+      "uses": [
+        "view",
+        "statistics",
+        "history"
+      ],
+      "sections": [
+        "system",
+        "apps",
+        "homebrew",
+        "play"
+      ],
+      "refused": [],
+      "stopped": [
+        "messages"
+      ],
+      "history": {
+        "since": "2026-12-01",
+        "days": 365
+      }
+    }
+  ]
+}

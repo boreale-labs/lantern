@@ -431,7 +431,8 @@ return the same document, with or without a token. [L-4.2-1]
               "homebrew": 1, "saves": 1, "cheats": 1, "requests": 0,
               "pairing": 1, "signatures": 1, "admin": 0, "events": 1,
               "peers": 1, "sync": 0, "encrypted_saves": 1, "deltas": 1,
-              "account": 1, "messages": 1, "app_backups": 0},
+              "account": 1, "messages": 1, "app_backups": 0,
+              "telemetry": 0},
  "auth": {"bearer_only": true, "skew": 300},
  "peers": {"key": "<base64 of 32 bytes>", "grant_lifetime": 600},
  "limits": {"page_size": 500, "save_body": 8388608,
@@ -482,7 +483,11 @@ return the same document, with or without a token. [L-4.2-1]
   messages, `message_size`, `messages_per_minute`, `messages_per_day`,
   `messages_kept` and `message_days` (§ 5.9); with `app_backups`,
   `app_backup_size`, `app_backups_kept` and, where it takes no new one,
-  `app_backups_new` at `false` (§ 9.5).
+  `app_backups_new` at `false` (§ 9.5); with `telemetry`, `telemetry_size`,
+  `telemetry_days` and, where a history has an end, `telemetry_history_days`
+  (§ 5.10).
+- `telemetry`, with the family `telemetry`: the sections the server wants, and
+  what it does with them (§ 5.10).
 - `peers`, with the family `peers`: the public key of the server's grants
   and their lifetime (§ 19.3). `static`, in a static library's handshake
   only (§ 21.2).
@@ -931,7 +936,7 @@ with `cursor` and `page_size`.
 | `GET <base>/v1/admin/users` | The accounts: `{"name":"lea", "state":"active", "scopes":["library","saves"], "devices":2, "created":"…"}`. |
 | `POST <base>/v1/admin/users` | `{"schema":1, "name":"sam", "scopes":["library"]}` → `201` the account; `409` `conflict` when the name is taken. |
 | `PATCH <base>/v1/admin/users/{name}` | `{"schema":1, "state":"frozen"}`, or `"active"`, and `scopes` → `200` the account. |
-| `DELETE <base>/v1/admin/users/{name}?confirm=<name>` | Deletes the account → `204`: its devices, invitations and waiting pairings, its save backups, its apps' backups, requests, sync data, activity and messages. |
+| `DELETE <base>/v1/admin/users/{name}?confirm=<name>` | Deletes the account → `204`: its devices, invitations and waiting pairings, its save backups, its apps' backups, requests, sync data, activity, messages and telemetry. |
 | `GET <base>/v1/admin/devices?user=` | The devices, one token each: `{"id":"d_…", "user":"lea", "device":"Lea's Switch", "scopes":[…], "created":"…", "bound":true, "key":"<short fingerprint>", "rating_cap":{…}, "invitation":"i_…", "expires":"…"}`, and, when the server knows them, `app` (§ 5.2) and `last_used` (§ 5.8). |
 | `DELETE <base>/v1/admin/devices/{id}` | Revokes the device's token → `204`. |
 | `GET <base>/v1/admin/pairings` | The pairings waiting for approval: `{"id":"pr_…", "code":"KQ4M-7TXD", "device":"Lea's Switch", "scopes":[…], "key":"<short fingerprint>", "created":"…", "expires":"…"}`, and `app` when the device gave it. |
@@ -972,7 +977,7 @@ slip of the finger deletes nothing; an admin app asks its user to type it.
 - A deletion MUST take effect at once and whole: the account's tokens give
   `401` from their next request, its invitations `410`, its pairings
   waiting are refused, and its save backups, its apps' backups (§ 9.5), requests, sync data
-  (§ 20), activity (§ 5.8) and messages (§ 5.9) are erased; the name then gives `404` on this family's routes.
+  (§ 20), activity (§ 5.8), messages (§ 5.9) and telemetry (§ 5.10) are erased; the name then gives `404` on this family's routes.
   [L-5.7-7] An account later made with the same name inherits nothing of
   it.
 - A deletion cannot be undone: the protocol keeps no account in a bin.
@@ -1019,7 +1024,7 @@ accounts it already has without asking its owner.
 - `totals` counts what the token may list, and nothing else: `devices` with
   the scope `account`, `saves` with `saves`, `requests` with `requests`,
   `messages` and `unread` with `messages` (§ 5.9), `app_backups` with
-  `app_backups` (§ 9.5). A
+  `app_backups` (§ 9.5), `telemetry` with `account` (§ 5.10). A
   server MUST leave out a count, and the account's own `scopes`, for a token
   that lacks the scope: `account` for `scopes`. [L-5.8-2]
 
@@ -1045,7 +1050,7 @@ does. `current` is `true` on the caller's, and absent from the others.
   at once: the next request with it gives `401`, and its event stream ends as
   § 18.1 says. [L-5.8-6] It MUST do so for a frozen account's device too.
   [L-5.8-7] Nothing of the account is erased: its backups, its requests and
-  its sync data stay.
+  its sync data stay; only the telemetry this device sent goes (§ 5.10).
 - A client that signs out MUST ask the server first, whatever
   `features.account` says, then erase its token and its private key whatever
   the answer, or without one. [L-5.8-8] Unless it got `204` (or `401`: the
@@ -1256,6 +1261,259 @@ owner (§ 16), and says for how long:
   closing it.
 - A client shows that the administrators read the conversation, and never
   asks in it for a password, a token or a code.
+
+### 5.10 Telemetry (feature `telemetry`)
+
+What a console tells a server about itself, so that whoever runs the server
+can see it, count it, and choose whom to write to: its system, its games, its
+homebrew, and the time played in a week. The server reads all of it: that is
+what it is for. It is the opposite of an app's own backup (§ 9.5), which no
+server reads, and it needs an agreement of its own.
+
+| Route | What |
+|---|---|
+| `GET <base>/v1/telemetry` | What the server keeps of the account's consoles, the last received first: a page of entries, as in § 6.2. |
+| `PUT <base>/v1/telemetry/{console}/{homebrew}` | Sends a document, in place of the one before → `201` its entry the first time, then `200`. It needs a platform (§ 4.3). |
+| `GET <base>/v1/telemetry/{console}/{homebrew}` | The entry, with the document in `telemetry`. |
+| `DELETE <base>/v1/telemetry/{console}/{homebrew}/{choice}` | Stops one use or one section → `204`. |
+| `DELETE <base>/v1/telemetry/{console}/{homebrew}` | Stops it all, and erases it → `204`, even when there was none. |
+| `DELETE <base>/v1/telemetry` | The same, for every console and app of the account → `204`. |
+
+`{homebrew}` is the id of the app that sends (§ 8.1), and `{console}` an id
+that the client draws for the console, below: two apps of one console send a
+document each, under the same `{console}`, and neither replaces the other's.
+A platform named (§ 4.3) keeps nothing out of what the other routes read or
+erase: a person stops from any of their devices.
+
+All of it needs the scope `account` (§ 5.8), and no scope of its own: what a
+token of that scope opens is the account's own data, which this is, and
+what lets it leave the console is its user's agreement, which no scope
+stands for. `features.telemetry` is above 0 for a token of an active account
+that holds that scope, where the server offers telemetry.
+
+**What the server says.** In the handshake (§ 4.2), to a caller for whom the
+family is above 0:
+
+```json
+"telemetry": {"sections": ["system", "apps", "homebrew", "play"],
+              "uses": ["view", "statistics", "messages", "downloads", "history"]}
+```
+
+`sections` are those it wants, and `uses` what it does with them:
+
+| Use | What the server does |
+|---|---|
+| `view` | Shows it to its administrators, console by console, with the account's and the device's names. |
+| `statistics` | Counts it with the other consoles'. |
+| `messages` | Chooses by it whom an administrator's message goes to (§ 5.9). |
+| `downloads` | For `statistics` and `messages`, looks also at what this console downloaded, in the account's activity (§ 5.8). |
+| `history` | Keeps what changed on this console, and not only its last state. |
+
+- A server that offers this family MUST give `telemetry`, and in `limits`
+  `telemetry_size`, the largest document in bytes, 64 KiB to 4 MiB, and
+  `telemetry_days`, 30 to 366. [L-5.10-1] 1 MiB and 180 are fair defaults.
+- A server MUST name every use it makes of telemetry, and no use that it does
+  not make. [L-5.10-2] Its owner may offer the family without a step of
+  theirs, since nothing comes before a person agrees, and MUST be able to turn
+  off the family, and each use. [L-5.10-3] A server that no longer offers a use
+  or a section MUST stop the one and erase what it kept for it alone, or for the
+  other. [L-5.10-42]
+- A later version adds sections and uses. A client MUST NOT send, nor agree
+  to for its user, one that it does not know: it cannot say what it is.
+  [L-5.10-4] The others stand.
+- **Turned off**, the family is not at 0 while the server still keeps some:
+  its user could no longer erase it. A server MUST instead give `uses` empty
+  until it has erased all of it, and then may put the family at 0. [L-5.10-5]
+  With `uses` empty it takes no document, makes no use of those it has, and
+  still lists, gives and erases them.
+
+**The agreement.** A client sends nothing because a server can receive it.
+
+- Before its user agrees, a client MUST NOT send any telemetry, not even that
+  they were asked or refused. [L-5.10-6] Agreeing is an act of theirs, made
+  for this, on a screen that names the server, each section, each use, how
+  long a history is kept, and who reads it.
+- One act may accept everything, when the screen names everything. Where the
+  choices are shown one by one, a client MUST NOT show one as already made.
+  [L-5.10-7]
+- Refusing MUST be as easy as accepting: on the same screen, in one act, shown
+  with the same weight. [L-5.10-8] A client MUST NOT ask again what its user
+  refused, unless they open the setting themselves. [L-5.10-9]
+- An agreement is for one server, one app and what was on the screen. A client
+  MUST ask again, for that alone, before it sends a section, accepts a use, or
+  lets a history be kept for longer than its user was told, no limit being the
+  longest; [L-5.10-10] until they answer, what they agreed to before goes on as it was. What
+  they were told once and refused is not an addition.
+- A client MUST let its user stop each section and each use, and all of it, as
+  easily as they agreed, and say that stopping erases. [L-5.10-11] It tells the
+  server at once or, offline, as soon as it can; it sends no document before
+  it did. [L-5.10-12]
+- Agreeing to sync, to backups, or to telemetry on another server or in
+  another app MUST NOT be taken for this agreement. [L-5.10-13]
+
+**A document.**
+
+```json
+{"schema": 1, "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+ "uses": ["view", "statistics", "messages", "history"], "history_days": 365,
+ "refused": [],
+ "app": {"name": "ExampleShelf", "version": "2.7.0"},
+ "system": {"model": "switch-oled", "version": "23.0.1",
+            "custom": {"name": "atmosphere", "version": "1.12.0"},
+            "modules": [{"id": "org.example.agent", "name": "Example agent", "version": "0.4.0"}]},
+ "apps": [
+   {"title_id": "0100ABCD00010000", "app_id": "0100ABCD00010000", "type": "base", "version_code": 0},
+   {"title_id": "0100ABCD00010000", "app_id": "0100ABCD00010800", "type": "update",
+    "version_code": 196608, "version_name": "1.3.0"}],
+ "homebrew": [
+   {"id": "org.example.frostline", "version": "1.4.0", "build": 10400, "source": "server"},
+   {"name": "Pocket Radio", "version": "0.6.0", "source": "manual"}],
+ "play": {"first_week": "2026-W50", "last_week": "2026-W52", "partial": ["2026-W50", "2026-W52"],
+          "titles": [{"title_id": "0100ABCD00010000", "weeks": {"2026-W51": 340, "2026-W52": 95}}]}}
+```
+
+- `consent`: 16 to 64 letters, digits, `_` and `-`, drawn at random by the
+  client each time its user agrees to something, and only then. A client MUST
+  keep the same one until they do. [L-5.10-14] It lets the server tell a console
+  that has not heard yet that its user stopped from one whose user agreed again.
+- `uses`: those its user accepted, one of `view`, `statistics` and
+  `messages` at least: `downloads` and `history` only add to them.
+- `history_days`, REQUIRED with `history`: the days its user was told, or
+  `null` when they were told that there is no limit. [L-5.10-15]
+- `refused`: the sections the server wants and the user refused. A section that
+  is **refused** is absent and listed here; one with **nothing** in it is
+  there, and empty; one that is absent and not listed is **not known**: this
+  app does not read it, or could not. A server MUST NOT take a section that is
+  absent for an empty one. [L-5.10-16]
+- `app`: the app that sends, and no other: each speaks of its own version.
+- `system`: `version`, the system's, as in the profile's `requires.min`;
+  `model`, a word of the profile (Annex A); `custom`, the modified system,
+  whose `name` is a word of the profile too; `modules`, what runs in the
+  background and that the app knows, each with a `name`, and an `id` where it
+  is a homebrew. All are optional.
+- `apps`: the games, updates and add-ons installed, each `app_id` once, with
+  the fields of § 6.1: `version_code` is compared, `version_name`, optional, is
+  read.
+- `homebrew`: each with its `id` or, without one, its `name`; `version`, and
+  `build` when it is known (§ 8.1); and `source`, optional: `server` when a
+  client installed it from a server, which one is not said, or `manual`.
+- `play`: minutes by game and by week, all the users of the console together.
+  A week is an ISO 8601 one, of the console's own time zone: `2026-W52` starts
+  on Monday. The document covers `first_week` to `last_week`, 12 weeks at
+  most, and `partial` lists those it covers in part, such as the one that is
+  not over. A week that is covered and not listed for a game is 0 minutes; one
+  that is not covered is **not known**, and a reader MUST NOT show or count it
+  as 0. [L-5.10-17] Test vectors: `vectors/telemetry.json`.
+
+What a client MUST NOT put in it: a day or an hour, a user's name or which
+user played, a serial number or any hardware identifier, an address, a region,
+a language, or the space left. [L-5.10-18]
+
+**The console's id.** `{console}` is 22 to 64 letters, digits, `_` and `-`. A
+client MUST draw it at random, of 128 bits at least, never from an identifier
+of the hardware or of an account, and use another one for another server or
+another account of the same server. [L-5.10-19] The apps of one author may
+share it on one console: a server then counts that console once.
+
+**Receiving.**
+
+- A server MUST answer `400` to a document that has a field of another form
+  than above, an `app_id` or a game of `play` twice, a section both present and refused, more than
+  12 weeks or a week outside those it covers, none of the three uses, or
+  `history` without `history_days`; and `413` to one above
+  `limits.telemetry_size`; and keep what it had. [L-5.10-20]
+- It MUST NOT keep a field that this text does not define, nor a section
+  that it does not ask for; [L-5.10-21] a client that sends too much by mistake
+  leaves nothing behind. One that bounds how many entries an account has answers
+  `413` when that is reached, and drops none.
+- The uses **in effect** are those of the document that the server offers and
+  that were not stopped (below). A server MUST make no other use of the
+  document. [L-5.10-22] When none of `view`, `statistics` and `messages` is
+  left, it MUST answer `403` `forbidden` and keep nothing of it. [L-5.10-23]
+- A document takes the place of the one before, whole. The server dates it
+  when it receives it: a console's clock may be wrong.
+- A client SHOULD send one a day at most, and one when its user changes a
+  choice. [L-5.10-24] It sends one that did not change too: that it came says
+  that the console is still there.
+
+**An entry.**
+
+```json
+{"platform": "switch", "console": "Q7rT2mXv9KpLw4ZsB1nYcE", "homebrew": "org.example.shelf",
+ "received": "2026-12-22T19:30:00Z", "size": 1184,
+ "device": "Living room Switch", "device_id": "d_4kP9",
+ "uses": ["view", "statistics", "history"], "sections": ["system", "apps", "homebrew", "play"],
+ "refused": [], "stopped": ["messages"],
+ "history": {"since": "2026-12-01", "days": 365}}
+```
+
+- `uses` are those in effect, `sections` those kept, `stopped` what was
+  stopped at the server; `received` is given to the minute (its seconds are
+  `00`), and `size` is that of the document kept, in bytes. `device` and
+  `device_id` are those of the device that sent it last (§ 5.2, § 5.8).
+- `history` is there when that use is in effect: the first day it holds, and
+  how many days it keeps, `null` without a limit.
+- A server MUST give the account's entries, and no other's, to the account,
+  [L-5.10-25] and leave out of a document it gives a token with a rating cap the
+  games that the cap hides, in `apps` and in `play` (§ 5.6). [L-5.10-26]
+- Beside the account, only its administrators read telemetry, on the server's
+  own pages, and only for a use in effect. A server MUST NOT give it to
+  another account, a peer or another server. [L-5.10-27]
+
+**Stopping.** On the console that sent it, from another one, or on the server's
+page (`account_url`, § 4.2):
+
+- `{choice}` is a use or a section. A server MUST stop it at once, erase what
+  it kept for it alone (the section; for `history`, the history), and list it
+  in `stopped`. [L-5.10-28] It gives `404` where there is no such entry. When none of `view`,
+  `statistics` and `messages` is left, all is stopped, as below. A console may
+  also stop one by sending a document without that use, or with that section
+  refused, which erases as much.
+- To stop it all MUST erase the document and its history at once, and the
+  server remembers only the ids of the console and of the app, and `consent`.
+  [L-5.10-29]
+- A console asleep then cannot put it back. While a document comes with
+  the `consent` of the one that was stopped, a server MUST leave out what is in
+  `stopped`, [L-5.10-30] and answer `410` `gone`, keeping nothing, when all was
+  stopped. [L-5.10-31] Another `consent` is a new agreement, and clears both.
+- A client MUST take `stopped`, and that `410`, as its user's own choice: it
+  shows it so, sends no more of it, and does not ask again by itself.
+  [L-5.10-32]
+- When the device that sent it last signs out or is revoked, or the account is
+  deleted (§ 5.7), a server MUST erase its entries as if all was stopped.
+  [L-5.10-33] A client that signs out forgets its `consent`: pairing again asks
+  again.
+
+**How long.**
+
+- A server MUST erase an entry, its history with it, when nothing came for it
+  for `limits.telemetry_days`; [L-5.10-34] but one whose history has no limit, on
+  both sides, stays until it is stopped.
+- A server that offers `history` gives `limits.telemetry_history_days`, 1 at
+  least, or leaves it out when it keeps a history without a limit: absent is
+  the longest, so that a server that forgets it promises less privacy than it
+  gives, never more. A client MUST say so before its user agrees. [L-5.10-35]
+- A server MUST erase what a history holds that is older than the fewer of its
+  own days and of the `history_days` of the last document, as soon as either
+  goes down; [L-5.10-36] and the whole history of that console for that app,
+  when a document of theirs comes without `history`. [L-5.10-37] Taken up again,
+  it starts from nothing.
+- A history MUST NOT hold a time finer than the day a document came, nor for
+  play finer than the week. [L-5.10-38] It says when the server learned of a
+  change, not when it was made, and holds nothing from before the agreement.
+  A server SHOULD let the account read it whole, on its page. [L-5.10-39] This
+  version gives no route for it.
+- What was counted without the name of an account or the id of a console may
+  stay after it is erased, and a server says so to its users. A server SHOULD
+  keep telemetry out of its own backups, which would bring back what a person
+  erased. [L-5.10-40]
+
+**Downloads.** `downloads` keeps nothing more: a server reads the activity as
+it is (§ 5.8), for as long as `limits.activity_days` says, and for the devices
+whose entry has that use in effect. Whoever erases their activity takes it
+from there too. A server MUST NOT use it so for the others. [L-5.10-41]
+
+No event tells of telemetry, and it is not in the account's activity.
 
 ## 6. Library (feature `library`)
 
@@ -2396,13 +2654,13 @@ that status. [L-12-2] Its `type` is the code's page,
 |---|---|---|
 | 400 | `bad_request`, `key_required` | A malformed query or body, a parameter given twice, a body that is not I-JSON (§ 2.3, § 2.4); a cursor or `since` token the server never gave; a platform missing where one is needed; a message that is blank, holds a control character or has no one recipient (§ 5.9); an app's backup in clear (§ 9.5); a pairing without a device key, on a server that issues only bound tokens (§ 5.4) |
 | 401 | `unauthorized`, `signature_required`, `signature_invalid`, `signature_expired`, `signature_replayed` | No token where one is needed, or an unknown, revoked or expired one (with `WWW-Authenticate: Bearer`); a bound token without a signature (§ 5.4); a signature that does not verify or is not of the form § 5.4 gives; a signature's `created` outside the server's window; a signature's `nonce` seen before |
-| 403 | `forbidden`, `account_frozen` | A scope missing; an app's backup sent to a server that takes no new one (§ 9.5); a frozen account; a peer's grant missing or not valid (§ 19.4); another device's `installed` (§ 20.4) |
+| 403 | `forbidden`, `account_frozen` | A scope missing; an app's backup sent to a server that takes no new one (§ 9.5); telemetry none of whose uses the server makes (§ 5.10); a frozen account; a peer's grant missing or not valid (§ 19.4); another device's `installed` (§ 20.4) |
 | 404 | `not_found` | |
 | 405 | `bad_request` | A method the route does not take (with `Allow`) |
 | 409 | `conflict` | An upload's offset that is not the server's (with `Upload-Offset`); a cheat set or an account that exists already (§ 10, § 5.7); an account that cannot be deleted (§ 5.7); a sync write of another generation (§ 20.4); a decision on a request no longer open (§ 11); a `client_id` used for another message (§ 5.9) |
-| 410 | `gone` | An expired cursor, `since` token, event id, sync revision, pairing, invitation or file id |
+| 410 | `gone` | An expired cursor, `since` token, event id, sync revision, pairing, invitation or file id; telemetry its user stopped (§ 5.10) |
 | 412 | `precondition_failed` | A sync write whose `If-Match` is not the collection's (§ 20.4) |
-| 413 | `too_large` | A save or a chunk above the server's limit; a sync collection full (§ 20.5); a message above `limits.message_size` (§ 5.9); an app's backup above `limits.app_backup_size`, or an account full of them (§ 9.5) |
+| 413 | `too_large` | A save or a chunk above the server's limit; a sync collection full (§ 20.5); a message above `limits.message_size` (§ 5.9); an app's backup above `limits.app_backup_size`, or an account full of them (§ 9.5); telemetry above `limits.telemetry_size` (§ 5.10) |
 | 416 | `bad_request` | A range outside the file (with `Content-Range: bytes */<size>`) |
 | 422 | `unsupported_schema`, `digest_mismatch` | A request document of a schema the server cannot read; a body whose SHA-256 is not the one announced |
 | 429 | `slow_down` | Too many requests, messages, pairing attempts, polls, event streams or downloads from a peer (with `Retry-After`) |
@@ -2435,6 +2693,7 @@ A client MUST bound what it reads. [L-13-1] A server MUST stay within:
 | A homebrew's `console_packages`, a package's `consoles` | 8 |
 | An app's backup (§ 9.5) | `limits.app_backup_size`, 64 MiB at most |
 | A message's `body` (§ 5.9) | `limits.message_size`, 4 KiB at most |
+| Telemetry (§ 5.10) | `limits.telemetry_size`, 4 MiB at most; 12 weeks, 64 `modules`; a version 64 bytes |
 | `tags` of a title or a homebrew | 32, each 64 bytes |
 | A port's `requires_data` | 256 files, each `accept` list 32 |
 | A cheat set | 1 MiB |
@@ -2484,6 +2743,10 @@ What an address names by the SHA-256 of what it carries never changes: the serve
   only for a server its user chose (§ 9.5).
 - Nothing about what a console holds leaves it for sync without its
   user's consent, and the user deletes what the server keeps (§ 20).
+- Telemetry, which the server reads, leaves a console only once its user agreed
+  to each section and each use, for that server; it holds no name, no
+  identifier of the hardware and no time finer than a week, and stopping it
+  erases it (§ 5.10).
 - A file taken from a mirror or a peer is checked as one from the server;
   a peer serves only files, by their hash, to the holders of a grant
   (§ 19).
@@ -2631,7 +2894,7 @@ on the LAN that lies, a peer that answers slowly or never).
 - Not protected: a stream tells its caller when something it may see
   changed, and so when the server's owner is at work on the library.
 
-**A curious server, for what it keeps of the user** (§ 5.8, § 9.4, § 9.5, § 20).
+**A curious server, for what it keeps of the user** (§ 5.8, § 5.10, § 9.4, § 9.5, § 20).
 
 - Protected: nothing of what a console holds leaves it for sync without
   its user's consent, given by name for `installed` (§ 20.1); the user
@@ -2639,8 +2902,13 @@ on the LAN that lies, a peer that answers slowly or never).
   it back (§ 20.3, § 20.5); the account's activity is erased with age, and by
   its user when they ask (§ 5.8); a backup encrypted on the device is bytes the
   server cannot read, by a key it never sees (§ 9.4), and an app's backup is
-  never anything else (§ 9.5).
-- Not protected: a list of downloads, for as long as the server keeps it:
+  never anything else (§ 9.5); telemetry leaves only after its user agreed to
+  what the server says it does with it, and what they stop, from any of their
+  devices, is erased and not put back by a console asleep (§ 5.10).
+- Not protected: telemetry, once sent: a server can use it otherwise than it
+  says, copy it or keep it, and no rule of this text can stop it, which is why
+  a person agrees server by server; the weeks and the games it holds, which in a
+  household tell who was there; a list of downloads, for as long as the server keeps it:
   its owner can read it, or keep more than it says; the messages, which its
   administrators read, and an account's removal of one hides from itself alone (§ 5.9); the metadata of an encrypted backup (its title, times,
   sizes and device) or of an app's (its homebrew, times, sizes and device), and what a server keeps while sync is on; a server
@@ -2710,8 +2978,8 @@ token or without, and checks every requirement of this text it can see
 from outside; each check names the ids it covers. The rules it cannot see
 (a client's, or a server's inside) are listed by id on the site's
 [traceability page](https://lantern.boreale.dev/requirements/). With a
-token, it writes only what it then deletes: save backups, an app's backups, a cheat set, a
-request, sync items, the devices it pairs and the invitations it makes
+token, it writes only what it then deletes: save backups, an app's backups, the telemetry of
+a console that does not exist, a cheat set, a request, sync items, the devices it pairs and the invitations it makes
 (what an account's activity remembers of them stays, § 5.8),
 and, with `--admin-writes`, an account of its own, which it then deletes
 (§ 5.7), its messages with it (§ 5.9). With `--static`, it checks a static library (§ 21) instead of a
@@ -2744,6 +3012,7 @@ reference peer.
 | `+sync` | Sync: collections, the merge rule, deletion (§ 20) |
 | `+encrypted_saves` | End-to-end encrypted backups kept as sent (§ 9.4) |
 | `+app_backups` | An app's own backups, always encrypted: kept as sent, refused in clear, limited, erased (§ 9.5) |
+| `+telemetry` | Telemetry: what the server says, a document kept, refused, stopped and erased, and never put back (§ 5.10) |
 | `+deltas` | Differential updates: chunk indexes, their route and the chunks they name (§ 22) |
 | `Lantern Static` | A static library: its layout, documents and files (§ 21), without the routes a server has |
 
@@ -2764,7 +3033,7 @@ registry by a pull request with its report.
 **Test vectors** (`vectors/`), for the libraries of clients and servers:
 signed requests (§ 5.4), homebrew signatures (§ 8.4), a server's icon (§ 4.2), SPKI fingerprints
 (§ 5.3), paths (§ 8.2), `version_code` per profile (Annex A),
-requirements (§ 8.7), an app's `requires` and `includes` (§ 6.1, § 6.3), the consoles a package is made for (§ 6.1, § 8.2), rating caps (§ 5.6), encrypted backups and recovery
+requirements (§ 8.7), an app's `requires` and `includes` (§ 6.1, § 6.3), the consoles a package is made for (§ 6.1, § 8.2), rating caps (§ 5.6), telemetry (§ 5.10), encrypted backups and recovery
 phrases (§ 9.4), an app's own backups (§ 9.5), grants (§ 19.3), sync's merge rule (§ 20.4), canonical
 JSON (§ 2.3), the static layout (§ 21.1) and chunks and their indexes
 (§ 22), each case with what a reader decides.
@@ -3292,7 +3561,7 @@ the size of its pages. Its `base` is `.`: the root.
   "scopes":["library","cheats"]}` (without `cheats` when it has none), and
   give 0 in `features` to every family a static library cannot offer:
   `changes`, `sections`, `saves`, `encrypted_saves`, `app_backups`, `requests`,
-  `pairing`, `signatures`, `account`, `messages`, `admin`, `events`, `peers` and `sync`
+  `pairing`, `signatures`, `account`, `messages`, `telemetry`, `admin`, `events`, `peers` and `sync`
   (or leave it out). [L-21.2-1]
 - It may carry `about` (§ 4.2), whose icon is a file of the library
   (`v1/blobs/sha256/<hex>`); it has no `account_url`.
@@ -3529,6 +3798,10 @@ platforms are open: no profile yet (Annex A.8).
   - A Switch 2 program never runs on a `switch1`: a client may refuse it
     there. A `switch1` homebrew on a `switch2` is not known to fail: a client
     warns, and leaves the choice.
+- **Telemetry** (§ 5.10). `model` is `switch` (the first model and its later
+  revision alike), `switch-lite`, `switch-oled` or `switch-2`; a reader shows
+  one it does not know as it is. `custom.name` is `atmosphere`. `version` is the
+  firmware's, `23.0.1`, without what a modified system adds to its text.
 - **`requires` tokens** (§ 6.1). A package may be stored in a way the
   console reads only with help; the tokens say what it takes:
 
@@ -4058,6 +4331,29 @@ device's own zone.
   do not, the server's owner has not turned it on, or not for this account:
   show nothing, or that alone.
 
+### B.18 Asking for telemetry
+
+- Ask on one screen, once the device is paired: "Living room shelf offers", then
+  a line for each thing: this console's information (system, games, homebrew,
+  time played by week); writing to you by it, and by your downloads; the history
+  of this console and how long it is kept. Under them: "The people who run this
+  server see it, with this console's name. Nothing has left yet."
+- Three buttons of one size: *Turn all on*, *Choose*, *No thanks*. In *Choose*,
+  every line starts at "No". Closing the screen is "later": show it once more,
+  then leave it in the settings.
+- Ignore a button that was already held when the screen opened.
+- Where parental controls protect the app, put the screen behind their PIN.
+- When the server adds something, show the screen again with that alone.
+- Keep with the agreement what the screen said: the sections and uses known
+  then, those accepted, the days of history, and the `consent` drawn.
+- A document is read back from `GET`, not from what the app would send now:
+  the screen "What this server has" shows what it has.
+- Where the feature is at 0 and the token's `scopes` (§ 4.2) lack `account`,
+  the device may have been paired before its client asked for it: offer to pair
+  again. Where they hold it, the server does not offer telemetry: show nothing.
+- Offline, keep the stop and send it first at the next connection, and say so:
+  "It will be erased when the server is reached."
+
 ## Annex C — The road to 1.0
 
 Not normative: what this text needs before its version 1.0, when `/v1/`
@@ -4114,6 +4410,7 @@ The text is long, and a client or a server does not need all of it. The table sa
 | A client of a server with accounts | the same, then § 4.1, § 5, § 12, § 13, § 14 | Annex B; the families it uses, § 7 to § 11 |
 | A homebrew installer | § 8, with Annex A's paths and roots | § 8.4 (signatures), § 8.6 (game ports), § 22 |
 | Save backups | § 9 | § 9.4 (encryption on the device and its key) |
+| An app that tells a server about its console | § 5.8, § 5.10, Annex B.18 | § 5.9 (what the server then writes) |
 | An app that keeps its own data on a server | § 9.4, § 9.5, Annex B.17 | § 5.2 (its scope, at pairing) |
 | A client that runs in the background (home automation, a console's homebrew while its user plays) | § 18, § 6.4, Annex B.10 | § 20 (sync) |
 | A server | § 2 to § 6, § 12 to § 14, § 17 | § 15 and § 16; then each family it offers |
@@ -4148,6 +4445,7 @@ Each word is the one the text uses; the section after it defines it.
 - **Schema**: the integer in every document that says its shape, which a reader that does not know it skips (§ 3.2).
 - **Seed**: bytes of an older version that a client holds and takes chunks from to put a newer file together (§ 22.3).
 - **Static library**: a library served as files that change only when written again (§ 21).
+- **Telemetry**: what a console tells a server about itself, for the server to read, once its user agreed (§ 5.10).
 - **Token**: the secret a device holds for a server, which the user can revoke from the server (§ 5.1).
 - **`uid`**: the UUID that identifies a server and never changes (§ 4.2).
 
@@ -4173,6 +4471,8 @@ A reading aid for § 15 and § 16, from the requirements that carry the weight. 
 - never sends the save key to a server or a peer, and refuses a mistyped phrase (`L-9.4-2`, `L-9.4-7`);
 - sends an app's backup only to the server its user chose, and shows the phrase before the first (`L-9.5-2`, `L-9.5-12`, `L-9.5-16`);
 - asks its user before it syncs anything (`L-20.1-1`);
+- sends no telemetry before its user agreed to each part of it, on a screen where refusing is as easy, and asks again for what is added (`L-5.10-6` to `L-5.10-10`);
+- puts no name, identifier of the hardware, day or hour in it (`L-5.10-18`, `L-5.10-19`);
 - bounds everything it reads (`L-13-1`).
 
 **A server:**
@@ -4183,6 +4483,7 @@ A reading aid for § 15 and § 16, from the requirements that carry the weight. 
 - refuses an invitation that is unknown, expired, revoked or used up, counts its devices and limits attempts (`L-5.5-1`, `L-5.5-2`, `L-5.5-3`);
 - shows an account its own devices and activity alone, and forgets the activity in time (`L-5.8-3`, `L-5.8-12`, `L-5.8-13`);
 - gives a conversation to its account and the administrators alone, limits what an account writes, and erases messages in time (`L-5.9-5`, `L-5.9-13`, `L-5.9-19`);
+- uses telemetry only as its user accepted, erases what they stop at once, and never takes it back from a console asleep (`L-5.10-22`, `L-5.10-28` to `L-5.10-31`);
 - gives a grant only for a file the caller may read, for fifteen minutes at most (`L-19.3-1`, `L-19.3-2`);
 - keeps an encrypted backup's bytes as sent (`L-9.4-4`, `L-9.5-8`);
 - offers apps' backups only once its owner turned them on, and refuses one in clear (`L-9.5-1`, `L-9.5-5`).
@@ -4676,3 +4977,18 @@ None. The well-known URI suffix `lantern` (§ 4.2) and the `Lantern-*` request a
     account erases them (`L-5.7-7`). Level `+app_backups` (§ 17), advice in Annex B.17.
   - `lantern-save-e2e-1` and the backups of saves do not change. An older client ignores all of it; with an
     older server, `features.app_backups` is absent: a client hides the function and sends nothing.
+- Next (not numbered yet): telemetry. Additions only: `schema` stays 1.
+  - The family `telemetry` (§ 5.10): what a console tells a server about itself, for the server to
+    read: its system, games, homebrew and minutes played by week, one document per console and app,
+    replaced each time. The server says in the handshake which sections it wants and what it does with
+    them (`telemetry`), and nothing leaves before a person agreed to each (`L-5.10-1` to `L-5.10-42`).
+    What they stop is erased, and a `consent` drawn at each agreement keeps a console asleep from
+    putting it back. `history`, an agreement of its own, keeps what changed. Vectors:
+    `vectors/telemetry.json`.
+  - No new scope: it needs `account` (§ 5.8), so that a console already paired with it does not pair again.
+  - `limits.telemetry_size`, `limits.telemetry_days` and `limits.telemetry_history_days` (§ 4.2), the
+    last absent when a history has no limit; `totals.telemetry` (§ 5.8). Signing out, revoking a device
+    and deleting an account (`L-5.7-7`) erase it. Level `+telemetry` (§ 17), advice in Annex B.18, the
+    Switch's words in Annex A.1.
+  - An older client ignores all of it. With an older server, `features.telemetry` is absent: a client
+    shows nothing and sends nothing.

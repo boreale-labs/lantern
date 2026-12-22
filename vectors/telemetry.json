@@ -1,0 +1,1351 @@
+{
+ "about": "Telemetry (SPEC.md § 5.10). `minutes`: the minutes of a game in a week, by the document named, one of `sent`: null when they are not known, which is never 0, and `whole` false when the week is not covered whole. `plans`: from the handshake's `telemetry`, limits.telemetry_history_days (null: no limit) and what its user answered before (null: never asked; `told`: what the screen named), what a client asks and what it may send. `documents`: what a server that asks for every section answers, and what it keeps, before it leaves out the uses it does not make.",
+ "sent": {
+  "play": {
+   "schema": 1,
+   "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+   "uses": [
+    "view",
+    "messages"
+   ],
+   "refused": [],
+   "app": {
+    "name": "ExampleShelf",
+    "version": "2.7.0"
+   },
+   "system": {
+    "model": "switch-oled",
+    "version": "23.0.1"
+   },
+   "play": {
+    "first_week": "2026-W50",
+    "last_week": "2027-W01",
+    "partial": [
+     "2026-W50",
+     "2027-W01"
+    ],
+    "titles": [
+     {
+      "title_id": "0100ABCD00010000",
+      "weeks": {
+       "2026-W51": 340,
+       "2027-W01": 95
+      }
+     }
+    ]
+   }
+  },
+  "no_play": {
+   "schema": 1,
+   "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+   "uses": [
+    "view",
+    "messages"
+   ],
+   "refused": [],
+   "app": {
+    "name": "ExampleShelf",
+    "version": "2.7.0"
+   },
+   "system": {
+    "model": "switch-oled",
+    "version": "23.0.1"
+   }
+  }
+ },
+ "minutes": [
+  {
+   "name": "Played that week",
+   "document": "play",
+   "title_id": "0100ABCD00010000",
+   "week": "2026-W51",
+   "minutes": 340,
+   "whole": true
+  },
+  {
+   "name": "Not played in a week covered: 0",
+   "document": "play",
+   "title_id": "0100ABCD00010000",
+   "week": "2026-W52",
+   "minutes": 0,
+   "whole": true
+  },
+  {
+   "name": "A week covered in part: at least this",
+   "document": "play",
+   "title_id": "0100ABCD00010000",
+   "week": "2027-W01",
+   "minutes": 95,
+   "whole": false
+  },
+  {
+   "name": "A week covered in part, no minute seen",
+   "document": "play",
+   "title_id": "0100ABCD00010000",
+   "week": "2026-W50",
+   "minutes": 0,
+   "whole": false
+  },
+  {
+   "name": "A game absent from titles: 0",
+   "document": "play",
+   "title_id": "0100ABCD00020000",
+   "week": "2026-W51",
+   "minutes": 0,
+   "whole": true
+  },
+  {
+   "name": "Before first_week: not known",
+   "document": "play",
+   "title_id": "0100ABCD00010000",
+   "week": "2026-W49",
+   "minutes": null,
+   "whole": false
+  },
+  {
+   "name": "After last_week: not known",
+   "document": "play",
+   "title_id": "0100ABCD00010000",
+   "week": "2027-W02",
+   "minutes": null,
+   "whole": false
+  },
+  {
+   "name": "2026 has 53 weeks: 2026-W53 is before 2027-W01",
+   "document": "play",
+   "title_id": "0100ABCD00010000",
+   "week": "2026-W53",
+   "minutes": 0,
+   "whole": true
+  },
+  {
+   "name": "2027 has 52 weeks: no such week",
+   "document": "play",
+   "title_id": "0100ABCD00010000",
+   "week": "2027-W53",
+   "minutes": null,
+   "whole": false
+  },
+  {
+   "name": "Without play: not known",
+   "document": "no_play",
+   "title_id": "0100ABCD00010000",
+   "week": "2026-W51",
+   "minutes": null,
+   "whole": false
+  }
+ ],
+ "plans": [
+  {
+   "name": "Never asked: all of it, and nothing leaves",
+   "telemetry": {
+    "sections": [
+     "system",
+     "apps"
+    ],
+    "uses": [
+     "view",
+     "messages"
+    ]
+   },
+   "history_days": null,
+   "agreed": null,
+   "ask": {
+    "sections": [
+     "system",
+     "apps"
+    ],
+    "uses": [
+     "view",
+     "messages"
+    ]
+   },
+   "send": null
+  },
+  {
+   "name": "Answered, one section refused: not asked again, and not sent",
+   "telemetry": {
+    "sections": [
+     "system",
+     "apps"
+    ],
+    "uses": [
+     "view",
+     "messages"
+    ]
+   },
+   "history_days": null,
+   "agreed": {
+    "told": {
+     "sections": [
+      "system",
+      "apps"
+     ],
+     "uses": [
+      "view",
+      "messages"
+     ]
+    },
+    "sections": [
+     "system"
+    ],
+    "uses": [
+     "view",
+     "messages"
+    ]
+   },
+   "ask": null,
+   "send": {
+    "sections": [
+     "system"
+    ],
+    "uses": [
+     "view",
+     "messages"
+    ]
+   }
+  },
+  {
+   "name": "A section and a use were added: they alone are asked, the rest goes on",
+   "telemetry": {
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "messages",
+     "history"
+    ]
+   },
+   "history_days": 365,
+   "agreed": {
+    "told": {
+     "sections": [
+      "system",
+      "apps"
+     ],
+     "uses": [
+      "view",
+      "messages"
+     ]
+    },
+    "sections": [
+     "system"
+    ],
+    "uses": [
+     "view",
+     "messages"
+    ]
+   },
+   "ask": {
+    "sections": [
+     "play"
+    ],
+    "uses": [
+     "history"
+    ],
+    "history_days": 365
+   },
+   "send": {
+    "sections": [
+     "system"
+    ],
+    "uses": [
+     "view",
+     "messages"
+    ]
+   }
+  },
+  {
+   "name": "All refused: nothing to ask, nothing to send",
+   "telemetry": {
+    "sections": [
+     "system",
+     "apps"
+    ],
+    "uses": [
+     "view",
+     "messages"
+    ]
+   },
+   "history_days": null,
+   "agreed": {
+    "told": {
+     "sections": [
+      "system",
+      "apps"
+     ],
+     "uses": [
+      "view",
+      "messages"
+     ]
+    },
+    "sections": [],
+    "uses": []
+   },
+   "ask": null,
+   "send": null
+  },
+  {
+   "name": "A use the server stopped offering: not sent",
+   "telemetry": {
+    "sections": [
+     "system",
+     "apps"
+    ],
+    "uses": [
+     "view"
+    ]
+   },
+   "history_days": null,
+   "agreed": {
+    "told": {
+     "sections": [
+      "system",
+      "apps"
+     ],
+     "uses": [
+      "view",
+      "messages"
+     ]
+    },
+    "sections": [
+     "system"
+    ],
+    "uses": [
+     "view",
+     "messages"
+    ]
+   },
+   "ask": null,
+   "send": {
+    "sections": [
+     "system"
+    ],
+    "uses": [
+     "view"
+    ]
+   }
+  },
+  {
+   "name": "Only a use that adds to others is left: nothing is sent",
+   "telemetry": {
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "messages",
+     "history"
+    ]
+   },
+   "history_days": 365,
+   "agreed": {
+    "told": {
+     "sections": [
+      "system",
+      "apps",
+      "play"
+     ],
+     "uses": [
+      "view",
+      "messages",
+      "history"
+     ]
+    },
+    "sections": [
+     "system"
+    ],
+    "uses": [
+     "history"
+    ],
+    "history_days": 365
+   },
+   "ask": null,
+   "send": null
+  },
+  {
+   "name": "The server takes nothing: nothing is asked",
+   "telemetry": {
+    "sections": [
+     "system",
+     "apps"
+    ],
+    "uses": []
+   },
+   "history_days": null,
+   "agreed": null,
+   "ask": null,
+   "send": null
+  },
+  {
+   "name": "A section and a use this client does not know: neither asked nor sent",
+   "telemetry": {
+    "sections": [
+     "system",
+     "apps",
+     "future"
+    ],
+    "uses": [
+     "view",
+     "messages",
+     "future"
+    ]
+   },
+   "history_days": null,
+   "agreed": {
+    "told": {
+     "sections": [
+      "system",
+      "apps"
+     ],
+     "uses": [
+      "view",
+      "messages"
+     ]
+    },
+    "sections": [
+     "system"
+    ],
+    "uses": [
+     "view",
+     "messages"
+    ]
+   },
+   "ask": null,
+   "send": {
+    "sections": [
+     "system"
+    ],
+    "uses": [
+     "view",
+     "messages"
+    ]
+   }
+  },
+  {
+   "name": "A longer history than was told: asked again, the shorter goes on",
+   "telemetry": {
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "messages",
+     "history"
+    ]
+   },
+   "history_days": 365,
+   "agreed": {
+    "told": {
+     "sections": [
+      "system",
+      "apps",
+      "play"
+     ],
+     "uses": [
+      "view",
+      "messages",
+      "history"
+     ]
+    },
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "messages",
+     "history"
+    ],
+    "history_days": 30
+   },
+   "ask": {
+    "sections": [],
+    "uses": [
+     "history"
+    ],
+    "history_days": 365
+   },
+   "send": {
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "messages",
+     "history"
+    ],
+    "history_days": 30
+   }
+  },
+  {
+   "name": "A history without a limit, and one was told: asked again",
+   "telemetry": {
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "messages",
+     "history"
+    ]
+   },
+   "history_days": null,
+   "agreed": {
+    "told": {
+     "sections": [
+      "system",
+      "apps",
+      "play"
+     ],
+     "uses": [
+      "view",
+      "messages",
+      "history"
+     ]
+    },
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "messages",
+     "history"
+    ],
+    "history_days": 30
+   },
+   "ask": {
+    "sections": [],
+    "uses": [
+     "history"
+    ],
+    "history_days": null
+   },
+   "send": {
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "messages",
+     "history"
+    ],
+    "history_days": 30
+   }
+  },
+  {
+   "name": "A shorter history: nothing to ask",
+   "telemetry": {
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "messages",
+     "history"
+    ]
+   },
+   "history_days": 7,
+   "agreed": {
+    "told": {
+     "sections": [
+      "system",
+      "apps",
+      "play"
+     ],
+     "uses": [
+      "view",
+      "messages",
+      "history"
+     ]
+    },
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "messages",
+     "history"
+    ],
+    "history_days": 30
+   },
+   "ask": null,
+   "send": {
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "messages",
+     "history"
+    ],
+    "history_days": 30
+   }
+  },
+  {
+   "name": "No limit was told, and there is one now: nothing to ask",
+   "telemetry": {
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "messages",
+     "history"
+    ]
+   },
+   "history_days": 365,
+   "agreed": {
+    "told": {
+     "sections": [
+      "system",
+      "apps",
+      "play"
+     ],
+     "uses": [
+      "view",
+      "messages",
+      "history"
+     ]
+    },
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "messages",
+     "history"
+    ],
+    "history_days": null
+   },
+   "ask": null,
+   "send": {
+    "sections": [
+     "system",
+     "apps",
+     "play"
+    ],
+    "uses": [
+     "view",
+     "messages",
+     "history"
+    ],
+    "history_days": null
+   }
+  }
+ ],
+ "documents": [
+  {
+   "name": "Whole",
+   "document": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "view",
+     "messages"
+    ],
+    "refused": [],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    },
+    "play": {
+     "first_week": "2026-W50",
+     "last_week": "2027-W01",
+     "partial": [
+      "2026-W50",
+      "2027-W01"
+     ],
+     "titles": [
+      {
+       "title_id": "0100ABCD00010000",
+       "weeks": {
+        "2026-W51": 340,
+        "2027-W01": 95
+       }
+      }
+     ]
+    }
+   },
+   "kept": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "view",
+     "messages"
+    ],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "refused": [],
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    },
+    "play": {
+     "first_week": "2026-W50",
+     "last_week": "2027-W01",
+     "titles": [
+      {
+       "title_id": "0100ABCD00010000",
+       "weeks": {
+        "2026-W51": 340,
+        "2027-W01": 95
+       }
+      }
+     ],
+     "partial": [
+      "2026-W50",
+      "2027-W01"
+     ]
+    }
+   }
+  },
+  {
+   "name": "Without play",
+   "document": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "view",
+     "messages"
+    ],
+    "refused": [],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    }
+   },
+   "kept": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "view",
+     "messages"
+    ],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "refused": [],
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    }
+   }
+  },
+  {
+   "name": "Unknown fields: not kept",
+   "document": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "view",
+     "messages"
+    ],
+    "refused": [],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0",
+     "language": "fr"
+    },
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    },
+    "serial": "fictional"
+   },
+   "kept": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "view",
+     "messages"
+    ],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "refused": [],
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    }
+   }
+  },
+  {
+   "name": "A use and a section to come: kept as names",
+   "document": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "view",
+     "future"
+    ],
+    "refused": [
+     "later"
+    ],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    }
+   },
+   "kept": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "view",
+     "future"
+    ],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "refused": [
+     "later"
+    ],
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    }
+   }
+  },
+  {
+   "name": "A history without a limit",
+   "document": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "view",
+     "history"
+    ],
+    "refused": [],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    },
+    "history_days": null
+   },
+   "kept": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "view",
+     "history"
+    ],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "refused": [],
+    "history_days": null,
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    }
+   }
+  },
+  {
+   "name": "A history, and no duration",
+   "document": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "view",
+     "history"
+    ],
+    "refused": [],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    }
+   },
+   "status": 400,
+   "code": "bad_request"
+  },
+  {
+   "name": "A history of 0 days",
+   "document": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "view",
+     "history"
+    ],
+    "refused": [],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    },
+    "history_days": 0
+   },
+   "status": 400,
+   "code": "bad_request"
+  },
+  {
+   "name": "downloads alone",
+   "document": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "downloads"
+    ],
+    "refused": [],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    }
+   },
+   "status": 400,
+   "code": "bad_request"
+  },
+  {
+   "name": "No use",
+   "document": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [],
+    "refused": [],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    }
+   },
+   "status": 400,
+   "code": "bad_request"
+  },
+  {
+   "name": "No consent",
+   "document": {
+    "schema": 1,
+    "uses": [
+     "view",
+     "messages"
+    ],
+    "refused": [],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    },
+    "play": {
+     "first_week": "2026-W50",
+     "last_week": "2027-W01",
+     "partial": [
+      "2026-W50",
+      "2027-W01"
+     ],
+     "titles": [
+      {
+       "title_id": "0100ABCD00010000",
+       "weeks": {
+        "2026-W51": 340,
+        "2027-W01": 95
+       }
+      }
+     ]
+    }
+   },
+   "status": 400,
+   "code": "bad_request"
+  },
+  {
+   "name": "A section sent and refused",
+   "document": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "view",
+     "messages"
+    ],
+    "refused": [
+     "play"
+    ],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    },
+    "play": {
+     "first_week": "2026-W50",
+     "last_week": "2027-W01",
+     "partial": [
+      "2026-W50",
+      "2027-W01"
+     ],
+     "titles": [
+      {
+       "title_id": "0100ABCD00010000",
+       "weeks": {
+        "2026-W51": 340,
+        "2027-W01": 95
+       }
+      }
+     ]
+    }
+   },
+   "status": 400,
+   "code": "bad_request"
+  },
+  {
+   "name": "An app_id twice",
+   "document": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "view",
+     "messages"
+    ],
+    "refused": [],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    },
+    "apps": [
+     {
+      "title_id": "0100ABCD00010000",
+      "app_id": "0100ABCD00010000",
+      "type": "base",
+      "version_code": 0
+     },
+     {
+      "title_id": "0100ABCD00010000",
+      "app_id": "0100ABCD00010000",
+      "type": "base",
+      "version_code": 0
+     }
+    ]
+   },
+   "status": 400,
+   "code": "bad_request"
+  },
+  {
+   "name": "A game of play twice",
+   "document": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "view",
+     "messages"
+    ],
+    "refused": [],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    },
+    "play": {
+     "first_week": "2026-W50",
+     "last_week": "2027-W01",
+     "partial": [
+      "2026-W50",
+      "2027-W01"
+     ],
+     "titles": [
+      {
+       "title_id": "0100ABCD00010000",
+       "weeks": {
+        "2026-W51": 340,
+        "2027-W01": 95
+       }
+      },
+      {
+       "title_id": "0100ABCD00010000",
+       "weeks": {
+        "2026-W51": 340,
+        "2027-W01": 95
+       }
+      }
+     ]
+    }
+   },
+   "status": 400,
+   "code": "bad_request"
+  },
+  {
+   "name": "13 weeks",
+   "document": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "view",
+     "messages"
+    ],
+    "refused": [],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    },
+    "play": {
+     "first_week": "2026-W42",
+     "last_week": "2027-W01",
+     "partial": [],
+     "titles": [
+      {
+       "title_id": "0100ABCD00010000",
+       "weeks": {
+        "2026-W51": 340,
+        "2027-W01": 95
+       }
+      }
+     ]
+    }
+   },
+   "status": 400,
+   "code": "bad_request"
+  },
+  {
+   "name": "12 weeks",
+   "document": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "view",
+     "messages"
+    ],
+    "refused": [],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    },
+    "play": {
+     "first_week": "2026-W43",
+     "last_week": "2027-W01",
+     "partial": [],
+     "titles": [
+      {
+       "title_id": "0100ABCD00010000",
+       "weeks": {
+        "2026-W51": 340,
+        "2027-W01": 95
+       }
+      }
+     ]
+    }
+   },
+   "kept": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "view",
+     "messages"
+    ],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "refused": [],
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    },
+    "play": {
+     "first_week": "2026-W43",
+     "last_week": "2027-W01",
+     "titles": [
+      {
+       "title_id": "0100ABCD00010000",
+       "weeks": {
+        "2026-W51": 340,
+        "2027-W01": 95
+       }
+      }
+     ],
+     "partial": []
+    }
+   }
+  },
+  {
+   "name": "A week outside those covered",
+   "document": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "view",
+     "messages"
+    ],
+    "refused": [],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    },
+    "play": {
+     "first_week": "2026-W52",
+     "last_week": "2027-W01",
+     "partial": [],
+     "titles": [
+      {
+       "title_id": "0100ABCD00010000",
+       "weeks": {
+        "2026-W51": 340,
+        "2027-W01": 95
+       }
+      }
+     ]
+    }
+   },
+   "status": 400,
+   "code": "bad_request"
+  },
+  {
+   "name": "A day in place of a week",
+   "document": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "view",
+     "messages"
+    ],
+    "refused": [],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    },
+    "play": {
+     "first_week": "2026-W50",
+     "last_week": "2027-W01",
+     "partial": [
+      "2026-W50",
+      "2027-W01"
+     ],
+     "titles": [
+      {
+       "title_id": "0100ABCD00010000",
+       "weeks": {
+        "2026-12-15": 5
+       }
+      }
+     ]
+    }
+   },
+   "status": 400,
+   "code": "bad_request"
+  },
+  {
+   "name": "More minutes than a week has",
+   "document": {
+    "schema": 1,
+    "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+    "uses": [
+     "view",
+     "messages"
+    ],
+    "refused": [],
+    "app": {
+     "name": "ExampleShelf",
+     "version": "2.7.0"
+    },
+    "system": {
+     "model": "switch-oled",
+     "version": "23.0.1"
+    },
+    "play": {
+     "first_week": "2026-W50",
+     "last_week": "2027-W01",
+     "partial": [
+      "2026-W50",
+      "2027-W01"
+     ],
+     "titles": [
+      {
+       "title_id": "0100ABCD00010000",
+       "weeks": {
+        "2026-W51": 10081
+       }
+      }
+     ]
+    }
+   },
+   "status": 400,
+   "code": "bad_request"
+  }
+ ]
+}

@@ -53,6 +53,10 @@
         },
         "app_backups": {
           "$ref": "common.json#/$defs/uint53"
+        },
+        "telemetry": {
+          "$ref": "common.json#/$defs/uint53",
+          "description": "Entries of telemetry, with the scope account (SPEC.md § 5.10)."
         }
       }
     }

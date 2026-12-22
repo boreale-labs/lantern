@@ -68,7 +68,8 @@ def start(library, workdir, port, cors=(), about=None):
     process = subprocess.Popen(
         [sys.executable, "-m", "server", "--library", str(library), "--port", str(port), "--quiet",
          "--users", str(workdir / "users.json"), "--state", str(workdir / "state.json"),
-         "--saves", str(workdir / "saves"), "--app-backups", "open", *(x for o in cors for x in ("--cors-origin", o)),
+         "--saves", str(workdir / "saves"), "--app-backups", "open",
+         "--telemetry", "view,statistics,messages,downloads,history", *(x for o in cors for x in ("--cors-origin", o)),
          *(("--about", str(about)) if about else ())],
         cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
         stderr=(workdir / "server.log").open("ab"), start_new_session=True)
