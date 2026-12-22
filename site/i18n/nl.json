@@ -38,7 +38,7 @@
   "server_text": "Lever de handshake en de bibliotheek, en koppelen als je server privé is; voeg gamegegevens, homebrew, back-ups van saves, cheats of gebeurtenissen toe wanneer je wilt en geef ze op in de functies. Een server past in een weekend, en een bibliotheek die je alleen leest, kan uit gewone bestanden bestaan.",
   "client_title": "Een client schrijven",
   "client_text": "Vind servers op het lokale netwerk, noem je platform, lees hun functies, blader pagina voor pagina door de bibliotheek en controleer de SHA-256 van elke download. Een client past in een paar honderd regels C++.",
-  "first_client": "De eerste client wordt PlayShelf, een homebrew-pakketbeheerder voor de Nintendo Switch.",
+  "first_client": "De eerste client wordt Pulka, een homebrew-pakketbeheerder voor de Nintendo Switch.",
   "own_title": "Voor je eigen games",
   "own_text": "Lantern brengt wat je server heeft heen en weer tussen hem en je console. Het vindt niets en verspreidt niets: het is geen manier om aan games te komen, en de servers zijn voor de games die je bezit.",
   "licences_eyebrow": "Licenties",

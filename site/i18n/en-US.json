@@ -38,7 +38,7 @@
   "server_text": "Serve the handshake and the library, and pairing when your server is private; add game data, homebrew, save backups, cheats or events when you want, and declare them in its features. A server fits in a weekend, and a library you only read can be plain files.",
   "client_title": "Writing a client",
   "client_text": "Find servers on the local network, name your platform, read their features, page through the library and check each download's SHA-256. A client fits in a few hundred lines of C++.",
-  "first_client": "The first client will be PlayShelf, a homebrew package manager for the Nintendo Switch.",
+  "first_client": "The first client will be Pulka, a homebrew package manager for the Nintendo Switch.",
   "own_title": "For your own games",
   "own_text": "Lantern carries what your server holds, between it and your console. It finds nothing and distributes nothing: it is not a way to get games, and its servers are for the games you own.",
   "licences_eyebrow": "Licences",
