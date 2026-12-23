@@ -419,5 +419,9 @@
   "q_draft": "Che cosa significa qui «bozza»?",
   "a_draft": "Il testo è utilizzabile, ma può ancora cambiare prima della versione 1.0. Ogni bozza resta in linea com'è stata pubblicata, con ciò che ha cambiato.",
   "q_use": "Che cosa posso crearci?",
-  "q_site": "Che cosa sa di me questo sito?"
+  "q_site": "Che cosa sa di me questo sito?",
+  "lost_title": "Persi nella notte",
+  "lost_text": "Questa pagina non esiste, o non più.",
+  "lost_back": "Torna alla pagina iniziale",
+  "lost_page_title": "Pagina non trovata · Lantern"
 }

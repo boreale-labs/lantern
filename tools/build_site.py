@@ -71,6 +71,8 @@ LANTERN = boreale.Site("lantern", os.environ.get("SITE_URL"))
 SITE_URL = LANTERN.url
 # English, at the root: the reference catalog (site/i18n/en-US.json).
 ENGLISH = CODES[0]
+# The languages that write 1,5 for one and a half (es-419 writes 1.5).
+DECIMAL_COMMA = {"de", "es", "fr", "fr-CA", "it", "nl", "pt", "pt-BR", "ru"}
 # The pages in every language, by their path under each language's folder.
 # The file of the demo library the quick start downloads and hashes (its app's `sha256`, vita's first):
 # check_site.py's tests and the page's commands read it from here.
@@ -1370,7 +1372,7 @@ def home_values(catalog: dict, root: str, language: str, versions: dict) -> dict
     return {
         "scene": scene.html(catalog["scene_label"]),
         "facts": landscape.facts([(catalog[f"fact_{k}"], catalog[f"fact_{k}_text"]) for k in ("install", "own", "free")]),
-        "live": live.html(catalog, root, LIVE) if LIVE else "",
+        "live": live.html(catalog, root, LIVE, "," if language in DECIMAL_COMMA else ".") if LIVE else "",
         "carried": landscape.rows([(catalog["carry_games"], catalog["carry_games_text"]),
                                    (catalog["carry_updates"], catalog["carry_updates_text"]),
                                    (catalog["what_saves"], catalog["carry_saves_text"]),
@@ -1418,6 +1420,27 @@ def default_crumbs(page: str, path: str, catalog: dict) -> list:
     if page == "bridge" and path == "bridge/":
         return [(catalog["nav_bridge"], None)]
     return []
+
+
+def lost_page(template: str, language: str, catalog: dict, versions: dict) -> str:
+    """404.html, the page not found. GitHub Pages serves the root's, the English one, at any address: its links start
+    from the site's root, and boreale-site's lang.js sends a visitor reading another language to that language's."""
+    root = urlparse(SITE_URL).path
+    hero_html = (f'<section class="hero hero-inner">\n    <h1>{catalog["lost_title"]}</h1>\n    <p class="lede">{catalog["lost_text"]}</p>\n'
+                 f'    <div class="actions"><a class="button primary" href="{root}{folder(language)}">{catalog["lost_back"]}</a></div>\n  </section>')
+    values = dict(catalog)
+    values.update({
+        "lang": boreale.html_lang(language), "root": root, "home": folder(language), "site": SITE_URL, "page": "lost",
+        "url": SITE_URL + folder(language), "title": catalog["lost_page_title"],
+        "description": html.escape(catalog["lost_text"], quote=True), "og_locale": OG_LOCALES[language],
+        "first_visit": f' data-lost="{root}"' if language == ENGLISH else "",
+        "share_image": LANTERN.share_image(language, catalog["title_home"]),
+        "indexing": LANTERN.indexing(language, "", True), "theme": landscape.theme(), "skip": LANTERN.skip(catalog),
+        "sky": LANTERN.sky(), "header": page_header(language, catalog, root, "", "lost", versions), "main_class": "",
+        "footer": page_footer(language, catalog, root), "audience": LANTERN.audience(root), "crumbs": "", "hero": hero_html,
+        "spec_script": "", "body": "",
+    })
+    return LANTERN.links_out(fill(template, values))
 
 
 def page_html(template: str, language: str, catalog: dict, path: str, page: str, spec: dict, versions: dict,
@@ -1634,6 +1657,8 @@ def main() -> None:
     TRANSLATION_ROWS[:] = translation_rows(translations, SPEC.read_text(encoding="utf-8"))
     for language, _, _, _ in LANGUAGES:
         catalog = catalogs[language]
+        (out / folder(language)).mkdir(parents=True, exist_ok=True)
+        (out / folder(language) / "404.html").write_text(lost_page(template, language, catalog, versions), encoding="utf-8")
         for path, page in PAGES.items():
             if page == "demo" and demo is None:
                 continue

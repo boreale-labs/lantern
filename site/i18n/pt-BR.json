@@ -419,5 +419,9 @@
   "q_draft": "O que “rascunho” quer dizer aqui?",
   "a_draft": "O texto já pode ser usado, mas ainda pode mudar antes da versão 1.0. Cada rascunho continua no ar como foi publicado, com o que mudou.",
   "q_use": "O que posso criar com ele?",
-  "q_site": "O que este site sabe sobre mim?"
+  "q_site": "O que este site sabe sobre mim?",
+  "lost_title": "Perdido na noite",
+  "lost_text": "Esta página não existe, ou não existe mais.",
+  "lost_back": "Voltar para a página inicial",
+  "lost_page_title": "Página não encontrada · Lantern"
 }

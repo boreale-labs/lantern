@@ -419,5 +419,9 @@
   "q_draft": "¿Qué significa aquí «borrador»?",
   "a_draft": "El texto se puede usar, pero aún puede cambiar antes de la versión 1.0. Cada borrador sigue en línea tal como se publicó, con lo que cambió.",
   "q_use": "¿Qué puedo crear con él?",
-  "q_site": "¿Qué sabe este sitio de mí?"
+  "q_site": "¿Qué sabe este sitio de mí?",
+  "lost_title": "Perdido en la noche",
+  "lost_text": "Esta página no existe, o ya no.",
+  "lost_back": "Volver al inicio",
+  "lost_page_title": "Página no encontrada · Lantern"
 }

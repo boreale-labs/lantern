@@ -68,11 +68,12 @@ def page_text(page: dict) -> str:
             + lines(page, ("total", "next")) + "\n  …\n}")
 
 
-def size(n: int, unit: str) -> str:
-    return f"{n / 1024:g} {unit}"
+def size(n: int, unit: str, mark: str = ".") -> str:
+    """A size in `unit` (kilobytes), with the language's decimal mark."""
+    return f"{n / 1024:g} {unit}".replace(".", mark, 1)
 
 
-def html(catalog: dict, root: str, shown: dict) -> str:
+def html(catalog: dict, root: str, shown: dict, mark: str = ".") -> str:
     c, last = catalog, shown["games"][-1]
     attribute = lambda text: html_.escape(text, quote=True)   # noqa: E731
     steps = "".join(
@@ -81,7 +82,7 @@ def html(catalog: dict, root: str, shown: dict) -> str:
     games = "".join(
         f'<li data-id="{g["title_id"]}"><span class="cover"><img src="{root}assets/covers/{g["title_id"]}.png" alt="" width="256" height="256" '
         f'loading="lazy" decoding="async"><svg class="tick" viewBox="0 0 24 24" role="img" aria-label="{attribute(c["live_checked"])}">'
-        f'<path d="M6.5 12.5l3.7 3.7 7.3-8"/></svg></span><span class="game-name">{html_.escape(g["name"])}</span><small>{size(g["size"], c["kilobytes"])}</small></li>'
+        f'<path d="M6.5 12.5l3.7 3.7 7.3-8"/></svg></span><span class="game-name">{html_.escape(g["name"])}</span><small>{size(g["size"], c["kilobytes"], mark)}</small></li>'
         for g in shown["games"])
     platforms = "".join(f'<li{" class=here" if p == PLATFORM else ""}>{html_.escape(NAMES.get(p, p))}</li>' for p in shown["hello"]["platforms"])
     texts = " ".join(f'data-{k}="{attribute(c["live_" + k])}"' for k in ("busy", "done", "failed"))

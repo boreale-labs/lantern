@@ -419,5 +419,9 @@
   "q_draft": "What does “draft” mean here?",
   "a_draft": "The text is usable, but it may still change before version 1.0. Each draft stays online as it was published, with what it changed.",
   "q_use": "What may I build with it?",
-  "q_site": "What does this site know about me?"
+  "q_site": "What does this site know about me?",
+  "lost_title": "Lost in the night",
+  "lost_text": "This page does not exist, or not any more.",
+  "lost_back": "Back to the home page",
+  "lost_page_title": "Page not found · Lantern"
 }
