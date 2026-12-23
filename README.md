@@ -2,72 +2,75 @@
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset=".github/readme/banner-light.webp">
-  <img src=".github/readme/banner-dark.webp" alt="Lantern: one language for your game server and every app" width="100%">
+  <img src=".github/readme/banner-dark.webp" alt="Lantern: an open protocol for game library servers" width="760">
 </picture>
-
-### Lantern — An open protocol for game library servers
-
-With it, the server that keeps your games at home and the apps on your consoles,<br>phones and computers understand each other, whoever made them.
-
-[![status: Draft](https://img.shields.io/badge/status-Draft-orange.svg)](SPEC.md)
-[![license: MIT and CC BY 4.0](https://img.shields.io/badge/license-MIT%20%2B%20CC%20BY%204.0-blue.svg)](#license-and-credits)
-
-[**See&nbsp;it&nbsp;work**](https://lantern.boreale.dev/?utm_source=github&utm_medium=readme#how) ·
-[**Read&nbsp;the&nbsp;specification**](SPEC.md) ·
-[**Write&nbsp;a&nbsp;server&nbsp;or&nbsp;an&nbsp;app**](https://lantern.boreale.dev/start/?utm_source=github&utm_medium=readme)
 
 </div>
 
-## Your library, on every screen you play on
+# Lantern
 
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset=".github/readme/library-light.webp">
-  <img src=".github/readme/library-dark.webp" alt="The demo library, read by a page that speaks Lantern: six made-up games with their covers and sizes, each file checked, and five platforms" width="100%">
-</picture>
+A REST and JSON protocol between the servers people run at home for their own games and the apps that read them. It covers browsing, verified downloads, device pairing, save backups, homebrew packages and events, on any platform. This repository holds the specification, its schemas, a conformance suite and a reference server.
 
-A server offers what it chooses to, and each app shows what it finds there.
+[![status: Draft](https://img.shields.io/badge/status-Draft-orange.svg)](SPEC.md)
+[![ci](https://github.com/boreale-labs/lantern/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/boreale-labs/lantern/actions/workflows/ci.yml)
+[![license: MIT and CC BY 4.0](https://img.shields.io/badge/license-MIT%20%2B%20CC%20BY%204.0-blue.svg)](#license-and-credits)
 
-- **Your games**, platform by platform, with a summary, artwork and age ratings in your language.
-- **No password on the console.** You approve a console from your phone or computer, and take that back at any time.
-- **Every file can be checked.** A download must match the fingerprint announced, to the last byte. If it does not, the app refuses it.
-- **Saves travel too**, from the console to your server and back, encrypted on the console first if your server offers it.
-- **Only what changed is downloaded**, from your server or from a console nearby that already has it.
-- **Homebrew and ports.** Each file goes where its author says, and nowhere else without your consent.
-
-Lantern is an agreement, not an app: there is nothing to install. It carries what your server holds and nothing else; it finds no games and gives none away.
+[Specification](SPEC.md) · [Quick start for authors](https://lantern.boreale.dev/start/?utm_source=github&utm_medium=readme) · [Demo library](https://lantern.boreale.dev/demo/?utm_source=github&utm_medium=readme) · [What each draft adds](docs/features.md)
 
 > [!WARNING]
-> **Draft.** The text may still change before 1.0, and that is the time to say so: an issue about a route, a field or a missing case helps every server and client to come.
+> **Draft.** The text may still change before 1.0, and no version is released yet. Comments from client and server authors are welcome in the [issues](https://github.com/boreale-labs/lantern/issues).
 
-## Where to next?
+## What the protocol covers
 
-- **You have a library.** [Lantern Bridge](https://github.com/boreale-labs/lantern-bridge) (coming soon) gathers the games of your folders, Ownfoil, AeroFoil or RomM into one library that your consoles can read.
-- **You write an app or a server.** [Lantern SDK](https://github.com/boreale-labs/lantern-sdk) has both sides ready-made, in eight languages. [Start here](https://lantern.boreale.dev/start/?utm_source=github&utm_medium=readme) explains the protocol in a few requests.
-- **You want every detail.** [The specification](SPEC.md), also [on the site](https://lantern.boreale.dev/spec/?utm_source=github&utm_medium=readme) with a number for every rule and a search.
+- **Versioning** by path (`/v1/`) and by a `schema` in every document, so that a client and a server of different ages keep working together.
+- **Library**: titles, versions, sheets, artwork and age ratings, per platform. The core knows no platform; Annex A has a profile for each.
+- **Downloads**: a SHA-256 for every file, ranges, differential updates, transfers between paired devices on the LAN.
+- **Devices**: a token per device, bound to a key made at pairing; requests signed with HTTP Message Signatures (RFC 9421); no password on the device.
+- **Homebrew and ports**: packages with a manifest, requirements and optional author signatures.
+- **Saves and cheats**: resumable save backups, with optional end-to-end encryption; cheat sets per game version.
+- **Events**: changes pushed as Server-Sent Events.
+- **Static libraries**: the read routes as plain files, for any web host, a NAS or a USB drive.
 
-[Pulka](https://github.com/boreale-labs/Pulka) (coming soon) is the first app to speak it.
+Lantern is a protocol only: it provides no games, and says nothing of where a library comes from.
 
 ## Try it
 
-- [The demo library](https://lantern.boreale.dev/demo/?utm_source=github&utm_medium=readme), made-up games to point a client at.
-- [The document checker](https://lantern.boreale.dev/check/?utm_source=github&utm_medium=readme): paste a document, and your browser checks it against the schemas.
-- The reference server, on a folder of packages, with Python alone:
+A static library needs nothing but `curl`:
+
+```sh
+curl https://lantern.boreale.dev/demo/lantern.json
+```
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/library-light.webp">
+  <img src=".github/readme/library-dark.webp" alt="The demo library in a browser client: six made-up games, each file checked against its SHA-256" width="640">
+</picture>
+
+<sub>The same library, read by the client on [the site's home page](https://lantern.boreale.dev/?utm_source=github&utm_medium=readme). Its games are made up.</sub>
+
+The reference server (Python, standard library only) serves a folder of packages:
 
 ```sh
 python3 -m server --library ~/games
 ```
 
-## For authors
+[The document checker](https://lantern.boreale.dev/check/?utm_source=github&utm_medium=readme) validates a handshake or any other document against the schemas, in the browser.
 
-REST and JSON, versioned by path (`/v1/`) and by a `schema` in every document, so a client and a server of different ages keep working together. The core knows no platform; Annex A has a profile for each, from the Nintendo Switch to the browser.
+## Implement it
 
-- [What each draft adds](docs/features.md) · [releases and figures](docs/releases-and-figures.md).
-- [The conformance suite, the reference server and the test vectors](docs/conformance.md): the suite gives a server its [level](https://lantern.boreale.dev/conformance/?utm_source=github&utm_medium=readme) and the "Lantern compatible" badge.
-- To build on: the [JSON Schemas](schemas/v1/), the [OpenAPI description](openapi.yaml) and the [vectors](vectors/). No version of the text is released yet.
+| | |
+|---|---|
+| [`SPEC.md`](SPEC.md) | the specification ([on the site](https://lantern.boreale.dev/spec/?utm_source=github&utm_medium=readme), with a search) |
+| [`schemas/v1/`](schemas/v1/), [`openapi.yaml`](openapi.yaml) | JSON Schemas and the OpenAPI description |
+| [`vectors/`](vectors/) | test vectors |
+| [`conformance/`](docs/conformance.md) | the suite that gives a server its [level](https://lantern.boreale.dev/conformance/?utm_source=github&utm_medium=readme) |
+| [`server/`](server/) | the reference server |
+
+Existing implementations: [lantern-sdk](https://github.com/boreale-labs/lantern-sdk), client and server libraries in eight languages; [Lantern Bridge](https://github.com/boreale-labs/lantern-bridge) (coming soon), a gateway in front of Ownfoil, AeroFoil, RomM, a Tinfoil shop or folders; [Pulka](https://github.com/boreale-labs/Pulka) (coming soon), a client for the Switch.
+
+[How releases will be built, and the figures](docs/releases-and-figures.md)
 
 ## Contributing
-
-[![ci](https://github.com/boreale-labs/lantern/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/boreale-labs/lantern/actions/workflows/ci.yml)
 
 Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md), which also says how to propose a change to the protocol. A security flaw is reported privately, as [SECURITY.md](SECURITY.md) says. Everyone follows the [code of conduct](CODE_OF_CONDUCT.md).
 
