@@ -9,7 +9,7 @@
 
 /* The lantern stands high over the lake: the scene starts a little lower
    under the buttons than boreale-site's. */
-.place { --scene-rise: 0.28; }
+.place { --scene-rise: 0.28; --share-zoom: 1.04; }
 .section.first { padding-top: clamp(48px, 6vw, 80px); }
 
 /* ---- The page as a Lantern app (tools/live.py, live.js): the three steps at
