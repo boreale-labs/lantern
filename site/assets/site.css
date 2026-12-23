@@ -577,12 +577,12 @@ pre mark { background: color-mix(in srgb, var(--accent) 16%, transparent); color
 .changes .chip.kind-removed { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
 .changes .plus { color: var(--accent); }
 .changes .minus { color: var(--bad); }
-.changes .fold { margin: 10px 0; border-top: 1px solid var(--line); padding-top: 4px; }
-.changes .fold > summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; font: 600 0.9375rem var(--display); color: var(--text); }
-.changes .fold > summary:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 6px; }
+.changes .drawer { margin: 10px 0; border-top: 1px solid var(--line); padding-top: 4px; }
+.changes .drawer > summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; font: 600 0.9375rem var(--display); color: var(--text); }
+.changes .drawer > summary:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 6px; }
 .changes .sections-diff.kind-added li > a:first-child { box-shadow: inset 3px 0 0 var(--accent); padding-left: 10px; }
 .changes .sections-diff.kind-removed li > a:first-child { box-shadow: inset 3px 0 0 var(--bad); padding-left: 10px; }
 .changes .sections-diff.kind-changed li > a:first-child { box-shadow: inset 3px 0 0 var(--link); padding-left: 10px; }
 .changes .sections-diff.kind-renamed li > a:first-child, .changes .sections-diff.kind-renumbered li > a:first-child { box-shadow: inset 3px 0 0 var(--warn); padding-left: 10px; }
 @media (max-width: 600px) { .changes .timeline { padding-left: 18px; } .changes .draft { padding: 14px 14px 8px; } .changes .draft::before { left: -28px; } }
-@media print { .changes .since-pick, .changes .since-help, .changes .since { display: none; } .changes .fold:not([open]) > :not(summary) { display: block; } }
+@media print { .changes .since-pick, .changes .since-help, .changes .since { display: none; } .changes .drawer:not([open]) > :not(summary) { display: block; } }

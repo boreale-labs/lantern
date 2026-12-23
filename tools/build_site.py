@@ -1209,8 +1209,8 @@ def changes_body(drafts: list) -> str:
             + (f'<p class="summary">{html.escape(summary)}</p>\n' if summary else "")
             + f'<p class="stats">{" ".join(stats)} <span class="chip words">{words:,} words</span></p>\n'
             + f'<p class="meta">{links}</p>\n'
-            + f'<details class="fold" id="d-{v}-said"{" open" if newest else ""}><summary>What the text says</summary>{said_html}</details>\n'
-            + f'<details class="fold" id="d-{v}-sections"{" open" if newest else ""}><summary>{heading_}</summary>{sections}</details>\n</li>')
+            + f'<details class="drawer" id="d-{v}-said"{" open" if newest else ""}><summary>What the text says</summary>{said_html}</details>\n'
+            + f'<details class="drawer" id="d-{v}-sections"{" open" if newest else ""}><summary>{heading_}</summary>{sections}</details>\n</li>')
         previous = (v, spec)
 
     # "Since your draft": for each older draft, what the current text has added, changed, renamed or removed
@@ -1239,7 +1239,7 @@ def changes_body(drafts: list) -> str:
             f'<span class="picks">{picker}</span></nav>\n'
             '<p class="note since-help">Pick the draft you implement: what the current text has changed since it.</p>\n'
             + "\n".join(panels) + '\n<ol class="timeline">\n' + "\n".join(reversed(cards)) + "\n</ol>\n"
-            '<details class="fold sizes"><summary>The size of each draft</summary>'
+            '<details class="drawer sizes"><summary>The size of each draft</summary>'
             '<div class="table" tabindex="0" role="region" aria-label="Drafts"><table>\n'
             '<thead><tr><th scope="col">Draft</th><th scope="col">Pull request</th><th scope="col" class="num">'
             'Sections</th><th scope="col" class="num">Words</th></tr></thead>\n<tbody>\n' + rows
