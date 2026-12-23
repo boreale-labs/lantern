@@ -477,7 +477,7 @@ svg.dg .mono { font-family: var(--mono); font-size: 12px; }
 
 /* Under each heading of the specification (tools/build_site.py, section_aids()): the draft the section first
    appeared in, and a link that opens an issue about it. */
-/* 26px, not the 24 a finger needs: WebKit lays a box out on 64ths of a pixel and measured 23.98 at some heights of the page. */
+/* 26px, over the 24 a finger needs: exactly 24 came out just under it in WebKit on a 320px screen (the layout check). */
 .sec-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin: 0.25rem 0 1rem; font-size: 0.8125rem; color: var(--muted); }
 .sec-meta .since { padding: 0 0.6rem; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); }
 .sec-meta .ask { display: inline-flex; align-items: center; min-height: 26px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
