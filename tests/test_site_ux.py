@@ -4,22 +4,41 @@
 """
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import build_site  # noqa: E402
+import live  # noqa: E402
 
 
 class Pages(unittest.TestCase):
-    def test_the_hero_facts_are_three_whole_items_in_every_language(self):
-        """Each fact is a list item with a dot of its own (no line starts with a bare separator): the catalog's
-        `hero_sub` is split on " · ", and no part may itself hold one."""
+    def test_the_home_page_shows_what_the_demo_library_answers(self):
+        """tools/live.py writes the games, their fingerprints and the exchange from the demo's own documents."""
+        with tempfile.TemporaryDirectory() as tmp:
+            demo = Path(tmp) / "demo"
+            build_site.make_demo.build(demo)
+            shown = live.read(demo)
+            live.copy_covers(shown, demo, Path(tmp) / "covers")
+            covers = {p.stem for p in (Path(tmp) / "covers").glob("*.png")}
+        self.assertGreaterEqual(len(shown["games"]), 3)
+        self.assertEqual({g["title_id"] for g in shown["games"]}, covers)
+        for game in shown["games"]:
+            self.assertEqual(game["sha256"], game["computed"], game["name"])
+        catalog = json.loads((ROOT / "site" / "i18n" / "en-US.json").read_text(encoding="utf-8"))
+        page = live.html(catalog, "", shown)
+        self.assertIn(shown["hello"]["name"], page)
+        self.assertEqual(page.count('class="tick"'), len(shown["games"]))
+        self.assertNotIn("style=", page, "the CSP forbids style attributes")
+
+    def test_the_live_texts_keep_their_numbers_in_every_language(self):
+        """site/assets/live.js fills {n} and {ms} once the files are checked."""
         for p in sorted((ROOT / "site" / "i18n").glob("*.json")):
-            parts = json.loads(p.read_text(encoding="utf-8"))["hero_sub"].split(" · ")
-            self.assertEqual(len(parts), 3, p.stem)
-            self.assertTrue(all(part.strip() and "·" not in part for part in parts), p.stem)
+            said = json.loads(p.read_text(encoding="utf-8"))["live_done"]
+            self.assertIn("{n}", said, p.stem)
+            self.assertIn("{ms}", said, p.stem)
 
     def test_the_drafts_chip_names_the_current_draft_and_does_not_repeat_it(self):
         catalog = json.loads((ROOT / "site" / "i18n" / "en-US.json").read_text(encoding="utf-8"))
@@ -31,11 +50,10 @@ class Pages(unittest.TestCase):
         own = build_site.drafts_nav(catalog, "../../", "en-US", build_site.DRAFT)
         self.assertIn(f'aria-current="page">{build_site.DRAFT}</a>', own)
 
-    def test_the_entry_texts_exist_in_every_language(self):
+    def test_the_specification_names_where_to_start_in_every_language(self):
         for p in sorted((ROOT / "site" / "i18n").glob("*.json")):
             catalog = json.loads(p.read_text(encoding="utf-8"))
-            for key in ("hero_impl", "impl_guide", "spec_start", "home_rail"):
-                self.assertTrue(str(catalog.get(key, "")).strip(), f"{p.stem}: {key}")
+            self.assertTrue(str(catalog.get("spec_start", "")).strip(), p.stem)
 
     def test_the_code_copy_texts_exist_in_every_language(self):
         """site/assets/code.js reads these three from the script tag the build writes for the spec and the start page."""
