@@ -33,6 +33,11 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.count('class="tick"'), len(shown["games"]))
         self.assertNotIn("style=", page, "the CSP forbids style attributes")
 
+    def test_a_size_is_written_with_the_language_s_decimal_mark(self):
+        self.assertEqual(live.size(1792, "KB"), "1.75 KB")
+        self.assertEqual(live.size(1792, "Ko", ","), "1,75 Ko")
+        self.assertEqual(live.size(2048, "Ko", ","), "2 Ko")
+
     def test_the_live_texts_keep_their_numbers_in_every_language(self):
         """site/assets/live.js fills {n} and {ms} once the files are checked."""
         for p in sorted((ROOT / "site" / "i18n").glob("*.json")):

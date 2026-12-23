@@ -419,5 +419,9 @@
   "q_draft": "Was heißt hier „Entwurf“?",
   "a_draft": "Der Text ist nutzbar, kann sich vor Version 1.0 aber noch ändern. Jeder Entwurf bleibt so online, wie er veröffentlicht wurde, mit seinen Änderungen.",
   "q_use": "Was darf ich damit bauen?",
-  "q_site": "Was weiß diese Website über mich?"
+  "q_site": "Was weiß diese Website über mich?",
+  "lost_title": "Verloren in der Nacht",
+  "lost_text": "Diese Seite gibt es nicht oder nicht mehr.",
+  "lost_back": "Zurück zur Startseite",
+  "lost_page_title": "Seite nicht gefunden · Lantern"
 }

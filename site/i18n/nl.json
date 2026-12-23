@@ -419,5 +419,9 @@
   "q_draft": "Wat betekent ‘concept’ hier?",
   "a_draft": "De tekst is bruikbaar, maar kan voor versie 1.0 nog veranderen. Elk concept blijft online zoals het is gepubliceerd, met wat het veranderde.",
   "q_use": "Wat mag ik ermee bouwen?",
-  "q_site": "Wat weet deze site over mij?"
+  "q_site": "Wat weet deze site over mij?",
+  "lost_title": "Verdwaald in de nacht",
+  "lost_text": "Deze pagina bestaat niet, of niet meer.",
+  "lost_back": "Terug naar de startpagina",
+  "lost_page_title": "Pagina niet gevonden · Lantern"
 }

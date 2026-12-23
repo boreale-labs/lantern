@@ -419,5 +419,9 @@
   "q_draft": "Que veut dire « brouillon » ici ?",
   "a_draft": "Le texte est utilisable, mais il peut encore changer avant la version 1.0. Chaque brouillon reste en ligne tel qu'il a été publié, avec ce qu'il a changé.",
   "q_use": "Que puis-je en faire ?",
-  "q_site": "Que sait ce site sur moi ?"
+  "q_site": "Que sait ce site sur moi ?",
+  "lost_title": "Perdu dans la nuit",
+  "lost_text": "Cette page n'existe pas, ou plus.",
+  "lost_back": "Retour à l'accueil",
+  "lost_page_title": "Page introuvable · Lantern"
 }
