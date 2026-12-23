@@ -10,6 +10,16 @@
 /* The lantern stands high over the lake: the scene starts a little lower
    under the buttons than boreale-site's. */
 .place { --scene-rise: 0.28; --share-zoom: 1.04; }
+/* What moves: the flame, and a light that goes from lamp to lamp, from the library to the cabins. */
+.flame { transform-box: fill-box; transform-origin: 50% 100%; }
+.scene.live .flame { animation: flame 4.4s ease-in-out infinite; }
+@keyframes flame { 0%, 100% { transform: none; } 18% { transform: scale(0.94, 1.09) skewX(3deg); } 37% { transform: scale(1.04, 0.93); } 58% { transform: scale(0.95, 1.12) skewX(-4deg); } 79% { transform: scale(1.03, 0.97) skewX(2deg); } }
+.turn { transform-box: fill-box; transform-origin: center; }
+.scene.live .turn { animation: turn 11s linear infinite; }
+.scene.live .turn-2 { animation-delay: 0.9s; }
+.scene.live .turn-3 { animation-delay: 3s; }
+.scene.live .turn-4 { animation-delay: 3.9s; }
+@keyframes turn { 0%, 22%, 100% { transform: none; } 9% { transform: scale(1.6); } }
 .section.first { padding-top: clamp(48px, 6vw, 80px); }
 
 /* ---- The page as a Lantern app (tools/live.py, live.js): the three steps at

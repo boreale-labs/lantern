@@ -29,7 +29,7 @@ def lantern(x: float, top: float, size: float) -> str:
             f'<circle class="s-window" cx="{x:g}" cy="{top + 9 * u:g}" r="{5 * u:g}" opacity="0.35"/>')
     cap = shape([at(-9, 17), at(9, 17), at(16, 24), at(33, 36), at(-33, 36), at(-16, 24)])
     bars = "".join(shape([at(a, 35), at(a + 4, 35), at(b + 4, 87), at(b, 87)]) for a, b in ((-26, -23), (22, 19)))
-    flame = (f'<path class="s-steel" d="M{x:g} {top + 48 * u:g}C{x + 5 * u:g} {top + 57 * u:g} {x + 9 * u:g} {top + 62 * u:g} '
+    flame = (f'<path class="s-steel flame" d="M{x:g} {top + 48 * u:g}C{x + 5 * u:g} {top + 57 * u:g} {x + 9 * u:g} {top + 62 * u:g} '
              f'{x + 9 * u:g} {top + 70 * u:g}A{9 * u:g} {9 * u:g} 0 0 1 {x - 9 * u:g} {top + 70 * u:g}C{x - 9 * u:g} '
              f'{top + 62 * u:g} {x - 5 * u:g} {top + 57 * u:g} {x:g} {top + 48 * u:g}Z"/>')
     foot = shape([at(-25, 85), at(25, 85), at(31, 95), at(31, 100), at(-31, 100), at(-31, 95)])
@@ -42,13 +42,13 @@ def lamppost(x: float) -> str:
     post = (f'<path class="s-build" d="M{x - 6:g} {GROUND}L{x - 3.5:g} {top + 44:g}C{x - 3.5:g} {top + 12:g} {x - 26:g} {top + 4:g} '
             f'{x - reach - 4:g} {top + 10:g}L{x - reach - 4:g} {top + 3:g}C{x - 24:g} {top - 5:g} {x + 4.5:g} {top + 4:g} '
             f'{x + 4.5:g} {top + 44:g}L{x + 7:g} {GROUND}Z"/>')
-    return (landscape.glow(x - reach, top + 84, 172) + post + shape([(x - 17, GROUND), (x - 10, GROUND - 13), (x + 11, GROUND - 13), (x + 18, GROUND)])
+    return (f'<g class="s-flame">{landscape.glow(x - reach, top + 84, 172)}</g>' + post + shape([(x - 17, GROUND), (x - 10, GROUND - 13), (x + 11, GROUND - 13), (x + 18, GROUND)])
             + lantern(x - reach, top + 5, 128))
 
 
-def small_lamp(x: float) -> str:
-    """One of the path's low lamps."""
-    return (landscape.glow(x, GROUND - 33, 40) + box(x - 1.8, GROUND - 24, 3.6, 24) + box(x - 6.5, GROUND - 42, 13, 18, "s-window", 2)
+def small_lamp(x: float, turn: int) -> str:
+    """One of the path's low lamps; `turn`, when it swells as the light goes from the library to the cabins (site.css)."""
+    return (f'<g class="turn turn-{turn}">{landscape.glow(x, GROUND - 33, 40)}</g>' + box(x - 1.8, GROUND - 24, 3.6, 24) + box(x - 6.5, GROUND - 42, 13, 18, "s-window", 2)
             + shape([(x - 10, GROUND - 41), (x - 4, GROUND - 49), (x + 4, GROUND - 49), (x + 10, GROUND - 41)]) + box(x - 8, GROUND - 26, 16, 4))
 
 
@@ -58,7 +58,7 @@ def library(x: float) -> str:
     shelf = wall + 34
     spines = box(x + 24, shelf, 80, 3) + "".join(box(x + 31 + at_, shelf - tall, wide, tall) for at_, wide, tall in (
         (0, 7, 19), (9, 7, 15), (18, 9, 21), (38, 7, 17), (47, 8, 21), (57, 7, 14)))
-    return (landscape.glow(x + 64, wall + 26, 96) + box(x + 108, wall - 64, 15, 46) + box(x + 10, wall, 130, 62)
+    return (landscape.glow(x + 64, wall + 26, 96) + landscape.smoke(x + 115, wall - 66) + box(x + 108, wall - 64, 15, 46) + box(x + 10, wall, 130, 62)
             + box(x + 24, wall, 80, 42, "s-window") + spines
             + shape([(x - 6, wall + 5), (x + 75, wall - 48), (x + 156, wall + 5), (x + 151, wall + 12), (x + 75, wall - 38), (x - 1, wall + 12)], "s-build-2")
             + shape([(x + 6, wall + 8), (x + 75, wall - 38), (x + 144, wall + 8)])
@@ -80,7 +80,7 @@ def cabin(x: float, height: float, lit: float = 1) -> str:
 
 def html(label: str) -> str:
     pines = "".join(landscape.pine(x, h) for x, h in ((218, 96), (246, 138), (283, 74), (1178, 82), (1207, 128), (1241, 100)))
-    wide = (pines + library(322) + "".join(small_lamp(x) for x in (516, 592, 858, 928)) + cabin(1012, 88) + cabin(1106, 66)
+    wide = (pines + library(322) + "".join(small_lamp(x, turn) for turn, x in enumerate((516, 592, 858, 928), 1)) + cabin(1012, 88) + cabin(1106, 66)
             + lamppost(766))
-    phone = (landscape.pine(452, 92) + library(462) + small_lamp(842) + cabin(916, 80) + landscape.pine(980, 104) + lamppost(756))
+    phone = (landscape.pine(452, 92) + library(462) + small_lamp(842, 3) + cabin(916, 80) + landscape.pine(980, 104) + lamppost(756))
     return landscape.scene(wide, label, ground=landscape.shore(130, 1310), phone=phone, css="place")
