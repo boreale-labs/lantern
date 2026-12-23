@@ -52,9 +52,12 @@ sys.path.insert(0, str(ROOT / "conformance"))
 sys.path.insert(0, str(ROOT / "library" / "boreale-site"))
 import make_demo  # noqa: E402  (tools/make_demo.py)
 import diagrams  # noqa: E402  (tools/diagrams.py: the specification's figures)
+import live  # noqa: E402  (tools/live.py: the demo library read on the home page)
 import qr  # noqa: E402  (tools/qr.py: the demo's QR code)
+import scene  # noqa: E402  (tools/scene.py: the place the home page opens on)
 import requirements as spec_requirements  # noqa: E402  (tools/requirements.py)
 import boreale_site as boreale  # noqa: E402  (library/boreale-site)
+from boreale_site import landscape  # noqa: E402
 from boreale_site import CODES, LANGUAGES, OG_LOCALES, fill, folder  # noqa: E402
 
 SITE = ROOT / "site"
@@ -99,6 +102,9 @@ DRAFTS = [
     ("0.10", "0801aa70476c9da22ce7440cf61ba110bfb50741", 45),
     ("0.11", "84f935ad4deaaf89bed166619d2794849f001294", 48),
 ]
+# In § 12's table, the case of a code whose row has more cases than codes, by words of it.
+ERROR_CASES = {"key_required": "without a device key", "account_frozen": "a frozen account"}
+
 # The specification's informative translations (site/translations/), by
 # the catalogs whose spec/ page shows them; each says the English commit it
 # translates (read_translation()).
@@ -308,10 +314,17 @@ def read_spec(text: str | None = None, ref: str = "main", anchors: dict | None =
         elif in_errors and re.match(r"\| \d{3} ", line):
             status, codes, when = [c.strip() for c in line.strip().strip("|").split("|")]
             names = re.findall(r"`([a-z_]+)`", codes)
-            # "A scope missing; a frozen account": one case per code, when there are as many.
+            # "A scope missing; a frozen account": one case per code, when there are as many. When there are more,
+            # the cases that ERROR_CASES knows go to their code, and the others to the row's first.
             whens = [w.strip() for w in when.split(";")]
-            if len(whens) != len(names):
-                whens = [when] * len(names)
+            if len(names) == 1:
+                whens = [when]
+            elif len(whens) != len(names):
+                own = {n: [w for w in whens if n in ERROR_CASES and ERROR_CASES[n] in w] for n in names[1:]}
+                if errors_needed and not all(len(w) == 1 for w in own.values()):
+                    sys.exit(f"build_site: § {errors_number}'s row {status} has more cases than codes: ERROR_CASES says whose each is")
+                taken = [w for cases in own.values() for w in cases]
+                whens = ["; ".join(w for w in whens if w not in taken)] + ["; ".join(own[n]) for n in names[1:]]
             for code, case in zip(names, whens):
                 case = case[:1].upper() + case[1:]
                 errors.append({"status": int(status), "code": code, "name": code.replace("_", "-"), "when": case})
@@ -421,50 +434,31 @@ def indexing(language: str, path: str, alternate: bool, noindex: bool = False) -
 
 
 def hero(page: str, catalog: dict, root: str, language: str, spec: dict, extra: dict) -> str:
-    if page == "home":   # site/hero.html, filled with the page's values (page_html())
+    """What opens a page: the home's title over its scene (site/hero.html, filled with the page's values by
+    page_html()), any other page's title at the left."""
+    if page == "home":
         return (SITE / "hero.html").read_text(encoding="utf-8")
-    if page == "translations" and "h1" not in extra:
-        return (f'<div class="wrap hero small">\n    <span class="eyebrow">{catalog["tr_eyebrow"]}</span>\n'
-                f'    <h1>{catalog["tr_title"]}</h1>\n    <p class="lede">{catalog["tr_lede"]}</p>\n  </div>')
-    if page == "examples" and "h1" not in extra:
-        return (f'<div class="wrap hero small">\n    <span class="eyebrow">{catalog["examples_eyebrow"]}</span>\n'
-                f'    <h1>{catalog["examples_title"]}</h1>\n    <p class="lede">{catalog["examples_lede"]}</p>\n  </div>')
-    if page == "check" and "h1" not in extra:
-        return (f'<div class="wrap hero small">\n    <span class="eyebrow">{catalog["check_eyebrow"]}</span>\n'
-                f'    <h1>{catalog["check_title"]}</h1>\n    <p class="lede">{catalog["check_lede"]}</p>\n  </div>')
-    if page == "start" and "h1" not in extra:
-        return (f'<div class="wrap hero small">\n    <span class="eyebrow">{catalog["start_eyebrow"]}</span>\n'
-                f'    <h1>{catalog["start_title"]}</h1>\n    <p class="lede">{catalog["start_lede"]}</p>\n  </div>')
-    if page == "sdk" and "h1" not in extra:
-        return (f'<div class="wrap hero small">\n    <span class="eyebrow">{catalog["sdk_eyebrow"]}</span>\n'
-                f'    <h1>{catalog["sdk_title"]}</h1>\n    <p class="lede">{catalog["sdk_lede"]}</p>\n  </div>')
-    if page == "bridge" and "h1" not in extra:
-        return (f'<div class="wrap hero small">\n    <span class="eyebrow">{catalog["bridge_eyebrow"]}</span>\n'
-                f'    <h1>{catalog["bridge_title"]}</h1>\n    <p class="lede">{catalog["bridge_lede"]}</p>\n  </div>')
-    if page == "demo" and "h1" not in extra:
-        return (f'<div class="wrap hero small">\n    <span class="eyebrow">{catalog["demo_eyebrow"]}</span>\n'
-                f'    <h1>{catalog["demo_title"]}</h1>\n    <p class="lede">{catalog["demo_lede"]}</p>\n  </div>')
+    title, lede, more = extra.get("h1"), extra.get("lede"), extra.get("after", "")
+    if not title:
+        prefix = "tr" if page == "translations" else page
+        title, lede = catalog[f"{prefix}_title"], catalog[f"{prefix}_lede"]
     if page == "spec" and "h1" not in extra:
         translated = extra.get("translation")
+        note = ""
         if translated:
-            note = (f'\n    <p class="banner" role="note" lang="{translated["lang"]}">{html.escape(translated["banner"])} '
-                    f'<a href="{root}spec/" lang="en" hreflang="en">{html.escape(translated["english"])}</a></p>')
+            note = (f'<p class="banner" role="note" lang="{translated["lang"]}">{html.escape(translated["banner"])} '
+                    f'<a href="{root}spec/" lang="en" hreflang="en">{html.escape(translated["english"])}</a></p>\n    ')
         elif language != ENGLISH:
-            note = f'\n    <p class="note-en">{catalog["spec_english"]}</p>'
-        else:
-            note = ""
+            note = f'<p class="note-en">{catalog["spec_english"]}</p>\n    '
         start = spec["sections"].get("D")
         where = ""
         if start:
             jump = "" if translated else f' <a class="spec-jump" href="#spec-q" hidden>{catalog["spec_search"]}</a>'
-            where = f'\n    <p class="spec-start"><a href="#{start}">{catalog["spec_start"]}</a>{jump}</p>'
-        return (f'<div class="wrap hero small">\n    <span class="eyebrow">{catalog["spec_eyebrow"]}</span>\n'
-                f'    <h1>{catalog["spec_title"]}</h1>\n    <p class="lede">{catalog["spec_lede"]}</p>{note}{where}\n'
-                f'    {status_chips(spec, catalog)}\n'
-                f'    {drafts_nav(catalog, root, language, "current", translated is None)}\n  </div>')
-    more = f'\n    {extra["after"]}' if extra.get("after") else ""
-    return (f'<div class="wrap hero small">\n    <span class="eyebrow">{extra["eyebrow"]}</span>\n'
-            f'    <h1>{extra["h1"]}</h1>\n    <p class="lede">{extra["lede"]}</p>{more}\n  </div>')
+            where = f'<p class="spec-start"><a href="#{start}">{catalog["spec_start"]}</a>{jump}</p>\n    '
+        more = (f'{note}{status_chips(spec, catalog)}\n    {where}'
+                f'{drafts_nav(catalog, root, language, "current", translated is None)}')
+    return (f'<div class="hero hero-inner">\n    <h1>{title}</h1>\n    <p class="lede">{lede}</p>'
+            + (f"\n    {more}" if more else "") + "\n  </div>")
 
 
 def drafts_nav(catalog: dict, root: str, language: str, here: str, translations: bool = True) -> str:
@@ -483,9 +477,11 @@ def drafts_nav(catalog: dict, root: str, language: str, here: str, translations:
         if translations and c in TRANSLATIONS and TRANSLATIONS[c] not in seen:
             seen.add(TRANSLATIONS[c])
             links.append(f'<a href="{root}{folder(c)}spec/" lang="{hl}" hreflang="{hl}">{html.escape(name)}</a>')
-    links = f'<p class="translations">{catalog["spec_translations"]} {" · ".join(links)}</p>' if links else ""
-    return (f'<nav class="drafts" aria-label="{catalog["spec_drafts"]}"><span class="drafts-label">'
-            f'{catalog["spec_drafts"]}</span><ul>{"".join(items)}</ul></nav>{links}')
+    links = f'<p class="translations">{catalog["spec_translations"]} {", ".join(links)}</p>' if links else ""
+    # The drafts before this one are for who comes back to one: folded, except on their own pages.
+    opened = "" if here == "current" else " open"
+    return (f'<details class="drafts"{opened}><summary>{catalog["footer_drafts"]}</summary><nav aria-label="{catalog["spec_drafts"]}">'
+            f'<ul>{"".join(items)}</ul></nav></details>{links}')
 
 
 def put_diagrams(text: str, catalog: dict, sections: dict, drawn: bool, ui: str, meta: dict | None = None) -> str:
@@ -601,9 +597,18 @@ def problem(error: dict) -> str:
                                    "status": error["status"], "code": error["code"]}, indent=1))
 
 
+def error_types(spec: dict) -> dict:
+    """§ 12's cases by type: `bad-request` has three rows, one per status, and one page."""
+    types = {}
+    for e in spec["errors"]:
+        types.setdefault(e["name"], []).append(e)
+    return types
+
+
 def errors_body(spec: dict, root: str) -> str:
+    first = {id(cases[0]) for cases in error_types(spec).values()}
     rows = "\n".join(
-        f'<tr id="{e["name"]}"><td><a href="{e["name"]}/"><code>{e["name"]}</code></a></td><td class="num">{e["status"]}</td>'
+        f'<tr{" id=" + chr(34) + e["name"] + chr(34) if id(e) in first else ""}><td><a href="{e["name"]}/"><code>{e["name"]}</code></a></td><td class="num">{e["status"]}</td>'
         f'<td><code>{e["code"]}</code></td><td>{inline(e["when"], {}) or "—"}</td></tr>' for e in spec["errors"])
     number = spec["errors_section"]
     anchor = spec["sections"].get(number, "")
@@ -618,15 +623,15 @@ def errors_body(spec: dict, root: str) -> str:
             f'characters.</p>\n</section>')
 
 
-def error_body(spec: dict, error: dict, root: str) -> str:
+def error_body(spec: dict, cases: list, root: str) -> str:
+    error, others = cases[0], cases[1:]
+    also = "".join(f'<div><dt>Also {e["status"]}</dt><dd>{inline(e["when"], {})}.</dd></div>\n' for e in others)
     number = spec["errors_section"]
     anchor = spec["sections"].get(number, "")
-    when = inline(error["when"], {}) or "—"
-    return (f'<section class="prose" lang="en">\n<dl class="facts">\n'
-            f'<div><dt>Status</dt><dd>{error["status"]}</dd></div>\n'
+    return (f'<section class="prose" lang="en">\n<dl class="data">\n'
+            f'<div><dt>Status</dt><dd>{error["status"]}</dd></div>\n{also}'
             f'<div><dt>code</dt><dd><code>{error["code"]}</code></dd></div>\n'
-            f'<div><dt>type</dt><dd><code>{SITE_URL}errors/{error["name"]}</code></dd></div>\n'
-            f'<div><dt>When</dt><dd>{when}</dd></div>\n</dl>\n'
+            f'<div><dt>type</dt><dd><code>{SITE_URL}errors/{error["name"]}</code></dd></div>\n</dl>\n'
             f'<p>As a server sends it (<code>application/problem+json</code>, RFC 9457), with a <code>detail</code> '
             f'for people when it has one:</p>\n<pre tabindex="0"><code class="language-json">{problem(error)}</code></pre>\n'
             f'<p><a href="{root}errors/#{error["name"]}">Every error type</a> · '
@@ -781,7 +786,7 @@ def requirements_body(spec: dict, root: str) -> str:
             f'(<a href="{root}spec/#35-changes-and-proposals">§&nbsp;3.5</a>). Here is each one, and what sees it: the '
             f'checks of the <a href="{REPO}/blob/main/conformance/run.py">conformance suite</a> that cover it, or why the '
             f'suite cannot see it, a client\'s rule or one inside a server.</p>\n'
-            f'<dl class="facts"><div><dt>In all</dt><dd>{total} requirements</dd></div>'
+            f'<dl class="data"><div><dt>In all</dt><dd>{total} requirements</dd></div>'
             f'<div><dt>Suite</dt><dd>{counts["suite"]} checked by the suite</dd></div>'
             f'<div><dt>Clients</dt><dd>{counts["client"]} a client keeps</dd></div>'
             f'<div><dt>Inside</dt><dd>{counts["unseen"]} inside a server</dd></div></dl>\n{by_section}\n{body}\n</section>')
@@ -855,8 +860,7 @@ def registry_body(root: str) -> str:
               f'<thead><tr><th scope="col">Level</th>{heads}</tr></thead>\n<tbody>\n{mrows}\n</tbody></table></div>')
     return f"""<section class="prose wide" lang="en">
 <p>The implementations that pass the conformance suite, with the levels they reach and the draft they passed
-(<a href="{root}conformance/">conformance levels</a>). The reference server comes first: it is the text's own, and
-it passes every level.</p>
+(<a href="{root}conformance/">conformance levels</a>). The reference server comes first: it is the text's own.</p>
 <div class="table" tabindex="0" role="region" aria-label="Implementations"><table>
 <thead><tr><th scope="col">Implementation</th><th scope="col">Kind</th><th scope="col">Levels</th>
 <th scope="col" class="num">Draft</th><th scope="col">Licence</th><th scope="col" class="num">Checked</th></tr></thead>
@@ -993,27 +997,30 @@ def footer_translation(language: str, root: str) -> tuple:
 
 
 def page_header(language: str, catalog: dict, root: str, path: str, page: str, versions: dict) -> str:
-    """The page's header (boreale-site's chrome): the site's links, "Try it" as the call to action, GitHub."""
+    """The page's header (boreale-site's landscape): how it works, then what an author needs, the specification
+    as the call to action, GitHub."""
     home = root + folder(language)
-    current = {"spec": "nav_spec", "demo": "nav_try"}.get(page)
-    if path == "conformance/":
-        current = "footer_conformance"
-    return LANTERN.header(language, catalog, root, path, links=[
-        ("nav_how", f"{home}#how"), ("nav_spec", f"{home}spec/"), ("nav_sdk", SDK_URL),
+    current = {"spec": "nav_spec", "demo": "footer_demo", "start": "footer_start",
+               "conformance": "footer_conformance"}.get(page)
+    return landscape.header(LANTERN, language, catalog, root, path, links=[
+        ("nav_how", f"{home}#how"), ("footer_start", f"{home}start/"), ("footer_demo", f"{home}demo/"),
         ("footer_conformance", f"{root}conformance/"),
-    ], cta=("nav_try", f"{home}demo/"), github=REPO, current=current, label=catalog["nav_label"], latest=versions)
+    ], cta=("nav_spec", f"{home}spec/"), github=REPO, current=current, label=catalog["nav_label"], latest=versions)
 
 
 def page_footer(language: str, catalog: dict, root: str) -> str:
-    """The page's footer: the protocol's pages, the rest of the project, the licences' line and the trademarks."""
+    """The page's footer: the text, what an author needs, the rest of the project, the licences' line and the
+    trademarks. Lantern SDK and Lantern Bridge are among Boréale's sites, under the columns."""
     home = root + folder(language)
-    translation = footer_translation(language, root)
-    return LANTERN.footer(language, catalog, root, columns=[
-        (catalog["nav_project"], [(catalog["nav_spec"], f"{home}spec/"), (catalog["footer_conformance"], f"{root}conformance/"),
-                                  (catalog["footer_errors"], f"{root}errors/"), (catalog["footer_drafts"], f"{root}spec/changes/"),
-                                  translation]),
-        (catalog["footer_label"], [(catalog["footer_start"], f"{home}start/"), (catalog["footer_check"], f"{home}check/"), (catalog["footer_examples"], f"{home}examples/"), (catalog["nav_sdk"], SDK_URL), (catalog["nav_bridge"], BRIDGE_URL), (catalog["footer_translations"], f"{home}translations/"), (catalog["footer_demo"], f"{home}demo/"), (catalog["footer_releases"], f"{root}releases/"),
-                                   ("GitHub", REPO), (catalog["footer_issues"], f"{REPO}/issues")]),
+    return landscape.footer(LANTERN, language, catalog, root, columns=[
+        (catalog["nav_project"], [(catalog["nav_spec"], f"{home}spec/"), footer_translation(language, root),
+                                  (catalog["footer_drafts"], f"{root}spec/changes/"), (catalog["footer_errors"], f"{root}errors/"),
+                                  (catalog["footer_releases"], f"{root}releases/")]),
+        (catalog["implement_title"], [(catalog["footer_start"], f"{home}start/"), (catalog["footer_demo"], f"{home}demo/"),
+                                      (catalog["footer_check"], f"{home}check/"), (catalog["footer_examples"], f"{home}examples/"),
+                                      (catalog["footer_conformance"], f"{root}conformance/")]),
+        (catalog["footer_label"], [("GitHub", REPO), (catalog["footer_issues"], f"{REPO}/issues"),
+                                   (catalog["footer_translations"], f"{home}translations/")]),
     ], about=[catalog["footer_license"]], fine=catalog["footer_trademarks"])
 
 
@@ -1295,6 +1302,9 @@ def crumbs_html(catalog: dict, root: str, language: str, items: list) -> str:
             + "".join(parts) + "</ol></nav>")
 
 
+LIVE = {}   # what the home page shows of the demo library (tools/live.py, read()), filled by main() once it is built
+
+
 def demo_stats() -> dict:
     """What the demo library holds, counted from its source (site/demo/demo.json) at each build."""
     data = json.loads(make_demo.SOURCE.read_text(encoding="utf-8"))
@@ -1328,8 +1338,8 @@ def demo_cards(catalog: dict) -> str:
         rows = "".join(f"<div><dt>{catalog[k]}</dt><dd>{html.escape(str(v))}</dd></div>" for k, v in facts)
         return (f'<li class="card"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true">{icon}</svg>'
                 f'<h3>{catalog["demo_" + kind]}</h3><p class="count">{st[kind]["count"]}</p>'
-                f'<p>{catalog["demo_" + kind + "_text"]}</p><dl class="facts">{rows}</dl></li>')
-    return ('<ul class="cards cards-small stats">'
+                f'<p>{catalog["demo_" + kind + "_text"]}</p><dl class="data">{rows}</dl></li>')
+    return ('<ul class="cards stats">'
             + card("games", '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
                    [("demo_k_platforms", st["games"]["platforms"])])
             + card("homebrew", '<path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z"/><path d="M3.5 7 12 11.5 20.5 7M12 11.5v10"/>',
@@ -1338,6 +1348,56 @@ def demo_cards(catalog: dict) -> str:
             + card("cheats", '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/>',
                    [("demo_k_platforms", st["cheats"]["platforms"]), ("demo_k_cheats", st["cheats"]["codes"])])
             + "</ul>")
+
+
+def status(catalog: dict, versions: dict, key: str) -> str:
+    """Where a project of Boréale's sites stands: its published version, else that it is coming; nothing when GitHub
+    could not say."""
+    if key in versions:
+        return html.escape(versions[key])
+    return "" if key in getattr(versions, "unknown", ()) else catalog["sites_soon"]
+
+
+def home_values(catalog: dict, root: str, language: str, versions: dict) -> dict:
+    """What site/home.html and site/hero.html hold that is more than a text: the scene, the lists, the demo library
+    read on the page (tools/live.py) and the three ways on."""
+    home = root + folder(language)
+
+    def door(mark, title, href, state):
+        return (f'<li class="card"><img src="{root}assets/marks/{mark}.svg" alt="" width="44" height="44">'
+                f'<h3><a href="{href}">{catalog[title]}</a></h3><p>{catalog[title + "_text"]}</p>'
+                + (f'<p class="state">{state}</p>' if state else "") + "</li>")
+    return {
+        "scene": scene.html(catalog["scene_label"]),
+        "facts": landscape.facts([(catalog[f"fact_{k}"], catalog[f"fact_{k}_text"]) for k in ("install", "own", "free")]),
+        "live": live.html(catalog, root, LIVE) if LIVE else "",
+        "carried": landscape.rows([(catalog["carry_games"], catalog["carry_games_text"]),
+                                   (catalog["carry_updates"], catalog["carry_updates_text"]),
+                                   (catalog["what_saves"], catalog["carry_saves_text"]),
+                                   (catalog["what_homebrew"], catalog["carry_homebrew_text"]),
+                                   (catalog["what_cheats"], catalog["what_cheats_text"]),
+                                   (catalog["carry_sync"], catalog["carry_sync_text"])]),
+        "doors": '<ul class="cards doors">'
+                 + door("bridge", "door_library", BRIDGE_URL + folder(language), f'Lantern Bridge{said(status(catalog, versions, "bridge"))}')
+                 + door("sdk", "door_app", SDK_URL + folder(language), f'Lantern SDK{said(status(catalog, versions, "sdk"))}')
+                 + door("lantern", "door_text", f"{home}spec/", f'{catalog["spec_chip_draft"]} {DRAFT}') + "</ul>",
+    }
+
+
+def said(state: str) -> str:
+    return f' <span>{state}</span>' if state else ""
+
+
+def start_values(catalog: dict, root: str, language: str) -> dict:
+    """The quick start's two lists: writing a server or a client, and what comes with the text."""
+    home = root + folder(language)
+    box = [("spec", f"{home}spec/"), ("schemas", f"{REPO}/tree/main/schemas/v1"), ("suite", f"{root}conformance/"),
+           ("vectors", f"{REPO}/tree/main/vectors"), ("server", f"{REPO}/tree/main/server"), ("sdk", SDK_URL + folder(language))]
+    return {
+        "ways": landscape.rows([(catalog["server_title"], catalog["server_text"]), (catalog["client_title"], catalog["client_text"]),
+                                (catalog["what_static"], catalog["what_static_text"])]),
+        "box": landscape.rows([(f'<a href="{href}">{catalog["box_" + k]}</a>', catalog[f"box_{k}_text"]) for k, href in box]),
+    }
 
 
 def default_crumbs(page: str, path: str, catalog: dict) -> list:
@@ -1375,15 +1435,14 @@ def page_html(template: str, language: str, catalog: dict, path: str, page: str,
         "og_locale": OG_LOCALES[language],
         "first_visit": ' data-first-visit=""' if language == ENGLISH and path == "" else "",
         "indexing": indexing(language, path, extra.get("alternate", page in PAGES.values()), extra.get("noindex", False)),
-        # The page chrome (boreale-site's chrome.css and chrome.js): the aurora behind the home page's header and
-        # hero, a quieter sky elsewhere; the home's sections hold their own gutters, the other pages' main does.
+        # The page around the text is boreale-site's landscape: a place of its own under the home's hero, the same
+        # sky, quieter, over the other pages; the home's sections hold their own gutters, the others' main does.
+        "theme": landscape.theme(root if page == "home" else None),
         "skip": LANTERN.skip(catalog),
-        "sky": LANTERN.sky(home=page == "home"),
+        "sky": landscape.sky() if page == "home" else LANTERN.sky(),
         "header": page_header(language, catalog, root, extra.get("lang_path", path), page, versions),
         "main_class": "" if page == "home" else ' class="wrap"',
         "footer": page_footer(language, catalog, root),
-        # The hero's line under the title, each of its parts kept whole ("SHA-256" never broken).
-        "hero_sub_parts": "".join(f'<li>{part}</li>' for part in catalog["hero_sub"].split(" · ")),
         "audience": LANTERN.audience(root),
         "crumbs": crumbs_html(catalog, root, language, extra["crumbs"] if "crumbs" in extra else default_crumbs(page, path, catalog)),
         "hero": hero(page, catalog, root, language, spec, extra),
@@ -1395,7 +1454,7 @@ def page_html(template: str, language: str, catalog: dict, path: str, page: str,
                        + (f'<script src="{root}assets/figures.js" defer></script>' if page in ("spec", "start") else "")
         + (f'<script src="{root}assets/code.js" defer data-copy="{html.escape(catalog["ui_copy"], quote=True)}" data-copied="{html.escape(catalog["ui_copied"], quote=True)}" data-failed="{html.escape(catalog["ui_copy_failed"], quote=True)}"></script>' if page in ("spec", "start", "examples") else "")
         + (f'<script src="{root}assets/check.js" defer></script>' if page == "check" else "")
-        + (f'<script src="{root}assets/rail.js" defer data-label="{html.escape(catalog["home_rail"], quote=True)}"></script>' if page == "home" else ""),
+        + (f'<script src="{root}assets/live.js" defer></script>' if page == "home" else ""),
     })
     if page in MOVED and not body:
         text, url = MOVED[page]
@@ -1404,7 +1463,6 @@ def page_html(template: str, language: str, catalog: dict, path: str, page: str,
     elif page in ("home", "demo", "start", "check", "examples", "translations") and not body:
         body = (SITE / f"{page}.html").read_text(encoding="utf-8")
         values["demo_url"] = SITE_URL + "demo/"
-        values["diagram_overview"] = diagrams.render("overview", catalog)
         values["diagram_connect"] = diagrams.render("connect", catalog, None, None, stepper=True)
         values["demo_hash"] = DEMO_FILE
         # \x01…\x02 in an example mark what makes it differ from its twin (<mark>, after the escaping)
@@ -1413,6 +1471,10 @@ def page_html(template: str, language: str, catalog: dict, path: str, page: str,
         values["translations_table"] = translations_table(catalog, root, values["home"])
         values["check_options"] = "".join(
             f'<option value="{n}"{" selected" if n == "handshake" else ""}>{n}</option>' for n in schema_names())
+        if page == "home":
+            values.update(home_values(catalog, root, language, versions))
+        if page == "start":
+            values.update(start_values(catalog, root, language))
         if page == "demo":
             values["demo_qr"] = qr.svg(SITE_URL + "demo/", catalog["demo_qr_alt"])
             values["demo_cards"] = demo_cards(catalog)
@@ -1560,6 +1622,9 @@ def main() -> None:
 
     # The demo library and its trapped variant (tools/make_demo.py), before its page.
     demo = make_demo.build(out / "demo")
+    if demo is not None:
+        LIVE.update(live.read(out / "demo"))
+        live.copy_covers(LIVE, out / "demo", out / "assets" / "covers")
     translations = {}
     for language, name in TRANSLATIONS.items():
         if name not in translations:
@@ -1596,7 +1661,7 @@ def main() -> None:
         write(f"spec/{v}/", page_html(template, ENGLISH, en, f"spec/{v}/", "spec", d, versions, spec_body(
             d, en, source=f"{REPO}/blob/{ref}/SPEC.md",
             label=f"SPEC.md at {commit[:7]}, on GitHub" if commit else "SPEC.md on GitHub"), {
-            "title": f"Draft {v} · Specification · Lantern", "eyebrow": f"Specification · draft {v}",
+            "title": f"Draft {v} · Specification · Lantern",
             "h1": f"The Lantern protocol, draft {v}",
             "lede": (f"SPEC.md as it was when draft {v} was merged (lantern#{pr}), kept as it was." if commit else
                      f"SPEC.md of draft {v}, the current draft, as it is now: it is kept as it was once merged."),
@@ -1608,7 +1673,7 @@ def main() -> None:
     (out / "spec" / "search.json").write_text(json.dumps(search_index(spec), ensure_ascii=False, separators=(",", ":")) + "\n",
                                               encoding="utf-8")
     write("spec/changes/", page_html(template, ENGLISH, en, "spec/changes/", "spec", spec, versions, changes_body(drafts), {
-        "title": "What changed, draft by draft · Lantern", "eyebrow": "Specification · its drafts",
+        "title": "What changed, draft by draft · Lantern",
         "h1": "What changed, draft by draft",
         "lede": "Each draft of the specification, what it says it changed, and its sections against the one before.",
         "description": "The Lantern protocol's drafts, from 0.1 to the current one, and what each one changed.",
@@ -1616,47 +1681,48 @@ def main() -> None:
         "after": drafts_nav(en, "../../", ENGLISH, "changes")}))
     if demo is not None:
         write("demo/trapped/", page_html(template, ENGLISH, en, "demo/trapped/", "demo", spec, versions, trapped_body(), {
-            "title": "Trapped libraries, for testing clients · Lantern", "eyebrow": "Demo · broken on purpose",
+            "title": "Trapped libraries, for testing clients · Lantern",
             "h1": "Trapped libraries", "lede": "Static libraries with one fault each, and what a client must do about it.",
             "description": "Lantern static libraries broken on purpose, for testing clients.",
             "noindex": True, "alternate": False, "lang_path": "demo/",
             "crumbs": [(en["footer_demo"], "demo/"), ("Trapped libraries", None)]}), listed=False)
     # The error types, in English: their addresses are the `type` of SPEC.md's section of errors.
     write("errors/", page_html(template, ENGLISH, en, "errors/", "errors", spec, versions, errors_body(spec, "../"), {
-        "title": "Error types · Lantern", "eyebrow": "Errors · RFC 9457", "h1": "Error types",
+        "title": "Error types · Lantern", "h1": "Error types",
         "lede": f"The <code>type</code> of each error a Lantern server returns, from the specification's §&nbsp;{spec['errors_section']}.",
         "description": "The error types of the Lantern protocol: each one's status, code and when a server returns it.",
         "lang_path": "spec/", "crumbs": [(en["footer_errors"], None)]}))
-    pages = [("conformance/", "Conformance levels", "Conformance · SPEC.md § 17", "Who may say “Lantern compatible”, at which level, and how the suite decides.",
+    pages = [("conformance/", "Conformance levels", "Who may say “Lantern compatible”, at which level, and how the suite decides.",
               "The conformance levels of the Lantern protocol, from Lantern Core to +deltas, Lantern Static, and how the suite decides.",
               conformance_body(spec, "../")),
-             ("requirements/", "Requirements and their checks", "Traceability · SPEC.md § 3.5",
+             ("requirements/", "Requirements and their checks",
               "Each requirement of the specification, by its id, and the conformance suite's checks that cover it.",
               "Every MUST and SHOULD of the Lantern protocol, by id, and the conformance checks that cover it.",
               requirements_body(spec, "../")),
-             ("implementations/", "Implementations", "Registry · SPEC.md § 17",
+             ("implementations/", "Implementations",
               "The servers and clients that pass the conformance suite, and the levels they reach.",
               "The registry of Lantern implementations and the conformance levels they reach.", registry_body("../")),
-             ("releases/", "Releases", "Releases · SPEC.md § 3.6",
+             ("releases/", "Releases",
               "Each version of the text, its files, their sums and their attestations, and how to check them.",
               "How the Lantern protocol's versions are released, and how to verify a release's files with gh attestation verify.",
               releases_body("../")),
-             ("badge/", "The “Lantern compatible” badge", "Badge · SPEC.md § 17",
+             ("badge/", "The “Lantern compatible” badge",
               "For an implementation that passes the suite, at the level it reaches.",
               "The Lantern compatible badges, one per conformance level, and how to show them.", badge_body("../"))]
-    for path, h1, eyebrow, lede, description, body in pages:
+    for path, h1, lede, description, body in pages:
         write(path, page_html(template, ENGLISH, en, path, "conformance", spec, versions, body, {
-            "title": f"{h1} · Lantern", "eyebrow": eyebrow, "h1": h1, "lede": lede, "description": description,
+            "title": f"{h1} · Lantern", "h1": h1, "lede": lede, "description": description,
             "lang_path": "", "crumbs": ([(en["footer_conformance"], None)] if path == "conformance/" else
                                         [(en["footer_conformance"], "conformance/"), (h1, None)])}))
     (out / "assets" / "badges").mkdir(parents=True, exist_ok=True)
     for key, label in LEVELS:
         (out / "assets" / "badges" / badge_file(key)).write_text(badge_svg(key, label), encoding="utf-8")
-    for error in spec["errors"]:
+    for cases in error_types(spec).values():
+        error = cases[0]
         write(f"errors/{error['name']}/", page_html(
-            template, ENGLISH, en, f"errors/{error['name']}/", "errors", spec, versions, error_body(spec, error, "../../"), {
-                "title": f"{error['name']} · Lantern errors", "eyebrow": f"Error type · {error['status']}",
-                "h1": f"<code>{error['name']}</code>", "lede": inline(error["when"], {}) or f"HTTP {error['status']}.",
+            template, ENGLISH, en, f"errors/{error['name']}/", "errors", spec, versions, error_body(spec, cases, "../../"), {
+                "title": f"{error['name']} · Lantern errors",
+                "h1": f"<code>{error['name']}</code>", "lede": (inline(error["when"], {}) or f"HTTP {error['status']}") + ".",
                 "description": f"The Lantern protocol's {error['code']} error: HTTP {error['status']}.",
                 "lang_path": "spec/", "crumbs": [(en["footer_errors"], "errors/"), (error["name"], None)]}))
     (out / "sitemap.xml").write_text(

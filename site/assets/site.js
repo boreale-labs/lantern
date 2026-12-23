@@ -1,12 +1,9 @@
-// Lantern's site (site/README.md): the copy buttons of the home page and the
-// demo. The page chrome's script (the home's aurora, the header's links on a
-// phone, the cards' glow and the sections' reveal) is boreale-site's
-// chrome.js; the header's two menus and the language chosen are its
-// boreale.js and lang.js. One dark look, Boréale's, as PlayGuard's and
-// Pulka's.
+// Lantern's site (site/README.md): the copy button of the demo's address. The
+// page around it (the header, its menus, the languages) is boreale-site's
+// chrome.js, boreale.js and lang.js.
 'use strict';
 
-// The copy buttons (the home page's request, the demo's address): a button
+// The copy buttons (the demo's address): a button
 // with data-copy="<id>" copies that element's text (or a field's value). It
 // is hidden in the markup, so that without script no dead button shows; its
 // words (data-label, data-copied, data-failed) are the page's, in its

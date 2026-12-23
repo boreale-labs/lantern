@@ -31,11 +31,17 @@ jobs:
     permissions:
       contents: read
       pages: read   # asked by the reusable workflow (the site's address)
-    uses: boreale-labs/boreale-site/.github/workflows/site.yml@cc706c1da4118d9b23fbca64fc1c94a59406b3f6 # v1.3.0
+    uses: boreale-labs/boreale-site/.github/workflows/site.yml@137becf8d257d5d3acaa49fe1028b1cc147a20c5   # as library/boreale-site's
     with:
       # The specification's drafts are SPEC.md at their commits (git show): the whole history.
       fetch_depth: 0
       build: python3 tools/build_site.py build
+      browsers: '["chromium", "firefox", "webkit"]'
+      # 173 pages in both themes and three browsers: each on an iPhone, one of each kind on the other screens too.
+      wide: '["", "fr/", "de/", "ja/", "ru/", "spec/", "fr/spec/", "spec/changes/", "spec/0.7/", "start/", "check/", "examples/", "demo/", "translations/", "conformance/", "requirements/", "implementations/", "badge/", "releases/", "errors/", "errors/bad-request/", "sdk/"]'
+      axe_english: true
+      timeout_minutes: 45
+      layout_timeout_minutes: 25
       check: |
         # Their links, catalogs and Content-Security-Policy.
         python3 tools/check_site.py build
