@@ -55,6 +55,7 @@ import diagrams  # noqa: E402  (tools/diagrams.py: the specification's figures)
 import live  # noqa: E402  (tools/live.py: the demo library read on the home page)
 import qr  # noqa: E402  (tools/qr.py: the demo's QR code)
 import scene  # noqa: E402  (tools/scene.py: the place the home page opens on)
+import shots  # noqa: E402  (tools/shots.py: the home page's two screens of an app that speaks Lantern)
 import requirements as spec_requirements  # noqa: E402  (tools/requirements.py)
 import boreale_site as boreale  # noqa: E402  (library/boreale-site)
 from boreale_site import landscape  # noqa: E402
@@ -1361,24 +1362,31 @@ def status(catalog: dict, versions: dict, key: str) -> str:
 
 
 def home_values(catalog: dict, root: str, language: str, versions: dict) -> dict:
-    """What site/home.html and site/hero.html hold that is more than a text: the scene, the lists, the demo library
-    read on the page (tools/live.py) and the three ways on."""
+    """What site/home.html and site/hero.html hold that is more than a text: the scene, the lists, Pulka's
+    screens (tools/shots.py), the demo library read on the page (tools/live.py) and the three ways on."""
     home = root + folder(language)
 
     def door(mark, title, href, state):
         return (f'<li class="card"><img src="{root}assets/marks/{mark}.svg" alt="" width="44" height="44">'
                 f'<h3><a href="{href}">{catalog[title]}</a></h3><p>{catalog[title + "_text"]}</p>'
                 + (f'<p class="state">{state}</p>' if state else "") + "</li>")
+
+    def shot(name, alt, caption=None):
+        at, (whole, phone) = f"{root}assets/shots/{language}/{name}", shots.SIZES[name]
+        return landscape.shot(f"{at}-light.webp", catalog[alt], *whole, dark=f"{at}-dark.webp", caption=caption,
+                              phone=(f"{at}-phone-light.webp", f"{at}-phone-dark.webp", *phone) if phone else None)
     return {
         "scene": scene.html(catalog["scene_label"]),
         "facts": landscape.facts([(catalog[f"fact_{k}"], catalog[f"fact_{k}_text"]) for k in ("install", "own", "free")]),
         "live": live.html(catalog, root, LIVE, "," if language in DECIMAL_COMMA else ".") if LIVE else "",
         "carried": landscape.rows([(catalog["carry_games"], catalog["carry_games_text"]),
                                    (catalog["carry_updates"], catalog["carry_updates_text"]),
-                                   (catalog["what_saves"], catalog["carry_saves_text"]),
                                    (catalog["what_homebrew"], catalog["carry_homebrew_text"]),
-                                   (catalog["what_cheats"], catalog["what_cheats_text"]),
-                                   (catalog["carry_sync"], catalog["carry_sync_text"])]),
+                                   (catalog["carry_sync"], catalog["carry_sync_text"]),
+                                   (catalog["safe_home"], catalog["safe_home_text"])], phone="swipe"),
+        "shot_sign_in": shot("sign_in", "pass_alt", catalog["pass_note"]),
+        "shot_saves": shot("saves", "saves_alt", catalog["pass_note"]),
+        "saves_text": ("" if language.startswith(("ja", "zh")) else " ").join((catalog["carry_saves_text"], catalog["safe_saves_text"])),
         "doors": '<ul class="cards doors">'
                  + door("bridge", "door_library", BRIDGE_URL + folder(language), f'Lantern Bridge{said(status(catalog, versions, "bridge"))}')
                  + door("sdk", "door_app", SDK_URL + folder(language), f'Lantern SDK{said(status(catalog, versions, "sdk"))}')

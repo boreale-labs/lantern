@@ -2,7 +2,23 @@
     {{facts}}
   </section>
 
+  <section id="safe" class="section split middle">
+    <div class="section-head">
+      <h2>{{pass_title}}</h2>
+      <p>{{pass_text}}</p>
+    </div>
+    {{shot_sign_in}}
+  </section>
+
   {{live}}
+
+  <section id="saves" class="section split middle flip">
+    <div class="section-head">
+      <h2>{{saves_title}}</h2>
+      <p>{{saves_text}}</p>
+    </div>
+    {{shot_saves}}
+  </section>
 
   <section id="what" class="section split">
     <div class="section-head">
@@ -10,19 +26,6 @@
       <p>{{carry_lede}}</p>
     </div>
     {{carried}}
-  </section>
-
-  <section id="safe" class="section split flip">
-    <div class="section-head">
-      <h2>{{safe_title}}</h2>
-      <p>{{safe_lede}}</p>
-    </div>
-    <ul class="cards pairs">
-      <li class="card"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><h3>{{safe_approve}}</h3><p>{{safe_approve_text}}</p></li>
-      <li class="card"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 3.5l8.5 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M12 16.5v-3"/><circle cx="12" cy="12" r="1.6"/></svg><h3>{{safe_home}}</h3><p>{{safe_home_text}}</p></li>
-      <li class="card"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2"/></svg><h3>{{safe_saves}}</h3><p>{{safe_saves_text}}</p></li>
-      <li class="card"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg><h3>{{safe_hidden}}</h3><p>{{safe_hidden_text}}</p></li>
-    </ul>
   </section>
 
   <section id="next" class="section">

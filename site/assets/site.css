@@ -92,19 +92,17 @@
 }
 
 /* ---- The home page's other parts. */
-@media (max-width: 600px) { .home { --rhythm: 60px; } .home .section > * + * { margin-top: 24px; } .home .section.split > * { margin-top: 0; } .home .rows > div { padding: 13px 0; } .home .facts { gap: 20px; } }
-@media (min-width: 600px) { .pairs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .home { --rhythm: 60px; } .home .section > * + * { margin-top: 24px; } .home .section.split > * { margin-top: 0; } .home .rows:not(.swipe) > div { padding: 13px 0; } .home .facts { gap: 20px; } }
 .card > .icon { fill: none; stroke: currentcolor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.pairs .icon { width: 36px; height: 36px; margin-bottom: 8px; }
 .doors .card { grid-template-rows: auto auto 1fr auto; }
 .doors .state { margin-top: 8px; color: var(--text); font-weight: 600; font-size: 0.9375rem; }
 .doors .state span { margin-left: 8px; color: var(--muted); font-weight: 400; }
 /* A phone: the mark beside the words, so that a card is as high as what it says. */
 @media (max-width: 599.98px) {
-  :is(.pairs, .doors) { gap: 12px; }
-  :is(.pairs, .doors) .card { grid-template-columns: 40px minmax(0, 1fr); grid-template-rows: none; gap: 6px 16px; padding: 20px; }
-  :is(.pairs, .doors) .card > :first-child { grid-row: 1 / span 3; width: 40px; height: 40px; margin: 0; }
-  :is(.pairs, .doors) .card > :not(:first-child) { grid-column: 2; margin-top: 0; }
+  .doors { gap: 12px; }
+  .doors .card { grid-template-columns: 40px minmax(0, 1fr); grid-template-rows: none; gap: 6px 16px; padding: 20px; }
+  .doors .card > :first-child { grid-row: 1 / span 3; width: 40px; height: 40px; margin: 0; }
+  .doors .card > :not(:first-child) { grid-column: 2; margin-top: 0; }
 }
 .questions details { scroll-margin-top: 8px; }
 .questions details > p + p { padding-top: 12px; }
