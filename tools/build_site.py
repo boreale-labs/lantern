@@ -1433,6 +1433,7 @@ def page_html(template: str, language: str, catalog: dict, path: str, page: str,
         "title": extra.get("title") or catalog[f"title_{page}"],
         "description": html.escape(extra.get("description") or catalog[f"description_{page}"], quote=True),
         "og_locale": OG_LOCALES[language],
+        "share_image": LANTERN.share_image(language, catalog["title_home"]),
         "first_visit": ' data-first-visit=""' if language == ENGLISH and path == "" else "",
         "indexing": indexing(language, path, extra.get("alternate", page in PAGES.values()), extra.get("noindex", False)),
         # The page around the text is boreale-site's landscape: a place of its own under the home's hero, the same

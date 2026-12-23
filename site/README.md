@@ -36,9 +36,9 @@ SITE_AXE=axe.min.js python3 library/boreale-site/tools/site_layout.py build   # 
 
 `.github/workflows/site.yml` checks the submodule out (`submodules: true`), builds and checks the site for each pull request touching it (a move of `library/boreale-site` included), and `ci.yml`, which calls it, publishes main's on GitHub Pages (*Settings › Pages › Source: GitHub Actions*; the custom domain is written in `build/CNAME` too).
 
-## The social preview
+## The share images
 
-`site/assets/social-preview.png` (1280 × 640, the image of a link shared on a network) is `site/social-preview.html` drawn by a browser: the lantern mark, the sentence and the overview figure (`figures/overview.svg`). When the sentence or the figure changes, run `python3 tools/diagrams.py write`, open the page at 1280 × 640 (Playwright's `page.screenshot`) and replace the PNG.
+`site/assets/social/<language>.jpg` is the picture shown for a shared link, 1280 × 640. `tools/share_images.py` of `library/boreale-site` draws them from the built home pages: the scene, and the page's title. Draw them again when one of those changes (Playwright for Python, and the package `fonts-noto-cjk`): `python3 tools/build_site.py build && python3 library/boreale-site/tools/share_images.py build site/assets/social`.
 
 ## The SDK page
 
