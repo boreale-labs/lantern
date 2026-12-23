@@ -198,6 +198,26 @@ def inline(text: str, sections: dict, refs: bool = True, ref: str = "main") -> s
     return re.sub(r"\x00(\d+)\x00", lambda m: codes[int(m.group(1))], text)
 
 
+def stacked(page: str) -> str:
+    """The page with each table ready to be read row by row on a phone (site.css): every cell says its column
+    (`data-label`), and the roles are written out, since a table laid out as blocks loses its own. The matrix of
+    levels stays a table: it is read across and down."""
+    def one(m: re.Match) -> str:
+        head, body = m.group(2), m.group(3)
+        labels = [html.escape(html.unescape(re.sub(r"<[^>]+>", "", c)).strip()) for c in re.findall(r"<th\b[^>]*>(.*?)</th>", head, re.S)]
+
+        def row(r: re.Match) -> str:
+            cells = iter(labels)
+            return '<tr role="row"' + re.sub(
+                r"<(td|th)\b", lambda c: f'<{c[1]} role="{"cell" if c[1] == "td" else "rowheader"}" data-label="{next(cells, "")}"',
+                r.group(1), flags=re.S)
+        head = head.replace("<tr", '<tr role="row"').replace("<th ", '<th role="columnheader" ')
+        body = re.sub(r"<tr\b(.*?</tr>)", row, body.replace("<tbody>", '<tbody role="rowgroup">'), flags=re.S)
+        return (f'{m.group(1)}<table class="stack{" pair" if len(labels) == 2 else ""}" role="table">'
+                f'<thead role="rowgroup">{head}</thead>{body}</table>')
+    return re.sub(r'(<div class="table"[^>]*>)<table>\s*<thead>(.*?)</thead>(.*?)</table>', one, page, flags=re.S)
+
+
 def table(rows: list, sections: dict, label: str, ref: str = "main") -> str:
     cells = [[c.strip() for c in r.strip().strip("|").split("|")] for r in rows]
     head, body = cells[0], cells[2:]
@@ -1641,7 +1661,7 @@ def main() -> None:
         nonlocal written
         target = out / path / "index.html"
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text, encoding="utf-8")
+        target.write_text(stacked(text), encoding="utf-8")
         written += 1
         if listed:
             urls.append(SITE_URL + path)
