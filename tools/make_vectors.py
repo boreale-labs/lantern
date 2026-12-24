@@ -44,6 +44,10 @@ decides.
   server takes or refuses, and the rankings it counts;
 - maintenance.json: what a client reads of a server's maintenance, and when it asks
   again (§ 4.4);
+- pickups.json: games left for a console: the steps a server takes from one state to another (§ 23.3), and what a
+  console does with one it reads (§ 23.4);
+- links.json: links from a web site (§ 24): what a server reads in the addresses of its two pages, the message it
+  sends, the address that a site keeps of what a person types, and the messages it takes;
 - transfers.json: what slows a download: the header Lantern-Pace a client reads
   (§ 6.7), a download's cause, the section `transfers` made of many, and the
   sections a server takes or refuses (§ 5.10);
@@ -90,11 +94,13 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "conformance"))
 import lantern_client as client
 import lantern_e2e as e2e
+import lantern_pickups as pickups
 
 from server import cdc, parts
 from server import ed25519 as server_ed25519
 from server import lantern_server as ls
-from server import static, telemetry
+from server import links, static, telemetry
+from server import pickups as server_pickups
 
 OUT = ROOT / "vectors"
 SEED = bytes.fromhex("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")    # RFC 8032 § 7.1, test 1
@@ -1780,6 +1786,103 @@ def maintenance_vectors():
             "now": now, "cases": cases, "ask": ask}
 
 
+def pickup_vectors():
+    steps = [{"from": a, "to": b, **({"reason": why} if why else {}), "server": server_pickups.step(a, b, why)}
+             for a, b, why in [(a, b, "space" if b == "failed" else None) for a in server_pickups.STATES
+                               for b in server_pickups.STATES]
+             + [("queued", "failed", None), ("queued", "failed", "whim"), ("waiting", "seen", "space"),
+                ("waiting", "eaten", None), ("queued", "failed", "other")]]
+    one = {"id": "pk_81", "platform": "switch", "title_id": "0100ABCD00010000", "name": "Frostline Tales",
+           "console": "d_4kP9", "state": "waiting"}
+    me = {"console": "d_4kP9", "accept": "ask", "capped": False, "held": []}
+    cases = [{"name": n, "pickup": p, **m, "does": pickups.pickup_action(p, m["console"], m["accept"], m["capped"], m["held"])}
+             for n, p, m in (
+        ("Asked", one, me), ("Seen, and not answered yet", {**one, "state": "seen"}, me),
+        ("Put in the queue without asking", one, {**me, "accept": "auto"}),
+        ("auto, with a rating cap: asked", one, {**me, "accept": "auto", "capped": True}),
+        ("The console accepts none", one, {**me, "accept": "none"}), ("What it accepts is not known", one, {**me, "accept": "always"}),
+        ("Already installed", one, {**me, "held": ["0100ABCD00010000"]}),
+        ("Already installed, and none accepted", one, {**me, "accept": "none", "held": ["0100ABCD00010000"]}),
+        ("Another console's", {**one, "console": "d_7mQ2"}, {**me, "accept": "auto"}),
+        ("In the queue already", {**one, "state": "queued"}, me), ("Declined", {**one, "state": "declined"}, me),
+        ("Expired", {**one, "state": "expired"}, me), ("In a state to come", {**one, "state": "paused"}, {**me, "accept": "auto"}),
+        ("Without a title id", {k: v for k, v in one.items() if k != "title_id"}, me),
+        ("An update's id", {**one, "title_id": "0100ABCD00010800"}, me), ("An id in lower case", {**one, "title_id": "0100abcd00010000"}, me),
+        ("Of the web, which installs nothing", {**one, "platform": "web", "title_id": "x"}, me),
+        ("Of a platform without a profile", {**one, "platform": "wiiu", "title_id": "00050000101C9400"}, me),
+        ("Not an object", "pk_81", me), ("A field to come", {**one, "launch": True}, me))]
+    return {"about": "Games left for a console (SPEC.md § 23). `steps`: what a server does when the console of a pickup in the state "
+                     "`from` says `to`: change, same (200, nothing changed), conflict (409) or bad (400). `cases`: what a client on "
+                     "`console` does with a pickup it reads: `accept` is its user's choice there, `capped` whether its token has a "
+                     "rating cap, `held` the title ids installed; skip (nothing), decline, installed (say so), ask or queue.",
+            "steps": steps, "cases": cases}
+
+
+def link_vectors():
+    a, b, state = "0100ABCD00010000", "0100ABCD00020000", "n5Yw0Kq2Zr8Tb1Lx7cVd3f"
+
+    def title(query):
+        got = links.read_title(query, ls.title_id_ok)
+        return got and {"platform": got[0], "title_ids": got[1]}
+
+    def share(query):
+        got = links.read_share(query)
+        return got and dict(zip(("platform", "origin", "state"), got, strict=True))
+    titles = [{"name": n, "query": q, "reads": title(q)} for n, q in (
+        ("One game", f"platform=switch&title_id={a}"), ("Two regions", f"platform=switch&title_id={a},{b}"),
+        ("Two, the comma escaped", f"title_id={a}%2C{b}&platform=switch"),
+        ("Another parameter: ignored", f"platform=switch&title_id={a}&utm_source=x&next=https://games.example.org"),
+        ("An Android app", "platform=android&title_id=org.example.frostlinetales"), ("A platform without a profile", "platform=wiiu&title_id=00050000101C9400"),
+        ("Without a platform", f"title_id={a}"), ("Without a title", "platform=switch"), ("An empty title", "platform=switch&title_id="),
+        ("The platform twice", f"platform=switch&platform=switch&title_id={a}"), ("The title twice", f"platform=switch&title_id={a}&title_id={b}"),
+        ("The same id twice", f"platform=switch&title_id={a},{a}"), ("A comma too many", f"platform=switch&title_id={a},"),
+        ("An update's id", "platform=switch&title_id=0100ABCD00010800"), ("In lower case", "platform=switch&title_id=0100abcd00010000"),
+        ("A platform in capitals", f"platform=Switch&title_id={a}"), ("The web", "platform=web&title_id=x"),
+        ("Markup", "platform=wiiu&title_id=%3Cimg%20src%3Dx%3E"), ("Not UTF-8", "platform=wiiu&title_id=%FF"),
+        ("Eight", "platform=wiiu&title_id=" + ",".join(f"x{i}" for i in range(8))),
+        ("Nine", "platform=wiiu&title_id=" + ",".join(f"x{i}" for i in range(9))), ("Nothing", ""))]
+    good = f"platform=switch&origin=https%3A%2F%2Fgames.example.org&state={state}"
+    shares = [{"name": n, "query": q, "reads": share(q)} for n, q in (
+        ("A site", good), ("A site on a port", good.replace("example.org", "example.org%3A8443")), ("Not escaped", good.replace("%3A%2F%2F", "://")),
+        ("A path", good.replace("example.org", "example.org%2F")), ("http", good.replace("https", "http")),
+        ("The default port", good.replace("example.org", "example.org%3A443")), ("Capitals", good.replace("games", "Games")),
+        ("A user", good.replace("games.", "shelf%40games.")), ("null", good.replace("https%3A%2F%2Fgames.example.org", "null")),
+        ("Any", good.replace("https%3A%2F%2Fgames.example.org", "*")), ("Two origins", good + "&origin=https%3A%2F%2Fother.example.org"),
+        ("Without a state", good.replace(state, "")), ("A short state", good.replace(state, state[:21])),
+        ("A long state", good.replace(state, "a" * 65)), ("A state with markup", good.replace(state, state + "%3C")), ("The web", good.replace("switch", "web")))]
+    typed = [{"typed": t, "keeps": pickups.server_address(t)} for t in (
+        "shelf.example.org", " Shelf.Example.org ", "https://shelf.example.org/", "https://shelf.example.org:8443", "shelf.example.org:8443",
+        "https://shelf.example.org:443", "HTTPS://shelf.example.org", "https://192.0.2.7:8443", "https://[2001:db8::7]:8443",
+        "http://shelf.example.org", "ftp://shelf.example.org", "javascript:alert(1)", "https://lea@shelf.example.org",
+        "https://lea:pass@shelf.example.org", "https://shelf.example.org/lantern", "https://shelf.example.org?x=1", "https://shelf.example.org#x",
+        "https://shelf.example.org\\@other.example.org", "shelf.example.org:0", "shelf.example.org:65536", "https://", "", "shelf example.org",
+        "-shelf.example.org", "shelf..example.org")]
+    expected = {"server": "https://shelf.example.org", "platform": "switch", "state": state}
+    sent = links.shared("switch", state, [a, b])
+
+    def case(name, data, origin=expected["server"], from_window=True):
+        return {"name": name, "origin": origin, "from_window": from_window, "data": data,
+                "takes": pickups.read_shared_list(data, origin, from_window, expected)}
+    messages = [
+        case("The list", sent), case("An empty one", {**sent, "title_ids": []}), case("Not complete", {**sent, "complete": False}),
+        case("A field to come: ignored", {**sent, "more": 1}), case("From another origin", sent, "https://other.example.org"),
+        case("From the same host, over http", sent, "http://shelf.example.org"), case("From another window", sent, from_window=False),
+        case("Another state", {**sent, "state": state[::-1]}), case("Without a state", {k: v for k, v in sent.items() if k != "state"}),
+        case("Another platform", {**sent, "platform": "vita"}), case("A newer schema", {**sent, "schema": 2}), case("schema is true", {**sent, "schema": True}),
+        case("Another message", {**sent, "lantern": "saves"}), case("complete is a number", {**sent, "complete": 1}),
+        case("An id with markup: the whole is dropped", {**sent, "title_ids": [a, "<img src=x>"]}), case("An id twice", {**sent, "title_ids": [a, a]}),
+        case("An id that is a number", {**sent, "title_ids": [1]}), case("title_ids is a text", {**sent, "title_ids": a}),
+        case("Not an object", json.dumps(sent)), case("Nothing", None)]
+    return {"about": "Links from a web site (SPEC.md § 24). `title` and `share`: what a server reads in the query of "
+                     "/.well-known/lantern-title and /.well-known/lantern-share, null for a 400 (whether it shares with that origin is its "
+                     "owner's list). `typed`: the origin that a site keeps of what a person types, null when it refuses it. `messages`: "
+                     "what a site that opened `expected` takes of a window's message, null when it drops it; more than 50,000 ids are "
+                     "dropped too.",
+            "title": titles, "share": shares, "typed": typed, "expected": expected, "messages": messages,
+            "title_link": pickups.title_link(expected["server"], "switch", [a, b]),
+            "share_link": pickups.share_link(expected["server"], "switch", "https://games.example.org", state)}
+
+
 def everything():
     return {"signatures": signature_vectors(), "homebrew-signatures": homebrew_vectors(), "spki": spki_vectors(), "peer-pinning": peer_pinning_vectors(),
             "server-icon": icon_vectors(),
@@ -1787,6 +1890,7 @@ def everything():
             "app-requires": app_requires_vectors(), "min-system": min_system_vectors(),
             "consoles": consoles_vectors(), "nup-placement": nup_vectors(), "rating-caps": cap_vectors(), "ed25519-refused": ed25519_vectors(), "encrypted-saves": e2e_vectors(), "app-backups": app_backup_vectors(),
             "messages": message_vectors(), "telemetry": telemetry_vectors(), "transfers": transfer_vectors(), "maintenance": maintenance_vectors(),
+            "pickups": pickup_vectors(), "links": link_vectors(),
             "grants": grant_vectors(), "sources": source_vectors(), "sync-merge": sync_vectors(), "static-layout": static_vectors(),
             "canonical-json": canonical_vectors(), "chunks": chunk_vectors(),
             "several-servers": several_vectors()}

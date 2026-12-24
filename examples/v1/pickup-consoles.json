@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "total": 2,
+  "next": null,
+  "items": [
+    {
+      "id": "d_4kP9",
+      "device": "Living room Switch",
+      "platform": "switch",
+      "accept": "ask",
+      "current": true,
+      "last_used": "2026-12-24T18:03:00Z"
+    },
+    {
+      "id": "d_7mQ2",
+      "device": "Lea's Switch",
+      "platform": "switch",
+      "accept": "none",
+      "last_used": "2026-12-20T09:41:00Z"
+    }
+  ]
+}

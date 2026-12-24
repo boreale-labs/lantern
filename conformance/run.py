@@ -30,7 +30,8 @@ for a device that says the formats it reads and the requires it provides,
 with the versions an app includes counted as installed; and who runs
 the server and one's own account (checks_account.py): `about` and its icon,
 the account's devices and activity, signing out; and messages
-(checks_messages.py); an app's own backups (checks_app_backups.py);
+(checks_messages.py); an app's own backups (checks_app_backups.py); the games left for a
+console and the pages a web site links to (checks_pickups.py);
 and telemetry (checks_telemetry.py).
 With --static, it checks a static library instead
 (static_check.py). Each check prints PASS, FAIL, WARN (a SHOULD not met) or
@@ -39,7 +40,7 @@ covers (SPEC.md § 3.5); the exit code is 1 when one fails. At the end it
 prints the conformance levels the server reaches (SPEC.md § 17): `Lantern
 Core`, then `+titles`, `+homebrew`, `+saves`, `+cheats`, `+requests`,
 `+account`, `+messages`, `+admin`, `+events`, `+peers`, `+sync`, `+encrypted_saves`,
-`+app_backups`, `+telemetry` and `+deltas`;
+`+app_backups`, `+telemetry`, `+pickups` and `+deltas`;
 or `Lantern Static` for a static library.
 
 The token is one a device got by pairing (SPEC.md § 5.2), and --key the file
@@ -52,7 +53,8 @@ library's, so that no backup of the user's is dropped for them), in one
 request and by resumable upload, and deletes them before it ends. With
 `cheats.write`, it writes a cheat set for such a title, replaces it and
 deletes it. With `requests`, it asks for such a title twice (the second
-answer is the same request), then withdraws it. With `admin`, it pairs two
+answer is the same request), then withdraws it. With `pickups`, it leaves a game for its own device,
+never for another, then withdraws it. With `admin`, it pairs two
 devices of its own through the administration API (one approved with a
 rating cap, one refused), makes an invitation and redeems it, and revokes
 what it paired and made; with --admin-writes, it also makes an account of
@@ -102,6 +104,7 @@ import checks_account
 import checks_app_backups
 import checks_maintenance
 import checks_messages
+import checks_pickups
 import checks_several
 import checks_telemetry
 import checks_v05
@@ -124,9 +127,9 @@ READABLE = "zstd, gzip" if zstd is not None else "gzip"
 VERSION = "0.11.0"
 FAMILIES = ("library", "titles", "changes", "sections", "homebrew", "saves", "cheats", "requests", "pairing",
             "signatures", "admin", "events", "peers", "sync", "encrypted_saves", "deltas", "account", "messages",
-            "app_backups", "telemetry")
+            "app_backups", "telemetry", "pickups")
 LEVELS = ("core", "titles", "homebrew", "saves", "cheats", "requests", "account", "messages", "admin", "events", "peers",
-          "sync", "encrypted_saves", "app_backups", "telemetry", "deltas")    # SPEC.md § 17; and Lantern Static, for a static library
+          "sync", "encrypted_saves", "app_backups", "telemetry", "pickups", "deltas")    # SPEC.md § 17; and Lantern Static, for a static library
 LEVEL_NAMES = {"core": "Lantern Core", **{x: "+" + x for x in LEVELS[1:]}}
 BUDGET = 256 << 10      # a cold start's JSON, as it travels (SPEC.md Annex B.8)
 JSON_LIMIT = 32 << 20
@@ -163,6 +166,7 @@ PROBES = {
     "messages": ("GET", "/v1/messages?page_size=1", None, "messages"),
     "app_backups": ("GET", "/v1/app-backups?page_size=1", None, "app-backups"),
     "telemetry": ("GET", "/v1/telemetry?page_size=1", None, "telemetry-entries"),
+    "pickups": ("GET", "/v1/pickups?page_size=1", None, "pickups"),
     "peers": ("GET", "/v1/grants/sha256/{sha256}", None, "grant"),
     "sync": ("GET", "/v1/sync", None, "sync"),
 }
@@ -175,6 +179,8 @@ BODIES = {
     "pairing": ("/v1/pairing", {"schema": 2, "device": "Lantern conformance", "scopes": ["library"]}),
     "requests": ("/v1/requests", {"schema": 2, "title_id": "{title_id}"}),
     "messages": ("/v1/messages", {"schema": 2, "client_id": "lantern-conformance", "body": "Lantern conformance"}),
+    "pickups": ("/v1/pickups", {"schema": 2, "client_id": "lantern-conformance", "platform": "switch",
+                                "title_ids": ["{title_id}"], "all": True}),
 }
 # The requirements each check covers (SPEC.md § 3.5); the site's traceability page reads them.
 REQS = {
@@ -293,6 +299,12 @@ REQS = {
     "app-backups.limits": ["L-9.5-7"], "app-backups.list": ["L-9.5-4"],
     "app-backups.refused": ["L-9.5-5", "L-9.5-6", "L-9.5-7"], "app-backups.cycle": ["L-9.5-8", "L-9.5-9", "L-9.5-11"],
     "app-backups.closed": ["L-9.5-22"], "app-backups.kept": ["L-9.5-7"], "app-backups.erase": ["L-9.5-10", "L-9.5-11"],
+    # Games left for a console, and the pages a site links to (checks_pickups.py).
+    "pickups.limits": ["L-23.3-4"], "pickups.list": ["L-23.1-6"], "pickups.consoles": ["L-23.1-4"],
+    "pickups.refused": ["L-23.2-1", "L-23.2-2"], "pickups.cycle": ["L-23.2-4", "L-23.2-5", "L-23.3-1", "L-23.3-2"],
+    "pickups.none": ["L-23.1-5"], "pickups.event": ["L-23.3-8"], "links.said": [],
+    "links.title": ["L-24.1-5", "L-24.1-7", "L-24.1-8", "L-24.1-9"], "links.title-bad": ["L-24.1-1", "L-24.1-4", "L-24.1-8"],
+    "links.form": ["L-24.1-3"], "links.share": ["L-24.1-8", "L-24.2-1", "L-24.2-7"],
     # Maintenance (checks_maintenance.py).
     "maintenance.said": ["L-4.4-1", "L-4.4-6", "L-4.4-7", "L-4.4-8"], "maintenance.closed": ["L-4.4-2", "L-4.4-3"],
     "maintenance.refusals": ["L-4.4-4"],
@@ -407,6 +419,20 @@ CLIENT_RULES = [
     ("9.5", ["L-9.5-15", "L-9.5-16", "L-9.5-17"],
      "The phrase is asked for before another key is made, and shown before the first backup under a new one"),
     ("9.5", ["L-9.5-18", "L-9.5-19"], "A backup is restored only when the user says so, and offered to a new device"),
+    ("4.2", ["L-4.2-18"], "A page's name that is not known is skipped"),
+    ("23.1", ["L-23.1-1", "L-23.1-2", "L-23.1-3"], "A console asks before each game left for it, unless its user chose "
+     "otherwise there, and says what the server learns"),
+    ("23.2", ["L-23.2-6"], "Who leaves a game is told when that console was last there"),
+    ("23.3", ["L-23.3-7"], "A pickup without a title id that can be read is skipped, and one in a state that is not known left alone"),
+    ("23.4", ["L-23.4-1", "L-23.4-2", "L-23.4-5", "L-23.4-6"], "A console takes what was left for it alone, once, and shows "
+     "it and by whom before; none is said as soon as it is chosen"),
+    ("23.4", ["L-23.4-3", "L-23.4-4"], "A pickup skips no check, setting or parental control, and deletes, moves, launches and "
+     "replaces nothing"),
+    ("24.3", ["L-24.3-1", "L-24.3-2", "L-24.3-3"], "A site takes a server's address from who types it, keeps an https origin, and "
+     "shows its host beside what opens it"),
+    ("24.3", ["L-24.3-4", "L-24.3-5"], "A site reads one message, of the origin, the window and the state it expects, and drops "
+     "it whole for one id that is not of its form"),
+    ("24.3", ["L-24.3-6", "L-24.3-7", "L-24.3-8"], "The address and the list stay in the browser, dated, and are erased on request"),
     ("18.1", ["L-18.1-5", "L-18.1-9"], "Unknown events are skipped; a client waits retry and backs off"),
     ("18.4", ["L-18.4-3"], "One stream per server at most"),
     ("19.1", ["L-19.1-1", "L-19.1-2", "L-19.1-3"],
@@ -470,6 +496,16 @@ UNSEEN = {
     "L-5.10-53": "a title in any language that says how many is for people to see", "L-5.10-54": "the suite does not last a week",
     "L-5.10-56": "what its owner turns off is known to them alone", "L-5.10-57": "where a section comes from is seen inside the server",
     "L-9.5-1": "whether a server's owner turned a family on is known to them alone",
+    "L-23-1": "what its owner can turn off is known to them alone",
+    "L-23-2": "the suite has no second account, and leaves nothing for a real console",
+    "L-23.2-3": "a rating cap needs a game of the library that is above it, and a console of the suite's own",
+    "L-23.3-3": "the suite has one device in the account", "L-23.3-5": "thirty days are longer than a run",
+    "L-23.3-6": "a rating cap needs a game of the library that is above it, and a console of the suite's own",
+    "L-24.1-2": "what opening a page changed would be a real account's", "L-24.1-6": "a person signs in on that page, not the suite",
+    "L-24.1-10": "a button's half second is a browser's to see", "L-24.1-11": "as is a session's cookie",
+    "L-24.2-2": "a person signs in on that page, not the suite", "L-24.2-3": "a message is a browser's to see",
+    "L-24.2-4": "a message is a browser's to see", "L-24.2-5": "what a list leaves out is known inside the server",
+    "L-24.2-6": "a page's listeners are a browser's to see",
     "L-3.1-1": "keeping an old major version needs one",
     "L-6.1-7": "whether a package states its system version is in its own content meta, which the suite does not read",
     "L-3.4-3": "a Sunset is in the future of a run", "L-3.4-4": "as is an older schema's last day",
@@ -646,7 +682,7 @@ class Client:
 
 
 class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v09.Nine, checks_v11.Eleven, checks_account.Account,
-            checks_messages.Messages, checks_app_backups.AppBackups,
+            checks_messages.Messages, checks_app_backups.AppBackups, checks_pickups.Pickups,
             checks_telemetry.Telemetry, checks_several.Several, static_check.StaticChecks):
     version = VERSION
 
@@ -1030,6 +1066,27 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
                        self.c_app_backups_kept)
             self.check("app-backups.erase", "9.5", "All of a homebrew's erased at once (204), no other's",
                        self.c_app_backups_erase)
+        self.level = "pickups"
+        if mine["pickups"]:
+            for cid, what, fn in (
+                    ("limits", "limits: pickup_days, pickups_per_console and pickups_per_account", self.c_pickups_limits),
+                    ("list", "Pickups: valid, the newest first, open ones for a console of the list", self.c_pickups_list),
+                    ("consoles", "A console says none, ask or auto, with its platform, and is listed", self.c_pickups_consoles),
+                    ("refused", "A request of no form gives 400; what is not left says why", self.c_pickups_refused),
+                    ("cycle", "One left for the suite's own device: once, through its states, withdrawn", self.c_pickups_cycle),
+                    ("none", "A console that goes to none declines what waited", self.c_pickups_none),
+                    ("event", "The event pickup: left, changed, withdrawn", self.c_pickups_event),
+                    ("cleanup", "What the suite left is withdrawn", self.c_pickups_cleanup)):
+                self.check(f"pickups.{cid}", "23", what, fn)
+        self.level = "core"
+        if self.hello.get("pages"):
+            for cid, section, what, fn in (
+                    ("said", "24", "The pages that a site may link to: the same for every caller", self.c_links_said),
+                    ("title", "24.1", "A game's page: the same before a sign-in, never framed nor read", self.c_links_title),
+                    ("title-bad", "24.1", "A link of no form gives 400, repeated nowhere", self.c_links_title_bad),
+                    ("form", "24.1", "A form of another origin is refused", self.c_links_form),
+                    ("share", "24.2", "The page that shares the list: not with a site its owner did not allow", self.c_links_share)):
+                self.check(f"links.{cid}", section, what, fn)
         self.level = "telemetry"
         if mine["telemetry"]:
             for cid, what, fn in (
@@ -3242,6 +3299,7 @@ def bind_checks():
                             problem_detail=lambda r: problem_detail(r))
     checks_several.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_messages.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
+    checks_pickups.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_app_backups.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_telemetry.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_account.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))

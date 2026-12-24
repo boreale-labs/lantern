@@ -434,7 +434,8 @@ without a token. [L-4.2-1]
               "pairing": 1, "signatures": 1, "admin": 0, "events": 1,
               "peers": 1, "sync": 0, "encrypted_saves": 1, "deltas": 1,
               "account": 1, "messages": 1, "app_backups": 0,
-              "telemetry": 0},
+              "telemetry": 0, "pickups": 0},
+ "pages": ["title"],
  "auth": {"bearer_only": true, "skew": 300},
  "peers": {"key": "<base64 of 32 bytes>", "grant_lifetime": 600},
  "limits": {"page_size": 500, "save_body": 8388608,
@@ -457,12 +458,14 @@ without a token. [L-4.2-1]
 - `about`, optional: how the server presents itself, below.
 - `maintenance`, optional: that the server is in maintenance, or soon will be
   (§ 4.4).
+- `pages`, optional: the pages that a web site may link to, `title` and `share` (§ 24). It MUST be the same for
+  every caller; [L-4.2-18] a reader skips a name it does not know.
 - `account.state`: `anonymous` (no token), `active`, or `frozen` (the
   account exists but may do nothing; `motd` says why). Without a token, the
   handshake MUST answer `200` with `account.state` `anonymous`. [L-4.2-3]
 - `account.scopes`: what this caller may do: `library`, `saves`,
   `cheats`, `cheats.write`, `requests`, `admin`, `sync.read`, `sync.write`,
-  `account`, `messages`, `app_backups`. `library` covers every read of the catalogue: apps, titles and
+  `account`, `messages`, `app_backups`, `pickups`. `library` covers every read of the catalogue: apps, titles and
   homebrew. A later version adds scopes: a reader MUST ignore one it does not
   know, in any document that lists some, and read the rest. [L-4.2-10]
 - `account.bound`: whether the caller's token is bound to a device key
@@ -492,7 +495,8 @@ without a token. [L-4.2-1]
   `app_backup_size`, `app_backups_kept` and, where it takes no new one,
   `app_backups_new` at `false` (§ 9.5); with `telemetry`, `telemetry_size`,
   `telemetry_days` and, where a history has an end, `telemetry_history_days`,
-  and with the use `rankings`, `rankings_accounts` (§ 5.10).
+  and with the use `rankings`, `rankings_accounts` (§ 5.10); with `pickups`,
+  `pickup_days`, `pickups_per_console` and `pickups_per_account` (§ 23.3).
 - `telemetry`, with the family `telemetry`: the sections the server wants, and
   what it does with them (§ 5.10).
 - `peers`, with the family `peers`: the public key of the server's grants
@@ -1015,7 +1019,7 @@ homebrew above it, everywhere: [L-5.6-1]
   hidden ids in `unknown`; title changes (§ 7.3) leave them out;
 - the account's activity (§ 5.8) leaves out what is about them, and a
   message (§ 5.9) keeps its text without its `subject` or the button that
-  opens or gets them;
+  opens or gets them; a pickup of one of them (§ 23) is left out;
 - an event about one of them is not sent (§ 18.2).
 
 - The handshake's `account.rating_cap` MUST show the cap to its token.
@@ -1036,7 +1040,7 @@ with `cursor` and `page_size`.
 | `GET <base>/v1/admin/users` | The accounts: `{"name":"lea", "state":"active", "scopes":["library","saves"], "devices":2, "created":"…"}`. |
 | `POST <base>/v1/admin/users` | `{"schema":1, "name":"sam", "scopes":["library"]}` → `201` the account; `409` `conflict` when the name is taken. |
 | `PATCH <base>/v1/admin/users/{name}` | `{"schema":1, "state":"frozen"}`, or `"active"`, and `scopes` → `200` the account. |
-| `DELETE <base>/v1/admin/users/{name}?confirm=<name>` | Deletes the account → `204`: its devices, invitations and waiting pairings, its save backups, its apps' backups, requests, sync data, activity, messages and telemetry. |
+| `DELETE <base>/v1/admin/users/{name}?confirm=<name>` | Deletes the account → `204`: its devices, invitations and waiting pairings, its save backups, its apps' backups, requests, sync data, activity, messages, telemetry and pickups. |
 | `GET <base>/v1/admin/devices?user=` | The devices, one token each: `{"id":"d_…", "user":"lea", "device":"Lea's Switch", "scopes":[…], "created":"…", "bound":true, "key":"<short fingerprint>", "rating_cap":{…}, "invitation":"i_…", "expires":"…"}`, and, when the server knows them, `app` (§ 5.2) and `last_used` (§ 5.8). |
 | `DELETE <base>/v1/admin/devices/{id}` | Revokes the device's token → `204`. |
 | `GET <base>/v1/admin/pairings` | The pairings waiting for approval: `{"id":"pr_…", "code":"KQ4M-7TXD", "device":"Lea's Switch", "scopes":[…], "key":"<short fingerprint>", "created":"…", "expires":"…"}`, and `app` when the device gave it. |
@@ -1079,7 +1083,7 @@ slip of the finger deletes nothing; an admin app asks its user to type it.
 - A deletion MUST take effect at once and whole: the account's tokens give
   `401` from their next request, its invitations `410`, its pairings
   waiting are refused, and its save backups, its apps' backups (§ 9.5), requests, sync data
-  (§ 20), activity (§ 5.8), messages (§ 5.9) and telemetry (§ 5.10) are erased; the name then gives `404` on this family's routes.
+  (§ 20), activity (§ 5.8), messages (§ 5.9), telemetry (§ 5.10) and pickups (§ 23) are erased; the name then gives `404` on this family's routes.
   [L-5.7-7] An account later made with the same name inherits nothing of
   it.
 - A deletion cannot be undone: the protocol keeps no account in a bin.
@@ -3214,10 +3218,10 @@ that status. [L-12-2] Its `type` is the code's page,
 |---|---|---|
 | 400 | `bad_request`, `key_required` | A malformed query or body, a parameter given twice, a body that is not I-JSON (§ 2.3, § 2.4); a cursor or `since` token the server never gave; a platform missing where one is needed; a message that is blank, holds a control character or has no one recipient (§ 5.9); an app's backup in clear (§ 9.5); a pairing without a device key, on a server that issues only bound tokens (§ 5.4) |
 | 401 | `unauthorized`, `signature_required`, `signature_invalid`, `signature_expired`, `signature_replayed` | No token where one is needed, or an unknown, revoked or expired one (with `WWW-Authenticate: Bearer`); a bound token without a signature (§ 5.4); a signature that does not verify or is not of the form § 5.4 gives; a signature's `created` outside the server's window; a signature's `nonce` seen before |
-| 403 | `forbidden`, `account_frozen` | A scope missing; an app's backup sent to a server that takes no new one (§ 9.5); telemetry none of whose uses the server makes (§ 5.10); a frozen account; a peer's grant missing or not valid (§ 19.4); another device's `installed` (§ 20.4) |
+| 403 | `forbidden`, `account_frozen` | A scope missing; an app's backup sent to a server that takes no new one (§ 9.5); telemetry none of whose uses the server makes (§ 5.10); a frozen account; a peer's grant missing or not valid (§ 19.4); another device's `installed` (§ 20.4); `auto` from a capped console, another console's pickup (§ 23) |
 | 404 | `not_found` | |
 | 405 | `bad_request` | A method the route does not take (with `Allow`) |
-| 409 | `conflict` | An upload's offset that is not the server's (with `Upload-Offset`); a cheat set or an account that exists already (§ 10, § 5.7); an account that cannot be deleted (§ 5.7); a sync write of another generation (§ 20.4); a decision on a request no longer open (§ 11); a `client_id` used for another message (§ 5.9) |
+| 409 | `conflict` | An upload's offset that is not the server's (with `Upload-Offset`); a cheat set or an account that exists already (§ 10, § 5.7); an account that cannot be deleted (§ 5.7); a sync write of another generation (§ 20.4); a decision on a request no longer open (§ 11); a `client_id` used for another message (§ 5.9) or for other pickups (§ 23.2); a step a pickup cannot take (§ 23.3) |
 | 410 | `gone` | An expired cursor, `since` token, event id, sync revision, pairing, invitation or file id; telemetry its user stopped (§ 5.10) |
 | 412 | `precondition_failed` | A sync write whose `If-Match` is not the collection's (§ 20.4) |
 | 413 | `too_large` | A save or a chunk above the server's limit; a sync collection full (§ 20.5); a message above `limits.message_size` (§ 5.9); an app's backup above `limits.app_backup_size`, or an account full of them (§ 9.5); telemetry above `limits.telemetry_size` (§ 5.10) |
@@ -3267,6 +3271,8 @@ A client MUST bound what it reads. [L-13-1] A server MUST stay within:
 | A file's `mirrors` (§ 19.2), a grant's `sources` (§ 19.7) | 8 |
 | A grant (§ 19.3) | 1 KiB |
 | `Lantern-Pace` (§ 6.7) | 256 bytes |
+| `title_ids`, `consoles` left at once (§ 23.2) | 8; 32 |
+| A shared list (§ 24.2) | 50,000 ids |
 | A maintenance's `text`, `open` (§ 4.4) | 512 bytes; 32 families |
 | A sync write (§ 20.4) | 1000 items; a collection `limits.sync_items`, 100,000 at most |
 | A chunk index (§ 22.1) | 8 MiB; 100,000 chunks, each 4 times its chunker's `size` at most (16 MiB), or that `size` with `lantern-fixed-1` (4 MiB) |
@@ -3329,6 +3335,11 @@ What an address names by the SHA-256 of what it carries never changes: the serve
   they are pressed.
 - Which messages a person saw is told to nobody until they agree to it, and
   stopping erases it (§ 5.9).
+- A game left for a console is offered, never pushed: the console asks, unless its
+  user chose otherwise there, and holds it to every check. The server learns what
+  became of the games left there, and of no other (§ 23).
+- A web site leads to a server by a plain link, holds no token, and has the list of its games
+  only when the person sends it, without what is hidden from them (§ 24).
 - Discovery is a hint, never a proof (§ 4.1). Nor are a server's name and
   logo (§ 4.2).
 - A server cannot change a client's settings or add headers to its later
@@ -3404,6 +3415,8 @@ DNS answer or discovery reply, someone recording the traffic).
   every verifier, and a device key of small order at pairing (§ 8.4,
   § 5.4): with them, the equation alone takes a forgery for about one
   message in 8, for requests and homebrew alike.
+- A game left with it for the account's other consoles (§ 23) waits for whoever holds
+  them to accept, unless they chose `auto`; it installs nothing else than a game of that server.
 - Not protected: a stolen device holds its key and its token until the user
   revokes it; a bearer-only token, which a server may refuse (§ 5.4),
   works for whoever copies it.
@@ -3547,8 +3560,16 @@ Lantern client runs, a page of another origin).
   read out of its origin's storage, and its token is worth nothing without
   it (Annex A.7); a browser client reaches only the servers its browser
   trusts, and never asks its user to accept a certificate warning
-  (Annex A.7).
-- Not protected: a script that runs in a page of an allowed origin (a
+  (Annex A.7); a link to a game's page changes nothing by being opened, cannot be
+  framed, and tells nothing before a sign-in (§ 24.1); the list of games goes to the
+  exact origin of a site that the server's owner allows, after a press, and to nobody
+  else, whichever page opened the window (§ 24.2); a site takes it only from the
+  window and the origin it opened (§ 24.3).
+- Not protected: an address typed wrong, or on the word of someone else, leads to a
+  false server, whose page can ask for a password: the host is shown first, and passkeys,
+  which a browser ties to it, give nothing to another. A script that runs in a site that keeps an
+  address and a list reads both, and no more;
+  a script that runs in a page of an allowed origin (a
   cross-site scripting flaw of the client) uses the key while it runs; a
   server that allows every origin lets any page its user opens read what
   it gives anonymously, from the user's own network (a library at home):
@@ -3574,7 +3595,7 @@ from outside; each check names the ids it covers. The rules it cannot see
 (a client's, or a server's inside) are listed by id on the site's
 [traceability page](https://lantern.boreale.dev/requirements/). With a
 token, it writes only what it then deletes: save backups, an app's backups, the telemetry of
-a console that does not exist, a cheat set, a request, sync items, the devices it pairs and the invitations it makes
+a console that does not exist, a cheat set, a request, sync items, a game left for its own device, the devices it pairs and the invitations it makes
 (what an account's activity remembers of them stays, § 5.8),
 and, with `--admin-writes`, an account of its own, which it then deletes
 (§ 5.7), its messages with it (§ 5.9). With `--static`, it checks a static library (§ 21) instead of a
@@ -3610,6 +3631,7 @@ reference peer.
 | `+encrypted_saves` | End-to-end encrypted backups kept as sent (§ 9.4) |
 | `+app_backups` | An app's own backups, always encrypted: kept as sent, refused in clear, limited, erased (§ 9.5) |
 | `+telemetry` | Telemetry: what the server says, a document kept, refused, stopped and erased, and never put back; the rankings made of it (§ 5.10) |
+| `+pickups` | Games left for a console: what each accepts, leaving, refusals, states, withdrawing (§ 23) |
 | `+deltas` | Differential updates: chunk indexes, their route and the chunks they name (§ 22) |
 | `Lantern Static` | A static library: its layout, documents and files (§ 21), without the routes a server has |
 
@@ -3630,7 +3652,7 @@ registry by a pull request with its report.
 **Test vectors** (`vectors/`), for the libraries of clients and servers:
 signed requests (§ 5.4), homebrew signatures (§ 8.4), a server's icon (§ 4.2), SPKI fingerprints
 (§ 5.3), paths (§ 8.2), `version_code` per profile (Annex A),
-requirements (§ 8.7), an app's `requires` and `includes` (§ 6.1, § 6.3), the consoles a package is made for (§ 6.1, § 8.2), rating caps (§ 5.6), what a client shows of a message (§ 5.9), telemetry (§ 5.10), what slows a download (§ 5.10, § 6.7), a maintenance (§ 4.4), encrypted backups and recovery
+requirements (§ 8.7), an app's `requires` and `includes` (§ 6.1, § 6.3), the consoles a package is made for (§ 6.1, § 8.2), rating caps (§ 5.6), what a client shows of a message (§ 5.9), telemetry (§ 5.10), what slows a download (§ 5.10, § 6.7), a maintenance (§ 4.4), the games left for a console (§ 23), links from a site (§ 24), encrypted backups and recovery
 phrases (§ 9.4), an app's own backups (§ 9.5), grants (§ 19.3) and their sources (§ 19.7), sync's merge rule (§ 20.4), canonical
 JSON (§ 2.3), the static layout (§ 21.1), chunks and their indexes
 (§ 22) and one file from several servers (§ 22.6), each case with what a reader decides.
@@ -3713,6 +3735,7 @@ data: {"schema":1,"id":"r_7Qm2","platform":"switch","title_id":"0100ABCD00010000
 | `sync` | Scope `sync.read`: the account's own | `{"schema":1, "collection":"wishes", "rev":42}`: a collection changed (§ 20). |
 | `message` | Scope `messages`: the account's own conversation, announcements included; scope `admin`: every account's, with its `user` | A message was written: `{"schema":1, "id", "from", "level", "unread", "unread_quiet"}` (§ 5.9). When only what is read, removed or answered changed, `{"schema":1, "unread"}`, without `id`, to the account alone. |
 | `maintenance` | Every stream | `{"schema":1, "active":true, "spread":60}`: the handshake's `maintenance` changed (§ 4.4). The client reads the handshake again, after a wait it draws at random between 0 and `spread` seconds (0 to 3600). |
+| `pickup` | Scope `pickups`: the account's own | `{"schema":1, "id", "console", "platform", "title_id", "state"}` (§ 23.3): one was left or changed state; `"deleted": true` instead of `state` when it was withdrawn. |
 | `shutdown` | Every stream | `{"schema":1, "retry":30}`: the server is stopping; the client connects again after `retry` seconds at least. |
 
 - A server MUST send a caller only the events of what it could read with
@@ -3720,7 +3743,7 @@ data: {"schema":1,"id":"r_7Qm2","platform":"switch","title_id":"0100ABCD00010000
   one (`Lantern-Platform` or `?platform=`, § 4.3), and within its rating
   cap (§ 5.6). [L-18.2-1] A `library` event names only the families and
   platforms of which the caller sees a change; a change it cannot see gives
-  it no event. An event that names a title (`request`, `save`) is not sent
+  it no event. An event that names a title (`request`, `save`, `pickup`) is not sent
   to a token whose cap hides that title, be it the account's own request or
   backup, or a token of the scope `admin`; a title the server does not have
   is unrated, as in § 5.6.
@@ -4317,7 +4340,7 @@ the size of its pages. Its `base` is `.`: the root.
   "scopes":["library","cheats"]}` (without `cheats` when it has none), and
   give 0 in `features` to every family a static library cannot offer:
   `changes`, `sections`, `saves`, `encrypted_saves`, `app_backups`, `requests`,
-  `pairing`, `signatures`, `account`, `messages`, `telemetry`, `admin`, `events`, `peers` and `sync`
+  `pairing`, `signatures`, `account`, `messages`, `telemetry`, `pickups`, `admin`, `events`, `peers` and `sync`
   (or leave it out). [L-21.2-1]
 - It may carry `about` (§ 4.2), whose icon is a file of the library
   (`v1/blobs/sha256/<hex>`); it has no `account_url`.
@@ -4632,6 +4655,267 @@ does a download that its user stopped. A server MUST NOT read it as a fault.
   [L-22.6-16]
 
 Advice in Annex B.5. Test vectors: `vectors/several-servers.json`.
+
+## 23. Games left for a console (feature `pickups`, scope `pickups`)
+
+A person chooses a game on their phone, or on their server's page, and one of
+their consoles finds it at its next visit. A **pickup** is a game left for a
+console, which comes and takes it: not an order. The console, and whoever
+holds it, has the last word. Nobody reaches a console that sleeps, or whose
+client is closed: the pickup waits on the server.
+
+| Route | What |
+|---|---|
+| `GET <base>/v1/pickups/consoles` | The account's consoles that said what they do with a pickup: a page, as in § 6.2. |
+| `PUT <base>/v1/pickups/consoles/current` | `{"schema":1, "accept":"ask"}`: the calling device says what it does with one → `200` the console. It needs a platform (§ 4.3). |
+| `GET <base>/v1/pickups` | The account's pickups, newest first: a page, as in § 6.2. `?console=` keeps one console's (its id, or `current` for the caller), `?state=` one state's (or `open`, for `waiting`, `seen` and `queued`); the platform named (§ 4.3), that platform's. |
+| `POST <base>/v1/pickups` | Leaves games for consoles → `201`, below. |
+| `PUT <base>/v1/pickups/{id}/state` | `{"schema":1, "state":"queued"}`: the console says what became of one → `200` the pickup. |
+| `DELETE <base>/v1/pickups/{id}` | Withdraws one → `204`. |
+
+`features.pickups` is above 0 for a token of an active account that holds the
+scopes `pickups` and `library`. A device paired before its client asked for
+`pickups` pairs again to get it, as for `messages` (§ 5.9), and a server MAY
+likewise give the scope to the accounts it already has: it opens nothing but the
+account's own.
+
+- A server MUST let its owner turn this family off. [L-23-1]
+- It MUST give an account's pickups and consoles to that account alone, and take
+  a pickup for a console of the caller's own account only. [L-23-2] An
+  administrator has no route here: to point out a game to someone, there is a
+  message and its button (§ 5.9).
+
+### 23.1 What a console accepts
+
+```json
+{"schema": 1, "total": 2, "next": null, "items": [
+  {"id": "d_4kP9", "device": "Living room Switch", "platform": "switch", "accept": "ask",
+   "current": true, "last_used": "2026-12-24T18:03:00Z"},
+  {"id": "d_7mQ2", "device": "Lea's Switch", "platform": "switch", "accept": "none",
+   "last_used": "2026-12-20T09:41:00Z"}]}
+```
+
+`accept` is `none`, `ask` or `auto`: no pickup, ask on the console before each,
+or put them in its queue without asking. `id`, `device`, `current` and
+`last_used` are those of § 5.8. A console that never said it is not in the list, and
+gets none.
+
+- A client MUST start at `ask`, [L-23.1-1] and MUST NOT go to `auto` unless its
+  user chose it on that console: nothing the server says changes it.
+  [L-23.1-2]
+- Where its user chooses, a client MUST say that the server learns what becomes of
+  each game left there. [L-23.1-3]
+- A token with a rating cap (§ 5.6) never has `auto`: a server MUST answer `403`
+  `forbidden` to it, and give and apply `ask` for a console capped since.
+  [L-23.1-4]
+- When a console goes to `none`, a server MUST make `declined` those that are
+  `waiting` or `seen` for it. [L-23.1-5]
+- A server MUST take out of the list the device whose token is revoked, expired or
+  signed out, and erase its pickups. [L-23.1-6]
+
+### 23.2 Leaving a game
+
+```json
+{"schema": 1, "client_id": "n5Yw0Kq2Zr8Tb1Lx", "platform": "switch",
+ "title_ids": ["0100ABCD00010000"], "consoles": ["d_4kP9", "d_7mQ2"]}
+```
+
+→
+
+```json
+{"schema": 1, "items": [
+   {"id": "pk_81", "platform": "switch", "title_id": "0100ABCD00010000", "name": "Frostline Tales",
+    "console": "d_4kP9", "state": "waiting", "by": "Lea's phone",
+    "created": "2026-12-24T09:12:00Z", "updated": "2026-12-24T09:12:00Z", "expires": "2027-01-23T09:12:00Z"}],
+ "refused": [{"title_id": "0100ABCD00010000", "console": "d_7mQ2", "reason": "console"}]}
+```
+
+- `title_ids`: 1 to 8, each once; `consoles`: 1 to 32 ids of § 23.1, each once, or
+  `"all": true` in its place, for those of that platform whose `accept` is not `none` when
+  the request comes. A console added later gets nothing of it. A server MUST answer `400`
+  to both, to neither, and to an id that is not of its form. [L-23.2-1]
+- There is one pickup per game and console. `name` is the library's, when the caller may
+  see it; `by`, the name of the device that left it, absent when a page of the
+  server did. The title is all that is left: the console chooses its packages as it does
+  when its user asks for that game there.
+- A server MUST decide each game and console on its own, and say in `refused` those it
+  did not take, with the first `reason` that holds: [L-23.2-2]
+
+| `reason` | When |
+|---|---|
+| `title` | The library has no such game for this caller. |
+| `console` | It is not a console of § 23.1 of this account and platform, or it accepts none. |
+| `rating_cap` | The console's rating cap hides the game (§ 5.6). |
+| `waiting` | The same game is already open for this console. |
+| `full` | `limits.pickups_per_console` or `limits.pickups_per_account` is reached. |
+
+- A game that the caller's rating cap hides MUST be refused as `title`, as one the library
+  does not have. [L-23.2-3]
+- The status is `201` when something was left, and `200` otherwise.
+- `client_id` is drawn as in § 5.9, and sent again with the same request for want of an
+  answer. A server MUST then answer `200` with the pickups it made for it, as they now
+  are, and make none; [L-23.2-4] and answer `409` `conflict` when the content is
+  another. [L-23.2-5] It remembers it for `limits.pickup_days`.
+- A client SHOULD say before it sends that a console takes the game at its next
+  visit, and show `last_used`. [L-23.2-6]
+
+### 23.3 What becomes of it
+
+| From | To | Who |
+|---|---|---|
+| (none) | `waiting` | The account leaves it. |
+| `waiting` | `seen` | The console: its user was shown it. |
+| `waiting`, `seen` | `queued` | The console: it is in its queue. |
+| `waiting`, `seen`, `queued` | `installed` | The console: the game is there, now or already. |
+| `waiting`, `seen`, `queued` | `declined` | The console: its user does not want it. |
+| `waiting`, `seen`, `queued` | `failed` | The console, with a `reason`. |
+| `waiting`, `seen`, `queued` | `expired` | The server, `limits.pickup_days` after its last change. |
+
+`installed`, `declined`, `failed` and `expired` are final. `reason` goes with
+`failed`, and is one of `space` (no room), `incompatible` (this console cannot run
+or install it), `gone` (the server no longer gives it), `download`, `install` or
+`other`.
+
+- A server MUST change a state as the table says only: `409` `conflict` for
+  another step, `200` and nothing changed for the state it already has. [L-23.3-1]
+  It MUST answer `400` to a state the console cannot give (`waiting`, `expired`, or
+  one it does not know), to `failed` without a `reason` it knows, and to a `reason` with
+  another state. [L-23.3-2]
+- A server MUST take a state from the console the pickup is for, and no other: `403`
+  `forbidden` for another device of the account, `404` for another account's. [L-23.3-3]
+- A server that offers this family MUST give in `limits` `pickup_days`, 1 to 30;
+  `pickups_per_console`, 1 to 100; and `pickups_per_account`, 1 to 1000, both
+  counting the open ones. [L-23.3-4] 30, 50 and 200 are fair defaults. It MUST erase
+  a pickup `pickup_days` after it reached a final state. [L-23.3-5]
+- A server MUST leave out, for a token with a rating cap, each pickup of a game it
+  would not give that token, hidden or not in the library alike, whoever left it,
+  and answer `404` to its id. [L-23.3-6]
+- `DELETE` withdraws a pickup in any state, from any device of the account. The console
+  that did not begin it drops it; one that did may go on.
+- A reader MUST skip a pickup without a `title_id` it can read, and do nothing for one whose
+  `state` it does not know. [L-23.3-7]
+- A server that offers `events` MUST send the event `pickup` (§ 18.2) when one is left,
+  changes state or is withdrawn. [L-23.3-8]
+
+### 23.4 What a console does
+
+- A client MUST look at `?console=current&state=open`, and act on no other. [L-23.4-1]
+  It looks when it opens, when it wakes and at the event `pickup` (Annex B.22).
+- With `ask`, it MUST show what was left, and by whom, and add to its queue only
+  what its user accepts on that console. [L-23.4-2]
+- A pickup gives no right and skips no check: a client MUST read the title and its
+  packages from the server's own routes, and hold the download and the installation
+  to every rule, setting, parental control and question that a game its user asked for there
+  meets. [L-23.4-3]
+- A client MUST NOT delete, move, launch or replace anything, nor change a setting,
+  because of a pickup; one that lacks room says so, with `failed` and `space`.
+  [L-23.4-4]
+- The same game left by two servers SHOULD be in the queue once. [L-23.4-5]
+- A client whose user stopped accepting MUST tell the server `none`, as soon as it can reach
+  it, and take none meanwhile. [L-23.4-6]
+
+Advice in Annex B.22. Test vectors: `vectors/pickups.json`.
+
+## 24. Links from a web site
+
+A site about games can lead its visitor to their own server, with a game already chosen,
+without an account, a token or a request to that server: it opens a page there, where
+the person is at home. And it can keep, in the browser, the list of the games that server
+has, once the person sent it.
+
+These two addresses are pages for a browser, at the origin's root. They are not routes of
+this text: § 2.4 and § 2.5 do not apply to them, and a page may have the session of the
+server's own pages. A server says which it has in its handshake (§ 4.2), in `pages`: `title`
+(§ 24.1), `share` (§ 24.2). An older server answers `404`.
+
+### 24.1 A game's page
+
+`GET /.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`
+
+`title_id` holds 1 to 8 ids, comma-separated, since a game may have one per
+region: the page shows those that the library has. It is up to the server what the person can do there:
+leave it for their consoles (§ 23), wish for it (§ 20), ask for it (§ 11).
+
+- A server MUST answer `400`, with a page that repeats nothing of the query, when
+  `platform` or `title_id` is missing, given twice or not of its form (§ 4.3, § 6.1).
+  [L-24.1-1] It ignores any other parameter.
+- Opening the address MUST change nothing, the person signed in or not: no pickup,
+  wish or request is made by it. [L-24.1-2]
+- What the person then does there MUST go by a `POST` that holds a value that this
+  server made for that session, and that no other site can know; a server refuses one
+  whose `Origin` is not its own. [L-24.1-3]
+- A server MUST take from the query the platform and the ids alone: every name, image
+  and address it shows is its own. [L-24.1-4]
+- Until the person signs in, a server whose library is not open to everyone MUST answer the same
+  whatever well-formed ids it was given. [L-24.1-5]
+- Once they did, a game hidden from them (§ 5.6) MUST be shown as one that the
+  library does not have, in the same words. [L-24.1-6]
+- A server MUST NOT take an address to come back to, nor lead from these pages to
+  another origin by itself. [L-24.1-7]
+- Neither page may be framed or read by another site: a server MUST send
+  `Content-Security-Policy` with `frame-ancestors 'none'`, and no
+  `Access-Control-Allow-Origin`. [L-24.1-8] It SHOULD send `Cache-Control: no-store` and
+  `Referrer-Policy: same-origin`. [L-24.1-9] (With `no-referrer`, a browser sends `Origin: null`
+  with the page's own forms, which the rule above refuses.)
+- A button that sends or shares SHOULD do nothing during the first half second that the
+  page is in view, so that a click begun on another page does not end on it. [L-24.1-10]
+- A session cookie that is `SameSite=Strict` does not come with a link from another
+  site, nor after a redirect. A server SHOULD keep it so, and have the page load itself once more from
+  its own origin, rather than loosen it or show a sign-in to who is signed in.
+  [L-24.1-11]
+
+### 24.2 Sharing the list of games
+
+`GET /.well-known/lantern-share?platform=switch&origin=https://games.example.org&state=…`
+
+`origin` is the site's, as a browser writes it; `state`, 22 to 64 letters, digits, `_` and
+`-`, drawn at random by the site for this time. The page says to which site it would send
+what, and has one button. On its press, it sends one message (`postMessage`, the WHATWG HTML
+standard) to the window that opened it, then closes:
+
+```json
+{"schema": 1, "lantern": "titles", "state": "n5Yw0Kq2Zr8Tb1Lx7cVd3f", "platform": "switch",
+ "title_ids": ["0100ABCD00010000", "0100ABCD00020000"], "complete": true}
+```
+
+- A server MUST share only with an origin of a list its owner can read and
+  change. [L-24.2-1] The list may come with an origin or two. With another `origin`, the page
+  says that it does not share with it, and has no button.
+- It MUST send nothing before the person, signed in, presses the button of a page that names the
+  whole host of `origin`. [L-24.2-2] Nothing remembers that press for another time.
+- The message MUST go to `origin` as its exact target, never to `*`, [L-24.2-3] so that a
+  browser gives it to no other site, whoever opened the page.
+- It MUST hold what is above and nothing else: no name of the account, the server or a game, no
+  token, version, count or date. [L-24.2-4]
+- `title_ids` are the games of the platform that the person who signed in may see, each once, 50,000 at
+  most. A server MUST leave out those hidden from them (§ 5.6), and say nowhere, to the site or on the page,
+  that some were. [L-24.2-5] `complete` is `false` only when 50,000 were not enough; those sent are then
+  the last added.
+- The page MUST listen to no message. [L-24.2-6]
+- The window's link to its opener has to last until the press: a server MUST NOT send, on this page nor on
+  the sign-in it goes through, a `Cross-Origin-Opener-Policy` other than `unsafe-none`.
+  [L-24.2-7]
+
+### 24.3 The site
+
+- A site MUST take a server's address only from the person who types it, never from a
+  link, a parameter or a file. [L-24.3-1] It keeps an origin: `https`, a host, and a port if
+  need be; it MUST refuse any other scheme, a user or a password, a path, a query and a fragment.
+  [L-24.3-2]
+- It MUST show the whole host beside what opens it, and open it only on a click. [L-24.3-3] A link to
+  § 24.1 carries `rel="noopener noreferrer"`; the window of § 24.2 needs its opener, and is the
+  only one that keeps it.
+- It MUST read a message only when its `origin` is the one opened, its `source` the window
+  that the site opened, and its `state`, its `platform` and its form the ones expected; it drops any other,
+  answers none, and stops listening after the first it takes. [L-24.3-4]
+- It MUST check each id against the platform's form (Annex A), and drop the whole message when one
+  is not of it, or when there are more than 50,000. [L-24.3-5]
+- The address and the list MUST stay in the browser, in the storage of the site's own origin: in no request, URL,
+  log or measure of audience. [L-24.3-6] The site MUST let the person erase both at any time. [L-24.3-7]
+- The list is a memory, not an answer: a site SHOULD say from when it is. [L-24.3-8] It
+  never proves that a game is there, or, `complete` or not, that it is missing: some may be hidden.
+
+Advice in Annex B.23. Test vectors: `vectors/links.json`.
 
 ## Annex A — Platform profiles
 
@@ -5377,6 +5661,34 @@ device's own zone.
 - When it is over, say so only where the user was waiting for it.
 - Compare times with the server's clock (B.9).
 
+### B.22 Games left for a console
+
+- Look once when the app opens, once after a wake, and at each event `pickup`;
+  with no stream, with the library's changes. Never a loop of its own.
+- Put what was left first on the home screen: "Lea's phone left you Frostline
+  Tales", with *Add to the queue* and *No thanks*. Say `seen` when it was on the
+  screen, not when it was read from the server.
+- Keep the answers that could not be sent, and send them afterwards, in order. A `409`
+  or a `404` means that the server moved on: read again, and drop yours.
+- A game already installed is `installed` at once, without a question.
+- On the sending side: "Living room Switch will find it the next time the app is open there.
+  Last seen yesterday, 18:03." After it, show the state in words, and *Withdraw*
+  while it is open.
+- Name each refusal for what the person can do: turn it on on that console, wait, or
+  nothing to do. For `title`, say that the server does not have the game, and no more.
+
+### B.23 A site that links to servers
+
+- Ask for the address once, and accept `shelf.example.org` as typed: add `https://`,
+  then show what you kept. Keep several, and let the person choose.
+- Open the window of § 24.2 in the click itself, or the browser blocks it. Give up when it is closed
+  without a message: the person changed their mind, which is no error.
+- Say "On your server, on 24 December" and never "available". Offer to refresh and to
+  erase, side by side. Browsers erase such storage by themselves: Safari after seven
+  days without a visit.
+- A server at home may have a certificate that the browser warns about, or answer on the home network
+  only: say so beside the link, and never tell the person to pass a warning.
+
 ## Annex C — The road to 1.0
 
 Not normative: what this text needs before its version 1.0, when `/v1/`
@@ -5393,7 +5705,7 @@ draft, 0.11.
 
 Then, at 1.0:
 
-- The families beyond the core (§ 7 to § 11, § 18 to § 22) may stay at
+- The families beyond the core (§ 7 to § 11, § 18 to § 24) may stay at
   `schema` 1 and still grow after 1.0, by additions only (§ 3.5).
 - The drafts' rule (§ 3.5) ends: a change of shape raises a document's
   `schema`, and the older one stays served while clients read it.
@@ -5414,7 +5726,7 @@ on the list until 0.6, are settled by 0.7.
 |---|---|
 | § 2 to § 14, and § 17: the core | Settled: no part marked "to check" (criterion 2). |
 | § 5.4, § 9.4, § 9.5 and § 19: signed requests, encrypted backups, grants and peers | Settled in this text, and still to be reviewed by someone who did not write them (criterion 4). |
-| § 7 to § 11 and § 18 to § 22: the families beyond the core | Settled in their shape; they may still grow by additions after 1.0 (§ 3.5). |
+| § 7 to § 11 and § 18 to § 24: the families beyond the core | Settled in their shape; they may still grow by additions after 1.0 (§ 3.5). |
 | Annex A: the Switch's profile | Complete. |
 | Annex A.2 to A.6: the other drafts' profiles | Drafts, each with its "(to check)" items, to settle by someone who knows the platform. |
 | Annex A.7: the browser | Settled by 0.7. |
@@ -5438,6 +5750,8 @@ The text is long, and a client or a server does not need all of it. The table sa
 | A client that runs in the background (home automation, a console's homebrew while its user plays) | § 18, § 6.4, Annex B.10 | § 20 (sync) |
 | A server | § 2 to § 6, § 12 to § 14, § 17 | § 15 and § 16; then each family it offers |
 | A mirror or a peer | § 19 | § 6.6 (files and ranges), § 22.4 and § 22.5 (checking a file as it comes) |
+| An app or a page that sends a game to a console | § 23, Annex B.22 | § 18 (events), § 5.8 (the devices) |
+| A web site that links to servers | § 24, Annex B.23 | Annex A for the ids |
 | A library as plain files | § 21 | § 22 (the chunk indexes a static library holds) |
 
 ### D.2 Glossary
@@ -5464,9 +5778,10 @@ Each word is the one the text uses; the section after it defines it.
 - **Mirror**: another address that serves the same bytes of a file (§ 19.2).
 - **Pace**: what a server says of itself when it is what slows a file: `limited`, `busy` or `cold` (§ 6.7).
 - **Peer**: a paired console that serves, on its network, the files of its server that it holds (§ 19.4).
+- **Pickup**: a game left for a console, which finds it at its next visit and decides (§ 23).
 - **Pinning**: keeping the whole SHA-256 of a server's key for its `uid` and refusing any other (§ 5.3).
 - **Platform** and **profile**: the platform an app runs on, and the part of Annex A that says what differs for it: ids, formats, paths and roots (§ 4.3).
-- **Scope**: what a token lets its device do: `library`, `saves`, `cheats`, `cheats.write`, `requests`, `admin`, `sync.read`, `sync.write`, `account`, `messages`, `app_backups` (§ 4.2).
+- **Scope**: what a token lets its device do: `library`, `saves`, `cheats`, `cheats.write`, `requests`, `admin`, `sync.read`, `sync.write`, `account`, `messages`, `app_backups`, `pickups` (§ 4.2).
 - **Ranking**: a section whose order comes from what the accounts that agreed to it play, have or download (§ 5.10, § 6.5).
 - **Save key**: 32 random bytes that a user's devices hold and no server sees, which opens their encrypted backups; written down, it is the recovery phrase (§ 9.4).
 - **Schema**: the integer in every document that says its shape, which a reader that does not know it skips (§ 3.2).
@@ -5510,6 +5825,7 @@ A reading aid for § 15 and § 16, from the requirements that carry the weight. 
 - says who sees the rankings and how many accounts a game needs, and asks again when that number goes down (`L-5.10-47`, `L-5.10-50`, `L-5.10-58`);
 - puts no name, identifier of the hardware, day or hour in it (`L-5.10-18`, `L-5.10-19`);
 - tells a server only of the downloads it made from it, in counts and rounded rates (`L-5.10-59` to `L-5.10-62`);
+- asks before it takes a game left for it, unless its user chose otherwise on that console, and holds it to every check (`L-23.1-1`, `L-23.1-2`, `L-23.4-2` to `L-23.4-4`);
 - bounds everything it reads (`L-13-1`).
 
 **A server:**
@@ -5527,7 +5843,11 @@ A reading aid for § 15 and § 16, from the requirements that carry the weight. 
 - tells a limit placed on an account to that account alone (`L-6.7-3`);
 - names as a source only a mirror that holds the file and asks for a grant, and goes on serving the file itself (`L-19.7-2`, `L-19.7-3`);
 - keeps an encrypted backup's bytes as sent (`L-9.4-4`, `L-9.5-8`);
-- offers apps' backups only once its owner turned them on, and refuses one in clear (`L-9.5-1`, `L-9.5-5`).
+- offers apps' backups only once its owner turned them on, and refuses one in clear (`L-9.5-1`, `L-9.5-5`);
+- leaves a game for the consoles of the caller's own account alone, and takes a state from that console only (`L-23-2`, `L-23.3-3`);
+- changes nothing when a link is opened, tells nothing before a sign-in, and shares its list only on a press, with an origin its owner allows, without a word on what is hidden (`L-24.1-2`, `L-24.1-5`, `L-24.2-1` to `L-24.2-5`).
+
+**A web site** takes a server's address from the person alone, reads the list only from the window and the origin it opened, and keeps both in the browser (`L-24.3-1`, `L-24.3-4`, `L-24.3-6`).
 
 **A peer** serves only with a grant that verifies, only files it holds whole, and only to the addresses of its own networks (`L-19.4-1`, `L-19.4-2`, `L-19.4-3`).
 
@@ -5547,7 +5867,7 @@ Not normative: the documents this text relies on, and for what. The requirements
 | RFC 3339, RFC 3986, RFC 4648 | Times, URIs, base64 and base64url (§ 2.3). |
 | RFC 9110, RFC 9111, RFC 9113 | HTTP's semantics, its caching, and HTTP/2 (§ 2, § 14). |
 | RFC 8446, RFC 9325, RFC 8996 | TLS 1.3, how to use TLS 1.2 and 1.3 well, and the retirement of TLS 1.0 and 1.1 (§ 2). |
-| RFC 8615 | The well-known URI `/.well-known/lantern` (§ 4.2). |
+| RFC 8615 | The well-known URIs `/.well-known/lantern` (§ 4.2), `/.well-known/lantern-title` and `/.well-known/lantern-share` (§ 24). |
 | RFC 9114, RFC 6797 | HTTP/3 (§ 2), and `Strict-Transport-Security` (§ 2). |
 | RFC 9562 | UUIDs: the form of `uid` (§ 4.2). |
 | RFC 8246 | `immutable` in `Cache-Control` (§ 14). |
@@ -5566,7 +5886,7 @@ Not normative: the documents this text relies on, and for what. The requirements
 
 ### E.3 Registered names
 
-None. The well-known URI suffix `lantern` (§ 4.2) and the `Lantern-*` request and response headers (§ 2, § 8, § 9) are Lantern's own, not entered in any IANA registry, and no registration is requested: a name that another party took would be found out by the handshake (§ 4.2), which every client reads first.
+None. The well-known URI suffixes `lantern` (§ 4.2), `lantern-title` and `lantern-share` (§ 24) and the `Lantern-*` request and response headers (§ 2, § 8, § 9) are Lantern's own, not entered in any IANA registry, and no registration is requested: a name that another party took would be found out by the handshake (§ 4.2), which every client reads first.
 
 ## Changes
 
@@ -6116,6 +6436,18 @@ None. The well-known URI suffix `lantern` (§ 4.2) and the `Lantern-*` request a
   - Advice in Annex B.21, B.2 and B.5. Vectors: `vectors/maintenance.json`.
   - An older client ignores the field and the event, and reads the code by its status: a `503` with
     `Retry-After`. An older server says nothing before it stops, and a client reads its `503` as before.
+- Next (not numbered yet): a game left for a console, and links from a web site. Additions only: `schema` stays 1.
+  - The family `pickups` (§ 23) and its scope: a game chosen on a phone or on the server's page waits for one of the
+    account's consoles, or all, which finds it at its next visit. The console asks, unless its user chose otherwise
+    there, and says what became of it (`L-23-1` to `L-23.4-6`). `limits.pickup_days`, `limits.pickups_per_console` and
+    `limits.pickups_per_account` (§ 4.2); the event `pickup` (§ 18.2). Deleting an account erases them (`L-5.7-7`). Level
+    `+pickups` (§ 17), advice in Annex B.22. Vectors: `vectors/pickups.json`.
+  - Two pages for a browser (§ 24), named in the handshake's `pages` (`L-4.2-18`): `/.well-known/lantern-title`, a game's
+    page, which changes nothing by being opened, and `/.well-known/lantern-share`, by which a person sends the list of
+    their games to a web site that the server's owner allows, by `postMessage`, without a token (`L-24.1-1` to `L-24.3-8`).
+    Advice in Annex B.23. Vectors: `vectors/links.json`.
+  - An older client ignores all of it, and gets no pickup, since it never said that it accepts some. With an older server,
+    `features.pickups` is absent, and the pages answer `404`: a client hides the function, and a site's link leads nowhere.
 - Next (not numbered yet): one file from several servers. Additions only: `schema` stays 1, and nothing new is
   asked of a server. One point widens what a client may do, marked **(wider)**.
   - § 22.6 (`L-22.6-1` to `L-22.6-16`): when a client may take one file from two servers that know nothing of each

@@ -111,7 +111,13 @@ The protocol's features, version by version, moved out of the README. [SPEC.md](
   fast its downloads go and what slows them (its link, its signal, its storage, the server), without a game, a
   network or a day, once its user agreed to it. **Maintenance**: a server says in its handshake that it is in
   maintenance, or soon will be, until when and in a few words, and answers `503` meanwhile; a client keeps the library
-  it has, waits as long as it is told and goes on by itself. **One file from several servers**: two servers that know nothing of each
+  it has, waits as long as it is told and goes on by itself. **Games left for a console**: the family `pickups`, by which
+  a person leaves a game, from another device or from their server's page, for the console of their choice or for all of
+  them; the console finds it at its next visit, asks unless told otherwise, and says what became of it. It gives no right and
+  skips no check. And **links from a web site**: two pages of a server, a game's (`/.well-known/lantern-title`) and the one
+  that sends the list of one's games to a site its owner allows (`/.well-known/lantern-share`), which stays in the browser;
+  the site gets neither an account nor a token.
+  **One file from several servers**: two servers that know nothing of each
   other and list the same SHA-256 hold the same file, so a client can go on with one when the other stops, or read both
   at once, each chunk checked by one index, each server getting its own credentials alone and never learning of the
   other. Additions only: `schema` stays 1.

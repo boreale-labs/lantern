@@ -8,7 +8,8 @@
 # discovery (UDP 47115, SPEC.md § 4.1, § 19.5) and DNS-SD are not HTTP and are
 # not described here. A peer's one route (§ 19.4) is, tagged peer: it is served
 # by a console, under its own base, not by the server. A static library
-# (§ 21) serves the read routes as files, by the layout of § 21.1.
+# (§ 21) serves the read routes as files, by the layout of § 21.1. The two
+# pages a web site may link to (§ 24) are for a browser, and are not routes.
 # A client names its platform with Lantern-Platform on every call (SPEC.md
 # § 4.3); it is described once, as a parameter, on the routes it filters.
 # What every route shares (SPEC.md § 2.3, § 2.4) is said once here, not on
@@ -742,6 +743,61 @@ paths:
       parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
       responses:
         "204": { description: "Removed from this view; the administrators keep it." }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/pickups/consoles:
+    get:
+      summary: The account's consoles that said what they do with a game left for them (§ 23.1, scope pickups)
+      parameters: [ { $ref: "#/components/parameters/Platform" }, { $ref: "#/components/parameters/PlatformQuery" }, { $ref: "#/components/parameters/PageSize" }, { $ref: "#/components/parameters/AdminCursor" } ]
+      responses:
+        "200": { description: "A page of consoles.", content: { application/json: { schema: { $ref: "schemas/v1/pickup-consoles.json" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/pickups/consoles/current:
+    put:
+      summary: Say what the calling device does with a game left for it (§ 23.1, scope pickups)
+      description: "A platform is required: Lantern-Platform or ?platform=, else 400. auto gives 403 to a token with a rating cap; none declines those that wait."
+      parameters: [ { $ref: "#/components/parameters/Platform" }, { $ref: "#/components/parameters/PlatformQuery" } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "schemas/v1/pickup-console-update.json" } } } }
+      responses:
+        "200": { description: "The console.", content: { application/json: { schema: { $ref: "schemas/v1/pickup-console.json" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/pickups:
+    get:
+      summary: The games left for the account's consoles, newest first (§ 23, scope pickups)
+      parameters: [ { name: console, in: query, description: "One console's: its id, or current.", schema: { type: string } }, { name: state, in: query, description: "One state's, or open: waiting, seen and queued.", schema: { enum: [ open, waiting, seen, queued, installed, declined, failed, expired ] } }, { $ref: "#/components/parameters/Platform" }, { $ref: "#/components/parameters/PlatformQuery" }, { $ref: "#/components/parameters/PageSize" }, { $ref: "#/components/parameters/AdminCursor" } ]
+      responses:
+        "200": { description: "A page of pickups.", content: { application/json: { schema: { $ref: "schemas/v1/pickups.json" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    post:
+      summary: Leave games for consoles of the account (§ 23.2, scope pickups)
+      description: "Each game and console is decided on its own: `refused` says those not taken, and why. A client_id already used with the same content gives the pickups it made, 200; with another content, 409."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "schemas/v1/pickup-create.json" } } } }
+      responses:
+        "200": { description: "Nothing was left, or the same request sent again.", content: { application/json: { schema: { $ref: "schemas/v1/pickup-created.json" } } } }
+        "201": { description: "What was left, and what was not.", content: { application/json: { schema: { $ref: "schemas/v1/pickup-created.json" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/pickups/{id}/state:
+    put:
+      summary: Say what became of a game left for the calling device (§ 23.3, scope pickups)
+      parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "schemas/v1/pickup-state.json" } } } }
+      responses:
+        "200": { description: "The pickup, changed or in that state already.", content: { application/json: { schema: { $ref: "schemas/v1/pickup.json" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/pickups/{id}:
+    delete:
+      summary: Withdraw a game left for a console, in any state (§ 23.3, scope pickups)
+      parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+      responses:
+        "204": { description: "Withdrawn." }
         "404": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
   /v1/admin/users:

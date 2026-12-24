@@ -1,0 +1,604 @@
+{
+ "about": "Games left for a console (SPEC.md § 23). `steps`: what a server does when the console of a pickup in the state `from` says `to`: change, same (200, nothing changed), conflict (409) or bad (400). `cases`: what a client on `console` does with a pickup it reads: `accept` is its user's choice there, `capped` whether its token has a rating cap, `held` the title ids installed; skip (nothing), decline, installed (say so), ask or queue.",
+ "steps": [
+  {
+   "from": "waiting",
+   "to": "waiting",
+   "server": "bad"
+  },
+  {
+   "from": "waiting",
+   "to": "seen",
+   "server": "change"
+  },
+  {
+   "from": "waiting",
+   "to": "queued",
+   "server": "change"
+  },
+  {
+   "from": "waiting",
+   "to": "installed",
+   "server": "change"
+  },
+  {
+   "from": "waiting",
+   "to": "declined",
+   "server": "change"
+  },
+  {
+   "from": "waiting",
+   "to": "failed",
+   "reason": "space",
+   "server": "change"
+  },
+  {
+   "from": "waiting",
+   "to": "expired",
+   "server": "bad"
+  },
+  {
+   "from": "seen",
+   "to": "waiting",
+   "server": "bad"
+  },
+  {
+   "from": "seen",
+   "to": "seen",
+   "server": "same"
+  },
+  {
+   "from": "seen",
+   "to": "queued",
+   "server": "change"
+  },
+  {
+   "from": "seen",
+   "to": "installed",
+   "server": "change"
+  },
+  {
+   "from": "seen",
+   "to": "declined",
+   "server": "change"
+  },
+  {
+   "from": "seen",
+   "to": "failed",
+   "reason": "space",
+   "server": "change"
+  },
+  {
+   "from": "seen",
+   "to": "expired",
+   "server": "bad"
+  },
+  {
+   "from": "queued",
+   "to": "waiting",
+   "server": "bad"
+  },
+  {
+   "from": "queued",
+   "to": "seen",
+   "server": "conflict"
+  },
+  {
+   "from": "queued",
+   "to": "queued",
+   "server": "same"
+  },
+  {
+   "from": "queued",
+   "to": "installed",
+   "server": "change"
+  },
+  {
+   "from": "queued",
+   "to": "declined",
+   "server": "change"
+  },
+  {
+   "from": "queued",
+   "to": "failed",
+   "reason": "space",
+   "server": "change"
+  },
+  {
+   "from": "queued",
+   "to": "expired",
+   "server": "bad"
+  },
+  {
+   "from": "installed",
+   "to": "waiting",
+   "server": "bad"
+  },
+  {
+   "from": "installed",
+   "to": "seen",
+   "server": "conflict"
+  },
+  {
+   "from": "installed",
+   "to": "queued",
+   "server": "conflict"
+  },
+  {
+   "from": "installed",
+   "to": "installed",
+   "server": "same"
+  },
+  {
+   "from": "installed",
+   "to": "declined",
+   "server": "conflict"
+  },
+  {
+   "from": "installed",
+   "to": "failed",
+   "reason": "space",
+   "server": "conflict"
+  },
+  {
+   "from": "installed",
+   "to": "expired",
+   "server": "bad"
+  },
+  {
+   "from": "declined",
+   "to": "waiting",
+   "server": "bad"
+  },
+  {
+   "from": "declined",
+   "to": "seen",
+   "server": "conflict"
+  },
+  {
+   "from": "declined",
+   "to": "queued",
+   "server": "conflict"
+  },
+  {
+   "from": "declined",
+   "to": "installed",
+   "server": "conflict"
+  },
+  {
+   "from": "declined",
+   "to": "declined",
+   "server": "same"
+  },
+  {
+   "from": "declined",
+   "to": "failed",
+   "reason": "space",
+   "server": "conflict"
+  },
+  {
+   "from": "declined",
+   "to": "expired",
+   "server": "bad"
+  },
+  {
+   "from": "failed",
+   "to": "waiting",
+   "server": "bad"
+  },
+  {
+   "from": "failed",
+   "to": "seen",
+   "server": "conflict"
+  },
+  {
+   "from": "failed",
+   "to": "queued",
+   "server": "conflict"
+  },
+  {
+   "from": "failed",
+   "to": "installed",
+   "server": "conflict"
+  },
+  {
+   "from": "failed",
+   "to": "declined",
+   "server": "conflict"
+  },
+  {
+   "from": "failed",
+   "to": "failed",
+   "reason": "space",
+   "server": "same"
+  },
+  {
+   "from": "failed",
+   "to": "expired",
+   "server": "bad"
+  },
+  {
+   "from": "expired",
+   "to": "waiting",
+   "server": "bad"
+  },
+  {
+   "from": "expired",
+   "to": "seen",
+   "server": "conflict"
+  },
+  {
+   "from": "expired",
+   "to": "queued",
+   "server": "conflict"
+  },
+  {
+   "from": "expired",
+   "to": "installed",
+   "server": "conflict"
+  },
+  {
+   "from": "expired",
+   "to": "declined",
+   "server": "conflict"
+  },
+  {
+   "from": "expired",
+   "to": "failed",
+   "reason": "space",
+   "server": "conflict"
+  },
+  {
+   "from": "expired",
+   "to": "expired",
+   "server": "bad"
+  },
+  {
+   "from": "queued",
+   "to": "failed",
+   "server": "bad"
+  },
+  {
+   "from": "queued",
+   "to": "failed",
+   "reason": "whim",
+   "server": "bad"
+  },
+  {
+   "from": "waiting",
+   "to": "seen",
+   "reason": "space",
+   "server": "bad"
+  },
+  {
+   "from": "waiting",
+   "to": "eaten",
+   "server": "bad"
+  },
+  {
+   "from": "queued",
+   "to": "failed",
+   "reason": "other",
+   "server": "change"
+  }
+ ],
+ "cases": [
+  {
+   "name": "Asked",
+   "pickup": {
+    "id": "pk_81",
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "name": "Frostline Tales",
+    "console": "d_4kP9",
+    "state": "waiting"
+   },
+   "console": "d_4kP9",
+   "accept": "ask",
+   "capped": false,
+   "held": [],
+   "does": "ask"
+  },
+  {
+   "name": "Seen, and not answered yet",
+   "pickup": {
+    "id": "pk_81",
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "name": "Frostline Tales",
+    "console": "d_4kP9",
+    "state": "seen"
+   },
+   "console": "d_4kP9",
+   "accept": "ask",
+   "capped": false,
+   "held": [],
+   "does": "ask"
+  },
+  {
+   "name": "Put in the queue without asking",
+   "pickup": {
+    "id": "pk_81",
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "name": "Frostline Tales",
+    "console": "d_4kP9",
+    "state": "waiting"
+   },
+   "console": "d_4kP9",
+   "accept": "auto",
+   "capped": false,
+   "held": [],
+   "does": "queue"
+  },
+  {
+   "name": "auto, with a rating cap: asked",
+   "pickup": {
+    "id": "pk_81",
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "name": "Frostline Tales",
+    "console": "d_4kP9",
+    "state": "waiting"
+   },
+   "console": "d_4kP9",
+   "accept": "auto",
+   "capped": true,
+   "held": [],
+   "does": "ask"
+  },
+  {
+   "name": "The console accepts none",
+   "pickup": {
+    "id": "pk_81",
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "name": "Frostline Tales",
+    "console": "d_4kP9",
+    "state": "waiting"
+   },
+   "console": "d_4kP9",
+   "accept": "none",
+   "capped": false,
+   "held": [],
+   "does": "decline"
+  },
+  {
+   "name": "What it accepts is not known",
+   "pickup": {
+    "id": "pk_81",
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "name": "Frostline Tales",
+    "console": "d_4kP9",
+    "state": "waiting"
+   },
+   "console": "d_4kP9",
+   "accept": "always",
+   "capped": false,
+   "held": [],
+   "does": "decline"
+  },
+  {
+   "name": "Already installed",
+   "pickup": {
+    "id": "pk_81",
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "name": "Frostline Tales",
+    "console": "d_4kP9",
+    "state": "waiting"
+   },
+   "console": "d_4kP9",
+   "accept": "ask",
+   "capped": false,
+   "held": [
+    "0100ABCD00010000"
+   ],
+   "does": "installed"
+  },
+  {
+   "name": "Already installed, and none accepted",
+   "pickup": {
+    "id": "pk_81",
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "name": "Frostline Tales",
+    "console": "d_4kP9",
+    "state": "waiting"
+   },
+   "console": "d_4kP9",
+   "accept": "none",
+   "capped": false,
+   "held": [
+    "0100ABCD00010000"
+   ],
+   "does": "decline"
+  },
+  {
+   "name": "Another console's",
+   "pickup": {
+    "id": "pk_81",
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "name": "Frostline Tales",
+    "console": "d_7mQ2",
+    "state": "waiting"
+   },
+   "console": "d_4kP9",
+   "accept": "auto",
+   "capped": false,
+   "held": [],
+   "does": "skip"
+  },
+  {
+   "name": "In the queue already",
+   "pickup": {
+    "id": "pk_81",
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "name": "Frostline Tales",
+    "console": "d_4kP9",
+    "state": "queued"
+   },
+   "console": "d_4kP9",
+   "accept": "ask",
+   "capped": false,
+   "held": [],
+   "does": "skip"
+  },
+  {
+   "name": "Declined",
+   "pickup": {
+    "id": "pk_81",
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "name": "Frostline Tales",
+    "console": "d_4kP9",
+    "state": "declined"
+   },
+   "console": "d_4kP9",
+   "accept": "ask",
+   "capped": false,
+   "held": [],
+   "does": "skip"
+  },
+  {
+   "name": "Expired",
+   "pickup": {
+    "id": "pk_81",
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "name": "Frostline Tales",
+    "console": "d_4kP9",
+    "state": "expired"
+   },
+   "console": "d_4kP9",
+   "accept": "ask",
+   "capped": false,
+   "held": [],
+   "does": "skip"
+  },
+  {
+   "name": "In a state to come",
+   "pickup": {
+    "id": "pk_81",
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "name": "Frostline Tales",
+    "console": "d_4kP9",
+    "state": "paused"
+   },
+   "console": "d_4kP9",
+   "accept": "auto",
+   "capped": false,
+   "held": [],
+   "does": "skip"
+  },
+  {
+   "name": "Without a title id",
+   "pickup": {
+    "id": "pk_81",
+    "platform": "switch",
+    "name": "Frostline Tales",
+    "console": "d_4kP9",
+    "state": "waiting"
+   },
+   "console": "d_4kP9",
+   "accept": "ask",
+   "capped": false,
+   "held": [],
+   "does": "skip"
+  },
+  {
+   "name": "An update's id",
+   "pickup": {
+    "id": "pk_81",
+    "platform": "switch",
+    "title_id": "0100ABCD00010800",
+    "name": "Frostline Tales",
+    "console": "d_4kP9",
+    "state": "waiting"
+   },
+   "console": "d_4kP9",
+   "accept": "ask",
+   "capped": false,
+   "held": [],
+   "does": "skip"
+  },
+  {
+   "name": "An id in lower case",
+   "pickup": {
+    "id": "pk_81",
+    "platform": "switch",
+    "title_id": "0100abcd00010000",
+    "name": "Frostline Tales",
+    "console": "d_4kP9",
+    "state": "waiting"
+   },
+   "console": "d_4kP9",
+   "accept": "ask",
+   "capped": false,
+   "held": [],
+   "does": "skip"
+  },
+  {
+   "name": "Of the web, which installs nothing",
+   "pickup": {
+    "id": "pk_81",
+    "platform": "web",
+    "title_id": "x",
+    "name": "Frostline Tales",
+    "console": "d_4kP9",
+    "state": "waiting"
+   },
+   "console": "d_4kP9",
+   "accept": "ask",
+   "capped": false,
+   "held": [],
+   "does": "skip"
+  },
+  {
+   "name": "Of a platform without a profile",
+   "pickup": {
+    "id": "pk_81",
+    "platform": "wiiu",
+    "title_id": "00050000101C9400",
+    "name": "Frostline Tales",
+    "console": "d_4kP9",
+    "state": "waiting"
+   },
+   "console": "d_4kP9",
+   "accept": "ask",
+   "capped": false,
+   "held": [],
+   "does": "ask"
+  },
+  {
+   "name": "Not an object",
+   "pickup": "pk_81",
+   "console": "d_4kP9",
+   "accept": "ask",
+   "capped": false,
+   "held": [],
+   "does": "skip"
+  },
+  {
+   "name": "A field to come",
+   "pickup": {
+    "id": "pk_81",
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "name": "Frostline Tales",
+    "console": "d_4kP9",
+    "state": "waiting",
+    "launch": true
+   },
+   "console": "d_4kP9",
+   "accept": "ask",
+   "capped": false,
+   "held": [],
+   "does": "ask"
+  }
+ ]
+}

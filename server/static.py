@@ -21,7 +21,7 @@ from pathlib import Path
 # The layout (SPEC.md § 21.1): each read route's file, below the root.
 HANDSHAKE = "lantern.json"
 NOT_STATIC = ("changes", "sections", "saves", "encrypted_saves", "requests", "pairing", "signatures", "admin",
-              "events", "peers", "sync", "account", "messages", "app_backups", "telemetry")
+              "events", "peers", "sync", "account", "messages", "app_backups", "telemetry", "pickups")
 RELATIVE = re.compile(r"^(?![a-zA-Z][a-zA-Z0-9+.-]*:)(?!/)(?!.*(?:^|/)\.\.(?:/|$))[^\\?#]+$")
 
 

@@ -213,7 +213,7 @@ not know are kept.
 
 Families offered: library, titles, changes, homebrew, cheats, saves,
 encrypted_saves, requests, admin, events, peers, sync, deltas and messages (to an account
-with the scope), app_backups (likewise, with --app-backups), telemetry (with --telemetry), account (to every device paired), and pairing and signatures
+with the scope), app_backups (likewise, with --app-backups), pickups (likewise, unless --no-pickups), telemetry (with --telemetry), account (to every device paired), and pairing and signatures
 when there are accounts.
 Sections stay at 0 without the rankings of telemetry: their routes answer 404.
 
@@ -247,6 +247,16 @@ hold beyond a text (parts.py) is announced and taken, but for what
 are kept in <library>/.lantern-message-images. Choosing by telemetry whom to
 write to is LanternServer.tell_chosen(), which no route calls: that is the work
 of a product's page.
+
+Games left for a console (SPEC.md § 23): for an account with the scopes pickups
+and library; kept in the state file ("pickups", server/pickups.py), 30 days.
+--no-pickups turns them off.
+
+Links from a web site (SPEC.md § 24): with accounts, /.well-known/lantern-title
+shows a game, and leaves it for the consoles that its user ticks; with
+--share-origin ORIGIN (again for more), /.well-known/lantern-share sends the
+list of their games to that site, on a press. Without a session here, each asks
+for a name and a password (server/links.py).
 
 What the server says of itself (SPEC.md § 4.2): --about FILE, shown to
 whoever reaches the server, every field optional:
@@ -335,15 +345,17 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 try:
-    from server import cdc, ed25519, icon, mdns, ncz, nro, parts, signatures, telemetry, texts
+    from server import cdc, ed25519, icon, links, mdns, ncz, nro, parts, pickups, signatures, telemetry, texts
 except ImportError:     # run as server/lantern_server.py
     import cdc
     import ed25519
     import icon
+    import links
     import mdns
     import ncz
     import nro
     import parts
+    import pickups
     import signatures
     import telemetry
     import texts
@@ -357,23 +369,24 @@ VERSION = "0.11.0"
 BASE = "/api/lantern"
 FAMILIES = ("library", "titles", "changes", "sections", "homebrew", "saves", "cheats", "requests", "pairing",
             "signatures", "admin", "events", "peers", "sync", "encrypted_saves", "deltas", "account", "messages",
-            "app_backups", "telemetry")
+            "app_backups", "telemetry", "pickups")
 OFFERED = {"library": 1, "titles": 1, "changes": 1, "homebrew": 1, "saves": 1, "cheats": 1,
            "requests": 1, "admin": 1, "events": 1, "peers": 1, "sync": 1, "encrypted_saves": 1,
            "deltas": 1, "account": 1, "messages": 1, "app_backups": 1, "telemetry": 1,
-           "sections": 1}  # the schema written
+           "sections": 1, "pickups": 1}  # the schema written
 SCOPE_OF = {"library": "library", "titles": "library", "changes": "library", "homebrew": "library",
             "deltas": "library",
             "saves": "saves", "cheats": "cheats", "cheats.write": "cheats.write", "requests": "requests",
             "admin": "admin", "peers": "library", "sync": "sync.read", "sync.write": "sync.write",
             "encrypted_saves": "saves", "account.read": "account", "messages": "messages",
-            "app_backups": "app_backups", "telemetry": "account", "sections": "library"}
+            "app_backups": "app_backups", "telemetry": "account", "sections": "library",
+            "pickups": "pickups"}
 # The family of features (SPEC.md § 4.2) whose routes a finer name stands for in ROUTES.
 FAMILY_OF = {"cheats.write": "cheats", "sync.write": "sync", "account.read": "account"}
 # Events (SPEC.md § 18): who may read each event, by the scope it needs; ready, maintenance and
 # shutdown go to every stream.
 EVENT_SCOPES = {"library": "library", "request": "requests", "save": "saves", "pairing": "admin", "sync": "sync.read",
-                "message": "messages"}
+                "message": "messages", "pickup": "pickups"}
 HEARTBEAT = 15          # limits.heartbeat: seconds between two heartbeats at most (5 to 60)
 EVENT_STREAMS = 2       # limits.event_streams: streams a token (or an anonymous address) holds at once
 WAIT_LIMIT = 60         # limits.wait: the longest wait of a long poll (30 to 300)
@@ -554,7 +567,7 @@ SAVE_KINDS = ("account", "device", "bcat", "cache", "other")
 RATING_SYSTEM = re.compile(r"^[A-Z][A-Z0-9-]{1,15}$")
 CHUNK = 1 << 20
 SCOPES = ("library", "saves", "cheats", "cheats.write", "requests", "admin", "sync.read", "sync.write", "account",
-          "messages", "app_backups")
+          "messages", "app_backups", "pickups")
 DISCOVERY_PORT = 47115
 DATAGRAM_LIMIT = 1200   # SPEC.md § 4.1, § 13
 CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"  # 5 bits a symbol; no 0, O, 1 or I
@@ -719,8 +732,8 @@ def title_id_ok(platform, title_id):
         return False
     profile = PROFILES.get(platform)
     pattern = profile and (profile.get("title") or profile["id"])
-    return isinstance(title_id, str) and bool(CORE_ID.match(title_id)) and (
-        pattern is None or bool(pattern.match(title_id)))
+    return isinstance(title_id, str) and bool(CORE_ID.fullmatch(title_id)) and (
+        pattern is None or bool(pattern.fullmatch(title_id)))
 
 
 def app_id_ok(platform, app_id):
@@ -3677,7 +3690,8 @@ class Handler(BaseHTTPRequestHandler):
             path = unquote(url.path)
             if method == "OPTIONS":
                 return self.preflight()
-            query = read_query(url.query)
+            # The two pages read theirs by rules of their own, and answer with a page (server/links.py).
+            query = {} if path in (links.TITLE, links.SHARE) else read_query(url.query)
             self.server.library.refresh(self.server.rescan)
             self.server.maintenance.follow()
             self.route(method, path, query)
@@ -3812,6 +3826,11 @@ class Handler(BaseHTTPRequestHandler):
         ("app-backups", ("GET", "HEAD"), "app_backups", "app_backups_list"),
         ("app-backups/{}", ("POST", "DELETE"), "app_backups", "app_backups_of"),
         ("app-backups/{}/{}", ("GET", "HEAD", "DELETE"), "app_backups", "app_backup_one"),
+        ("pickups", ("GET", "HEAD", "POST"), "pickups", "pickups"),
+        ("pickups/consoles", ("GET", "HEAD"), "pickups", "pickup_consoles"),
+        ("pickups/consoles/current", ("PUT",), "pickups", "pickup_accept"),
+        ("pickups/{}", ("DELETE",), "pickups", "pickup_withdraw"),
+        ("pickups/{}/state", ("PUT",), "pickups", "pickup_state"),
         ("cheats", ("GET", "HEAD"), "cheats", "cheats_list"),
         ("cheats", ("POST",), "cheats.write", "cheat_post"),
         ("cheats/{}", ("GET", "HEAD"), "cheats", "cheat_text"),
@@ -3856,6 +3875,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.call(method, ("GET", "HEAD"), None, self.handshake, (), query)
         if path == "/pair":
             return self.pair_page(method, query)
+        if path in (links.TITLE, links.SHARE) and path.rpartition("-")[2] in self.server.pages:
+            return self.link_page(method, path)
         if path.startswith(v1 + "/"):
             segments = path[len(v1) + 1:].split("/")
             found = []      # a path may have a route per method (GET for the cheats, POST to write one)
@@ -3882,6 +3903,7 @@ class Handler(BaseHTTPRequestHandler):
         self.check_signature()
         self.server.activity.purge()
         self.server.messages.purge()
+        self.server.pickups.purge(soon=family == "pickups")
         if self.record is not None:
             self.record = self.server.tokens.used(self.device()) or self.record
         if method not in methods:
@@ -4012,11 +4034,13 @@ class Handler(BaseHTTPRequestHandler):
             raise not_found("This server takes no telemetry.")
         if family == "sections" and "rankings" not in self.server.telemetry.uses:
             raise not_found("This server has no section.")
-        if family in ("account", "account.read", "messages", "app_backups", "telemetry", "sections") and not self.server.accounts.pairing:
+        if family == "pickups" and not self.server.pickups_offered:
+            raise not_found("This server keeps no game for a console.")     # its owner turned it off (L-23-1)
+        if family in ("account", "account.read", "messages", "app_backups", "telemetry", "sections", "pickups") and not self.server.accounts.pairing:
             raise not_found("This server has no accounts.")
         if account["state"] == "anonymous" and (not self.server.accounts.public or family in (
                 "admin", "sync", "sync.write", "account", "account.read", "messages", "app_backups", "telemetry",
-                "sections")):       # its rankings are the accounts' (L-5.10-55)
+                "sections", "pickups")):       # its rankings are the accounts' (L-5.10-55)
             raise unauthorized(CHALLENGE, "This server asks for a token: pair this device first.")
         if account["state"] == "frozen":
             raise Problem(403, "account_frozen", "Account frozen", "This account may do nothing for now.")
@@ -4026,6 +4050,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if family == "account":     # SPEC.md § 5.8: every device's own, whatever its scopes
             return
+        if family == "pickups" and "library" not in account["scopes"]:      # SPEC.md § 23
+            raise Problem(403, "forbidden", "Forbidden", "This account lacks the scope library.")
         if SCOPE_OF[family] not in account["scopes"]:
             raise Problem(403, "forbidden", "Forbidden", f"This account lacks the scope {SCOPE_OF[family]}.")
 
@@ -4105,6 +4131,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.may("telemetry"):
             doc["limits"].update(self.server.telemetry.limits())
             doc["telemetry"] = self.server.telemetry.announce()
+        if self.may("pickups"):
+            doc["limits"].update(self.server.pickups.limits())
+        if self.server.pages:       # the same for every caller (SPEC.md § 24)
+            doc["pages"] = list(self.server.pages)
         self.send_doc(200, doc)
 
     def about(self, language=None):
@@ -4279,6 +4309,8 @@ class Handler(BaseHTTPRequestHandler):
         platform = self.events_platform
         if kind in ("request", "save") and self.title_hidden(audience.get("platform"), e["data"].get("title_id")):
             return None         # above the cap, whoever's it is, for an admin too
+        if kind == "pickup" and not self.pickup_shown(e["data"]):
+            return None
         if kind == "request" and self.may("admin"):
             # An admin sees every account's requests change (SPEC.md § 11, § 18.2), with whose they are.
             if platform is not None and audience.get("platform") not in (None, platform):
@@ -5126,6 +5158,7 @@ class Handler(BaseHTTPRequestHandler):
         self.server.activity.add(record["user"], did, record.get("device") or "?", "signed_out")
         self.server.messages.untarget(record["user"])       # its telemetry ended with it (L-5.10-33)
         self.server.telemetry.sweep()       # what this device sent goes with it (L-5.10-33)
+        self.server.pickups.purge(soon=True)        # and what was left for it (L-23.1-6)
         with self.server.library.changed:
             self.server.library.changed.notify_all()    # its streams end at once (§ 18.1)
         return True
@@ -5359,6 +5392,233 @@ class Handler(BaseHTTPRequestHandler):
             data["level"] = m.get("level", "info")
         self.server.library.emit("message", data, {"user": m.get("user") if m else None, "unread": {
             u: messages.unread(u) for u in users}, "quiet": {u: messages.unread_quiet(u) for u in users}})
+
+    # Games left for a console (SPEC.md § 23), and the pages a web site links to (§ 24).
+
+    def pickup_shown(self, p):
+        """Whether this token may see a pickup: with a rating cap, only one of a game it gets (L-23.3-6)."""
+        return not self.cap() or f"{p['platform']}/{p['title_id']}" in self.server.library.titles \
+            and not self.title_hidden(p["platform"], p["title_id"])
+
+    def own_pickups(self):
+        return [p for p in self.server.pickups.of(self.account["name"]) if self.pickup_shown(p)]
+
+    def pickup_doc(self, p):
+        doc = {k: p[k] for k in ("id", "platform", "title_id", "name", "console", "state", "reason", "by", "created",
+                                 "updated") if p.get(k)}
+        if p["state"] in pickups.OPEN:
+            last = datetime.fromisoformat(p["updated"].replace("Z", "+00:00"))
+            doc["expires"] = (last + timedelta(days=self.server.pickups.days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return doc
+
+    def pickup_console(self, did, record, platform, accept):
+        return {"id": did, "device": record.get("device") or "?", "platform": platform, "accept": accept,
+                **({"current": True} if did == self.device() else {}),
+                **({"last_used": record["last_used"]} if record.get("last_used") else {})}
+
+    def pickup_consoles(self, query):
+        platform = self.platform(query)
+        docs = [self.pickup_console(*c) for c in self.server.pickups.consoles(self.account["name"])
+                if platform in (None, c[2])]
+        self.admin_page(docs, query, ("pickup-consoles", self.account["name"], platform), lambda d: (fold(d["device"]), d["id"]))
+
+    def pickup_accept(self, query):
+        platform = self.platform(query, required=True)
+        accept = self.request_document(self.body()).get("accept")
+        if accept not in pickups.ACCEPTS:
+            raise bad_request("accept is none, ask or auto.")
+        if platform == "web":
+            raise bad_request("Nothing is installed on the web.")
+        if accept == "auto" and self.cap():
+            raise Problem(403, "forbidden", "Forbidden", "A device with a rating cap asks before each game.")
+        self.server.pickups.accept(self.device(), platform, accept)
+        self.send_doc(200, {"schema": 1, **next(self.pickup_console(*c) for c in
+                                                self.server.pickups.consoles(self.account["name"]) if c[0] == self.device())})
+
+    def pickups(self, query):
+        platform, name = self.platform(query), self.account["name"]
+        if self.method != "POST":
+            console, state = query.get("console"), query.get("state")
+            if state not in (None, "open", *pickups.STATES):
+                raise bad_request("state is open, or a state of SPEC.md § 23.3.")
+            wanted = self.device() if console == "current" else console
+            docs = [(p["n"], self.pickup_doc(p)) for p in self.own_pickups()
+                    if platform in (None, p["platform"]) and wanted in (None, p["console"])
+                    and (state in (None, p["state"]) or state == "open" and p["state"] in pickups.OPEN)]
+            _, size, cursor = self.listing_args(query, ("name",))
+            return self.send_doc(200, self.server.library.page(
+                [{"doc": d, "keys": {"name": (-n,)}} for n, d in docs], "name", size, cursor,
+                ("pickups", name, wanted, state, platform)))
+        doc = self.request_document(self.body())
+        client_id, title_ids, consoles, all_ = (doc.get(k) for k in ("client_id", "title_ids", "consoles", "all"))
+        platform = doc.get("platform")
+        if not (isinstance(client_id, str) and CLIENT_ID.match(client_id)):
+            raise bad_request("client_id is 16 to 64 letters, digits, _ or -, drawn at random.")
+        if not (isinstance(platform, str) and PLATFORM.match(platform)):
+            raise bad_request("platform is the games'.")
+        if not (isinstance(title_ids, list) and 0 < len(title_ids) <= pickups.TITLES
+                and all(title_id_ok(platform, t) for t in title_ids) and len(set(title_ids)) == len(title_ids)):
+            raise bad_request(f"title_ids lists 1 to {pickups.TITLES} games of the platform, each once.")
+        if all_ is not None and all_ is not True or (all_ is None) == (consoles is None):
+            raise bad_request("Give consoles, or all: true, and not both.")
+        if consoles is not None and not (isinstance(consoles, list) and 0 < len(consoles) <= pickups.CONSOLES
+                                         and all(isinstance(c, str) and 0 < len(c) <= 512 for c in consoles)
+                                         and len(set(consoles)) == len(consoles)):
+            raise bad_request(f"consoles lists 1 to {pickups.CONSOLES} ids of consoles, each once.")
+        left = self.server.pickups.leave(name, self.device(), client_id, platform, title_ids, consoles,
+                                         lambda t: self.title_name(platform, t),
+                                         lambda record, t: self.capped(record, platform, t), self.record.get("device"))
+        if left is None:
+            raise Problem(409, "conflict", "Conflict", "This client_id was sent with another content.")
+        items, refused, new = left
+        self.send_doc(201 if new else 200, {"schema": 1, "items": [self.pickup_doc(p) for p in items if self.pickup_shown(p)],
+                                            "refused": refused})
+
+    def title_name(self, platform, title_id):
+        """The library's name of a game, or None when this caller gets none of that id (L-23.2-3)."""
+        title = self.server.library.titles.get(f"{platform}/{title_id}")
+        return title["name"] if title and not self.title_hidden(platform, title_id) else None
+
+    def capped(self, record, platform, title_id):
+        """Whether the rating cap of a device's record hides a game."""
+        cap = record.get("rating_cap")
+        title = self.server.library.titles.get(f"{platform}/{title_id}") or {}
+        return bool(cap) and above_cap(title.get("meta", {}).get("ratings", []), cap)
+
+    def own_pickup(self, pid):
+        p = self.server.pickups.find(self.account["name"], pid)
+        if p is None or not self.pickup_shown(p):
+            raise not_found("No such pickup.")
+        return p
+
+    def pickup_state(self, query, pid):
+        if self.own_pickup(pid)["console"] != self.device():
+            raise Problem(403, "forbidden", "Forbidden", "Only the console it was left for says what became of it.")
+        doc = self.request_document(self.body())
+        what, p = self.server.pickups.change(pid, doc.get("state"), doc.get("reason"))
+        if p is None:
+            raise not_found("No such pickup.")
+        if what == "bad":
+            raise bad_request("state is seen, queued, installed or declined, or failed with a reason of SPEC.md § 23.3.")
+        if what == "conflict":
+            raise Problem(409, "conflict", "Conflict", f"This one is {p['state']}.")
+        self.send_doc(200, {"schema": 1, **self.pickup_doc(p)})
+
+    def pickup_withdraw(self, query, pid):
+        self.own_pickup(pid)
+        self.server.pickups.withdraw(self.account["name"], pid)
+        self.send_head(204, None, {})
+
+    def link_page(self, method, path):
+        """/.well-known/lantern-title and lantern-share (server/links.py). A GET answers the same whatever the ids and
+        changes nothing (L-24.1-2, L-24.1-5); the rest goes by a POST of this origin (L-24.1-3)."""
+        if method not in ("GET", "HEAD", "POST"):
+            raise Problem(405, "bad_request", "Method not allowed", None, {"Allow": "GET, HEAD, POST"})
+        share = path == links.SHARE
+        heading = "Share your list of games" if share else "A game for your consoles"
+
+        def page(status, content, script=None, headers=None):
+            self.send_page(status, content, headers, heading=heading, script=script, referrer="same-origin")
+        if self.server.maintenance.active():        # SPEC.md § 4.4
+            return page(503, "<p>This server is in maintenance; try again later.</p>",
+                        headers={"Retry-After": str(self.server.maintenance.document()["retry"])})
+        asked = (links.read_share if share else lambda q: links.read_title(q, title_id_ok))(urlsplit(self.path).query)
+        if method != "POST":
+            return self.link_open(share, asked, page)
+        if not self.server.tls and not is_loopback(self.client_address[0]):
+            return page(403, "<p>Sign in only over HTTPS.</p>")
+        ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        if self.headers.get("Origin") != self.origin() or ctype != "application/x-www-form-urlencoded":
+            return page(403, "<p>This form did not come from this server's own page. Open the link again.</p>")
+        form = parse_qs(self.body().decode("utf-8", "replace"), keep_blank_values=True)
+        if "form" in form:
+            what = self.server.forms.take(form["form"][-1])
+            if what is None:
+                return page(410, "<p>This page is too old, or was used already. Open the link again.</p>")
+            return self.link_leave(what, form.get("console") or [], page)
+        if asked is None or share and asked[1] not in self.server.share_origins:
+            return self.link_open(share, asked, page)
+        ip, field = self.client_address[0], lambda name: (form.get(name) or [""])[-1]
+        wait = self.server.attempts.wait(ip)
+        if wait:
+            return page(429, "<p>Too many attempts; try again later.</p>", headers={"Retry-After": str(wait)})
+        user = self.server.accounts.sign_in(field("name"), field("password"))
+        frozen = user is not None and user.get("state") == "frozen"
+        if user is None:
+            self.server.attempts.record(ip)
+        if user is None or frozen or "library" not in self.server.accounts.scopes(user):
+            return page(403, links.sign_in("Wrong name or password." if user is None else "This account is frozen."
+                                           if frozen else "This account has no games here."))
+        return (self.link_share if share else self.link_title)(asked, user, page)
+
+    def link_open(self, share, asked, page):
+        if asked is None:
+            return page(400, "<p>This link is not one that this server can read.</p>")
+        if not share:
+            return page(200, links.sign_in())
+        origin = html.escape(asked[1])
+        if asked[1] not in self.server.share_origins:       # L-24.2-1
+            return page(403, f"<p>This server does not share its list with <strong>{origin}</strong>.</p>")
+        return page(200, f"<p><strong>{origin}</strong> asks for the list of the games you have here.</p>\n" + links.sign_in())
+
+    def link_title(self, asked, user, page):
+        (platform, ids), store = asked, self.server.pickups
+        names = [(t, self.title_name(platform, t)) for t in ids]    # signed in here, with no token: no cap
+        found = [(t, name) for t, name in names if name is not None]
+        if not found:
+            return page(200, "<p>This library does not have that game.</p>")
+        listed = "".join(f"<li>{html.escape(name)}</li>" for _, name in found)
+        store.purge(soon=True)
+        consoles = [c for c in store.consoles(user["name"]) if c[2] == platform and c[3] != "none"]
+        if not self.server.pickups_offered or "pickups" not in self.server.accounts.scopes(user) or not consoles:
+            return page(200, f"<p>This library has:</p><ul>{listed}</ul>"
+                             "<p>No console of yours takes a game left here: open the library on your console.</p>")
+        boxes = "".join(
+            f'<p><label><input type="checkbox" name="console" value="{html.escape(did)}"> {html.escape(r.get("device") or "?")}'
+            f'</label>, last seen {html.escape((r.get("last_used") or "never").replace("T", " ").replace(":00Z", " UTC"))}</p>\n' for did, r, _, _ in consoles)
+        form = self.server.forms.make(user=user["name"], platform=platform, ids=[t for t, _ in found])
+        page(200, f"""<p>Leave this for a console:</p><ul>{listed}</ul>
+<form method="post" action="{links.TITLE}">
+<input type="hidden" name="form" value="{form}">
+{boxes}<p>A console finds it the next time it visits this server.</p>
+<p><button data-wait>Leave it</button></p>
+</form>""", links.WAIT)
+
+    def link_leave(self, what, consoles, page):
+        user = self.server.accounts.get(what["user"])
+        if user is None or user.get("state") == "frozen" or not self.server.pickups_offered \
+                or not {"library", "pickups"} <= set(self.server.accounts.scopes(user)):
+            return page(403, "<p>This account may not leave a game.</p>")
+        consoles = list(dict.fromkeys(consoles))
+        if not 0 < len(consoles) <= pickups.CONSOLES:
+            return page(400, "<p>Choose a console. Open the link again.</p>")
+        platform = what["platform"]
+        made, refused, _ = self.server.pickups.leave(
+            user["name"], None, None, platform, what["ids"], consoles, lambda t: self.title_name(platform, t),
+            lambda record, t: self.capped(record, platform, t))
+        says = {"title": "the library no longer has it", "console": "that console takes none",
+                "rating_cap": "that console's rating cap hides it", "waiting": "it is already waiting there",
+                "full": "too many games are waiting"}
+        names = {t: self.title_name(platform, t) or t for t in what["ids"]}
+        lines = [f"{names[p['title_id']]}: left." for p in made] + \
+            [f"{names[x['title_id']]}: not left, {says[x['reason']]}." for x in refused]
+        page(200, "<ul>" + "".join(f"<li>{html.escape(line)}</li>" for line in lines) + "</ul>")
+
+    def link_share(self, asked, user, page):
+        (platform, origin, state), lib = asked, self.server.library
+        with lib.lock:
+            added = {}
+            for e in lib.apps.values():
+                if e["doc"]["platform"] == platform:
+                    t = e["doc"]["title_id"]
+                    added[t] = max(added.get(t, ""), e["doc"].get("added") or "")
+        ids = sorted(added, key=lambda t: (added[t], t), reverse=True)
+        doc = {"origin": origin, "message": links.shared(platform, state, ids)}
+        page(200, f"""<p>Send to <strong>{html.escape(origin)}</strong> which games you have here for
+{html.escape(platform)}: {len(ids)}. It gets their ids, and neither your name nor this server's.</p>
+<p><button id="share" type="button" data-wait>Share the list</button></p>
+<p id="done" hidden>Sent. You can close this page.</p>
+{links.data(doc)}""", links.SEND + links.WAIT)
 
     def message_page(self, items, query, scope, admin=False):
         _, size, cursor = self.listing_args(query, ("name",))
@@ -5767,22 +6027,26 @@ class Handler(BaseHTTPRequestHandler):
 <p><button>Continue</button></p>
 </form>"""
 
-    def send_page(self, status, content, headers=None):
+    def send_page(self, status, content, headers=None, heading="Pair a device", script=None, referrer="no-referrer"):
+        """`script`: the page's own, which alone runs there."""
         title = html.escape(self.server.name)
+        nonce = secrets.token_urlsafe(16)
+        content += f'\n<script nonce="{nonce}">{script}</script>' if script else ""
         body = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer"><title>Pair a device · {title}</title>
+<meta name="referrer" content="{referrer}"><title>{heading} · {title}</title>
 <style>body{{font:16px/1.5 system-ui,sans-serif;max-width:32rem;margin:2rem auto;padding:0 1rem}}
 code{{font-size:1.1em}}.error{{color:#b00020}}input{{font:inherit}}</style></head>
-<body><h1>Pair a device</h1><p>{title}</p>
+<body><h1>{heading}</h1><p>{title}</p>
 {content}
 </body></html>
 """.encode()
         self.send_head(status, len(body), {
             **(headers or {}), "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store",
             "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; "
-                                       "frame-ancestors 'none'; base-uri 'none'",
-            "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer"})
+                                       "frame-ancestors 'none'; base-uri 'none'"
+                                       + (f"; script-src 'nonce-{nonce}'" if script else ""),
+            "X-Frame-Options": "DENY", "Referrer-Policy": referrer})
         if not self.head:
             self.wfile.write(body)
 
@@ -6172,7 +6436,8 @@ class LanternServer(ThreadingHTTPServer):
                  bound_only=False, motd=None, skew=signatures.SKEW, sync=None, heartbeat=HEARTBEAT,
                  event_streams=EVENT_STREAMS, wait_limit=WAIT_LIMIT, stream_max=STREAM_MAX, beat=None,
                  cors_origins=(), about=None, activity_days=ACTIVITY_DAYS, messages=None, app_backups=None,
-                 telemetry_options=None, sources=(), rates=None):
+                 telemetry_options=None, sources=(), rates=None, pickups_offered=True, pickup_limits=None,
+                 share_origins=()):
         """`tls`: an ssl.SSLContext; without it, only a loopback address (SPEC.md § 2).
         `spki`: the SHA-256 of the certificate's key, for /pair (SPEC.md § 5.3).
         `saves`: a Saves, by default in the library's .lantern-saves/.
@@ -6189,7 +6454,9 @@ class LanternServer(ThreadingHTTPServer):
         default (SPEC.md § 9.5). `telemetry_options`: what telemetry.Telemetry takes beside its file, its uses first:
         none by default, so that it is off (SPEC.md § 5.10). `sources`: the mirrors that hold the library and ask
         for a grant (SPEC.md § 19.7), each {"url": its base, "spki"}; none by default. `rates`: the limits of its
-        owner, in bytes per second, by account, None for the whole server; none by default."""
+        owner, in bytes per second, by account, None for the whole server; none by default. `pickups_offered`,
+        `pickup_limits`: whether it takes games left for a console, and what pickups.Pickups takes beside its stores
+        (SPEC.md § 23). `share_origins`: the sites that its list of games may be shared with (SPEC.md § 24.2)."""
         if tls is None and not is_loopback(address[0]):
             raise ValueError(f"plain HTTP only on a loopback address, not {address[0] or 'every address'}: "
                              "give --tls-cert and --tls-key (SPEC.md § 2)")
@@ -6217,6 +6484,11 @@ class LanternServer(ThreadingHTTPServer):
         self.about, self.activity = about, Activity(library, activity_days)
         self.messages = Messages(library, **(messages or {}))
         self.messages.sharing = lambda user: {e["console"] for e in self.telemetry.of(user) if "messages" in e["uses"]}
+        self.pickups_offered = pickups_offered
+        self.pickups = pickups.Pickups(library, self.tokens, now_utc, **(pickup_limits or {}))
+        self.share_origins, self.forms = tuple(share_origins), links.Forms()
+        # A person signs in there: nothing without accounts.
+        self.pages = tuple(p for p in links.PAGES if accounts.pairing and (p == "title" or self.share_origins))
         self.pairing = Pairing(self.tokens, accounts, lifetime=token_lifetime, announce=self.announce_pairing,
                                activity=self.activity)
         self.bound_only, self.motd, self.skew = bound_only, motd, skew
@@ -6308,7 +6580,7 @@ class LanternServer(ThreadingHTTPServer):
 
     def delete_account(self, name):
         """Deletes an account and what is its (SPEC.md § 5.7): tokens, invitations, pairings waiting, save backups,
-        requests, sync data, activity, messages and telemetry, at once."""
+        requests, sync data, activity, messages, pickups and telemetry, at once."""
         self.accounts.delete(name)      # 409 for an account of users.json
         self.tokens.revoke_user(name)
         self.invitations.revoke_user(name)
@@ -6324,6 +6596,7 @@ class LanternServer(ThreadingHTTPServer):
         self.sync.forget(name)
         self.activity.erase(name)
         self.messages.forget(name)
+        self.pickups.forget(name)
         self.telemetry.forget(name)
         with lib.changed:
             lib.changed.notify_all()    # its streams end at once
@@ -6439,6 +6712,12 @@ def main(argv=None):
     p.add_argument("--rate-limit", action="append", default=[], metavar="[ACCOUNT=]KIB",
                    help="send files at so many KiB per second at most, in all or to that account; each answer it slows "
                         "says so (SPEC.md § 6.7). May be given several times; none by default")
+    p.add_argument("--no-pickups", action="store_true",
+                   help="take no game left for a console (SPEC.md § 23), which the accounts with the scope pickups may do "
+                        "by default")
+    p.add_argument("--share-origin", action="append", default=[], metavar="ORIGIN",
+                   help="a web site that a person may send the list of their games to, from this server's page "
+                        "(https://games.example.org); again for more (SPEC.md § 24.2). None by default")
     p.add_argument("--maintenance", metavar="TEXT",
                    help="be in maintenance, with these words for people (SPEC.md § 4.4); the handshake, the events and "
                         "the scope admin go on, the rest answers 503")
@@ -6534,6 +6813,10 @@ def main(argv=None):
     if bad:
         p.error(f"--cors-origin {bad[0]}: an origin is a scheme, a host and a port, without a path "
                 "(https://app.example.org), or *")
+    bad = [o for o in args.share_origin if not links.site_ok(o)]
+    if bad:
+        p.error(f"--share-origin {bad[0]}: an https origin as a browser writes it, in lower case, without a path "
+                "(https://games.example.org)")
     sources = [source_of(s) for s in args.source]
     if None in sources or len(sources) > MIRRORS_LIMIT:
         p.error(f"--source is https://…, or http:// at an address of a private network, then #<64 hex digits> with "
@@ -6581,7 +6864,8 @@ def main(argv=None):
                                beat=args.test_heartbeat, cors_origins=args.cors_origin, sources=sources, rates=rates,
                                about=read_about(Path(args.about)) if args.about else None,
                                activity_days=args.activity_days, messages={"days": args.message_days, "offered": message_parts},
-                               app_backups=app_backups,
+                               app_backups=app_backups, pickups_offered=not args.no_pickups,
+                               share_origins=args.share_origin,
                                telemetry_options={"uses": telemetry.in_effect(uses, uses), "days": args.telemetry_days,
                                                   "history_days": args.telemetry_history_days or None,
                                                   "rankings_accounts": args.rankings_accounts},

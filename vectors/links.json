@@ -1,0 +1,698 @@
+{
+ "about": "Links from a web site (SPEC.md § 24). `title` and `share`: what a server reads in the query of /.well-known/lantern-title and /.well-known/lantern-share, null for a 400 (whether it shares with that origin is its owner's list). `typed`: the origin that a site keeps of what a person types, null when it refuses it. `messages`: what a site that opened `expected` takes of a window's message, null when it drops it; more than 50,000 ids are dropped too.",
+ "title": [
+  {
+   "name": "One game",
+   "query": "platform=switch&title_id=0100ABCD00010000",
+   "reads": {
+    "platform": "switch",
+    "title_ids": [
+     "0100ABCD00010000"
+    ]
+   }
+  },
+  {
+   "name": "Two regions",
+   "query": "platform=switch&title_id=0100ABCD00010000,0100ABCD00020000",
+   "reads": {
+    "platform": "switch",
+    "title_ids": [
+     "0100ABCD00010000",
+     "0100ABCD00020000"
+    ]
+   }
+  },
+  {
+   "name": "Two, the comma escaped",
+   "query": "title_id=0100ABCD00010000%2C0100ABCD00020000&platform=switch",
+   "reads": {
+    "platform": "switch",
+    "title_ids": [
+     "0100ABCD00010000",
+     "0100ABCD00020000"
+    ]
+   }
+  },
+  {
+   "name": "Another parameter: ignored",
+   "query": "platform=switch&title_id=0100ABCD00010000&utm_source=x&next=https://games.example.org",
+   "reads": {
+    "platform": "switch",
+    "title_ids": [
+     "0100ABCD00010000"
+    ]
+   }
+  },
+  {
+   "name": "An Android app",
+   "query": "platform=android&title_id=org.example.frostlinetales",
+   "reads": {
+    "platform": "android",
+    "title_ids": [
+     "org.example.frostlinetales"
+    ]
+   }
+  },
+  {
+   "name": "A platform without a profile",
+   "query": "platform=wiiu&title_id=00050000101C9400",
+   "reads": {
+    "platform": "wiiu",
+    "title_ids": [
+     "00050000101C9400"
+    ]
+   }
+  },
+  {
+   "name": "Without a platform",
+   "query": "title_id=0100ABCD00010000",
+   "reads": null
+  },
+  {
+   "name": "Without a title",
+   "query": "platform=switch",
+   "reads": null
+  },
+  {
+   "name": "An empty title",
+   "query": "platform=switch&title_id=",
+   "reads": null
+  },
+  {
+   "name": "The platform twice",
+   "query": "platform=switch&platform=switch&title_id=0100ABCD00010000",
+   "reads": null
+  },
+  {
+   "name": "The title twice",
+   "query": "platform=switch&title_id=0100ABCD00010000&title_id=0100ABCD00020000",
+   "reads": null
+  },
+  {
+   "name": "The same id twice",
+   "query": "platform=switch&title_id=0100ABCD00010000,0100ABCD00010000",
+   "reads": null
+  },
+  {
+   "name": "A comma too many",
+   "query": "platform=switch&title_id=0100ABCD00010000,",
+   "reads": null
+  },
+  {
+   "name": "An update's id",
+   "query": "platform=switch&title_id=0100ABCD00010800",
+   "reads": null
+  },
+  {
+   "name": "In lower case",
+   "query": "platform=switch&title_id=0100abcd00010000",
+   "reads": null
+  },
+  {
+   "name": "A platform in capitals",
+   "query": "platform=Switch&title_id=0100ABCD00010000",
+   "reads": null
+  },
+  {
+   "name": "The web",
+   "query": "platform=web&title_id=x",
+   "reads": null
+  },
+  {
+   "name": "Markup",
+   "query": "platform=wiiu&title_id=%3Cimg%20src%3Dx%3E",
+   "reads": null
+  },
+  {
+   "name": "Not UTF-8",
+   "query": "platform=wiiu&title_id=%FF",
+   "reads": null
+  },
+  {
+   "name": "Eight",
+   "query": "platform=wiiu&title_id=x0,x1,x2,x3,x4,x5,x6,x7",
+   "reads": {
+    "platform": "wiiu",
+    "title_ids": [
+     "x0",
+     "x1",
+     "x2",
+     "x3",
+     "x4",
+     "x5",
+     "x6",
+     "x7"
+    ]
+   }
+  },
+  {
+   "name": "Nine",
+   "query": "platform=wiiu&title_id=x0,x1,x2,x3,x4,x5,x6,x7,x8",
+   "reads": null
+  },
+  {
+   "name": "Nothing",
+   "query": "",
+   "reads": null
+  }
+ ],
+ "share": [
+  {
+   "name": "A site",
+   "query": "platform=switch&origin=https%3A%2F%2Fgames.example.org&state=n5Yw0Kq2Zr8Tb1Lx7cVd3f",
+   "reads": {
+    "platform": "switch",
+    "origin": "https://games.example.org",
+    "state": "n5Yw0Kq2Zr8Tb1Lx7cVd3f"
+   }
+  },
+  {
+   "name": "A site on a port",
+   "query": "platform=switch&origin=https%3A%2F%2Fgames.example.org%3A8443&state=n5Yw0Kq2Zr8Tb1Lx7cVd3f",
+   "reads": {
+    "platform": "switch",
+    "origin": "https://games.example.org:8443",
+    "state": "n5Yw0Kq2Zr8Tb1Lx7cVd3f"
+   }
+  },
+  {
+   "name": "Not escaped",
+   "query": "platform=switch&origin=https://games.example.org&state=n5Yw0Kq2Zr8Tb1Lx7cVd3f",
+   "reads": {
+    "platform": "switch",
+    "origin": "https://games.example.org",
+    "state": "n5Yw0Kq2Zr8Tb1Lx7cVd3f"
+   }
+  },
+  {
+   "name": "A path",
+   "query": "platform=switch&origin=https%3A%2F%2Fgames.example.org%2F&state=n5Yw0Kq2Zr8Tb1Lx7cVd3f",
+   "reads": null
+  },
+  {
+   "name": "http",
+   "query": "platform=switch&origin=http%3A%2F%2Fgames.example.org&state=n5Yw0Kq2Zr8Tb1Lx7cVd3f",
+   "reads": null
+  },
+  {
+   "name": "The default port",
+   "query": "platform=switch&origin=https%3A%2F%2Fgames.example.org%3A443&state=n5Yw0Kq2Zr8Tb1Lx7cVd3f",
+   "reads": null
+  },
+  {
+   "name": "Capitals",
+   "query": "platform=switch&origin=https%3A%2F%2FGames.example.org&state=n5Yw0Kq2Zr8Tb1Lx7cVd3f",
+   "reads": null
+  },
+  {
+   "name": "A user",
+   "query": "platform=switch&origin=https%3A%2F%2Fshelf%40games.example.org&state=n5Yw0Kq2Zr8Tb1Lx7cVd3f",
+   "reads": null
+  },
+  {
+   "name": "null",
+   "query": "platform=switch&origin=null&state=n5Yw0Kq2Zr8Tb1Lx7cVd3f",
+   "reads": null
+  },
+  {
+   "name": "Any",
+   "query": "platform=switch&origin=*&state=n5Yw0Kq2Zr8Tb1Lx7cVd3f",
+   "reads": null
+  },
+  {
+   "name": "Two origins",
+   "query": "platform=switch&origin=https%3A%2F%2Fgames.example.org&state=n5Yw0Kq2Zr8Tb1Lx7cVd3f&origin=https%3A%2F%2Fother.example.org",
+   "reads": null
+  },
+  {
+   "name": "Without a state",
+   "query": "platform=switch&origin=https%3A%2F%2Fgames.example.org&state=",
+   "reads": null
+  },
+  {
+   "name": "A short state",
+   "query": "platform=switch&origin=https%3A%2F%2Fgames.example.org&state=n5Yw0Kq2Zr8Tb1Lx7cVd3",
+   "reads": null
+  },
+  {
+   "name": "A long state",
+   "query": "platform=switch&origin=https%3A%2F%2Fgames.example.org&state=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "reads": null
+  },
+  {
+   "name": "A state with markup",
+   "query": "platform=switch&origin=https%3A%2F%2Fgames.example.org&state=n5Yw0Kq2Zr8Tb1Lx7cVd3f%3C",
+   "reads": null
+  },
+  {
+   "name": "The web",
+   "query": "platform=web&origin=https%3A%2F%2Fgames.example.org&state=n5Yw0Kq2Zr8Tb1Lx7cVd3f",
+   "reads": null
+  }
+ ],
+ "typed": [
+  {
+   "typed": "shelf.example.org",
+   "keeps": "https://shelf.example.org"
+  },
+  {
+   "typed": " Shelf.Example.org ",
+   "keeps": "https://shelf.example.org"
+  },
+  {
+   "typed": "https://shelf.example.org/",
+   "keeps": "https://shelf.example.org"
+  },
+  {
+   "typed": "https://shelf.example.org:8443",
+   "keeps": "https://shelf.example.org:8443"
+  },
+  {
+   "typed": "shelf.example.org:8443",
+   "keeps": "https://shelf.example.org:8443"
+  },
+  {
+   "typed": "https://shelf.example.org:443",
+   "keeps": "https://shelf.example.org"
+  },
+  {
+   "typed": "HTTPS://shelf.example.org",
+   "keeps": "https://shelf.example.org"
+  },
+  {
+   "typed": "https://192.0.2.7:8443",
+   "keeps": "https://192.0.2.7:8443"
+  },
+  {
+   "typed": "https://[2001:db8::7]:8443",
+   "keeps": "https://[2001:db8::7]:8443"
+  },
+  {
+   "typed": "http://shelf.example.org",
+   "keeps": null
+  },
+  {
+   "typed": "ftp://shelf.example.org",
+   "keeps": null
+  },
+  {
+   "typed": "javascript:alert(1)",
+   "keeps": null
+  },
+  {
+   "typed": "https://lea@shelf.example.org",
+   "keeps": null
+  },
+  {
+   "typed": "https://lea:pass@shelf.example.org",
+   "keeps": null
+  },
+  {
+   "typed": "https://shelf.example.org/lantern",
+   "keeps": null
+  },
+  {
+   "typed": "https://shelf.example.org?x=1",
+   "keeps": null
+  },
+  {
+   "typed": "https://shelf.example.org#x",
+   "keeps": null
+  },
+  {
+   "typed": "https://shelf.example.org\\@other.example.org",
+   "keeps": null
+  },
+  {
+   "typed": "shelf.example.org:0",
+   "keeps": null
+  },
+  {
+   "typed": "shelf.example.org:65536",
+   "keeps": null
+  },
+  {
+   "typed": "https://",
+   "keeps": null
+  },
+  {
+   "typed": "",
+   "keeps": null
+  },
+  {
+   "typed": "shelf example.org",
+   "keeps": null
+  },
+  {
+   "typed": "-shelf.example.org",
+   "keeps": null
+  },
+  {
+   "typed": "shelf..example.org",
+   "keeps": null
+  }
+ ],
+ "expected": {
+  "server": "https://shelf.example.org",
+  "platform": "switch",
+  "state": "n5Yw0Kq2Zr8Tb1Lx7cVd3f"
+ },
+ "messages": [
+  {
+   "name": "The list",
+   "origin": "https://shelf.example.org",
+   "from_window": true,
+   "data": {
+    "schema": 1,
+    "lantern": "titles",
+    "state": "n5Yw0Kq2Zr8Tb1Lx7cVd3f",
+    "platform": "switch",
+    "title_ids": [
+     "0100ABCD00010000",
+     "0100ABCD00020000"
+    ],
+    "complete": true
+   },
+   "takes": {
+    "title_ids": [
+     "0100ABCD00010000",
+     "0100ABCD00020000"
+    ],
+    "complete": true
+   }
+  },
+  {
+   "name": "An empty one",
+   "origin": "https://shelf.example.org",
+   "from_window": true,
+   "data": {
+    "schema": 1,
+    "lantern": "titles",
+    "state": "n5Yw0Kq2Zr8Tb1Lx7cVd3f",
+    "platform": "switch",
+    "title_ids": [],
+    "complete": true
+   },
+   "takes": {
+    "title_ids": [],
+    "complete": true
+   }
+  },
+  {
+   "name": "Not complete",
+   "origin": "https://shelf.example.org",
+   "from_window": true,
+   "data": {
+    "schema": 1,
+    "lantern": "titles",
+    "state": "n5Yw0Kq2Zr8Tb1Lx7cVd3f",
+    "platform": "switch",
+    "title_ids": [
+     "0100ABCD00010000",
+     "0100ABCD00020000"
+    ],
+    "complete": false
+   },
+   "takes": {
+    "title_ids": [
+     "0100ABCD00010000",
+     "0100ABCD00020000"
+    ],
+    "complete": false
+   }
+  },
+  {
+   "name": "A field to come: ignored",
+   "origin": "https://shelf.example.org",
+   "from_window": true,
+   "data": {
+    "schema": 1,
+    "lantern": "titles",
+    "state": "n5Yw0Kq2Zr8Tb1Lx7cVd3f",
+    "platform": "switch",
+    "title_ids": [
+     "0100ABCD00010000",
+     "0100ABCD00020000"
+    ],
+    "complete": true,
+    "more": 1
+   },
+   "takes": {
+    "title_ids": [
+     "0100ABCD00010000",
+     "0100ABCD00020000"
+    ],
+    "complete": true
+   }
+  },
+  {
+   "name": "From another origin",
+   "origin": "https://other.example.org",
+   "from_window": true,
+   "data": {
+    "schema": 1,
+    "lantern": "titles",
+    "state": "n5Yw0Kq2Zr8Tb1Lx7cVd3f",
+    "platform": "switch",
+    "title_ids": [
+     "0100ABCD00010000",
+     "0100ABCD00020000"
+    ],
+    "complete": true
+   },
+   "takes": null
+  },
+  {
+   "name": "From the same host, over http",
+   "origin": "http://shelf.example.org",
+   "from_window": true,
+   "data": {
+    "schema": 1,
+    "lantern": "titles",
+    "state": "n5Yw0Kq2Zr8Tb1Lx7cVd3f",
+    "platform": "switch",
+    "title_ids": [
+     "0100ABCD00010000",
+     "0100ABCD00020000"
+    ],
+    "complete": true
+   },
+   "takes": null
+  },
+  {
+   "name": "From another window",
+   "origin": "https://shelf.example.org",
+   "from_window": false,
+   "data": {
+    "schema": 1,
+    "lantern": "titles",
+    "state": "n5Yw0Kq2Zr8Tb1Lx7cVd3f",
+    "platform": "switch",
+    "title_ids": [
+     "0100ABCD00010000",
+     "0100ABCD00020000"
+    ],
+    "complete": true
+   },
+   "takes": null
+  },
+  {
+   "name": "Another state",
+   "origin": "https://shelf.example.org",
+   "from_window": true,
+   "data": {
+    "schema": 1,
+    "lantern": "titles",
+    "state": "f3dVc7xL1bT8rZ2qK0wY5n",
+    "platform": "switch",
+    "title_ids": [
+     "0100ABCD00010000",
+     "0100ABCD00020000"
+    ],
+    "complete": true
+   },
+   "takes": null
+  },
+  {
+   "name": "Without a state",
+   "origin": "https://shelf.example.org",
+   "from_window": true,
+   "data": {
+    "schema": 1,
+    "lantern": "titles",
+    "platform": "switch",
+    "title_ids": [
+     "0100ABCD00010000",
+     "0100ABCD00020000"
+    ],
+    "complete": true
+   },
+   "takes": null
+  },
+  {
+   "name": "Another platform",
+   "origin": "https://shelf.example.org",
+   "from_window": true,
+   "data": {
+    "schema": 1,
+    "lantern": "titles",
+    "state": "n5Yw0Kq2Zr8Tb1Lx7cVd3f",
+    "platform": "vita",
+    "title_ids": [
+     "0100ABCD00010000",
+     "0100ABCD00020000"
+    ],
+    "complete": true
+   },
+   "takes": null
+  },
+  {
+   "name": "A newer schema",
+   "origin": "https://shelf.example.org",
+   "from_window": true,
+   "data": {
+    "schema": 2,
+    "lantern": "titles",
+    "state": "n5Yw0Kq2Zr8Tb1Lx7cVd3f",
+    "platform": "switch",
+    "title_ids": [
+     "0100ABCD00010000",
+     "0100ABCD00020000"
+    ],
+    "complete": true
+   },
+   "takes": null
+  },
+  {
+   "name": "schema is true",
+   "origin": "https://shelf.example.org",
+   "from_window": true,
+   "data": {
+    "schema": true,
+    "lantern": "titles",
+    "state": "n5Yw0Kq2Zr8Tb1Lx7cVd3f",
+    "platform": "switch",
+    "title_ids": [
+     "0100ABCD00010000",
+     "0100ABCD00020000"
+    ],
+    "complete": true
+   },
+   "takes": null
+  },
+  {
+   "name": "Another message",
+   "origin": "https://shelf.example.org",
+   "from_window": true,
+   "data": {
+    "schema": 1,
+    "lantern": "saves",
+    "state": "n5Yw0Kq2Zr8Tb1Lx7cVd3f",
+    "platform": "switch",
+    "title_ids": [
+     "0100ABCD00010000",
+     "0100ABCD00020000"
+    ],
+    "complete": true
+   },
+   "takes": null
+  },
+  {
+   "name": "complete is a number",
+   "origin": "https://shelf.example.org",
+   "from_window": true,
+   "data": {
+    "schema": 1,
+    "lantern": "titles",
+    "state": "n5Yw0Kq2Zr8Tb1Lx7cVd3f",
+    "platform": "switch",
+    "title_ids": [
+     "0100ABCD00010000",
+     "0100ABCD00020000"
+    ],
+    "complete": 1
+   },
+   "takes": null
+  },
+  {
+   "name": "An id with markup: the whole is dropped",
+   "origin": "https://shelf.example.org",
+   "from_window": true,
+   "data": {
+    "schema": 1,
+    "lantern": "titles",
+    "state": "n5Yw0Kq2Zr8Tb1Lx7cVd3f",
+    "platform": "switch",
+    "title_ids": [
+     "0100ABCD00010000",
+     "<img src=x>"
+    ],
+    "complete": true
+   },
+   "takes": null
+  },
+  {
+   "name": "An id twice",
+   "origin": "https://shelf.example.org",
+   "from_window": true,
+   "data": {
+    "schema": 1,
+    "lantern": "titles",
+    "state": "n5Yw0Kq2Zr8Tb1Lx7cVd3f",
+    "platform": "switch",
+    "title_ids": [
+     "0100ABCD00010000",
+     "0100ABCD00010000"
+    ],
+    "complete": true
+   },
+   "takes": null
+  },
+  {
+   "name": "An id that is a number",
+   "origin": "https://shelf.example.org",
+   "from_window": true,
+   "data": {
+    "schema": 1,
+    "lantern": "titles",
+    "state": "n5Yw0Kq2Zr8Tb1Lx7cVd3f",
+    "platform": "switch",
+    "title_ids": [
+     1
+    ],
+    "complete": true
+   },
+   "takes": null
+  },
+  {
+   "name": "title_ids is a text",
+   "origin": "https://shelf.example.org",
+   "from_window": true,
+   "data": {
+    "schema": 1,
+    "lantern": "titles",
+    "state": "n5Yw0Kq2Zr8Tb1Lx7cVd3f",
+    "platform": "switch",
+    "title_ids": "0100ABCD00010000",
+    "complete": true
+   },
+   "takes": null
+  },
+  {
+   "name": "Not an object",
+   "origin": "https://shelf.example.org",
+   "from_window": true,
+   "data": "{\"schema\": 1, \"lantern\": \"titles\", \"state\": \"n5Yw0Kq2Zr8Tb1Lx7cVd3f\", \"platform\": \"switch\", \"title_ids\": [\"0100ABCD00010000\", \"0100ABCD00020000\"], \"complete\": true}",
+   "takes": null
+  },
+  {
+   "name": "Nothing",
+   "origin": "https://shelf.example.org",
+   "from_window": true,
+   "data": null,
+   "takes": null
+  }
+ ],
+ "title_link": "https://shelf.example.org/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000,0100ABCD00020000",
+ "share_link": "https://shelf.example.org/.well-known/lantern-share?platform=switch&origin=https%3A%2F%2Fgames.example.org&state=n5Yw0Kq2Zr8Tb1Lx7cVd3f"
+}

@@ -119,7 +119,7 @@ LEVELS = [("core", "Core"), ("titles", "+titles"), ("homebrew", "+homebrew"), ("
           ("cheats", "+cheats"), ("requests", "+requests"), ("account", "+account"), ("messages", "+messages"),
           ("admin", "+admin"),
           ("events", "+events"), ("peers", "+peers"), ("sync", "+sync"), ("encrypted_saves", "+encrypted_saves"),
-          ("app_backups", "+app_backups"), ("telemetry", "+telemetry"), ("deltas", "+deltas"),
+          ("app_backups", "+app_backups"), ("telemetry", "+telemetry"), ("pickups", "+pickups"), ("deltas", "+deltas"),
           ("static", "Static")]
 # SPEC.md's section of errors, whatever its number: "## 12. Errors".
 ERRORS_HEADING = re.compile(r"## (\d+)\. Errors$")
