@@ -1509,13 +1509,17 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
             self.expect_problem(self.http.request("GET", self.api(f"/v1/apps?{query}")), [400], {"bad_request"})
 
     def c_etag(self):
-        r = self.http.request("GET", self.api("/v1/apps?page_size=1"))
-        etag = r.header("ETag")
-        if not etag:
-            raise Warn(f"{r}: no ETag")
-        again = self.http.request("GET", self.api("/v1/apps?page_size=1"), headers={"If-None-Match": etag})
-        if again.status != 304:
-            raise Warn(f"{again} with If-None-Match, expected 304")
+        path = self.api("/v1/apps?page_size=1")
+
+        def kept(r):
+            etag = r.header("ETag")
+            if not etag:
+                raise Warn(f"{r}: no ETag")
+            again = self.http.request("GET", path, headers={"If-None-Match": etag})
+            if again.status != 304:
+                raise Warn(f"{again} with If-None-Match, expected 304")
+
+        self.while_same(path, kept)
 
     # Platforms (SPEC.md § 4.3).
 
