@@ -101,7 +101,9 @@ The protocol's features, version by version, moved out of the README. [SPEC.md](
   the server's owner chooses how many accounts a game needs, from 1, the consent screen says it, and a lower number is
   asked again. **Mirrors that ask for a grant**: a server names in a grant's answer the mirrors that serve that
   file to its holder (`sources`), for a server whose own line is not enough; a client sends them the grant and
-  nothing else, checks all they give, and comes back to its server when they fail. **Files checked as they come**:
+  nothing else, checks all they give, and comes back to its server when they fail. The server puts them in the
+  best order for each caller and may say how busy each is; a client may measure the first ones and take a much
+  faster one. **Files checked as they come**:
   `lantern-fixed-1`, an index of chunks of one size, made while a file is hashed, by which a client may install a
   file from a mirror before its end, each chunk checked first. Additions only: `schema` stays 1.
 - **What 0.11 adds**: TLS 1.2 at least on both sides, `Strict-Transport-Security` for a server that browsers

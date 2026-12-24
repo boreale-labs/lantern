@@ -2,7 +2,7 @@
  "schema": 1,
  "about": "Lantern test vectors (https://lantern.boreale.dev/spec/). Fictional keys, tokens and names; MIT.",
  "vectors": "sources",
- "description": "The sources of a grant (SPEC.md § 19.7): `lists`, a grant answer's sources and the places of those a client may try, in their order; `connections`, whether it sends the grant over a connection, by the certificate it shows; `answers`, what it does of an answer: keep the bytes, drop them and leave the source for this file, ask its server once for a new grant, or go on with the next source, the server last.",
+ "description": "The sources of a grant (SPEC.md § 19.7): `lists`, a grant answer's sources and the places of those a client may try, in their order; `connections`, whether it sends the grant over a connection, by the certificate it shows; `answers`, what it does of an answer: keep the bytes, drop them and leave the source for this file, ask its server once for a new grant, or go on with the next source, the server last; `choices`, for a client that measures, the place of the source it takes by the rate of each of the first ones (null: it failed), null when none answered. A `load` that is not known is dropped.",
  "lists": [
   {
    "name": "None given",
@@ -138,6 +138,40 @@
    ],
    "usable": [
     0
+   ]
+  },
+  {
+   "name": "How busy each is: the order stays the server's",
+   "sources": [
+    {
+     "url": "https://north.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "load": "high"
+    },
+    {
+     "url": "http://192.168.1.30:47117/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "load": "low"
+    }
+   ],
+   "usable": [
+    0,
+    1
+   ]
+  },
+  {
+   "name": "A load this text does not know: as none, the source kept",
+   "sources": [
+    {
+     "url": "https://north.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "load": "idle"
+    },
+    {
+     "url": "http://192.168.1.30:47117/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "load": 3
+    }
+   ],
+   "usable": [
+    0,
+    1
    ]
   },
   {
@@ -308,6 +342,245 @@
    "status": null,
    "matches": null,
    "then": "next"
+  }
+ ],
+ "choices": [
+  {
+   "name": "The first, when they do as well",
+   "sources": [
+    {
+     "url": "https://m0.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+    },
+    {
+     "url": "https://m1.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+    },
+    {
+     "url": "https://m2.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+    }
+   ],
+   "rates": [
+    40,
+    45,
+    38
+   ],
+   "takes": 0
+  },
+  {
+   "name": "Another a little faster: the server's order holds",
+   "sources": [
+    {
+     "url": "https://m0.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "load": "low"
+    },
+    {
+     "url": "https://m1.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "load": "low"
+    }
+   ],
+   "rates": [
+    40,
+    79
+   ],
+   "takes": 0
+  },
+  {
+   "name": "Another twice as fast",
+   "sources": [
+    {
+     "url": "https://m0.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "load": "low"
+    },
+    {
+     "url": "https://m1.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "load": "low"
+    }
+   ],
+   "rates": [
+    40,
+    80
+   ],
+   "takes": 1
+  },
+  {
+   "name": "Two that are: the fastest",
+   "sources": [
+    {
+     "url": "https://m0.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "load": "medium"
+    },
+    {
+     "url": "https://m1.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "load": "medium"
+    },
+    {
+     "url": "https://m2.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "load": "low"
+    }
+   ],
+   "rates": [
+    10,
+    30,
+    50
+   ],
+   "takes": 2
+  },
+  {
+   "name": "Two as fast as each other: the first of them",
+   "sources": [
+    {
+     "url": "https://m0.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+    },
+    {
+     "url": "https://m1.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+    },
+    {
+     "url": "https://m2.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+    }
+   ],
+   "rates": [
+    10,
+    30,
+    30
+   ],
+   "takes": 1
+  },
+  {
+   "name": "One much faster, but under a high load: left to those it was given to",
+   "sources": [
+    {
+     "url": "https://m0.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "load": "low"
+    },
+    {
+     "url": "https://m1.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "load": "high"
+    }
+   ],
+   "rates": [
+    10,
+    90
+   ],
+   "takes": 0
+  },
+  {
+   "name": "The fastest under a high load, another twice as fast",
+   "sources": [
+    {
+     "url": "https://m0.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "load": "low"
+    },
+    {
+     "url": "https://m1.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "load": "high"
+    },
+    {
+     "url": "https://m2.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "load": "medium"
+    }
+   ],
+   "rates": [
+    10,
+    90,
+    25
+   ],
+   "takes": 2
+  },
+  {
+   "name": "The first under a high load, and no other twice as fast: the server knew",
+   "sources": [
+    {
+     "url": "https://m0.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "load": "high"
+    },
+    {
+     "url": "https://m1.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "load": "low"
+    }
+   ],
+   "rates": [
+    40,
+    50
+   ],
+   "takes": 0
+  },
+  {
+   "name": "The first failed: the next one that answers",
+   "sources": [
+    {
+     "url": "https://m0.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "load": "low"
+    },
+    {
+     "url": "https://m1.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "load": "low"
+    },
+    {
+     "url": "https://m2.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "load": "low"
+    }
+   ],
+   "rates": [
+    null,
+    20,
+    30
+   ],
+   "takes": 1
+  },
+  {
+   "name": "The first failed, the next under a high load",
+   "sources": [
+    {
+     "url": "https://m0.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "load": "low"
+    },
+    {
+     "url": "https://m1.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "load": "high"
+    },
+    {
+     "url": "https://m2.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "load": "low"
+    }
+   ],
+   "rates": [
+    null,
+    20,
+    30
+   ],
+   "takes": 1
+  },
+  {
+   "name": "Only the first measured",
+   "sources": [
+    {
+     "url": "https://m0.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "load": "low"
+    },
+    {
+     "url": "https://m1.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "load": "low"
+    }
+   ],
+   "rates": [
+    12
+   ],
+   "takes": 0
+  },
+  {
+   "name": "None answered: the next sources, then the server",
+   "sources": [
+    {
+     "url": "https://m0.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+    },
+    {
+     "url": "https://m1.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+    }
+   ],
+   "rates": [
+    null,
+    null
+   ],
+   "takes": null
   }
  ]
 }

@@ -3784,7 +3784,7 @@ a grant, as a peer does. The server names them in the grant's answer
 caller at this moment.
 
 ```json
-"sources": [{"url": "https://north.example.org/lantern/v1/blobs/sha256/3a7bd3e2…", "spki": "4a5fd3e0…"},
+"sources": [{"url": "https://north.example.org/lantern/v1/blobs/sha256/3a7bd3e2…", "spki": "4a5fd3e0…", "load": "low"},
             {"url": "http://192.168.1.30:47117/lantern/v1/blobs/sha256/3a7bd3e2…"}]
 ```
 
@@ -3793,6 +3793,8 @@ caller at this moment.
 - `spki`, optional, with an `https` address only: the SHA-256 of the DER
   `SubjectPublicKeyInfo` of the mirror's certificate (§ 5.3), 64 digits of
   lower-case hex, for a mirror whose certificate no authority vouches for.
+- `load`, optional: how busy that mirror is, as its server knows it when it
+  answers: `low`, `medium` or `high`. It holds for a minute.
 
 They are there, and not in the app's document, so that a mirror that comes
 or goes changes no catalogue. Without `sources`, or with none, there is no
@@ -3819,6 +3821,12 @@ file few ask for has none.
   wait, with `429` or `503` and `Retry-After` (§ 12, Annex B.2).
 - It SHOULD name an address of a private network only to a caller on that
   network: elsewhere the same address is another machine's. [L-19.7-4]
+- The order is its advice, and its first source the one a client uses unless
+  it knows better. It SHOULD put first the mirror that will serve this caller
+  best, by its place and its load, and give mirrors that would do as well in
+  another order from one caller to the next, so that a thousand devices that
+  ask at once do not all go to the same one. [L-19.7-19] Where it would serve
+  the file best itself, it names no source.
 
 **What a client does.** A client that reads from such mirrors asks its server
 for the file's grant before the download, tries the sources in their order,
@@ -3827,7 +3835,8 @@ and takes the file from its server when none will do.
 - It MUST skip a source it cannot use (a `url` of another form, an `spki`
   that is not 64 digits of lower-case hex or that comes with plain HTTP),
   and use the others and the grant as if it were not there. [L-19.7-5] It
-  never reads a source whose `spki` is wrong as one that has none.
+  never reads a source whose `spki` is wrong as one that has none. A `load`
+  it does not know is as none, and the source is kept.
 - Over HTTPS, before it sends the grant or any request, a client MUST check
   the certificate of the very connection it then uses: with `spki`, that its
   key has that fingerprint, which stands in for the CA store and for the
@@ -3856,6 +3865,21 @@ and takes the file from its server when none will do.
   expire SHOULD ask its server for another before its next request, and go by
   the sources of the new answer. [L-19.7-12]
 
+**Choosing among them.** A client that does nothing here follows the order,
+and does well. One that wants to do better knows a thing its server does not:
+how fast each mirror is from where it stands.
+
+- It MAY measure the first sources, three at most, each by a range of the file
+  that it needs anyway, and MUST NOT ask a source for bytes only to measure
+  it. [L-19.7-20]
+- It SHOULD keep the first source that answers, unless another is at least
+  twice as fast and its `load` is not `high`; of several such, it takes the
+  fastest. [L-19.7-21] A smaller difference is not worth undoing what the
+  server balanced.
+- It MAY pass to another source during a download when the one it reads
+  becomes slow, and SHOULD NOT do so more than once a minute. [L-19.7-22]
+- It tells its server nothing of what it measured.
+
 **What a mirror does.** It answers as a peer does (§ 19.4), at the address
 its server names, whatever network the client is on:
 
@@ -3878,7 +3902,9 @@ its server names, whatever network the client is on:
 by its SHA-256 and size, the `uid` of the server, the time, the ranges, and
 the client's name and version. Not the account, the device, the library or
 what else the user reads. A mirror cannot make a grant, and one it was sent is
-worth that same file, until it expires, at another mirror or a peer.
+worth that same file, until it expires, at another mirror or a peer. Each
+source that a client measures learns this, even when it reads the rest
+elsewhere.
 
 **When a mirror lies or goes away.** It is trusted for nothing: the size, the
 SHA-256 and the index come from the server alone. Other bytes are found by
@@ -4941,8 +4967,11 @@ device's own zone.
 - Read the index first, when the file has one, then the ranges of its chunks;
   8 MiB at a time or more keeps the number of requests low. Two sources at
   once at most.
-- Leave a source that gives nothing for 10 seconds, or that stays far slower
-  than the server was; come back to the server rather than wait.
+- Leave a source that gives nothing for 10 seconds, or that stays for 10
+  seconds under half the rate it had; try the next one, then the server.
+- Measure only for a large file (100 MB or more), with one chunk or 4 MiB from
+  each of the first sources, and keep what was learnt of a mirror for the
+  other files of the same hour. For a small file, the first source will do.
 - Tell the user nothing of a mirror that fails while the file still comes from
   elsewhere; in the details of a download, say where it comes from. When every
   source and the server failed, say what the server answered.
@@ -5647,9 +5676,11 @@ None. The well-known URI suffix `lantern` (§ 4.2) and the `Lantern-*` request a
   `schema` stays 1. One point widens what a client may do, marked **(wider)**.
   - `sources` in a grant's answer (§ 19.3, § 19.7): the mirrors that serve this file to its holder, in the
     order to try, each with its address and, for a certificate no authority vouches for, its `spki`
-    (`L-19.7-1` to `L-19.7-18`). The client sends them the grant and nothing else, follows no redirect, checks
+    (`L-19.7-1` to `L-19.7-22`). The client sends them the grant and nothing else, follows no redirect, checks
     all they give, and falls back to its server. `mirrors` (§ 19.2), open to whoever knows the address, does not
     change. Vectors: `vectors/sources.json`.
+    The order is the server's advice, and `load` says how busy each is: a client may measure the first three and
+    take one that is twice as fast (`L-19.7-19` to `L-19.7-22`).
     A mirror may hold a part of the library, which changes: a `404` sends the client on, and is no lie.
   - `lantern-fixed-1` (§ 22.4, `L-22.4-1`): chunks of one size, made while the file is hashed. Vectors: `fixed`
     of `vectors/chunks.json`.

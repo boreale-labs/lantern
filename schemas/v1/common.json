@@ -2350,6 +2350,15 @@
         },
         "spki": {
           "$ref": "common.json#/$defs/sha256"
+        },
+        "load": {
+          "description": "How busy the mirror is when the server answers; a reader takes a value it does not know as none.",
+          "type": "string",
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
         }
       },
       "required": [

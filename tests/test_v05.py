@@ -185,17 +185,21 @@ class Vectors(unittest.TestCase):
                 self.assertEqual(doc is not None and doc["sha256"] == case["path_sha256"], case["serves"], case["name"])
 
     def test_sources(self):
-        """L-19.7-5, L-19.7-6, L-19.7-8, L-19.7-9: the sources a client tries, those it sends the grant, what it does then."""
+        """L-19.7-5, L-19.7-6, L-19.7-8, L-19.7-9, L-19.7-21: the sources a client tries, those it sends the grant, what it does then."""
         v = vector("sources")
         for case in v["lists"]:
             given = case.get("sources")
             self.assertEqual(client.usable_sources(given),
-                             [{k: given[i][k] for k in ("url", "spki") if k in given[i]} for i in case["usable"]], case["name"])
+                             [{k: given[i][k] for k in ("url", "spki", "load") if k in given[i]
+                               and (k != "load" or given[i][k] in ("low", "medium", "high"))} for i in case["usable"]],
+                             case["name"])
         for case in v["connections"]:
             self.assertEqual(client.source_trusted(case["source"], case["certificate_spki"], case["ca_store_accepts"]),
                              case["sends_grant"], case["name"])
         for case in v["answers"]:
             self.assertEqual(client.after_source(case["status"], case["matches"]), case["then"], case["name"])
+        for case in v["choices"]:
+            self.assertEqual(client.choose_source(case["sources"], case["rates"]), case["takes"], case["name"])
 
     def test_sync_merge(self):
         """L-20.4-1, L-20.4-2: the merge rule, the server's and the client's alike."""

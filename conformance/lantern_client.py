@@ -33,6 +33,7 @@ for the conformance suite to apply to what a server serves.
   before it serves a file, and mirror_ok(), the mirrors a client may read
   (§ 19.2);
 - the sources of a grant (§ 19.7): usable_sources(), those a client may try;
+  choose_source(), the one a client that measures reads;
   source_trusted(), whether it sends one the grant; after_source(), what it
   does of an answer;
 - sync (§ 20.4): sync_time() and sync_wins(), the merge rule, and canonical(),
@@ -1076,16 +1077,30 @@ SOURCES_LIMIT = 8
 def usable_sources(sources):
     """Of a grant answer's `sources` (SPEC.md § 19.7), those a client may try, in their order: an address of a
     mirror's form, an `spki`, when there is one, of 64 digits of lower-case hex and with https. The others are
-    skipped, one with a wrong `spki` never read as one without; [] for anything that is not a list."""
+    skipped, one with a wrong `spki` never read as one without; [] for anything that is not a list. A `load` is
+    kept when it is one this text knows."""
     out = []
     for s in sources[:SOURCES_LIMIT] if isinstance(sources, list) else []:
         if not (isinstance(s, dict) and mirror_ok(s.get("url"))):
             continue
+        load = {"load": s["load"]} if s.get("load") in ("low", "medium", "high") else {}
         if "spki" not in s:
-            out.append({"url": s["url"]})
+            out.append({"url": s["url"], **load})
         elif isinstance(s["spki"], str) and re.fullmatch(r"[0-9a-f]{64}", s["spki"]) and s["url"].startswith("https:"):
-            out.append({"url": s["url"], "spki": s["spki"]})
+            out.append({"url": s["url"], "spki": s["spki"], **load})
     return out
+
+
+def choose_source(sources, rates):
+    """The place of the source a client that measures reads from (SPEC.md § 19.7): `rates`, bytes per second from
+    each of the first of the usable `sources` (three at most), None for one that failed. The first that answers,
+    unless others are at least twice as fast and not under a high load: then the fastest. None when all failed."""
+    answered = [i for i, rate in enumerate(rates[:3]) if rate is not None]
+    if not answered:
+        return None
+    first = answered[0]
+    faster = [i for i in answered[1:] if rates[i] >= 2 * rates[first] and sources[i].get("load") != "high"]
+    return max(faster, key=lambda i: rates[i], default=first)
 
 
 def source_trusted(source, presented, vouched):

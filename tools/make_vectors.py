@@ -1006,11 +1006,17 @@ def source_vectors():
         ("An spki that is null, too short or not a text", [{"url": north, "spki": x} for x in (None, spki[:16], 4)], []),
         ("An spki over plain HTTP, which has no certificate", [{"url": near, "spki": spki}], []),
         ("A field this text does not know: ignored", [{"url": north, "region": "north"}], [0]),
+        ("How busy each is: the order stays the server's", [{"url": north, "load": "high"}, {"url": near, "load": "low"}], [0, 1]),
+        ("A load this text does not know: as none, the source kept", [{"url": north, "load": "idle"}, {"url": near, "load": 3}],
+         [0, 1]),
         ("More than 8: the first 8", [{"url": near}] * 9, list(range(8))),
     ]
+    def kept_as(given, kept):
+        return [{k: given[i][k] for k in ("url", "spki", "load") if k in given[i]
+                 and (k != "load" or given[i][k] in ("low", "medium", "high"))} for i in kept]
     lists = []
     for name, given, kept in entries:
-        assert client.usable_sources(given) == [{k: given[i][k] for k in ("url", "spki") if k in given[i]} for i in kept], name
+        assert client.usable_sources(given) == kept_as(given, kept), name
         lists.append({"name": name, **({} if given is None else {"sources": given}), "usable": kept})
     connections = [
         ("The spki given, a certificate no authority vouches for", {"url": north, "spki": spki}, spki, False, True),
@@ -1038,11 +1044,32 @@ def source_vectors():
     for name, status, intact, does in answers:
         assert client.after_source(status, intact) == does, name
         after.append({"name": name, "status": status, "matches": intact, "then": does})
+    choices = [
+        ("The first, when they do as well", [None, None, None], [40, 45, 38], 0),
+        ("Another a little faster: the server's order holds", ["low", "low"], [40, 79], 0),
+        ("Another twice as fast", ["low", "low"], [40, 80], 1),
+        ("Two that are: the fastest", ["medium", "medium", "low"], [10, 30, 50], 2),
+        ("Two as fast as each other: the first of them", [None, None, None], [10, 30, 30], 1),
+        ("One much faster, but under a high load: left to those it was given to", ["low", "high"], [10, 90], 0),
+        ("The fastest under a high load, another twice as fast", ["low", "high", "medium"], [10, 90, 25], 2),
+        ("The first under a high load, and no other twice as fast: the server knew", ["high", "low"], [40, 50], 0),
+        ("The first failed: the next one that answers", ["low", "low", "low"], [None, 20, 30], 1),
+        ("The first failed, the next under a high load", ["low", "high", "low"], [None, 20, 30], 1),
+        ("Only the first measured", ["low", "low"], [12], 0),
+        ("None answered: the next sources, then the server", [None, None], [None, None], None),
+    ]
+    chosen = []
+    for name, loads, rates, takes in choices:
+        given = [{"url": f"https://m{i}.example.org{path}", **({"load": x} if x else {})} for i, x in enumerate(loads)]
+        assert client.choose_source(given, rates) == takes, name
+        chosen.append({"name": name, "sources": given, "rates": rates, "takes": takes})
     return doc("sources", "The sources of a grant (SPEC.md § 19.7): `lists`, a grant answer's sources and the places of "
                "those a client may try, in their order; `connections`, whether it sends the grant over a connection, by "
                "the certificate it shows; `answers`, what it does of an answer: keep the bytes, drop them and leave the "
-               "source for this file, ask its server once for a new grant, or go on with the next source, the server last.",
-               lists=lists, connections=trusted, answers=after)
+               "source for this file, ask its server once for a new grant, or go on with the next source, the server last; "
+               "`choices`, for a client that measures, the place of the source it takes by the rate of each of the "
+               "first ones (null: it failed), null when none answered. A `load` that is not known is dropped.",
+               lists=lists, connections=trusted, answers=after, choices=chosen)
 
 
 def fixed_vectors():
