@@ -249,7 +249,7 @@ class SuiteAgainstReference(unittest.TestCase):
                                      "compression.files", "limits.depth", "budget.cold-start", "app-backups.limits",
                                      "app-backups.list", "app-backups.refused", "app-backups.cycle",
                                      "app-backups.kept", "app-backups.erase", "telemetry.limits",
-                                     "telemetry.list", "telemetry.refused", "telemetry.cycle", "telemetry.uses",
+                                     "telemetry.list", "telemetry.refused", "telemetry.cycle", "telemetry.transfers", "telemetry.uses",
                                      "telemetry.stop", "telemetry.end", "telemetry.history", "telemetry.rankings",
                                      "telemetry.erase"])
         self.assertIn("Levels reached (SPEC.md § 17, draft 0.11): Lantern Core +titles +homebrew +saves +cheats "

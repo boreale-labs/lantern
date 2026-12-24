@@ -124,7 +124,10 @@ class Telemetry:
                 "apps": [{"title_id": GAME, "app_id": GAME, "type": "base", "version_code": 0, "version_name": "1.0.0"}],
                 "homebrew": [],
                 "play": {"first_week": first, "last_week": last, "partial": [last],
-                         "titles": [{"title_id": GAME, "weeks": {middle: 75}}]}, **more}
+                         "titles": [{"title_id": GAME, "weeks": {middle: 75}}]},
+                "transfers": {"first_week": first, "last_week": last, "groups": [
+                    {"link": "wifi", "bars": 1, "storage": "card", "downloads": 3, "rate": 9400000,
+                     "slowed_by": {"network": 2}}]}, **more}
 
     def telemetry_path(self, console, *more):
         return self.api("/v1/telemetry/" + "/".join((console, HOMEBREW, *more)))
@@ -184,6 +187,15 @@ class Telemetry:
                 client.week_start(first).isoformat(): 5}}]),
             "with a version_code that is a text": {**good, "apps": [{**good["apps"][0], "version_code": "0"}]},
         }
+        if "transfers" in self.telemetry_sections():
+            sent = good["transfers"]
+            group = sent["groups"][0]
+            cases.update({f"with {what}": {**good, "transfers": {**sent, **wrong}} for what, wrong in {
+                "a group of transfers twice": {"groups": [group, group]},
+                "transfers of more than 4 weeks": {"first_week": "{}-W{:02}".format(
+                    *(client.week_start(sent["last_week"]) - timedelta(weeks=4)).isocalendar())},
+                "more causes than downloads": {"groups": [{**group, "slowed_by": {"network": 4}}]},
+                "bars by cable": {"groups": [{**group, "link": "wired"}]}}.items()})
         for what, doc in cases.items():
             r = self.telemetry_put(console, doc)
             expect(r.status == 400, f"{r}: a document {what}, expected 400")
@@ -224,6 +236,24 @@ class Telemetry:
                f"sections {entry['sections']} after a document without play and apps")
         expect(entry["refused"] == [s for s in ("play",) if s in sections], f"refused {entry['refused']}, sent ['play']")
         return f"sent, read back without what is not defined, replaced whole; for {', '.join(uses)}"
+
+    def c_telemetry_transfers(self):
+        """Words to come, in `transfers`: left out, and the rest kept (L-5.10-63)."""
+        self.telemetry_uses()
+        if "transfers" not in self.telemetry_sections():
+            raise Skip("the server does not ask for the section transfers")
+        console, doc = drawn(), self.telemetry_document()
+        group = doc["transfers"]["groups"][0]
+        later = {**doc["transfers"], "network": "Example Wi-Fi", "groups": [
+            {**group, "slowed_by": {**group["slowed_by"], EXTRA: 1}}, {**group, "storage": EXTRA},
+            {"link": EXTRA, "downloads": 1, "rate": 1200000, "slowed_by": {}}]}
+        self.telemetry_ok(console, {**doc, "transfers": later}, 201)
+        kept = self.telemetry_read(console)["telemetry"].get("transfers")
+        expect(kept == doc["transfers"], f"transfers reads {kept!r}, expected {doc['transfers']!r}")
+        self.telemetry_ok(console, {**doc, "transfers": {**doc["transfers"], "groups": []}}, 200)
+        kept = self.telemetry_read(console)["telemetry"].get("transfers")
+        expect(kept == {**doc["transfers"], "groups": []}, f"transfers without a download reads {kept!r}")
+        return "a link, a storage and a cause that no text defines are left out, the rest is kept"
 
     def c_telemetry_uses(self):
         """A use that the server does not announce is not in effect."""

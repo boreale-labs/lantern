@@ -230,6 +230,8 @@ class Seven:
             self.expect_allowed(r, origin)
             exposed = names(r.header("Access-Control-Expose-Headers"))
             missing = [h for h in EXPOSED if h.lower() not in exposed and "*" not in exposed]
+            if r.header("Lantern-Pace") is not None and not {"lantern-pace", "*"} & exposed:
+                missing.append("Lantern-Pace")      # exposed where it is sent (§ 6.7)
             expect(not missing, f"{r}: Access-Control-Expose-Headers lacks {', '.join(missing)}")
             checked.append(str(r.status))
         return "answers " + ", ".join(checked) + f", each to {origin}"

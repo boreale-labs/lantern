@@ -47,6 +47,9 @@ for the conformance suite to apply to what a server serves.
   chunk by chunk, then whole;
 - telemetry (§ 5.10): telemetry_plan(), what a client asks its user and what it
   may send, and minutes_played(), which tells 0 from what is not known;
+- what slows a download: read_pace(), what a server says of itself (§ 6.7);
+  slowed_by(), a download's cause, and transfer_groups(), what the section
+  `transfers` of telemetry says of many (§ 5.10);
 - static libraries (§ 21.3): find_library(), the server or the static
   library an address names;
 - version codes (Annex A): version_code() and version_name() per profile;
@@ -1524,7 +1527,7 @@ def version_name(platform, code):
 
 # --- Telemetry (SPEC.md § 5.10) --------------------------------------------
 
-TELEMETRY_SECTIONS = ("system", "apps", "homebrew", "play")
+TELEMETRY_SECTIONS = ("system", "apps", "homebrew", "play", "transfers")
 TELEMETRY_USES = ("view", "statistics", "messages", "rankings", "downloads", "history")
 TELEMETRY_MAIN = ("view", "statistics", "messages", "rankings")      # `downloads` and `history` only add to these
 TELEMETRY_RANKED = ("play", "apps")     # all that leaves for `rankings` alone (L-5.10-45)
@@ -1548,6 +1551,70 @@ def minutes_played(document, title_id, week):
         return None, False
     found = next((t["weeks"] for t in play["titles"] if t["title_id"] == title_id), {})
     return found.get(week, 0), week not in play.get("partial", [])
+
+
+PACES = ("limited", "busy", "cold")         # the words of Lantern-Pace (SPEC.md § 6.7)
+PACE_LIMIT = 256                            # bytes of that header
+PACE_LONGEST = 604800                       # seconds `for` gives at most, a week
+TRANSFER_BYTES, TRANSFER_SECONDS = 200_000_000, 60      # of a download that counts, at least (L-5.10-60)
+TRANSFER_CAUSES = ("network", *PACES, "processing", "storage")
+# An Item of RFC 9651 that is a token, with its parameters.
+_KEY = r"[a-z*][a-z0-9_.*-]*"
+_TOKEN = r"[A-Za-z*][A-Za-z0-9!#$%&'*+.^_`|~:/-]*"
+_BARE = (rf"(?:-?[0-9]{{1,12}}\.[0-9]{{1,3}}|-?[0-9]{{1,15}}|{_TOKEN}|\"(?:[ !#-\[\]-~]|\\[\"\\])*\"|:[A-Za-z0-9+/=]*:"
+         r"|\?[01]|@-?[0-9]{1,15}|%\"(?:[ !#$&-~]|%[0-9a-f]{2})*\")")
+_PARAMETER = rf";[ ]*({_KEY})(?:=({_BARE}))?"
+PACE = re.compile(rf"[ ]*({_TOKEN})((?:{_PARAMETER})*)[ ]*")
+
+
+def read_pace(value):
+    """What a client reads of the header Lantern-Pace (SPEC.md § 6.7), {"word", "on"?, "for"?}; None when it is
+    absent, not of its form, too long or of a word that this text does not know (L-6.7-7)."""
+    if not isinstance(value, str) or len(value.encode()) > PACE_LIMIT:
+        return None
+    m = PACE.fullmatch(value)
+    if not m or m[1] not in PACES:
+        return None
+    out = {"word": m[1]}
+    if m[1] == "limited":
+        given = {k: v for k, v in re.findall(_PARAMETER, m[2])}     # the last of a key given twice (RFC 9651)
+        if given.get("on") in ("account", "device"):
+            out["on"] = given["on"]
+        if re.fullmatch(r"[0-9]{1,15}", given.get("for", "")) and 1 <= int(given["for"]) <= PACE_LONGEST:
+            out["for"] = int(given["for"])
+    return out
+
+
+def slowed_by(download):
+    """The cause that slowed a download (L-5.10-62): the one of TRANSFER_CAUSES that took 70 % of its `seconds` or
+    more, from {cause: seconds} in `spent`; None without one."""
+    return next((c for c in TRANSFER_CAUSES if 10 * download["spent"].get(c, 0) >= 7 * download["seconds"]), None)
+
+
+def two_digits(n):
+    """An integer rounded to two significant digits, a half up (L-5.10-61)."""
+    unit = 10 ** max(0, len(str(n)) - 2)
+    return (n + unit // 2) // unit * unit
+
+
+def transfer_groups(downloads):
+    """The `groups` of the section `transfers` (SPEC.md § 5.10) for these downloads, each {"bytes", "seconds",
+    "spent": {cause: seconds}, "link"?, "bars"?, "storage"?}, in the order of their first download."""
+    def median(values):
+        return sorted(values)[(len(values) - 1) // 2]
+    groups = {}
+    for d in downloads:
+        if d["bytes"] >= TRANSFER_BYTES and d["seconds"] >= TRANSFER_SECONDS:
+            groups.setdefault((d.get("link"), d.get("storage")), []).append(d)
+    out = []
+    for (link, storage), of in groups.items():
+        bars = [d["bars"] for d in of if link == "wifi" and "bars" in d]
+        causes = [slowed_by(d) for d in of]
+        out.append({**({"link": link} if link else {}), **({"bars": median(bars)} if bars else {}),
+                    **({"storage": storage} if storage else {}), "downloads": len(of),
+                    "rate": two_digits(median([d["bytes"] // d["seconds"] for d in of])),
+                    "slowed_by": {c: causes.count(c) for c in TRANSFER_CAUSES if c in causes}})
+    return out
 
 
 def longer(a, b):

@@ -90,6 +90,8 @@ python3 -m server.peer --folder ~/switch-sd --server https://shelf.example.org/ 
 - `--app-backups open` keeps the backups that apps make of their own data, encrypted
   on the device (§ 9.5); it is off by default. `--app-backups closed` takes no
   new one, and still gives and erases those it has.
+- `--rate-limit KIB` sends files at so many KiB per second at most, and `--rate-limit ACCOUNT=KIB` does so for one
+  account. An answer that a limit slows says so in `Lantern-Pace` (§ 6.7), an account's to that account alone.
 - `--telemetry USES` takes the telemetry that users agree to send (§ 5.10), for the uses named, such as
   `view,statistics,messages,rankings,downloads,history`; it is off by default, and what was kept before is still given and
   erased. `--telemetry-days N` erases what a console silent for so long sent (180), and `--telemetry-history-days N`
