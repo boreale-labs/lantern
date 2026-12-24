@@ -50,6 +50,8 @@ for the conformance suite to apply to what a server serves.
 - what slows a download: read_pace(), what a server says of itself (§ 6.7);
   slowed_by(), a download's cause, and transfer_groups(), what the section
   `transfers` of telemetry says of many (§ 5.10);
+- a server's maintenance (§ 4.4): read_maintenance(), what a client reads of it, and
+  may_ask(), whether it may call a family for now;
 - static libraries (§ 21.3): find_library(), the server or the static
   library an address names;
 - version codes (Annex A): version_code() and version_name() per profile;
@@ -73,7 +75,7 @@ import json
 import re
 import struct
 import unicodedata
-from datetime import date
+from datetime import date, datetime
 
 # Annex A: the roots a homebrew may write to, "{id}" its id, and the areas a
 # port's data_root may lie in (the user approves that folder once).
@@ -1583,6 +1585,48 @@ def read_pace(value):
         if re.fullmatch(r"[0-9]{1,15}", given.get("for", "")) and 1 <= int(given["for"]) <= PACE_LONGEST:
             out["for"] = int(given["for"])
     return out
+
+
+MAINTENANCE_RETRY = 600         # seconds a client waits when an active maintenance does not say (SPEC.md § 4.4)
+MAINTENANCE_LONGEST = 3600
+MAINTENANCE_TEXT = 512          # bytes of its text (§ 13)
+MAINTENANCE_OPEN = 32           # families of its `open`
+
+
+def read_maintenance(value, now):
+    """What a client reads of `maintenance` (SPEC.md § 4.4), {"active", "start"?, "end"?, "text"?, "open", "retry"?};
+    None when it is absent or not of its form (L-4.4-14). `now`: the server's time (Annex B.9), a datetime."""
+    def moment(name):
+        text = value.get(name)
+        m = re.fullmatch(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d{1,9})?Z", text, re.ASCII) if isinstance(text, str) else None
+        try:
+            return datetime.fromisoformat(m[1] + "+00:00") if m else None
+        except ValueError:
+            return None
+    if not isinstance(value, dict) or not isinstance(value.get("active"), bool):
+        return None
+    out, start, end = {"active": value["active"]}, moment("start"), moment("end")
+    if start:
+        out["start"] = value["start"]
+    elif not out["active"]:
+        return None
+    if end and end > now and not (start and end <= start):
+        out["end"] = value["end"]
+    text = value.get("text")
+    if isinstance(text, str) and 0 < len(text.encode("utf-8", "replace")) <= MAINTENANCE_TEXT:
+        out["text"] = text
+    if out["active"]:
+        families, retry = value.get("open"), value.get("retry")
+        whole = isinstance(families, list) and len(families) <= MAINTENANCE_OPEN and all(isinstance(f, str) for f in families)
+        out["open"] = families if whole else []
+        out["retry"] = retry if type(retry) is int and 1 <= retry <= MAINTENANCE_LONGEST else MAINTENANCE_RETRY
+    return out
+
+
+def may_ask(maintenance, family, waited):
+    """Whether a client may call a route of `family`, `waited` seconds after it read `maintenance`, what
+    read_maintenance() gave (L-4.4-16)."""
+    return not (maintenance and maintenance["active"]) or family in maintenance["open"] or waited >= maintenance["retry"]
 
 
 def slowed_by(download):

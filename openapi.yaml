@@ -45,7 +45,7 @@ components:
     bearer: { type: http, scheme: bearer, description: "A token per device, from pairing (SPEC.md § 5.1, 5.2). A missing, unknown, revoked or expired one gives 401 with WWW-Authenticate: Bearer. A token bound to the device's key (§ 5.4) is sent with Signature-Input and Signature (RFC 9421, label lantern, components @method @target-uri authorization [content-digest], parameters created nonce keyid alg=ed25519); without them, or with a bad, stale or replayed one, 401 with the codes signature_required, signature_invalid, signature_expired or signature_replayed." }
   responses:
     Problem:
-      description: "An error (SPEC.md § 12), its title and detail in the client's language (Content-Language, § 2.2): any route may also answer 401 (with WWW-Authenticate: Bearer, and Accept-Signature for a signature), 403, 405 (with Allow), 429, 500 or 503."
+      description: "An error (SPEC.md § 12), its title and detail in the client's language (Content-Language, § 2.2): any route may also answer 401 (with WWW-Authenticate: Bearer, and Accept-Signature for a signature), 403, 405 (with Allow), 429, 500 or 503. During a maintenance (§ 4.4), every route but the handshake may answer 503 with the code maintenance, Retry-After and the member maintenance."
       content:
         application/problem+json:
           schema: { $ref: "schemas/v1/problem.json" }
