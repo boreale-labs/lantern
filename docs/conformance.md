@@ -42,7 +42,7 @@ folder, and prints `Lantern Static` when it passes.
 pip install -r tools/requirements.txt   # jsonschema, for the schema checks
 python3 conformance/run.py https://shelf.example.org/ [--token et_… --key device.key] [--discover 192.168.1.255] \
     [--pin <SPKI SHA-256>] [--dns-sd 192.168.1.10] [--peer http://192.168.1.20:47116/lantern] [--fetch-mirrors] \
-    [--origin https://app.example.org]
+    [--origin https://app.example.org] [--second https://north.example.org/ --second-token et_…]
 python3 conformance/run.py --static https://lea.example.org/library/      # or a folder
 ```
 
@@ -50,6 +50,10 @@ The token is one a device got by pairing, and `--key` the file of the
 device's private key (its 32-byte seed, base64) when the token is bound to
 it; without them, the suite calls anonymously. A server at home with a self-signed certificate: `--cafile`
 its certificate.
+
+`--second` compares two servers that hold some of the same files (§ 22.6): the same size and the same chunk index for
+a file both list, and that file read from the two at once, a chunk from each in turn. The second is only read, with
+its own token, key (`--second-key`) and pin (`--second-pin`), which the first never sees.
 
 The **[reference server](../server/lantern_server.py)** serves a folder of
 packages and homebrew, for the platforms with a profile, with the families
@@ -129,7 +133,7 @@ with a device key.
 signature bases and signatures of requests, homebrew signatures, SPKI
 fingerprints, a server's icon, paths accepted and refused, `version_code` per profile,
 requirements' decisions, an app's `requires` and `includes`, rating caps, encrypted backups and recovery
-phrases, an app's own backups, grants and their sources, sync's merge rule, canonical JSON, the static layout, and
-chunks and their indexes;
+phrases, an app's own backups, grants and their sources, sync's merge rule, canonical JSON, the static layout,
+chunks and their indexes, and one file from several servers;
 `tools/make_vectors.py` writes them, and the tests check them against the
 reference.

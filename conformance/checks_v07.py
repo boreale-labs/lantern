@@ -96,6 +96,16 @@ class Seven:
             sizes.add((index["chunker"]["alg"], index["chunker"]["size"]))
         return f"{len(files)} index(es), {', '.join(f'{a} of {s} bytes' for a, s in sorted(sizes))}"
 
+    def c_deltas_fixed_size(self):
+        cuts = [(w, self.index_bytes(w, d, p)[1]["chunker"]) for w, d, p in self.chunked()]
+        fixed = [(w, c["size"]) for w, c in cuts if c["alg"] == client.FIXED_ALG]
+        if not fixed:
+            raise Skip("no index by lantern-fixed-1")
+        bad = [f"{w}: {size} bytes" for w, size in fixed if size != client.FIXED_SIZE]
+        expect(not bad, f"chunks of another size than {client.FIXED_SIZE}, which no other server's index can be compared with: "
+               + ", ".join(bad[:3]))
+        return f"{len(fixed)} index(es)"
+
     def c_deltas_cut(self):
         files = sorted(self.chunked(), key=lambda f: f[1]["size"])
         if not files:

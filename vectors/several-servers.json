@@ -1,0 +1,991 @@
+{
+ "schema": 1,
+ "about": "Lantern test vectors (https://lantern.boreale.dev/spec/). Fictional keys, tokens and names; MIT.",
+ "vectors": "several-servers",
+ "description": "One file from several servers (SPEC.md § 22.6). `mixes`: servers that list a file, the one its user chose first, each with its `uid`, its document's fields and the bytes of its index (null: none); the places of those that hold the chosen one's file, one per uid, the place of the one whose index checks every chunk (null: none may), and whether their bytes may be mixed. `reads`: `file` (its bytes made as vectors/chunks.json says) read by `index`, the n-th chunk (from 0) asked of the (n modulo how many are left)-th server left, then of the next ones in turn; a server has the lowest bit of `changed_bytes` changed, or gives no answer to a range that begins at `stops_at` or after; the server each chunk came from, those that sent a wrong one, those that went away, whether the index still holds, and whether the file is complete. `requests`: a request to the server `to`, and what it tells of the server `other`, which must be nothing. `limits`: answers of the servers at a time in seconds, and those a client may ask for the file at `now`. `ends`: whether an installation made as the file came is made final (§ 22.5; null: not checked).",
+ "mixes": [
+  {
+   "name": "Two servers, the same index",
+   "servers": [
+    {
+     "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "file": {
+      "sha256": "0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+      "size": 200000,
+      "chunks": {
+       "url": "/api/lantern/v1/chunks/sha256/0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+       "size": 461,
+       "sha256": "93892ede553a232d7f6e5231f54219f0f6a789f69846f4eb3a650f94ce19d640"
+      }
+     },
+     "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":65536},\"chunks\":[[65536,\"3da78f87182e3db6bb9e89c34b4d5b8e701a6be9eb607daad18e482905ed111a\"],[65536,\"6b399335fbf011b2680e56b03463ce9a5d94bf2579dd95cd79298ddd75fd76eb\"],[65536,\"835badaab411b927241dcf65f4fcd7a16a3529df94121b7e95bd39adb6ee7cb6\"],[3392,\"9138599ad6ce9ef6e0286d2941a44eace2fded4901a314f6cbd6dae2acd6ac2a\"]],\"schema\":1,\"sha256\":\"0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0\",\"size\":200000}"
+    },
+    {
+     "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+     "file": {
+      "sha256": "0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+      "size": 200000,
+      "chunks": {
+       "url": "/api/lantern/v1/chunks/sha256/0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+       "size": 461,
+       "sha256": "93892ede553a232d7f6e5231f54219f0f6a789f69846f4eb3a650f94ce19d640"
+      }
+     },
+     "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":65536},\"chunks\":[[65536,\"3da78f87182e3db6bb9e89c34b4d5b8e701a6be9eb607daad18e482905ed111a\"],[65536,\"6b399335fbf011b2680e56b03463ce9a5d94bf2579dd95cd79298ddd75fd76eb\"],[65536,\"835badaab411b927241dcf65f4fcd7a16a3529df94121b7e95bd39adb6ee7cb6\"],[3392,\"9138599ad6ce9ef6e0286d2941a44eace2fded4901a314f6cbd6dae2acd6ac2a\"]],\"schema\":1,\"sha256\":\"0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0\",\"size\":200000}"
+    }
+   ],
+   "same_file": [
+    0,
+    1
+   ],
+   "index_of": 0,
+   "mix": true
+  },
+  {
+   "name": "Three servers",
+   "servers": [
+    {
+     "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "file": {
+      "sha256": "0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+      "size": 200000,
+      "chunks": {
+       "url": "/api/lantern/v1/chunks/sha256/0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+       "size": 461,
+       "sha256": "93892ede553a232d7f6e5231f54219f0f6a789f69846f4eb3a650f94ce19d640"
+      }
+     },
+     "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":65536},\"chunks\":[[65536,\"3da78f87182e3db6bb9e89c34b4d5b8e701a6be9eb607daad18e482905ed111a\"],[65536,\"6b399335fbf011b2680e56b03463ce9a5d94bf2579dd95cd79298ddd75fd76eb\"],[65536,\"835badaab411b927241dcf65f4fcd7a16a3529df94121b7e95bd39adb6ee7cb6\"],[3392,\"9138599ad6ce9ef6e0286d2941a44eace2fded4901a314f6cbd6dae2acd6ac2a\"]],\"schema\":1,\"sha256\":\"0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0\",\"size\":200000}"
+    },
+    {
+     "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+     "file": {
+      "sha256": "0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+      "size": 200000,
+      "chunks": {
+       "url": "/api/lantern/v1/chunks/sha256/0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+       "size": 461,
+       "sha256": "93892ede553a232d7f6e5231f54219f0f6a789f69846f4eb3a650f94ce19d640"
+      }
+     },
+     "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":65536},\"chunks\":[[65536,\"3da78f87182e3db6bb9e89c34b4d5b8e701a6be9eb607daad18e482905ed111a\"],[65536,\"6b399335fbf011b2680e56b03463ce9a5d94bf2579dd95cd79298ddd75fd76eb\"],[65536,\"835badaab411b927241dcf65f4fcd7a16a3529df94121b7e95bd39adb6ee7cb6\"],[3392,\"9138599ad6ce9ef6e0286d2941a44eace2fded4901a314f6cbd6dae2acd6ac2a\"]],\"schema\":1,\"sha256\":\"0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0\",\"size\":200000}"
+    },
+    {
+     "uid": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+     "file": {
+      "sha256": "0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+      "size": 200000,
+      "chunks": {
+       "url": "/api/lantern/v1/chunks/sha256/0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+       "size": 461,
+       "sha256": "93892ede553a232d7f6e5231f54219f0f6a789f69846f4eb3a650f94ce19d640"
+      }
+     },
+     "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":65536},\"chunks\":[[65536,\"3da78f87182e3db6bb9e89c34b4d5b8e701a6be9eb607daad18e482905ed111a\"],[65536,\"6b399335fbf011b2680e56b03463ce9a5d94bf2579dd95cd79298ddd75fd76eb\"],[65536,\"835badaab411b927241dcf65f4fcd7a16a3529df94121b7e95bd39adb6ee7cb6\"],[3392,\"9138599ad6ce9ef6e0286d2941a44eace2fded4901a314f6cbd6dae2acd6ac2a\"]],\"schema\":1,\"sha256\":\"0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0\",\"size\":200000}"
+    }
+   ],
+   "same_file": [
+    0,
+    1,
+    2
+   ],
+   "index_of": 0,
+   "mix": true
+  },
+  {
+   "name": "Another SHA-256: another file, whatever its version",
+   "servers": [
+    {
+     "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "file": {
+      "sha256": "0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+      "size": 200000,
+      "chunks": {
+       "url": "/api/lantern/v1/chunks/sha256/0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+       "size": 461,
+       "sha256": "93892ede553a232d7f6e5231f54219f0f6a789f69846f4eb3a650f94ce19d640"
+      }
+     },
+     "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":65536},\"chunks\":[[65536,\"3da78f87182e3db6bb9e89c34b4d5b8e701a6be9eb607daad18e482905ed111a\"],[65536,\"6b399335fbf011b2680e56b03463ce9a5d94bf2579dd95cd79298ddd75fd76eb\"],[65536,\"835badaab411b927241dcf65f4fcd7a16a3529df94121b7e95bd39adb6ee7cb6\"],[3392,\"9138599ad6ce9ef6e0286d2941a44eace2fded4901a314f6cbd6dae2acd6ac2a\"]],\"schema\":1,\"sha256\":\"0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0\",\"size\":200000}"
+    },
+    {
+     "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+     "file": {
+      "sha256": "eda73a3229fad85081090ea5f0bc02a02d8f900d71efa56fa07cdf36318ee8d9",
+      "size": 200000
+     },
+     "index": null
+    }
+   ],
+   "same_file": [
+    0
+   ],
+   "index_of": 0,
+   "mix": false
+  },
+  {
+   "name": "The same SHA-256 and another size",
+   "servers": [
+    {
+     "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "file": {
+      "sha256": "0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+      "size": 200000,
+      "chunks": {
+       "url": "/api/lantern/v1/chunks/sha256/0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+       "size": 461,
+       "sha256": "93892ede553a232d7f6e5231f54219f0f6a789f69846f4eb3a650f94ce19d640"
+      }
+     },
+     "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":65536},\"chunks\":[[65536,\"3da78f87182e3db6bb9e89c34b4d5b8e701a6be9eb607daad18e482905ed111a\"],[65536,\"6b399335fbf011b2680e56b03463ce9a5d94bf2579dd95cd79298ddd75fd76eb\"],[65536,\"835badaab411b927241dcf65f4fcd7a16a3529df94121b7e95bd39adb6ee7cb6\"],[3392,\"9138599ad6ce9ef6e0286d2941a44eace2fded4901a314f6cbd6dae2acd6ac2a\"]],\"schema\":1,\"sha256\":\"0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0\",\"size\":200000}"
+    },
+    {
+     "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+     "file": {
+      "sha256": "0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+      "size": 200001
+     },
+     "index": null
+    }
+   ],
+   "same_file": [
+    0
+   ],
+   "index_of": 0,
+   "mix": false
+  },
+  {
+   "name": "The second gives no index: the first's checks its chunks",
+   "servers": [
+    {
+     "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "file": {
+      "sha256": "0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+      "size": 200000,
+      "chunks": {
+       "url": "/api/lantern/v1/chunks/sha256/0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+       "size": 461,
+       "sha256": "93892ede553a232d7f6e5231f54219f0f6a789f69846f4eb3a650f94ce19d640"
+      }
+     },
+     "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":65536},\"chunks\":[[65536,\"3da78f87182e3db6bb9e89c34b4d5b8e701a6be9eb607daad18e482905ed111a\"],[65536,\"6b399335fbf011b2680e56b03463ce9a5d94bf2579dd95cd79298ddd75fd76eb\"],[65536,\"835badaab411b927241dcf65f4fcd7a16a3529df94121b7e95bd39adb6ee7cb6\"],[3392,\"9138599ad6ce9ef6e0286d2941a44eace2fded4901a314f6cbd6dae2acd6ac2a\"]],\"schema\":1,\"sha256\":\"0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0\",\"size\":200000}"
+    },
+    {
+     "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+     "file": {
+      "sha256": "0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+      "size": 200000
+     },
+     "index": null
+    }
+   ],
+   "same_file": [
+    0,
+    1
+   ],
+   "index_of": 0,
+   "mix": true
+  },
+  {
+   "name": "The first gives none: the second's",
+   "servers": [
+    {
+     "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "file": {
+      "sha256": "0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+      "size": 200000
+     },
+     "index": null
+    },
+    {
+     "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+     "file": {
+      "sha256": "0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+      "size": 200000,
+      "chunks": {
+       "url": "/api/lantern/v1/chunks/sha256/0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+       "size": 461,
+       "sha256": "93892ede553a232d7f6e5231f54219f0f6a789f69846f4eb3a650f94ce19d640"
+      }
+     },
+     "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":65536},\"chunks\":[[65536,\"3da78f87182e3db6bb9e89c34b4d5b8e701a6be9eb607daad18e482905ed111a\"],[65536,\"6b399335fbf011b2680e56b03463ce9a5d94bf2579dd95cd79298ddd75fd76eb\"],[65536,\"835badaab411b927241dcf65f4fcd7a16a3529df94121b7e95bd39adb6ee7cb6\"],[3392,\"9138599ad6ce9ef6e0286d2941a44eace2fded4901a314f6cbd6dae2acd6ac2a\"]],\"schema\":1,\"sha256\":\"0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0\",\"size\":200000}"
+    }
+   ],
+   "same_file": [
+    0,
+    1
+   ],
+   "index_of": 1,
+   "mix": true
+  },
+  {
+   "name": "Neither gives one: one server at a time",
+   "servers": [
+    {
+     "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "file": {
+      "sha256": "0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+      "size": 200000
+     },
+     "index": null
+    },
+    {
+     "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+     "file": {
+      "sha256": "0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+      "size": 200000
+     },
+     "index": null
+    }
+   ],
+   "same_file": [
+    0,
+    1
+   ],
+   "index_of": null,
+   "mix": false
+  },
+  {
+   "name": "Two indexes of the same cut that differ: one is wrong, no mixing",
+   "servers": [
+    {
+     "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "file": {
+      "sha256": "0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+      "size": 200000,
+      "chunks": {
+       "url": "/api/lantern/v1/chunks/sha256/0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+       "size": 461,
+       "sha256": "93892ede553a232d7f6e5231f54219f0f6a789f69846f4eb3a650f94ce19d640"
+      }
+     },
+     "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":65536},\"chunks\":[[65536,\"3da78f87182e3db6bb9e89c34b4d5b8e701a6be9eb607daad18e482905ed111a\"],[65536,\"6b399335fbf011b2680e56b03463ce9a5d94bf2579dd95cd79298ddd75fd76eb\"],[65536,\"835badaab411b927241dcf65f4fcd7a16a3529df94121b7e95bd39adb6ee7cb6\"],[3392,\"9138599ad6ce9ef6e0286d2941a44eace2fded4901a314f6cbd6dae2acd6ac2a\"]],\"schema\":1,\"sha256\":\"0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0\",\"size\":200000}"
+    },
+    {
+     "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+     "file": {
+      "sha256": "0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+      "size": 200000,
+      "chunks": {
+       "url": "/api/lantern/v1/chunks/sha256/0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+       "size": 461,
+       "sha256": "bd8871d84fb35b88a199da0f4b9136f1e98f6667fc10bf62be7daee6b69ee0c9"
+      }
+     },
+     "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":65536},\"chunks\":[[65536,\"3da78f87182e3db6bb9e89c34b4d5b8e701a6be9eb607daad18e482905ed111a\"],[65536,\"a3ead5eedad5df82318c51685dbc1c147a36d1ff8584fc82de6b08d0bf63a795\"],[65536,\"835badaab411b927241dcf65f4fcd7a16a3529df94121b7e95bd39adb6ee7cb6\"],[3392,\"9138599ad6ce9ef6e0286d2941a44eace2fded4901a314f6cbd6dae2acd6ac2a\"]],\"schema\":1,\"sha256\":\"0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0\",\"size\":200000}"
+    }
+   ],
+   "same_file": [
+    0,
+    1
+   ],
+   "index_of": null,
+   "mix": false
+  },
+  {
+   "name": "Two sizes of chunks: both may be right",
+   "servers": [
+    {
+     "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "file": {
+      "sha256": "0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+      "size": 200000,
+      "chunks": {
+       "url": "/api/lantern/v1/chunks/sha256/0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+       "size": 461,
+       "sha256": "93892ede553a232d7f6e5231f54219f0f6a789f69846f4eb3a650f94ce19d640"
+      }
+     },
+     "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":65536},\"chunks\":[[65536,\"3da78f87182e3db6bb9e89c34b4d5b8e701a6be9eb607daad18e482905ed111a\"],[65536,\"6b399335fbf011b2680e56b03463ce9a5d94bf2579dd95cd79298ddd75fd76eb\"],[65536,\"835badaab411b927241dcf65f4fcd7a16a3529df94121b7e95bd39adb6ee7cb6\"],[3392,\"9138599ad6ce9ef6e0286d2941a44eace2fded4901a314f6cbd6dae2acd6ac2a\"]],\"schema\":1,\"sha256\":\"0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0\",\"size\":200000}"
+    },
+    {
+     "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+     "file": {
+      "sha256": "0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+      "size": 200000,
+      "chunks": {
+       "url": "/api/lantern/v1/chunks/sha256/0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+       "size": 314,
+       "sha256": "db4053bbf26a3b6dc44da504b9cc4fe6903bc96e4047bacc05066792b7ba1e22"
+      }
+     },
+     "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":131072},\"chunks\":[[131072,\"8531d43d8212e40a4b380e9fd0cb97a8902345c209a4a05987b69384635bdf60\"],[68928,\"0f62ebbb1f006cbff75e65b3fabeab49c0524fce80d35b904647a8ca8acecee3\"]],\"schema\":1,\"sha256\":\"0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0\",\"size\":200000}"
+    }
+   ],
+   "same_file": [
+    0,
+    1
+   ],
+   "index_of": 0,
+   "mix": true
+  },
+  {
+   "name": "Two chunkers: both may be right",
+   "servers": [
+    {
+     "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "file": {
+      "sha256": "0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+      "size": 200000,
+      "chunks": {
+       "url": "/api/lantern/v1/chunks/sha256/0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+       "size": 535,
+       "sha256": "b3bd32e0c96be4dedd2b6cc723d3a628cc1995f9a7618295f82d19970060718e"
+      }
+     },
+     "index": "{\"chunker\":{\"alg\":\"lantern-cdc-1\",\"size\":65536},\"chunks\":[[42799,\"fbcec64d36e0c152e1b893705b341465d7af6f4671c32e91d17ca11ae5fe0a5b\"],[26089,\"2daafff05aa07187a7fee38936cb5ad0b764d5fd2102ad8a2774d116e19145e8\"],[61732,\"820f9fc75a37e73e3daf5bfc38d2a39d31c866b947ea9ef38994fc30964c0bc0\"],[52599,\"95aaf5dbff5e387320637e643f309c3c151134074b28489a512b8742bcf9abd7\"],[16781,\"348305d045adf0c3f58dcc8933a89b012230a6190c4eacf2921d0258de4d6ce1\"]],\"schema\":1,\"sha256\":\"0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0\",\"size\":200000}"
+    },
+    {
+     "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+     "file": {
+      "sha256": "0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+      "size": 200000,
+      "chunks": {
+       "url": "/api/lantern/v1/chunks/sha256/0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+       "size": 461,
+       "sha256": "93892ede553a232d7f6e5231f54219f0f6a789f69846f4eb3a650f94ce19d640"
+      }
+     },
+     "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":65536},\"chunks\":[[65536,\"3da78f87182e3db6bb9e89c34b4d5b8e701a6be9eb607daad18e482905ed111a\"],[65536,\"6b399335fbf011b2680e56b03463ce9a5d94bf2579dd95cd79298ddd75fd76eb\"],[65536,\"835badaab411b927241dcf65f4fcd7a16a3529df94121b7e95bd39adb6ee7cb6\"],[3392,\"9138599ad6ce9ef6e0286d2941a44eace2fded4901a314f6cbd6dae2acd6ac2a\"]],\"schema\":1,\"sha256\":\"0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0\",\"size\":200000}"
+    }
+   ],
+   "same_file": [
+    0,
+    1
+   ],
+   "index_of": 0,
+   "mix": true
+  },
+  {
+   "name": "The first's index is not the bytes its document names: unusable, the second's",
+   "servers": [
+    {
+     "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "file": {
+      "sha256": "0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+      "size": 200000,
+      "chunks": {
+       "url": "/api/lantern/v1/chunks/sha256/0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+       "size": 461,
+       "sha256": "93892ede553a232d7f6e5231f54219f0f6a789f69846f4eb3a650f94ce19d640"
+      }
+     },
+     "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":65536},\"chunks\":[[65536,\"3da78f87182e3db6bb9e89c34b4d5b8e701a6be9eb607daad18e482905ed111a\"],[65536,\"a3ead5eedad5df82318c51685dbc1c147a36d1ff8584fc82de6b08d0bf63a795\"],[65536,\"835badaab411b927241dcf65f4fcd7a16a3529df94121b7e95bd39adb6ee7cb6\"],[3392,\"9138599ad6ce9ef6e0286d2941a44eace2fded4901a314f6cbd6dae2acd6ac2a\"]],\"schema\":1,\"sha256\":\"0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0\",\"size\":200000}"
+    },
+    {
+     "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+     "file": {
+      "sha256": "0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+      "size": 200000,
+      "chunks": {
+       "url": "/api/lantern/v1/chunks/sha256/0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+       "size": 461,
+       "sha256": "93892ede553a232d7f6e5231f54219f0f6a789f69846f4eb3a650f94ce19d640"
+      }
+     },
+     "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":65536},\"chunks\":[[65536,\"3da78f87182e3db6bb9e89c34b4d5b8e701a6be9eb607daad18e482905ed111a\"],[65536,\"6b399335fbf011b2680e56b03463ce9a5d94bf2579dd95cd79298ddd75fd76eb\"],[65536,\"835badaab411b927241dcf65f4fcd7a16a3529df94121b7e95bd39adb6ee7cb6\"],[3392,\"9138599ad6ce9ef6e0286d2941a44eace2fded4901a314f6cbd6dae2acd6ac2a\"]],\"schema\":1,\"sha256\":\"0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0\",\"size\":200000}"
+    }
+   ],
+   "same_file": [
+    0,
+    1
+   ],
+   "index_of": 1,
+   "mix": true
+  },
+  {
+   "name": "The same server at two addresses: one",
+   "servers": [
+    {
+     "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "file": {
+      "sha256": "0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+      "size": 200000,
+      "chunks": {
+       "url": "/api/lantern/v1/chunks/sha256/0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+       "size": 461,
+       "sha256": "93892ede553a232d7f6e5231f54219f0f6a789f69846f4eb3a650f94ce19d640"
+      }
+     },
+     "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":65536},\"chunks\":[[65536,\"3da78f87182e3db6bb9e89c34b4d5b8e701a6be9eb607daad18e482905ed111a\"],[65536,\"6b399335fbf011b2680e56b03463ce9a5d94bf2579dd95cd79298ddd75fd76eb\"],[65536,\"835badaab411b927241dcf65f4fcd7a16a3529df94121b7e95bd39adb6ee7cb6\"],[3392,\"9138599ad6ce9ef6e0286d2941a44eace2fded4901a314f6cbd6dae2acd6ac2a\"]],\"schema\":1,\"sha256\":\"0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0\",\"size\":200000}"
+    },
+    {
+     "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "file": {
+      "sha256": "0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+      "size": 200000,
+      "chunks": {
+       "url": "/api/lantern/v1/chunks/sha256/0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+       "size": 461,
+       "sha256": "93892ede553a232d7f6e5231f54219f0f6a789f69846f4eb3a650f94ce19d640"
+      }
+     },
+     "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":65536},\"chunks\":[[65536,\"3da78f87182e3db6bb9e89c34b4d5b8e701a6be9eb607daad18e482905ed111a\"],[65536,\"6b399335fbf011b2680e56b03463ce9a5d94bf2579dd95cd79298ddd75fd76eb\"],[65536,\"835badaab411b927241dcf65f4fcd7a16a3529df94121b7e95bd39adb6ee7cb6\"],[3392,\"9138599ad6ce9ef6e0286d2941a44eace2fded4901a314f6cbd6dae2acd6ac2a\"]],\"schema\":1,\"sha256\":\"0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0\",\"size\":200000}"
+    }
+   ],
+   "same_file": [
+    0
+   ],
+   "index_of": 0,
+   "mix": false
+  },
+  {
+   "name": "The same server at two addresses, and another",
+   "servers": [
+    {
+     "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "file": {
+      "sha256": "0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+      "size": 200000,
+      "chunks": {
+       "url": "/api/lantern/v1/chunks/sha256/0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+       "size": 461,
+       "sha256": "93892ede553a232d7f6e5231f54219f0f6a789f69846f4eb3a650f94ce19d640"
+      }
+     },
+     "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":65536},\"chunks\":[[65536,\"3da78f87182e3db6bb9e89c34b4d5b8e701a6be9eb607daad18e482905ed111a\"],[65536,\"6b399335fbf011b2680e56b03463ce9a5d94bf2579dd95cd79298ddd75fd76eb\"],[65536,\"835badaab411b927241dcf65f4fcd7a16a3529df94121b7e95bd39adb6ee7cb6\"],[3392,\"9138599ad6ce9ef6e0286d2941a44eace2fded4901a314f6cbd6dae2acd6ac2a\"]],\"schema\":1,\"sha256\":\"0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0\",\"size\":200000}"
+    },
+    {
+     "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     "file": {
+      "sha256": "0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+      "size": 200000,
+      "chunks": {
+       "url": "/api/lantern/v1/chunks/sha256/0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+       "size": 461,
+       "sha256": "93892ede553a232d7f6e5231f54219f0f6a789f69846f4eb3a650f94ce19d640"
+      }
+     },
+     "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":65536},\"chunks\":[[65536,\"3da78f87182e3db6bb9e89c34b4d5b8e701a6be9eb607daad18e482905ed111a\"],[65536,\"6b399335fbf011b2680e56b03463ce9a5d94bf2579dd95cd79298ddd75fd76eb\"],[65536,\"835badaab411b927241dcf65f4fcd7a16a3529df94121b7e95bd39adb6ee7cb6\"],[3392,\"9138599ad6ce9ef6e0286d2941a44eace2fded4901a314f6cbd6dae2acd6ac2a\"]],\"schema\":1,\"sha256\":\"0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0\",\"size\":200000}"
+    },
+    {
+     "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+     "file": {
+      "sha256": "0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0",
+      "size": 200000
+     },
+     "index": null
+    }
+   ],
+   "same_file": [
+    0,
+    2
+   ],
+   "index_of": 0,
+   "mix": true
+  }
+ ],
+ "reads": {
+  "file": {
+   "seed": "several servers vector",
+   "size": 200000
+  },
+  "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":65536},\"chunks\":[[65536,\"3da78f87182e3db6bb9e89c34b4d5b8e701a6be9eb607daad18e482905ed111a\"],[65536,\"6b399335fbf011b2680e56b03463ce9a5d94bf2579dd95cd79298ddd75fd76eb\"],[65536,\"835badaab411b927241dcf65f4fcd7a16a3529df94121b7e95bd39adb6ee7cb6\"],[3392,\"9138599ad6ce9ef6e0286d2941a44eace2fded4901a314f6cbd6dae2acd6ac2a\"]],\"schema\":1,\"sha256\":\"0e300b706dca0cbc5c46cb275adb21c0b00e74bab1f8c5b842a47c5bf48782b0\",\"size\":200000}",
+  "cases": [
+   {
+    "name": "Both right: one chunk each in turn",
+    "servers": [
+     {},
+     {}
+    ],
+    "chunks_from": [
+     0,
+     1,
+     0,
+     1
+    ],
+    "wrong": [],
+    "away": [],
+    "index_holds": true,
+    "complete": true
+   },
+   {
+    "name": "The second sends a wrong chunk: thrown away, taken from the first, and nothing more asked of the second",
+    "servers": [
+     {},
+     {
+      "changed_bytes": [
+       70000
+      ]
+     }
+    ],
+    "chunks_from": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "wrong": [
+     1
+    ],
+    "away": [],
+    "index_holds": true,
+    "complete": true
+   },
+   {
+    "name": "The second stops before its second chunk",
+    "servers": [
+     {},
+     {
+      "stops_at": 196608
+     }
+    ],
+    "chunks_from": [
+     0,
+     1,
+     0,
+     0
+    ],
+    "wrong": [],
+    "away": [
+     1
+    ],
+    "index_holds": true,
+    "complete": true
+   },
+   {
+    "name": "The first, whose index it is, goes away: the index still checks the second's",
+    "servers": [
+     {
+      "stops_at": 131072
+     },
+     {}
+    ],
+    "chunks_from": [
+     0,
+     1,
+     1,
+     1
+    ],
+    "wrong": [],
+    "away": [
+     0
+    ],
+    "index_holds": true,
+    "complete": true
+   },
+   {
+    "name": "Three servers, one wrong and one gone",
+    "servers": [
+     {
+      "changed_bytes": [
+       0
+      ]
+     },
+     {
+      "stops_at": 65536
+     },
+     {}
+    ],
+    "chunks_from": [
+     1,
+     2,
+     2,
+     2
+    ],
+    "wrong": [
+     0
+    ],
+    "away": [
+     1
+    ],
+    "index_holds": true,
+    "complete": true
+   },
+   {
+    "name": "The same chunk fails from two: the index is given up",
+    "servers": [
+     {},
+     {
+      "changed_bytes": [
+       70000
+      ]
+     },
+     {
+      "changed_bytes": [
+       70001
+      ]
+     }
+    ],
+    "chunks_from": [
+     0
+    ],
+    "wrong": [
+     1,
+     2
+    ],
+    "away": [],
+    "index_holds": false,
+    "complete": false
+   },
+   {
+    "name": "One wrong, then the other gone: the file waits",
+    "servers": [
+     {
+      "changed_bytes": [
+       0
+      ]
+     },
+     {
+      "stops_at": 65536
+     }
+    ],
+    "chunks_from": [
+     1
+    ],
+    "wrong": [
+     0
+    ],
+    "away": [
+     1
+    ],
+    "index_holds": true,
+    "complete": false
+   }
+  ]
+ },
+ "requests": {
+  "to": {
+   "token": "et_south-example-token",
+   "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+   "host": "south.example.org",
+   "etag": "\"south-91c2\"",
+   "name": "South shelf",
+   "file": "/library/v1/files/f_South3"
+  },
+  "other": {
+   "token": "et_north-example-token",
+   "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+   "host": "north.example.org",
+   "etag": "\"north-5f0e\"",
+   "name": "North shelf",
+   "file": "/api/lantern/v1/files/f_North7"
+  },
+  "cases": [
+   {
+    "name": "Its own token, its own ETag",
+    "request": {
+     "target": "/library/v1/files/f_South3",
+     "headers": {
+      "Host": "south.example.org",
+      "Authorization": "Bearer et_south-example-token",
+      "Range": "bytes=65536-131071",
+      "If-Range": "\"south-91c2\""
+     }
+    },
+    "tells": [],
+    "allowed": true
+   },
+   {
+    "name": "The other's token",
+    "request": {
+     "target": "/library/v1/files/f_South3",
+     "headers": {
+      "Host": "south.example.org",
+      "Authorization": "Bearer et_north-example-token",
+      "Range": "bytes=65536-131071"
+     }
+    },
+    "tells": [
+     "token"
+    ],
+    "allowed": false
+   },
+   {
+    "name": "The other's ETag",
+    "request": {
+     "target": "/library/v1/files/f_South3",
+     "headers": {
+      "Host": "south.example.org",
+      "Authorization": "Bearer et_south-example-token",
+      "Range": "bytes=65536-131071",
+      "If-Range": "\"north-5f0e\""
+     }
+    },
+    "tells": [
+     "etag"
+    ],
+    "allowed": false
+   },
+   {
+    "name": "The other's address of the file",
+    "request": {
+     "target": "/api/lantern/v1/files/f_North7",
+     "headers": {
+      "Host": "south.example.org",
+      "Authorization": "Bearer et_south-example-token",
+      "Range": "bytes=65536-131071"
+     }
+    },
+    "tells": [
+     "file"
+    ],
+    "allowed": false
+   },
+   {
+    "name": "Where the user came from",
+    "request": {
+     "target": "/library/v1/files/f_South3",
+     "headers": {
+      "Host": "south.example.org",
+      "Authorization": "Bearer et_south-example-token",
+      "Range": "bytes=65536-131071",
+      "Referer": "https://north.example.org/"
+     }
+    },
+    "tells": [
+     "host"
+    ],
+    "allowed": false
+   },
+   {
+    "name": "A note in a game asked for",
+    "request": {
+     "target": "/library/v1/requests",
+     "headers": {
+      "Host": "south.example.org",
+      "Authorization": "Bearer et_south-example-token",
+      "Range": "bytes=65536-131071"
+     },
+     "body": "{\"schema\":1,\"platform\":\"switch\",\"title_id\":\"0100ABCD00010000\",\"note\":\"North shelf has it\"}"
+    },
+    "tells": [
+     "name"
+    ],
+    "allowed": false
+   },
+   {
+    "name": "The same without it",
+    "request": {
+     "target": "/library/v1/requests",
+     "headers": {
+      "Host": "south.example.org",
+      "Authorization": "Bearer et_south-example-token",
+      "Range": "bytes=65536-131071"
+     },
+     "body": "{\"schema\":1,\"platform\":\"switch\",\"title_id\":\"0100ABCD00010000\"}"
+    },
+    "tells": [],
+    "allowed": true
+   }
+  ]
+ },
+ "limits": [
+  {
+   "name": "The first asks to wait: the second goes on",
+   "servers": 2,
+   "answers": [
+    {
+     "server": 0,
+     "at": 100,
+     "status": 429,
+     "retry_after": 30
+    }
+   ],
+   "now": 110,
+   "ask": [
+    1
+   ]
+  },
+  {
+   "name": "Its wait is over",
+   "servers": 2,
+   "answers": [
+    {
+     "server": 0,
+     "at": 100,
+     "status": 429,
+     "retry_after": 30
+    }
+   ],
+   "now": 130,
+   "ask": [
+    0,
+    1
+   ]
+  },
+  {
+   "name": "A 503 with a wait",
+   "servers": 2,
+   "answers": [
+    {
+     "server": 1,
+     "at": 100,
+     "status": 503,
+     "retry_after": 600
+    }
+   ],
+   "now": 699,
+   "ask": [
+    0
+   ]
+  },
+  {
+   "name": "Both ask to wait, each its own time",
+   "servers": 2,
+   "answers": [
+    {
+     "server": 0,
+     "at": 100,
+     "status": 429,
+     "retry_after": 60
+    },
+    {
+     "server": 1,
+     "at": 105,
+     "status": 503,
+     "retry_after": 10
+    }
+   ],
+   "now": 120,
+   "ask": [
+    1
+   ]
+  },
+  {
+   "name": "Both wait: nobody is asked",
+   "servers": 2,
+   "answers": [
+    {
+     "server": 0,
+     "at": 100,
+     "status": 429,
+     "retry_after": 60
+    },
+    {
+     "server": 1,
+     "at": 105,
+     "status": 503,
+     "retry_after": 60
+    }
+   ],
+   "now": 120,
+   "ask": []
+  },
+  {
+   "name": "One no longer has it: the other's word stands",
+   "servers": 2,
+   "answers": [
+    {
+     "server": 0,
+     "at": 100,
+     "status": 404
+    }
+   ],
+   "now": 9999,
+   "ask": [
+    1
+   ]
+  },
+  {
+   "name": "One refuses: that says nothing of the other",
+   "servers": 2,
+   "answers": [
+    {
+     "server": 1,
+     "at": 100,
+     "status": 403
+    }
+   ],
+   "now": 9999,
+   "ask": [
+    0
+   ]
+  }
+ ],
+ "ends": [
+  {
+   "name": "The whole file matches",
+   "profile_gives_digests": true,
+   "every_chunk_checked": true,
+   "whole_file": true,
+   "contents": [],
+   "final": true
+  },
+  {
+   "name": "The whole file does not, though each content does",
+   "profile_gives_digests": true,
+   "every_chunk_checked": true,
+   "whole_file": false,
+   "contents": [
+    true,
+    true
+   ],
+   "final": false
+  },
+  {
+   "name": "Read out of order: each content matches",
+   "profile_gives_digests": true,
+   "every_chunk_checked": true,
+   "whole_file": null,
+   "contents": [
+    true,
+    true
+   ],
+   "final": true
+  },
+  {
+   "name": "One content does not",
+   "profile_gives_digests": true,
+   "every_chunk_checked": true,
+   "whole_file": null,
+   "contents": [
+    true,
+    false
+   ],
+   "final": false
+  },
+  {
+   "name": "One content was not checked",
+   "profile_gives_digests": true,
+   "every_chunk_checked": true,
+   "whole_file": null,
+   "contents": [
+    true,
+    null
+   ],
+   "final": false
+  },
+  {
+   "name": "No content to check",
+   "profile_gives_digests": true,
+   "every_chunk_checked": true,
+   "whole_file": null,
+   "contents": [],
+   "final": false
+  },
+  {
+   "name": "A platform whose profile gives no digest",
+   "profile_gives_digests": false,
+   "every_chunk_checked": true,
+   "whole_file": null,
+   "contents": [
+    true,
+    true
+   ],
+   "final": false
+  },
+  {
+   "name": "The same, with the whole file",
+   "profile_gives_digests": false,
+   "every_chunk_checked": true,
+   "whole_file": true,
+   "contents": [
+    null,
+    null
+   ],
+   "final": true
+  },
+  {
+   "name": "A chunk was used unchecked",
+   "profile_gives_digests": true,
+   "every_chunk_checked": false,
+   "whole_file": null,
+   "contents": [
+    true,
+    true
+   ],
+   "final": false
+  }
+ ]
+}

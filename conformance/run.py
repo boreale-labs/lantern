@@ -101,6 +101,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import checks_account
 import checks_app_backups
 import checks_messages
+import checks_several
 import checks_telemetry
 import checks_v05
 import checks_v06
@@ -259,7 +260,9 @@ REQS = {
     "peer.slots": ["L-19.4-4"],
     # Draft 0.7 (checks_v07.py).
     "deltas.index": ["L-22.1-1", "L-13-2"], "deltas.cut": ["L-22.1-1", "L-6.6-1"], "deltas.route": ["L-22.1-2"],
-    "deltas.update": ["L-22.1-1"],
+    "deltas.update": ["L-22.1-1"], "deltas.fixed-size": ["L-22.4-2"],
+    # Two servers, with --second (checks_several.py).
+    "several.indexes": ["L-22.1-1"], "several.read": ["L-22.1-1", "L-6.6-1"],
     "cors.preflight": ["L-2.5-3"], "cors.max-age": ["L-2.5-4"], "cors.responses": ["L-2.5-2"],
     "cors.other-origin": ["L-2.5-2"], "cors.credentials": ["L-2.5-5"], "platforms.web": ["L-A.7-1"],
     "pairing.after-slow-down": ["L-5.2-15"], "static.chunks": ["L-22.1-1", "L-21.1-1"], "static.cors": ["L-21.3-4"],
@@ -424,7 +427,14 @@ CLIENT_RULES = [
     ("22.3", ["L-22.3-4"], "The whole file read when an index, a chunk or a source fails"),
     ("22.4", ["L-22.4-1"], "An index by lantern-fixed-1 with chunks of other sizes is refused"),
     ("22.5", ["L-22.5-1", "L-22.5-2", "L-22.5-3", "L-22.5-4"],
-     "A file installed as it comes: by the server's index, each chunk checked first, the whole before it is final"),
+     "A file installed as it comes: by the server's index, each chunk checked first, the whole or each content before it "
+     "is final"),
+    ("22.6", ["L-22.6-1", "L-22.6-2", "L-22.6-3", "L-22.6-4", "L-22.6-5"],
+     "One file from several servers: the same SHA-256 and size, each chunk checked by one index; none, one server at a time"),
+    ("22.6", ["L-22.6-6", "L-22.6-7", "L-22.6-8", "L-22.6-9"],
+     "A wrong chunk is thrown away and its server left; an index that two contradict is given up"),
+    ("22.6", ["L-22.6-10", "L-22.6-11", "L-22.6-12"], "Each server gets its own credentials alone, and never learns of another"),
+    ("22.6", ["L-22.6-14", "L-22.6-15", "L-22.6-16"], "Each server's limits hold for it alone; one uid, one server; two at once"),
     ("A.1", ["L-A.1-2", "L-A.1-3", "L-A.1-4", "L-A.1-5"],
      "A nup is placed under /Games/, through a .part file, in parts under 4 GiB on FAT32, replaced once checked"),
     ("A.7", ["L-A.7-2", "L-A.7-3"], "A browser client: over HTTPS, to servers its browser trusts, no warning accepted"),
@@ -469,6 +479,7 @@ UNSEEN = {
     "L-19.7-4": "the suite asks from one network", "L-19.7-19": "as one caller, and what a server knows of its mirrors is inside it",
     "L-19.7-14": "what a mirror checked before it served is inside it", "L-19.7-15": "a grant outlives a run's downloads",
     "L-19.7-17": "what a mirror keeps is inside it",
+    "L-22.6-13": "what a server makes of a file read in part is inside it",
     "L-20.5-2": "thirty days are longer than a run",
     "L-2.5-1": "which origins a server allows is its owner's choice",
 }
@@ -624,13 +635,33 @@ class Client:
 
 class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v09.Nine, checks_v11.Eleven, checks_account.Account,
             checks_messages.Messages, checks_app_backups.AppBackups,
-            checks_telemetry.Telemetry, static_check.StaticChecks):
+            checks_telemetry.Telemetry, checks_several.Several, static_check.StaticChecks):
     version = VERSION
 
     def __init__(self, args):
         self.args = args
+        self.http = self.client_of(args)
+        self.origin, self.seed = self.http.origin, self.http.seed
+        self.results = []
+        self.level = "core"     # the level the checks being run count for (SPEC.md § 17)
+        self.validators = None if args.no_schemas else load_validators(Path(args.schemas))
+        self.base = args.base
+        self.hello = self.hello_anon = None
+        self.sample = None    # an app from the first page
+        self.apps = None      # the whole library, when it could be read
+        self.bytes = {}       # app id -> the file, read whole
+        self.pair = None      # a pairing code the suite asked for
+        self.homebrew = None  # every homebrew entry of the listing, when it could be read
+        self.entries = {}     # (platform, id) -> the entry, read on its own route
+        self.cheats = None    # every cheat set
+        self.upload = None    # the save the suite sent by resumable upload: {"title_id", "save_id", "platform", "data"}
+        self.created = []     # (platform, title_id, save_id) of the backups the suite made, until deleted
+        self.uploads = []     # upload addresses the suite opened, until finished or abandoned
+        self.out = sys.stdout
+
+    def client_of(self, args):
+        """What reads the server at `args.url`, with its token, key and pin."""
         u = urlsplit(args.url if "://" in args.url else "https://" + args.url)
-        self.origin = u
         if u.scheme == "https":
             ctx = ssl.create_default_context(cafile=args.cafile)
             if args.insecure or args.pin:   # with --pin, the pinned key is what is trusted (SPEC.md § 5.3)
@@ -648,24 +679,7 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
         pin = args.pin.lower().replace(":", "") if args.pin else None
         if pin and not re.fullmatch(r"[0-9a-f]{64}", pin):
             sys.exit("conformance: --pin is the SHA-256 of the server's SPKI, 64 hex digits (SPEC.md § 5.3)")
-        self.http = Client(u, args.token, ctx, args.timeout, seed, pin)
-        self.seed = seed
-        self.results = []
-        self.level = "core"     # the level the checks being run count for (SPEC.md § 17)
-        self.validators = None if args.no_schemas else load_validators(Path(args.schemas))
-        self.base = args.base
-        self.hello = self.hello_anon = None
-        self.sample = None    # an app from the first page
-        self.apps = None      # the whole library, when it could be read
-        self.bytes = {}       # app id -> the file, read whole
-        self.pair = None      # a pairing code the suite asked for
-        self.homebrew = None  # every homebrew entry of the listing, when it could be read
-        self.entries = {}     # (platform, id) -> the entry, read on its own route
-        self.cheats = None    # every cheat set
-        self.upload = None    # the save the suite sent by resumable upload: {"title_id", "save_id", "platform", "data"}
-        self.created = []     # (platform, title_id, save_id) of the backups the suite made, until deleted
-        self.uploads = []     # upload addresses the suite opened, until finished or abandoned
-        self.out = sys.stdout
+        return Client(u, args.token, ctx, args.timeout, seed, pin)
 
     # Reporting.
 
@@ -1131,8 +1145,17 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
                        "ranges", self.c_deltas_cut)
             self.check("deltas.route", "22.1", "<base>/v1/chunks/sha256/{hex}: the index of a file; an unknown one "
                        "404", self.c_deltas_route)
+            self.check("deltas.fixed-size", "22.4", "Indexes by lantern-fixed-1: chunks of 4 MiB, the same on every server",
+                       self.c_deltas_fixed_size, level="should")
             self.check("deltas.update", "22.3", "A newer version put together from an older one, chunk by chunk, "
                        "then checked whole", self.c_deltas_update)
+        if self.args.second:
+            self.check("several.files", "22.6", "With --second: a file that both servers list has the same size on both",
+                       self.c_several_files)
+            self.check("several.indexes", "22.6", "Two indexes of one file, cut alike, are the same bytes",
+                       self.c_several_indexes)
+            self.check("several.read", "22.6", "A file read from the two servers, a chunk from each in turn, by one index",
+                       self.c_several_read)
         self.level = "sync"
         if mine["sync"]:
             self.check("sync.overview", "20.3", "GET <base>/v1/sync: generation, collections, the device's id",
@@ -3192,6 +3215,7 @@ def bind_checks():
     checks_v07.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_v09.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_v11.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
+    checks_several.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_messages.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_app_backups.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_telemetry.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
@@ -3362,6 +3386,11 @@ def main(argv=None, out=None):
                    "http://192.168.1.20:47116/lantern")
     p.add_argument("--fetch-mirrors", action="store_true", help="also read the bytes of every mirror the library "
                    "names, without any credential of the server, and check their size and SHA-256 (SPEC.md § 19.2)")
+    p.add_argument("--second", metavar="URL", help="also read this other server, and check that the two agree on the "
+                   "files they both list (SPEC.md § 22.6)")
+    p.add_argument("--second-token", help="the token of a device of that other server, which only it gets")
+    p.add_argument("--second-key", help="the file of that token's device key")
+    p.add_argument("--second-pin", metavar="SPKI", help="trust that other server by the SHA-256 of its key's SPKI, hex")
     p.add_argument("--origin", metavar="ORIGIN", help="also check the answers to a page of this origin, preflights "
                    "included (SPEC.md § 2.5), as the server's owner allowed it: https://app.example.org")
     p.add_argument("--peer-discover-port", type=int, help="the UDP port the peer answers discovery on (default: "
