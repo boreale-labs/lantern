@@ -42,6 +42,9 @@ decides.
 - telemetry.json: telemetry (§ 5.10): the minutes of a week, 0 told from what is
   not known, what a client asks its user and may send, the documents a
   server takes or refuses, and the rankings it counts;
+- transfers.json: what slows a download: the header Lantern-Pace a client reads
+  (§ 6.7), a download's cause, the section `transfers` made of many, and the
+  sections a server takes or refuses (§ 5.10);
 - grants.json: grants (§ 19.3), and what a peer decides of each (§ 19.4);
 - sources.json: the sources of a grant (§ 19.7): those a client may try, whether it sends one the grant, and
   what it does of an answer;
@@ -1526,13 +1529,91 @@ def telemetry_vectors():
             "entries": entries, "rankings": rankings}
 
 
+def transfer_vectors():
+    pace = [{"name": n, "value": v, "reads": client.read_pace(v)} for n, v in (
+        ("Absent", None), ("Limited, and no more said", "limited"),
+        ("A limit on the account, for three hours and a half", "limited;on=account;for=12600"),
+        ("A limit on this device", "limited;on=device"), ("Spaces where RFC 9651 allows them", " limited;  on=account; for=60 "),
+        ("Busy", "busy"), ("Cold", "cold"), ("A word to come: nothing said", "throttled;for=60"),
+        ("Words are in lower case", "Limited"), ("A string is no word", '"limited"'), ("Empty", ""),
+        ("Two words: not an Item", "cold, limited"), ("Not of the form", "limited;;for=60"),
+        ("A space before a parameter's semicolon: not of the form", "limited ;for=60"),
+        ("A parameter to come: left out, whatever its type", 'limited;why="evening; or so";rate=1.5;soft;for=60'),
+        ("`on` of another word: left out", "limited;on=family;for=60"), ("`on` as a string: left out", 'limited;on="account"'),
+        ("`for` of 0: left out", "limited;for=0"), ("`for` below 0: left out", "limited;for=-60"),
+        ("`for` of a week", "limited;for=604800"), ("`for` of more than a week: left out", "limited;for=604801"),
+        ("`for` that is no integer: left out", "limited;on=account;for=60.5"),
+        ("A parameter twice: the last", "limited;for=60;for=90"), ("Parameters that go with limited alone", "busy;on=account;for=60"),
+        ("256 bytes", "limited;x=" + "a" * 246), ("257 bytes: too long", "limited;x=" + "a" * 247))]
+
+    def got(seconds=100, size=1_000_000_000, link="wifi", bars=None, onto="card", **spent):
+        return {"bytes": size, "seconds": seconds, "spent": spent, **({"link": link} if link else {}),
+                **({"bars": bars} if bars is not None else {}), **({"storage": onto} if onto else {})}
+    causes = [{"name": n, "download": d, "cause": client.slowed_by(d)} for n, d in (
+        ("70 % of the time: the network", got(network=70, processing=20, storage=10)),
+        ("Just under: none", got(network=69, processing=21, storage=10)),
+        ("The server said that it limits", got(network=10, limited=80, storage=10)),
+        ("Waiting for two reasons, neither enough: none", got(network=40, limited=50, storage=10)),
+        ("Busy", got(busy=90, storage=10)), ("Cold", got(cold=75, network=20)), ("The card", got(network=10, storage=85)),
+        ("The console", got(processing=95)), ("Nothing measured: none", got()))]
+    sections = [{"name": n, "downloads": d, "groups": client.transfer_groups(d)} for n, d in (
+        ("None", []),
+        ("Too small, too short, and just enough", [
+            got(size=199_999_999, network=100), got(59, network=59), got(60, 200_000_000, network=60)]),
+        ("One group, its medians the lower of the two in the middle", [
+            got(100, 900_000_000, bars=3, network=90), got(100, 1_100_000_000, bars=1, network=90),
+            got(100, 1_300_000_000, bars=2, storage=90), got(100, 1_500_000_000, bars=2, network=50, storage=40)]),
+        ("By link and by storage", [
+            got(bars=0, network=90), got(link="wired", onto="internal", processing=80), got(link="wired", limited=80),
+            got(link="wired", onto="internal", network=10)]),
+        ("A link and a storage that are not known, and bars that go with Wi-Fi alone", [
+            got(link=None, onto=None, network=90), got(link="wired", bars=2, network=90)]),
+        ("A rate of two digits, a half up", [got(1000, 9_450_000_000)]), ("A rate that gains a digit", [got(1000, 9_960_000_000)]),
+        ("A slow one", [got(3_000_000, 200_000_000, busy=3_000_000)]))]
+
+    group = {"link": "wifi", "bars": 1, "storage": "card", "downloads": 12, "rate": 9400000, "slowed_by": {"network": 8, "limited": 2}}
+    wired = {"link": "wired", "storage": "internal", "downloads": 1, "rate": 31000000, "slowed_by": {}}
+
+    def of(*groups, **more):
+        return {"first_week": "2026-W49", "last_week": "2026-W52", "groups": list(groups), **more}
+    received = []
+    for name, sent, code in (
+            ("Two groups", of(group, wired), None), ("No download", of(), None),
+            ("Neither link nor storage known", of({k: wired[k] for k in ("downloads", "rate", "slowed_by")}), None),
+            ("4 weeks over the end of a year", of(group, first_week="2026-W51", last_week="2027-W01"), None),
+            ("5 weeks", of(group, first_week="2026-W48"), 400), ("The weeks the wrong way round", of(first_week="2027-W01"), 400),
+            ("Fields to come: not kept", of({**group, "band": "5"}, network="Example Wi-Fi"), None),
+            ("A cause to come: left out", of({**group, "slowed_by": {"network": 8, "future": 3}}), None),
+            ("A link to come: its group is left out", of({**wired, "link": "future"}, group), None),
+            ("A storage to come: its group is left out", of(group, {**wired, "storage": "future"}), None),
+            ("A group twice", of(wired, wired), 400), ("Bars by cable", of({**wired, "bars": 2}), 400),
+            ("4 bars", of({**group, "bars": 4}), 400), ("More causes than downloads", of({**group, "slowed_by": {"network": 13}}), 400),
+            ("As many causes as downloads", of({**group, "slowed_by": {"network": 6, "cold": 6}}), None),
+            ("A cause of 0 downloads", of({**group, "slowed_by": {"network": 0}}), 400),
+            ("A group of 0 downloads", of({**wired, "downloads": 0}), 400), ("Without a rate", of({k: v for k, v in group.items() if k != "rate"}), 400),
+            ("Without its groups", {"first_week": "2026-W49", "last_week": "2026-W52"}, 400)):
+        try:
+            result = {"kept": telemetry.read_transfers(sent)}
+        except telemetry.Refused as e:
+            result = {"status": e.status, "code": e.code}
+        assert result.get("status") == code, (name, result)
+        received.append({"name": name, "transfers": sent, **result})
+    return {"about": "What slows a download (SPEC.md § 5.10, § 6.7). `pace`: the value of the header Lantern-Pace (null: "
+                     "absent) and what a client reads of it, null for nothing. `causes`: a download, with the seconds it "
+                     "lasted and those `spent` on each cause, and the one that slowed it, null for none. `sections`: "
+                     "downloads of the weeks covered, all from this server, and the `groups` of the section `transfers` made "
+                     "of them, in the order of their first download, which has no meaning. `received`: a section `transfers` "
+                     "sent, and what a server keeps of it, or the status and the code it answers.",
+            "pace": pace, "causes": causes, "sections": sections, "received": received}
+
+
 def everything():
     return {"signatures": signature_vectors(), "homebrew-signatures": homebrew_vectors(), "spki": spki_vectors(), "peer-pinning": peer_pinning_vectors(),
             "server-icon": icon_vectors(),
             "paths": path_vectors(), "version-codes": version_vectors(), "requires": requires_vectors(),
             "app-requires": app_requires_vectors(), "min-system": min_system_vectors(),
             "consoles": consoles_vectors(), "nup-placement": nup_vectors(), "rating-caps": cap_vectors(), "ed25519-refused": ed25519_vectors(), "encrypted-saves": e2e_vectors(), "app-backups": app_backup_vectors(),
-            "messages": message_vectors(), "telemetry": telemetry_vectors(),
+            "messages": message_vectors(), "telemetry": telemetry_vectors(), "transfers": transfer_vectors(),
             "grants": grant_vectors(), "sources": source_vectors(), "sync-merge": sync_vectors(), "static-layout": static_vectors(),
             "canonical-json": canonical_vectors(), "chunks": chunk_vectors()}
 

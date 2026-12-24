@@ -152,6 +152,10 @@ With the use rankings, /v1/sections gives the week's rankings (SPEC.md § 6.5), 
 the games that --rankings-accounts accounts or more (5) play, have or
 downloaded, to the devices of an account.
 
+With --rate-limit, files are sent more slowly, never refused, and what a limit
+slows says so (Lantern-Pace, SPEC.md § 6.7): the whole server's to everyone, an
+account's to that account alone.
+
 Events (SPEC.md § 18): /v1/events streams them (Server-Sent Events), and
 /v1/changes?since=&wait= long-polls them, from a journal kept in memory,
 whose ids are /v1/changes's tokens: a library changed (at a scan), a request
@@ -398,8 +402,10 @@ CORS_HEADERS = ("Authorization", "Content-Type", "Content-Digest", "Signature", 
                 "Lantern-Platform", "Lantern-Save-Kind", "Lantern-Save-Slot", "Lantern-Game-Version",
                 "Lantern-Profile", "Lantern-Note", "Lantern-Save-Encryption", "Upload-Offset", "If-Match",
                 "If-None-Match", "If-Range", "Range", "Last-Event-ID")
+PACE_FRESH = 10         # seconds for which a limit that held bytes back is said to (SPEC.md § 6.7)
 CORS_EXPOSED = ("Date", "ETag", "Content-Range", "Accept-Ranges", "Repr-Digest", "Retry-After", "WWW-Authenticate",
-                "Accept-Signature", "Upload-Offset", "Upload-Length", "Lantern-Chunk-Size", "Allow", "Deprecation", "Sunset", "Link")
+                "Accept-Signature", "Upload-Offset", "Upload-Length", "Lantern-Chunk-Size", "Allow", "Deprecation", "Sunset", "Link",
+                "Lantern-Pace")
 CORS_MAX_AGE = 600
 ORIGIN = re.compile(r"^https?://[A-Za-z0-9.-]+(?::[0-9]{1,5})?$|^https?://\[[0-9A-Fa-f:.]+\](?::[0-9]{1,5})?$")
 # Images on this server's origin (SPEC.md § 7.1): content-addressed, served for a year.
@@ -5743,6 +5749,10 @@ code{{font-size:1.1em}}.error{{color:#b00020}}input{{font:inherit}}</style></hea
                 status = 206
         headers = {"Content-Type": ctype, "Accept-Ranges": "bytes", "ETag": etag,
                    "Repr-Digest": f"sha-256=:{base64.b64encode(bytes.fromhex(sha256)).decode()}:", **(extra or {})}
+        account = self.account.get("name") if self.authenticated else None
+        pace = None if self.head else self.pace(account)
+        if pace:
+            headers["Lantern-Pace"] = pace
         if status == 206:
             headers["Content-Range"] = f"bytes {start}-{end}/{size}"
         length = end - start + 1 if size else 0
@@ -5752,12 +5762,17 @@ code{{font-size:1.1em}}.error{{color:#b00020}}input{{font:inherit}}</style></hea
         with Path(path).open("rb") as f:
             f.seek(start)
             while length > 0:
-                chunk = f.read(min(CHUNK, length))
+                chunk = f.read(min(CHUNK, length, self.server.rates.step(account)))
                 if not chunk:  # the file shrank under us: cut the connection rather than lie
                     self.close_connection = True
                     return
+                self.server.rates.take(len(chunk), account)
                 self.wfile.write(chunk)
                 length -= len(chunk)
+
+    def pace(self, account):
+        """What this server says of itself when it is what slows the bytes (SPEC.md § 6.7), None for nothing."""
+        return self.server.rates.pace(account)
 
     # Responses.
 
@@ -5968,6 +5983,45 @@ def parse_range(header, size):
     return start, min(end, size - 1)
 
 
+class Rates:
+    """The limits a server's owner sets on the bytes of files: {account, or None for the whole server: bytes per
+    second}. The bytes are slowed, never refused (SPEC.md § 6.7)."""
+
+    def __init__(self, limits=None):
+        self.limits, self.lock = dict(limits or {}), threading.Lock()
+        self.free, self.reached = {}, {}        # by limit: when its next byte may go, and when it last held one back
+
+    def take(self, size, account):
+        """Waits until `size` bytes may go to `account` (None: a caller without a token)."""
+        now, until = time.monotonic(), 0
+        with self.lock:
+            for key in {None, account} & set(self.limits):
+                start = max(now, self.free.get(key, 0))
+                self.free[key] = start + size / self.limits[key]
+                if start > now:
+                    self.reached[key] = now
+                until = max(until, start)
+        if until > now:
+            time.sleep(until - now)
+
+    def step(self, account):
+        """How many bytes to send at once, so that some keep coming (L-6.7-5): a quarter of a second's."""
+        return max(1, min((self.limits[k] for k in {None, account} & set(self.limits)), default=4 * CHUNK) // 4)
+
+    def pace(self, account):
+        """The header Lantern-Pace for `account`: a limit that held bytes back lately, its own before the server's,
+        and never another's (L-6.7-2, L-6.7-3); None without one."""
+        now = time.monotonic()
+        with self.lock:
+            held = {key for key in {None, account} & set(self.limits)
+                    if self.free.get(key, 0) > now or now - self.reached.get(key, -math.inf) < PACE_FRESH}
+            if held == {None, account} and account is not None:      # both: the lower is what slows
+                held = {min(held, key=lambda k: self.limits[k])}
+        if not held:
+            return None
+        return "limited" if None in held else "limited;on=account"
+
+
 class LanternServer(ThreadingHTTPServer):
     daemon_threads = True
 
@@ -5976,7 +6030,7 @@ class LanternServer(ThreadingHTTPServer):
                  bound_only=False, motd=None, skew=signatures.SKEW, sync=None, heartbeat=HEARTBEAT,
                  event_streams=EVENT_STREAMS, wait_limit=WAIT_LIMIT, stream_max=STREAM_MAX, beat=None,
                  cors_origins=(), about=None, activity_days=ACTIVITY_DAYS, messages=None, app_backups=None,
-                 telemetry_options=None, sources=()):
+                 telemetry_options=None, sources=(), rates=None):
         """`tls`: an ssl.SSLContext; without it, only a loopback address (SPEC.md § 2).
         `spki`: the SHA-256 of the certificate's key, for /pair (SPEC.md § 5.3).
         `saves`: a Saves, by default in the library's .lantern-saves/.
@@ -5992,7 +6046,8 @@ class LanternServer(ThreadingHTTPServer):
         limits (SPEC.md § 5.9). `app_backups`: an AppBackups, for a server whose owner turned them on; none by
         default (SPEC.md § 9.5). `telemetry_options`: what telemetry.Telemetry takes beside its file, its uses first:
         none by default, so that it is off (SPEC.md § 5.10). `sources`: the mirrors that hold the library and ask
-        for a grant (SPEC.md § 19.7), each {"url": its base, "spki"}; none by default."""
+        for a grant (SPEC.md § 19.7), each {"url": its base, "spki"}; none by default. `rates`: the limits of its
+        owner, in bytes per second, by account, None for the whole server; none by default."""
         if tls is None and not is_loopback(address[0]):
             raise ValueError(f"plain HTTP only on a loopback address, not {address[0] or 'every address'}: "
                              "give --tls-cert and --tls-key (SPEC.md § 2)")
@@ -6004,7 +6059,7 @@ class LanternServer(ThreadingHTTPServer):
             self.socket = tls.wrap_socket(self.socket, server_side=True, do_handshake_on_connect=False)
         self.tls, self.spki = tls is not None, spki
         self.library, self.accounts, self.name = library, accounts, name
-        self.sources = list(sources)
+        self.sources, self.rates = list(sources), Rates(rates)
         self.saves = saves if saves is not None else Saves(library.root / ".lantern-saves")
         self.app_backups = app_backups
         self.rescan, self.quiet = rescan, quiet
@@ -6237,6 +6292,9 @@ def main(argv=None):
     p.add_argument("--rankings-accounts", type=int, default=telemetry.ACCOUNTS, metavar="N",
                    help="accounts a game needs to be in a ranking, for the use rankings: 1 or more (default "
                         f"{telemetry.ACCOUNTS})")
+    p.add_argument("--rate-limit", action="append", default=[], metavar="[ACCOUNT=]KIB",
+                   help="send files at so many KiB per second at most, in all or to that account; each answer it slows "
+                        "says so (SPEC.md § 6.7). May be given several times; none by default")
     p.add_argument("--rescan", type=float, default=30.0, help="seconds between library scans (0: every request)")
     p.add_argument("--tls-cert", help="certificate chain (PEM); with --tls-key, HTTPS")
     p.add_argument("--tls-key", help="private key (PEM)")
@@ -6331,6 +6389,12 @@ def main(argv=None):
     if None in sources or len(sources) > MIRRORS_LIMIT:
         p.error(f"--source is https://…, or http:// at an address of a private network, then #<64 hex digits> with "
                 f"https only; {MIRRORS_LIMIT} at most (SPEC.md § 19.7)")
+    rates = {}
+    for limit in args.rate_limit:
+        account, _, kib = limit.rpartition("=")
+        if not (kib.isascii() and kib.isdigit() and 0 < int(kib) < 1 << 30):
+            p.error("--rate-limit is a number of KiB per second, 1 or more, or ACCOUNT=KIB")
+        rates[account or None] = int(kib) << 10
     if args.deltas_max < 0:
         p.error("--deltas-max is 0 or more")
     library = Library(args.library, args.state or Path(args.library) / ".lantern-state.json",
@@ -6365,7 +6429,7 @@ def main(argv=None):
         server = LanternServer((args.host, args.port), library, Accounts(args.users), args.name, args.rescan,
                                args.quiet, tls=tls, spki=spki, token_lifetime=lifetime, saves=saves,
                                bound_only=args.bound_only, motd=motd, heartbeat=args.heartbeat,
-                               beat=args.test_heartbeat, cors_origins=args.cors_origin, sources=sources,
+                               beat=args.test_heartbeat, cors_origins=args.cors_origin, sources=sources, rates=rates,
                                about=read_about(Path(args.about)) if args.about else None,
                                activity_days=args.activity_days, messages={"days": args.message_days, "offered": message_parts},
                                app_backups=app_backups,

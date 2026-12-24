@@ -9,7 +9,7 @@ import re
 import threading
 from datetime import date, datetime, timedelta, timezone
 
-SECTIONS = ("system", "apps", "homebrew", "play")
+SECTIONS = ("system", "apps", "homebrew", "play", "transfers")
 USES = ("view", "statistics", "messages", "rankings", "downloads", "history")
 MAIN = ("view", "statistics", "messages", "rankings")       # `downloads` and `history` only add to these
 RANKED = ("play", "apps")       # all that `rankings` reads of a document (L-5.10-44)
@@ -20,7 +20,10 @@ PERIOD = 4              # weeks of a ranking's period
 RANKING_APPS = (3, 20)  # of a ranking, as a caller gets it
 SIZE = 1 << 20          # limits.telemetry_size (64 KiB to 4 MiB)
 DAYS = 180              # limits.telemetry_days (30 to 366)
-WEEKS = 12              # that a document covers at most
+WEEKS = 12              # that `play` covers at most
+TRANSFER_WEEKS = 4      # that `transfers` does
+LINKS, STORAGES = ("wifi", "wired"), ("internal", "card")
+CAUSES = ("network", "limited", "busy", "cold", "processing", "storage")        # what slows a download
 ENTRIES = 64            # kept per account: 413 beyond, none dropped for it
 CONSENT = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
 CONSOLE = re.compile(r"^[A-Za-z0-9_-]{22,64}$")
@@ -162,7 +165,37 @@ def read_play(value):
     return {**out, "titles": titles}
 
 
-READERS = {"system": read_system, "apps": read_apps, "homebrew": read_homebrew, "play": read_play}
+def read_transfers(value):
+    """The groups and the causes whose words this server does not know are left out, and the rest taken (L-5.10-63)."""
+    def week(v):
+        return monday(v) is not None
+
+    def some(v):
+        return integer(v) and v > 0
+    out = fields(value, "transfers", {"first_week": week, "last_week": week, "groups": lambda v: isinstance(v, list)}, {})
+    if not timedelta(0) <= monday(out["last_week"]) - monday(out["first_week"]) < timedelta(weeks=TRANSFER_WEEKS):
+        raise bad(f"transfers covers 1 to {TRANSFER_WEEKS} weeks, first_week to last_week.")
+    groups = []
+    for g in out["groups"]:
+        g = fields(g, "a group of transfers", {"downloads": some, "rate": some, "slowed_by": lambda v: isinstance(v, dict)},
+                   {"link": matches(WORD), "storage": matches(WORD), "bars": lambda v: integer(v, 3)})
+        if g.get("link", LINKS[0]) not in LINKS or g.get("storage", STORAGES[0]) not in STORAGES:
+            continue
+        if "bars" in g and g.get("link") != "wifi":
+            raise bad("bars goes with the link wifi alone.")
+        if not all(WORD.match(cause) and some(n) for cause, n in g["slowed_by"].items()):
+            raise bad("slowed_by gives a number of downloads, 1 or more, by cause.")
+        g["slowed_by"] = {cause: n for cause, n in g["slowed_by"].items() if cause in CAUSES}
+        if sum(g["slowed_by"].values()) > g["downloads"]:
+            raise bad("slowed_by counts more downloads than the group has.")
+        groups.append(g)
+    if len({(g.get("link"), g.get("storage")) for g in groups}) != len(groups):
+        raise bad("transfers has a group of one link and storage twice.")
+    return {**out, "groups": groups}
+
+
+READERS = {"system": read_system, "apps": read_apps, "homebrew": read_homebrew, "play": read_play,
+           "transfers": read_transfers}
 
 
 def read(doc):
@@ -454,7 +487,7 @@ class Telemetry:
             return self.public(entry), old is None
 
     def history(self, old, kept, days):
-        """What changed since the last document, dated by the day it came (L-5.10-38)."""
+        """What changed since the last document, dated by the day it came (L-5.10-38); never `transfers` (L-5.10-64)."""
         today = self.now().date().isoformat()
         had = old.get("history") if old else None
         history = {**had, "days": days} if had else {"since": today, "days": days, "changes": [], "play": {}}

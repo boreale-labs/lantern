@@ -195,7 +195,7 @@ REQS = {
     "missing.no-platform": ["L-4.3-4"], "missing.installed": ["L-6.3-1"], "missing.up-to-date": ["L-6.3-1"],
     "missing.base": ["L-6.3-1"], "missing.malformed": ["L-12-1", "L-12-2"],
     "files.whole": ["L-6.6-1", "L-6.6-2", "L-6.6-3"], "files.ranges": ["L-6.6-1", "L-6.6-2"],
-    "files.unsatisfiable": ["L-6.6-1"], "files.unknown": ["L-6.6-4"],
+    "files.pace": ["L-6.7-2", "L-6.7-3", "L-6.7-4"], "files.unsatisfiable": ["L-6.6-1"], "files.unknown": ["L-6.6-4"],
     "changes.token": ["L-6.4-1"], "changes.bad-token": ["L-6.4-2"],
     "titles.known": ["L-7.1-1", "L-7.1-3"], "titles.unknown": ["L-7.1-1"], "titles.bulk": ["L-7.2-1", "L-7.1-3"],
     "titles.bulk-limit": ["L-7.2-1"], "titles.changes": ["L-7.3-1"], "titles.bad-token": ["L-7.3-1"],
@@ -292,6 +292,7 @@ REQS = {
     # Telemetry (checks_telemetry.py).
     "telemetry.limits": ["L-5.10-1", "L-5.10-46"], "telemetry.list": ["L-5.10-25", "L-5.10-34", "L-5.10-43"], "telemetry.closed": ["L-5.10-23"],
     "telemetry.refused": ["L-5.10-15", "L-5.10-20", "L-5.10-48"], "telemetry.cycle": ["L-5.10-16", "L-5.10-21"],
+    "telemetry.transfers": ["L-5.10-63"],
     "telemetry.uses": ["L-5.10-22", "L-5.10-23"], "telemetry.stop": ["L-5.10-28", "L-5.10-30"],
     "telemetry.end": ["L-5.10-29", "L-5.10-31"], "telemetry.history": ["L-5.10-36", "L-5.10-37"],
     "telemetry.rankings": ["L-5.10-44", "L-5.10-49"], "sections.rankings": ["L-5.10-55", "L-6.5-3"],
@@ -339,6 +340,8 @@ CLIENT_RULES = [
     ("6.1", ["L-6.1-12", "L-6.1-13", "L-6.1-14", "L-6.1-15"], "A client says before the download that a package is made "
      "for another console, reads no consoles as not known, and goes by what the file states"),
     ("6.6", ["L-6.6-5"], "A download's SHA-256 is checked before installing"),
+    ("6.7", ["L-6.7-7", "L-6.7-8"], "What a server says of its pace is a hint: a word that is not known says nothing, and none "
+     "is an error"),
     ("7.1", ["L-7.1-4", "L-7.1-5"], "No token or credential is sent to an external address; a video opens on request"),
     ("8.1", ["L-8.1-1"], "A kind the client does not know is read as app"),
     ("8.2", ["L-8.2-6", "L-8.2-8"], "A package of another or an unknown arch is skipped"),
@@ -383,6 +386,8 @@ CLIENT_RULES = [
      "is kept is said before"),
     ("5.10", ["L-5.10-45", "L-5.10-47", "L-5.10-50", "L-5.10-58"], "Rankings: who sees them and how many accounts a game "
      "needs are said before, a lower number is asked again, and for them alone only play and apps are sent"),
+    ("5.10", ["L-5.10-59", "L-5.10-60", "L-5.10-61", "L-5.10-62"], "Of its downloads, a client counts those made from this "
+     "server, large and long enough, with a rounded rate and one cause at most"),
     ("6.5", ["L-6.5-1", "L-6.5-2"], "A section keeps its order; one of a kind that is not known is a shelf like another"),
     ("9.5", ["L-9.5-2", "L-9.5-3", "L-9.5-12", "L-9.5-20", "L-9.5-21", "L-9.5-23"],
      "An app's backup goes only to the server its user chose, which offers it and takes new ones, with nothing said of it in clear"),
@@ -439,6 +444,9 @@ UNSEEN = {
     "L-5.10-33": "the suite sends with its own token, which it does not revoke",
     "L-5.10-38": "a history has no route", "L-5.10-39": "a history has no route, but the server's own page",
     "L-5.10-40": "a server's own backups are its owner's", "L-5.10-41": "what a server counts is seen inside it alone",
+    "L-5.10-64": "a history has no route",
+    "L-6.7-1": "why a file is slow is seen inside the server", "L-6.7-5": "as is which limit its owner set",
+    "L-6.7-6": "whether a mirror or a peer knows an account is inside it",
     "L-5.10-51": "as is how it counts for a ranking", "L-5.10-52": "as is how many accounts a game of a ranking has",
     "L-5.10-53": "a title in any language that says how many is for people to see", "L-5.10-54": "the suite does not last a week",
     "L-5.10-56": "what its owner turns off is known to them alone", "L-5.10-57": "where a section comes from is seen inside the server",
@@ -860,6 +868,8 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
                        self.c_files)
             self.check("files.ranges", "6.6", "Ranges: 206 with the right slice and the whole file's Repr-Digest",
                        self.c_ranges)
+            self.check("files.pace", "6.7", "Lantern-Pace, where a file's answer has it: a word of the text, and an "
+                       "account's limit to that account alone", self.c_pace)
             self.check("files.unsatisfiable", "6.6", "A range outside the file gives 416 with Content-Range", self.c_416)
             self.check("files.unknown", "6.6", "An unknown file id gives 404 or 410", self.c_unknown_file)
             self.check("files.if-range", "6.6", "If-Range honoured; several ranges never multipart", self.c_if_range)
@@ -995,6 +1005,8 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
                      self.c_telemetry_refused),
                     ("cycle", "A document: kept without what is not defined, read back, replaced whole",
                      self.c_telemetry_cycle),
+                    ("transfers", "Links, storages and causes to come: left out, the rest of `transfers` kept",
+                     self.c_telemetry_transfers),
                     ("uses", "Only a use the server announces is in effect; without one, 403", self.c_telemetry_uses),
                     ("stop", "A use or a section stopped is erased, and not put back by the same agreement",
                      self.c_telemetry_stop),
@@ -1710,7 +1722,23 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
             expect(r.header("Content-Length") == str(end - start + 1), f"{r} for {header}: Content-Length")
             expect(r.body == whole[start:end + 1], f"{r} for {header}: not the bytes of the whole file")
             check_repr_digest(r, hashlib.sha256(whole).hexdigest())
+            if r.header("Lantern-Pace") is not None:
+                self.paces = [*getattr(self, "paces", []), (r.header("Lantern-Pace"), bool(self.args.token))]
         return f"{len(cases)} ranges of {app['name']} ({size} bytes)"
+
+    def c_pace(self):
+        """What the answers to the ranges said of the server (§ 6.7)."""
+        said = getattr(self, "paces", None)
+        if not said:
+            raise Skip("no answer said that the server slows it, which is as good")
+        words = set()
+        for value, token in said:
+            pace = client.read_pace(value)
+            if pace is None:
+                raise Warn(f"Lantern-Pace {value!r}: nothing that this text defines")
+            expect(token or "on" not in pace, f"Lantern-Pace {value!r} to a caller without a token")
+            words.add(value)
+        return f"{len(said)} answer(s): {', '.join(sorted(words))}"
 
     def c_416(self):
         apps = self.apps or ([self.sample] if self.sample else [])

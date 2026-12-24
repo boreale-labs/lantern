@@ -74,5 +74,31 @@
         }
       }
     ]
+  },
+  "transfers": {
+    "first_week": "2026-W49",
+    "last_week": "2026-W52",
+    "groups": [
+      {
+        "link": "wifi",
+        "bars": 1,
+        "storage": "card",
+        "downloads": 12,
+        "rate": 9400000,
+        "slowed_by": {
+          "network": 8,
+          "limited": 2
+        }
+      },
+      {
+        "link": "wired",
+        "storage": "card",
+        "downloads": 3,
+        "rate": 31000000,
+        "slowed_by": {
+          "storage": 2
+        }
+      }
+    ]
   }
 }

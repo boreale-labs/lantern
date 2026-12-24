@@ -224,7 +224,8 @@ body, `Lantern-Platform`, `Accept-Schema`, `If-None-Match`, `If-Match` or
   `Content-Range`, `Accept-Ranges`, `Repr-Digest`, `Retry-After`,
   `WWW-Authenticate`, `Accept-Signature`, `Upload-Offset`, `Upload-Length`,
   `Lantern-Chunk-Size`,
-  `Allow`, `Deprecation`, `Sunset` and `Link`. [L-2.5-2]
+  `Allow`, `Deprecation`, `Sunset` and `Link`, [L-2.5-2] and `Lantern-Pace`
+  where it sends it (§ 6.7).
 - To a preflight of such a request (`OPTIONS` with
   `Access-Control-Request-Method`), whatever its route, a server MUST
   answer `204` without asking for a token, with `Access-Control-Allow-Origin`
@@ -1531,7 +1532,7 @@ that holds that scope, where the server offers telemetry.
 family is above 0:
 
 ```json
-"telemetry": {"sections": ["system", "apps", "homebrew", "play"],
+"telemetry": {"sections": ["system", "apps", "homebrew", "play", "transfers"],
               "uses": ["view", "statistics", "messages", "rankings", "downloads", "history"]}
 ```
 
@@ -1608,7 +1609,10 @@ family is above 0:
    {"id": "org.example.frostline", "version": "1.4.0", "build": 10400, "source": "server"},
    {"name": "Pocket Radio", "version": "0.6.0", "source": "manual"}],
  "play": {"first_week": "2026-W50", "last_week": "2026-W52", "partial": ["2026-W50", "2026-W52"],
-          "titles": [{"title_id": "0100ABCD00010000", "weeks": {"2026-W51": 340, "2026-W52": 95}}]}}
+          "titles": [{"title_id": "0100ABCD00010000", "weeks": {"2026-W51": 340, "2026-W52": 95}}]},
+ "transfers": {"first_week": "2026-W49", "last_week": "2026-W52",
+               "groups": [{"link": "wifi", "bars": 1, "storage": "card", "downloads": 12, "rate": 9400000,
+                           "slowed_by": {"network": 8, "limited": 2}}]}}
 ```
 
 - `consent`: 16 to 64 letters, digits, `_` and `-`, drawn at random by the
@@ -1647,10 +1651,12 @@ family is above 0:
   not over. A week that is covered and not listed for a game is 0 minutes; one
   that is not covered is **not known**, and a reader MUST NOT show or count it
   as 0. [L-5.10-17] Test vectors: `vectors/telemetry.json`.
+- `transfers`: how fast this console downloads from this server, and what
+  slows it (**Downloads that are slow**, below).
 
 What a client MUST NOT put in it: a day or an hour, a user's name or which
-user played, a serial number or any hardware identifier, an address, a region,
-a language, or the space left. [L-5.10-18]
+user played, a serial number or any hardware identifier, an address, the name
+of a network, a place, a region, a language, or the space left. [L-5.10-18]
 
 **The console's id.** `{console}` is 22 to 64 letters, digits, `_` and `-`. A
 client MUST draw it at random, of 128 bits at least, never from an identifier
@@ -1661,8 +1667,8 @@ share it on one console: a server then counts that console once.
 **Receiving.**
 
 - A server MUST answer `400` to a document that has a field of another form
-  than above, an `app_id` or a game of `play` twice, a section both present and refused, more than
-  12 weeks or a week outside those it covers, none of the four uses,
+  than above, an `app_id`, a game of `play` or a group of `transfers` twice, a section both present and refused, more than
+  12 weeks (4 for `transfers`) or a week outside those it covers, none of the four uses,
   `history` without `history_days`, or `rankings` without `rankings_accounts`; and `413` to one above
   `limits.telemetry_size`; and keep what it had. [L-5.10-20]
 - It MUST NOT keep a field that this text does not define, nor a section
@@ -1763,6 +1769,61 @@ page (`account_url`, § 4.2):
 it is (§ 5.8), for as long as `limits.activity_days` says, and for the devices
 whose entry has that use in effect. Whoever erases their activity takes it
 from there too. A server MUST NOT use it so for the others. [L-5.10-41]
+
+**Downloads that are slow.** The section `transfers` lets a server say to a
+person, or to whoever runs it, why downloads are slow: the console's link, its
+storage, or the server itself. It is a section like the others: a client asks
+its user for it, for that alone where they agreed to the others before
+(`L-5.10-10`), and sends nothing of it until they accept.
+
+```json
+{"first_week": "2026-W49", "last_week": "2026-W52",
+ "groups": [{"link": "wifi", "bars": 1, "storage": "card", "downloads": 12, "rate": 9400000,
+             "slowed_by": {"network": 8, "limited": 2}}]}
+```
+
+- *Which downloads.* Those that ended from `first_week` to `last_week`, 4 ISO
+  8601 weeks at most, of the console's own time zone. A client MUST count
+  only files that it read from this server or from the mirrors it names
+  (§ 19.2, § 19.7), never those of another server or of a peer. [L-5.10-59]
+  It MUST count only those that gave it 200,000,000 bytes and lasted 60
+  seconds, at least: a shorter one says little. [L-5.10-60] A download lasts
+  from its first request until its last byte is written, without the time it
+  was paused, the console slept, or the server asked it to wait
+  (`Retry-After`).
+- *`groups`*: one for each `link` and `storage` that such downloads had; with
+  none, the list is empty. `link` is `wifi` or `wired`; `storage`, where the
+  file was written, `internal` or `card`. Either is left out when the client
+  does not know it, or when it changed during the download.
+- `bars`, optional, with `wifi` only: the strength of the signal, from 0 to 3,
+  the median of the group's downloads.
+- `downloads`: how many, 1 or more. `rate`: the median of their rates, each
+  its bytes divided by how long it lasted, in bytes per second. A client MUST
+  round it to two significant digits, a half up (9,437,184 is `9400000`). [L-5.10-61] Of
+  an even number of values, a median is the lower of the two in the middle.
+- `slowed_by`: how many of them each cause slowed, without the causes that
+  slowed none:
+
+  | Cause | The download was |
+  |---|---|
+  | `network` | waiting for bytes, and the server said nothing of itself |
+  | `limited`, `busy`, `cold` | waiting for bytes, and the server said that word (§ 6.7) |
+  | `processing` | decrypting, decompressing or checking |
+  | `storage` | writing |
+
+  A client MUST count a cause for a download only when it took 70 % of how long the
+  download lasted, or more: one cause then, or none. [L-5.10-62] A download that
+  none explains is in `downloads` alone, so that the causes may add up to
+  less, never to more.
+- *Words to come.* A later version adds links, storages and causes. A server
+  MUST leave out a cause that it does not know, and a group whose `link` or
+  `storage` it does not know, and take the rest of the document. [L-5.10-63] What a client reads
+  back is read the same way.
+- *Its history.* A history MUST NOT hold `transfers`: from one document to the
+  next, it would tell the days of the downloads. [L-5.10-64]
+
+It names no game, no file, no network and no day, and a client shows it to its
+user as it would be sent. Test vectors: `vectors/transfers.json`.
 
 **Rankings.** With `rankings`, a server gives lists of its games to its users,
 as sections (§ 6.5) whose `kind` says what was counted:
@@ -2126,6 +2187,69 @@ A section may also say what it is:
 
 The same holds for every file the protocol points at: homebrew packages
 (§ 8), save backups (§ 9) and cheat sets (§ 10).
+
+### 6.7 What slows a file
+
+A download goes at the pace of its slowest link, and a client sees only its
+own side. When the slowest is the server, the server can say so with the
+bytes, in the header `Lantern-Pace`, so that a client does not tell its user to
+move closer to their Wi-Fi for nothing:
+
+```
+Lantern-Pace: limited;on=account;for=12600
+```
+
+It is an Item of RFC 9651, a token of this list, the one that weighs the most
+when several are true:
+
+| Word | What the server says |
+|---|---|
+| `limited` | It sends these bytes no faster than a limit that its owner set. |
+| `busy` | It is sending as much as it can, to several at once. |
+| `cold` | It does not have these bytes at hand and fetches them from a slower place first. The next time may be faster. |
+
+With `limited`, two parameters, both optional:
+
+- `on`: `account` or `device`, when the limit is placed on this caller's
+  account, or on this device of theirs. Without it, the limit is the server's,
+  or the server does not say.
+- `for`: in how many seconds the limit ends, 1 to 604800 (a week). Without it,
+  the server does not say, or it has no end.
+
+**What a server does.** All of it is optional, and an older server sends none.
+
+- A server that holds back or delays the bytes of a file SHOULD say so on the
+  `200` or `206` that carries them, and on the `429` or `503` that has a client
+  wait for them. [L-6.7-1] It goes by what it knows when the answer
+  begins. A `HEAD`, which carries no bytes, has none.
+- It MUST NOT send a word that is not true of these bytes, as far as it knows:
+  a limit that is not reached slows nobody. [L-6.7-2]
+- A limit placed on an account, or on one of its devices, is that account's
+  business: a server MUST NOT tell it, here or anywhere else in this
+  protocol, to another account, to a caller without a token, to a mirror or to a
+  peer. [L-6.7-3] Its administrators, who set it, know it.
+- It MUST NOT say more of the others with it: not how many they are, nor who,
+  nor where the bytes come from. [L-6.7-4] Where few people share a server,
+  `busy` says that another one is downloading, and `cold` that nobody read this
+  file lately: its owner may prefer to leave them out.
+- A server that limits SHOULD slow the bytes rather than refuse them, and keep
+  some coming: a client takes a connection that stays silent for a lost one
+  (Annex B.1). [L-6.7-5]
+- A mirror or a peer MAY send the header, of itself alone, and MUST NOT give
+  `on`: it knows no account. [L-6.7-6]
+
+**What a client does.**
+
+- A client MUST read as absent a header that it cannot read, that is longer
+  than 256 bytes, or whose word it does not know, and leave out a parameter
+  that it does not know or whose value is of another form. [L-6.7-7] Absent
+  says nothing, and not that the server is fast.
+- It is a hint for people. A client MUST NOT take it for an error, nor check
+  less, nor ask for more at once because of it. [L-6.7-8]
+- It shows it in its own words, in its user's language, and only once it saw
+  for itself that the download waits for the server (Annex B.20).
+
+Test vectors: `pace` of `vectors/transfers.json`.
 
 ## 7. Titles (feature `titles`)
 
@@ -3037,7 +3161,7 @@ A client MUST bound what it reads. [L-13-1] A server MUST stay within:
 | A message's `body` (§ 5.9) | `limits.message_size`, 4 KiB at most |
 | A message's `rich`, `actions`, `image` (§ 5.9) | `limits.message_rich` blocks, 64 at most, each 32 items, each 64 runs; 3 buttons, 4 choices, a label 80 bytes, a `url` 512 bytes; `limits.message_image`, 512 KiB at most, 1280 by 720 pixels |
 | `seen` (§ 5.9) | 100 ids |
-| Telemetry (§ 5.10) | `limits.telemetry_size`, 4 MiB at most; 12 weeks, 64 `modules`; a version 64 bytes |
+| Telemetry (§ 5.10) | `limits.telemetry_size`, 4 MiB at most; 12 weeks, 4 for `transfers`; 64 `modules`; a version 64 bytes |
 | A ranking (§ 6.5) | 20 apps |
 | `tags` of a title or a homebrew | 32, each 64 bytes |
 | A port's `requires_data` | 256 files, each `accept` list 32 |
@@ -3048,6 +3172,7 @@ A client MUST bound what it reads. [L-13-1] A server MUST stay within:
 | An event's `data` (§ 18) | 4 KiB |
 | A file's `mirrors` (§ 19.2), a grant's `sources` (§ 19.7) | 8 |
 | A grant (§ 19.3) | 1 KiB |
+| `Lantern-Pace` (§ 6.7) | 256 bytes |
 | A sync write (§ 20.4) | 1000 items; a collection `limits.sync_items`, 100,000 at most |
 | A chunk index (§ 22.1) | 8 MiB; 100,000 chunks, each 4 times its chunker's `size` at most (16 MiB), or that `size` with `lantern-fixed-1` (4 MiB) |
 
@@ -3097,6 +3222,8 @@ What an address names by the SHA-256 of what it carries never changes: the serve
   a peer, or a mirror that asks for one, serves only files, by their hash,
   to the holders of a grant (§ 19). A mirror learns the address a file is
   read from, and which file, never whose account or device it is (§ 19.7).
+- A server says that it slows a file in a word, and tells a limit placed on an
+  account to that account alone (§ 6.7).
 - What a server remembers of an account's activity is that account's to read
   and erase, for 90 days at most, without a network address (§ 5.8).
 - A message is read by its account and the server's administrators, never by
@@ -3277,7 +3404,7 @@ elsewhere, an impostor on the network).
 - Not protected: telemetry, once sent: a server can use it otherwise than it
   says, copy it or keep it, and no rule of this text can stop it, which is why
   a person agrees server by server; the weeks and the games it holds, which in a
-  household tell who was there; a ranking, where it takes few accounts, or where
+  household tell who was there; how well a home is connected, by `transfers`; a ranking, where it takes few accounts, or where
   everyone plays the same game, from which others guess who plays (§ 5.10); a list of downloads, for as long as the server keeps it:
   its owner can read it, or keep more than it says; the messages, which its
   administrators read, and an account's removal of one hides from itself alone (§ 5.9); when a message's image is read, which hints that
@@ -3405,7 +3532,7 @@ registry by a pull request with its report.
 **Test vectors** (`vectors/`), for the libraries of clients and servers:
 signed requests (§ 5.4), homebrew signatures (§ 8.4), a server's icon (§ 4.2), SPKI fingerprints
 (§ 5.3), paths (§ 8.2), `version_code` per profile (Annex A),
-requirements (§ 8.7), an app's `requires` and `includes` (§ 6.1, § 6.3), the consoles a package is made for (§ 6.1, § 8.2), rating caps (§ 5.6), what a client shows of a message (§ 5.9), telemetry (§ 5.10), encrypted backups and recovery
+requirements (§ 8.7), an app's `requires` and `includes` (§ 6.1, § 6.3), the consoles a package is made for (§ 6.1, § 8.2), rating caps (§ 5.6), what a client shows of a message (§ 5.9), telemetry (§ 5.10), what slows a download (§ 5.10, § 6.7), encrypted backups and recovery
 phrases (§ 9.4), an app's own backups (§ 9.5), grants (§ 19.3) and their sources (§ 19.7), sync's merge rule (§ 20.4), canonical
 JSON (§ 2.3), the static layout (§ 21.1) and chunks and their indexes
 (§ 22), each case with what a reader decides.
@@ -3895,6 +4022,7 @@ its server names, whatever network the client is on:
 - It SHOULD end a response it began while the grant was valid, even past its
   `exp`. [L-19.7-15]
 - It MUST NOT redirect to another address. [L-19.7-16]
+- It may say that it is the one that slows the bytes (§ 6.7).
 - It SHOULD keep what its requests tell (an address, a file, a time) no
   longer than it needs to serve and to protect itself. [L-19.7-17]
 
@@ -4376,7 +4504,10 @@ platforms are open: no profile yet (Annex A.8).
 - **Telemetry** (§ 5.10). `model` is `switch` (the first model and its later
   revision alike), `switch-lite`, `switch-oled` or `switch-2`; a reader shows
   one it does not know as it is. `custom.name` is `atmosphere`. `version` is the
-  firmware's, `23.0.1`, without what a modified system adds to its text.
+  firmware's, `23.0.1`, without what a modified system adds to its text. In
+  `transfers`, `bars` is what the system gives, 0 to 3; `wired` is the dock's
+  port or a network adapter; `internal` is the console's own memory, `card` the
+  microSD card.
 - **`requires` tokens** (§ 6.1). A package may be stored in a way the
   console reads only with help; the tokens say what it takes:
 
@@ -4931,7 +5062,8 @@ device's own zone.
 
 - Ask on one screen, once the device is paired: "Living room shelf offers", then
   a line for each thing: this console's information (system, games, homebrew,
-  time played by week); writing to you by it, and by your downloads; the history
+  time played by week); how fast its downloads from this server go and what
+  slows them (Wi-Fi or cable, signal, card); writing to you by it, and by your downloads; the history
   of this console and how long it is kept; counting its games in the lists that
   every user of the server sees (rankings); and, where the server has
   `limits.message_views` (§ 5.9), telling it which of its messages you saw. Under them: "The people who run this
@@ -4977,6 +5109,32 @@ device's own zone.
   source and the server failed, say what the server answered.
 - A mirror whose bytes fail their check is worth a line in the log, with its
   address and the chunk's number, and never the grant.
+
+### B.20 Saying what slows a download
+
+- Measure where the time goes: waiting for bytes, working on them (decrypting,
+  decompressing, checking), writing them. A read by ranges hears what the server
+  says at each answer; one long answer, only at its start.
+- Say something only with enough to go by: 200 MB, a minute, and one cause for
+  70 % of the time, as in § 5.10. Otherwise say nothing.
+- One cause, one thing to do:
+
+  | What is seen | What to say |
+  |---|---|
+  | `network`, 0 or 1 bar | The signal is weak: move the console closer to the router. |
+  | `network`, a good signal | This is the usual speed over Wi-Fi. A cable may go faster. |
+  | `network`, by cable, near 11 MB/s | The adapter or the cable seems limited to 100 Mb/s. |
+  | `storage`, to a card | The card writes slowly: install to the console's memory, or try another card. |
+  | `processing` | The console is decompressing: nothing to set. |
+  | `limited` | Your server limits the speed, until 23:00 when `for` says so; with `on`, for your account or for this console. |
+  | `busy` | Many are downloading at the moment. |
+  | `cold` | Your server is fetching this game: the next download of it will be faster. |
+
+- Count the time of `for` from when the answer came, and forget a word when a
+  later answer has none, or another.
+- Keep the cause in the details of the download. Give a notice only when the
+  same cause comes back over several downloads, rarely, with a way to stop it.
+- Never say what the console cannot know, such as the band of its Wi-Fi.
 
 ## Annex C — The road to 1.0
 
@@ -5062,6 +5220,7 @@ Each word is the one the text uses; the section after it defines it.
 - **Message**: a plain text between an account and the server's administrators, or from them to everyone (§ 5.9).
 - **View**: that the whole text of a message was on an account's screen, told to the server only by who agreed to it (§ 5.9).
 - **Mirror**: another address that serves the same bytes of a file (§ 19.2).
+- **Pace**: what a server says of itself when it is what slows a file: `limited`, `busy` or `cold` (§ 6.7).
 - **Peer**: a paired console that serves, on its network, the files of its server that it holds (§ 19.4).
 - **Pinning**: keeping the whole SHA-256 of a server's key for its `uid` and refusing any other (§ 5.3).
 - **Platform** and **profile**: the platform an app runs on, and the part of Annex A that says what differs for it: ids, formats, paths and roots (§ 4.3).
@@ -5106,6 +5265,7 @@ A reading aid for § 15 and § 16, from the requirements that carry the weight. 
 - sends no telemetry before its user agreed to each part of it, on a screen where refusing is as easy, and asks again for what is added (`L-5.10-6` to `L-5.10-10`);
 - says who sees the rankings and how many accounts a game needs, and asks again when that number goes down (`L-5.10-47`, `L-5.10-50`, `L-5.10-58`);
 - puts no name, identifier of the hardware, day or hour in it (`L-5.10-18`, `L-5.10-19`);
+- tells a server only of the downloads it made from it, in counts and rounded rates (`L-5.10-59` to `L-5.10-62`);
 - bounds everything it reads (`L-13-1`).
 
 **A server:**
@@ -5120,6 +5280,7 @@ A reading aid for § 15 and § 16, from the requirements that carry the weight. 
 - uses telemetry only as its user accepted, erases what they stop at once, and never takes it back from a console asleep (`L-5.10-22`, `L-5.10-28` to `L-5.10-31`);
 - counts in a ranking only who agreed to that number of accounts, gives it to accounts alone, and never says who or how many (`L-5.10-49`, `L-5.10-52`, `L-5.10-53`, `L-5.10-55`);
 - gives a grant only for a file the caller may read, for fifteen minutes at most (`L-19.3-1`, `L-19.3-2`);
+- tells a limit placed on an account to that account alone (`L-6.7-3`);
 - names as a source only a mirror that holds the file and asks for a grant, and goes on serving the file itself (`L-19.7-2`, `L-19.7-3`);
 - keeps an encrypted backup's bytes as sent (`L-9.4-4`, `L-9.5-8`);
 - offers apps' backups only once its owner turned them on, and refuses one in clear (`L-9.5-1`, `L-9.5-5`).
@@ -5690,3 +5851,13 @@ None. The well-known URI suffix `lantern` (§ 4.2) and the `Lantern-*` request a
   - Annex B.2: waiting because the server asks is not a failure. Annex B.19: taking files from mirrors.
   - An older client ignores `sources`, reads an index by `lantern-fixed-1` as absent, and takes each file whole
     from its server, which still serves it. An older server gives no `sources`: a client does the same.
+- Next (not numbered yet): saying what slows a download. Additions only: `schema` stays 1.
+  - The header `Lantern-Pace` (§ 6.7), on a file's answer: the server limits, is busy, or fetches the bytes from
+    a slower place (`L-6.7-1` to `L-6.7-8`). A limit placed on an account is told to that account alone. A
+    server that lets pages of other origins read it exposes the header too (§ 2.5).
+  - The section `transfers` of telemetry (§ 5.10): by link and storage, how many downloads, their usual rate and
+    what slowed them (`L-5.10-59` to `L-5.10-64`). It names no game, network or day, no history holds it, and a
+    client asks for it before it sends it, as for every section that is added.
+  - Advice in Annex B.18 and B.20, the Switch's words in Annex A.1. Vectors: `vectors/transfers.json`.
+  - An older client ignores the header, and neither knows nor sends the section. An older server sends no header
+    and does not ask for the section: a client then says what it sees from its own side.

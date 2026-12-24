@@ -1,0 +1,1111 @@
+{
+ "about": "What slows a download (SPEC.md § 5.10, § 6.7). `pace`: the value of the header Lantern-Pace (null: absent) and what a client reads of it, null for nothing. `causes`: a download, with the seconds it lasted and those `spent` on each cause, and the one that slowed it, null for none. `sections`: downloads of the weeks covered, all from this server, and the `groups` of the section `transfers` made of them, in the order of their first download, which has no meaning. `received`: a section `transfers` sent, and what a server keeps of it, or the status and the code it answers.",
+ "pace": [
+  {
+   "name": "Absent",
+   "value": null,
+   "reads": null
+  },
+  {
+   "name": "Limited, and no more said",
+   "value": "limited",
+   "reads": {
+    "word": "limited"
+   }
+  },
+  {
+   "name": "A limit on the account, for three hours and a half",
+   "value": "limited;on=account;for=12600",
+   "reads": {
+    "word": "limited",
+    "on": "account",
+    "for": 12600
+   }
+  },
+  {
+   "name": "A limit on this device",
+   "value": "limited;on=device",
+   "reads": {
+    "word": "limited",
+    "on": "device"
+   }
+  },
+  {
+   "name": "Spaces where RFC 9651 allows them",
+   "value": " limited;  on=account; for=60 ",
+   "reads": {
+    "word": "limited",
+    "on": "account",
+    "for": 60
+   }
+  },
+  {
+   "name": "Busy",
+   "value": "busy",
+   "reads": {
+    "word": "busy"
+   }
+  },
+  {
+   "name": "Cold",
+   "value": "cold",
+   "reads": {
+    "word": "cold"
+   }
+  },
+  {
+   "name": "A word to come: nothing said",
+   "value": "throttled;for=60",
+   "reads": null
+  },
+  {
+   "name": "Words are in lower case",
+   "value": "Limited",
+   "reads": null
+  },
+  {
+   "name": "A string is no word",
+   "value": "\"limited\"",
+   "reads": null
+  },
+  {
+   "name": "Empty",
+   "value": "",
+   "reads": null
+  },
+  {
+   "name": "Two words: not an Item",
+   "value": "cold, limited",
+   "reads": null
+  },
+  {
+   "name": "Not of the form",
+   "value": "limited;;for=60",
+   "reads": null
+  },
+  {
+   "name": "A space before a parameter's semicolon: not of the form",
+   "value": "limited ;for=60",
+   "reads": null
+  },
+  {
+   "name": "A parameter to come: left out, whatever its type",
+   "value": "limited;why=\"evening; or so\";rate=1.5;soft;for=60",
+   "reads": {
+    "word": "limited",
+    "for": 60
+   }
+  },
+  {
+   "name": "`on` of another word: left out",
+   "value": "limited;on=family;for=60",
+   "reads": {
+    "word": "limited",
+    "for": 60
+   }
+  },
+  {
+   "name": "`on` as a string: left out",
+   "value": "limited;on=\"account\"",
+   "reads": {
+    "word": "limited"
+   }
+  },
+  {
+   "name": "`for` of 0: left out",
+   "value": "limited;for=0",
+   "reads": {
+    "word": "limited"
+   }
+  },
+  {
+   "name": "`for` below 0: left out",
+   "value": "limited;for=-60",
+   "reads": {
+    "word": "limited"
+   }
+  },
+  {
+   "name": "`for` of a week",
+   "value": "limited;for=604800",
+   "reads": {
+    "word": "limited",
+    "for": 604800
+   }
+  },
+  {
+   "name": "`for` of more than a week: left out",
+   "value": "limited;for=604801",
+   "reads": {
+    "word": "limited"
+   }
+  },
+  {
+   "name": "`for` that is no integer: left out",
+   "value": "limited;on=account;for=60.5",
+   "reads": {
+    "word": "limited",
+    "on": "account"
+   }
+  },
+  {
+   "name": "A parameter twice: the last",
+   "value": "limited;for=60;for=90",
+   "reads": {
+    "word": "limited",
+    "for": 90
+   }
+  },
+  {
+   "name": "Parameters that go with limited alone",
+   "value": "busy;on=account;for=60",
+   "reads": {
+    "word": "busy"
+   }
+  },
+  {
+   "name": "256 bytes",
+   "value": "limited;x=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "reads": {
+    "word": "limited"
+   }
+  },
+  {
+   "name": "257 bytes: too long",
+   "value": "limited;x=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "reads": null
+  }
+ ],
+ "causes": [
+  {
+   "name": "70 % of the time: the network",
+   "download": {
+    "bytes": 1000000000,
+    "seconds": 100,
+    "spent": {
+     "network": 70,
+     "processing": 20,
+     "storage": 10
+    },
+    "link": "wifi",
+    "storage": "card"
+   },
+   "cause": "network"
+  },
+  {
+   "name": "Just under: none",
+   "download": {
+    "bytes": 1000000000,
+    "seconds": 100,
+    "spent": {
+     "network": 69,
+     "processing": 21,
+     "storage": 10
+    },
+    "link": "wifi",
+    "storage": "card"
+   },
+   "cause": null
+  },
+  {
+   "name": "The server said that it limits",
+   "download": {
+    "bytes": 1000000000,
+    "seconds": 100,
+    "spent": {
+     "network": 10,
+     "limited": 80,
+     "storage": 10
+    },
+    "link": "wifi",
+    "storage": "card"
+   },
+   "cause": "limited"
+  },
+  {
+   "name": "Waiting for two reasons, neither enough: none",
+   "download": {
+    "bytes": 1000000000,
+    "seconds": 100,
+    "spent": {
+     "network": 40,
+     "limited": 50,
+     "storage": 10
+    },
+    "link": "wifi",
+    "storage": "card"
+   },
+   "cause": null
+  },
+  {
+   "name": "Busy",
+   "download": {
+    "bytes": 1000000000,
+    "seconds": 100,
+    "spent": {
+     "busy": 90,
+     "storage": 10
+    },
+    "link": "wifi",
+    "storage": "card"
+   },
+   "cause": "busy"
+  },
+  {
+   "name": "Cold",
+   "download": {
+    "bytes": 1000000000,
+    "seconds": 100,
+    "spent": {
+     "cold": 75,
+     "network": 20
+    },
+    "link": "wifi",
+    "storage": "card"
+   },
+   "cause": "cold"
+  },
+  {
+   "name": "The card",
+   "download": {
+    "bytes": 1000000000,
+    "seconds": 100,
+    "spent": {
+     "network": 10,
+     "storage": 85
+    },
+    "link": "wifi",
+    "storage": "card"
+   },
+   "cause": "storage"
+  },
+  {
+   "name": "The console",
+   "download": {
+    "bytes": 1000000000,
+    "seconds": 100,
+    "spent": {
+     "processing": 95
+    },
+    "link": "wifi",
+    "storage": "card"
+   },
+   "cause": "processing"
+  },
+  {
+   "name": "Nothing measured: none",
+   "download": {
+    "bytes": 1000000000,
+    "seconds": 100,
+    "spent": {},
+    "link": "wifi",
+    "storage": "card"
+   },
+   "cause": null
+  }
+ ],
+ "sections": [
+  {
+   "name": "None",
+   "downloads": [],
+   "groups": []
+  },
+  {
+   "name": "Too small, too short, and just enough",
+   "downloads": [
+    {
+     "bytes": 199999999,
+     "seconds": 100,
+     "spent": {
+      "network": 100
+     },
+     "link": "wifi",
+     "storage": "card"
+    },
+    {
+     "bytes": 1000000000,
+     "seconds": 59,
+     "spent": {
+      "network": 59
+     },
+     "link": "wifi",
+     "storage": "card"
+    },
+    {
+     "bytes": 200000000,
+     "seconds": 60,
+     "spent": {
+      "network": 60
+     },
+     "link": "wifi",
+     "storage": "card"
+    }
+   ],
+   "groups": [
+    {
+     "link": "wifi",
+     "storage": "card",
+     "downloads": 1,
+     "rate": 3300000,
+     "slowed_by": {
+      "network": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "One group, its medians the lower of the two in the middle",
+   "downloads": [
+    {
+     "bytes": 900000000,
+     "seconds": 100,
+     "spent": {
+      "network": 90
+     },
+     "link": "wifi",
+     "bars": 3,
+     "storage": "card"
+    },
+    {
+     "bytes": 1100000000,
+     "seconds": 100,
+     "spent": {
+      "network": 90
+     },
+     "link": "wifi",
+     "bars": 1,
+     "storage": "card"
+    },
+    {
+     "bytes": 1300000000,
+     "seconds": 100,
+     "spent": {
+      "storage": 90
+     },
+     "link": "wifi",
+     "bars": 2,
+     "storage": "card"
+    },
+    {
+     "bytes": 1500000000,
+     "seconds": 100,
+     "spent": {
+      "network": 50,
+      "storage": 40
+     },
+     "link": "wifi",
+     "bars": 2,
+     "storage": "card"
+    }
+   ],
+   "groups": [
+    {
+     "link": "wifi",
+     "bars": 2,
+     "storage": "card",
+     "downloads": 4,
+     "rate": 11000000,
+     "slowed_by": {
+      "network": 2,
+      "storage": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "By link and by storage",
+   "downloads": [
+    {
+     "bytes": 1000000000,
+     "seconds": 100,
+     "spent": {
+      "network": 90
+     },
+     "link": "wifi",
+     "bars": 0,
+     "storage": "card"
+    },
+    {
+     "bytes": 1000000000,
+     "seconds": 100,
+     "spent": {
+      "processing": 80
+     },
+     "link": "wired",
+     "storage": "internal"
+    },
+    {
+     "bytes": 1000000000,
+     "seconds": 100,
+     "spent": {
+      "limited": 80
+     },
+     "link": "wired",
+     "storage": "card"
+    },
+    {
+     "bytes": 1000000000,
+     "seconds": 100,
+     "spent": {
+      "network": 10
+     },
+     "link": "wired",
+     "storage": "internal"
+    }
+   ],
+   "groups": [
+    {
+     "link": "wifi",
+     "bars": 0,
+     "storage": "card",
+     "downloads": 1,
+     "rate": 10000000,
+     "slowed_by": {
+      "network": 1
+     }
+    },
+    {
+     "link": "wired",
+     "storage": "internal",
+     "downloads": 2,
+     "rate": 10000000,
+     "slowed_by": {
+      "processing": 1
+     }
+    },
+    {
+     "link": "wired",
+     "storage": "card",
+     "downloads": 1,
+     "rate": 10000000,
+     "slowed_by": {
+      "limited": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "A link and a storage that are not known, and bars that go with Wi-Fi alone",
+   "downloads": [
+    {
+     "bytes": 1000000000,
+     "seconds": 100,
+     "spent": {
+      "network": 90
+     }
+    },
+    {
+     "bytes": 1000000000,
+     "seconds": 100,
+     "spent": {
+      "network": 90
+     },
+     "link": "wired",
+     "bars": 2,
+     "storage": "card"
+    }
+   ],
+   "groups": [
+    {
+     "downloads": 1,
+     "rate": 10000000,
+     "slowed_by": {
+      "network": 1
+     }
+    },
+    {
+     "link": "wired",
+     "storage": "card",
+     "downloads": 1,
+     "rate": 10000000,
+     "slowed_by": {
+      "network": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "A rate of two digits, a half up",
+   "downloads": [
+    {
+     "bytes": 9450000000,
+     "seconds": 1000,
+     "spent": {},
+     "link": "wifi",
+     "storage": "card"
+    }
+   ],
+   "groups": [
+    {
+     "link": "wifi",
+     "storage": "card",
+     "downloads": 1,
+     "rate": 9500000,
+     "slowed_by": {}
+    }
+   ]
+  },
+  {
+   "name": "A rate that gains a digit",
+   "downloads": [
+    {
+     "bytes": 9960000000,
+     "seconds": 1000,
+     "spent": {},
+     "link": "wifi",
+     "storage": "card"
+    }
+   ],
+   "groups": [
+    {
+     "link": "wifi",
+     "storage": "card",
+     "downloads": 1,
+     "rate": 10000000,
+     "slowed_by": {}
+    }
+   ]
+  },
+  {
+   "name": "A slow one",
+   "downloads": [
+    {
+     "bytes": 200000000,
+     "seconds": 3000000,
+     "spent": {
+      "busy": 3000000
+     },
+     "link": "wifi",
+     "storage": "card"
+    }
+   ],
+   "groups": [
+    {
+     "link": "wifi",
+     "storage": "card",
+     "downloads": 1,
+     "rate": 66,
+     "slowed_by": {
+      "busy": 1
+     }
+    }
+   ]
+  }
+ ],
+ "received": [
+  {
+   "name": "Two groups",
+   "transfers": {
+    "first_week": "2026-W49",
+    "last_week": "2026-W52",
+    "groups": [
+     {
+      "link": "wifi",
+      "bars": 1,
+      "storage": "card",
+      "downloads": 12,
+      "rate": 9400000,
+      "slowed_by": {
+       "network": 8,
+       "limited": 2
+      }
+     },
+     {
+      "link": "wired",
+      "storage": "internal",
+      "downloads": 1,
+      "rate": 31000000,
+      "slowed_by": {}
+     }
+    ]
+   },
+   "kept": {
+    "first_week": "2026-W49",
+    "last_week": "2026-W52",
+    "groups": [
+     {
+      "downloads": 12,
+      "rate": 9400000,
+      "slowed_by": {
+       "network": 8,
+       "limited": 2
+      },
+      "link": "wifi",
+      "storage": "card",
+      "bars": 1
+     },
+     {
+      "downloads": 1,
+      "rate": 31000000,
+      "slowed_by": {},
+      "link": "wired",
+      "storage": "internal"
+     }
+    ]
+   }
+  },
+  {
+   "name": "No download",
+   "transfers": {
+    "first_week": "2026-W49",
+    "last_week": "2026-W52",
+    "groups": []
+   },
+   "kept": {
+    "first_week": "2026-W49",
+    "last_week": "2026-W52",
+    "groups": []
+   }
+  },
+  {
+   "name": "Neither link nor storage known",
+   "transfers": {
+    "first_week": "2026-W49",
+    "last_week": "2026-W52",
+    "groups": [
+     {
+      "downloads": 1,
+      "rate": 31000000,
+      "slowed_by": {}
+     }
+    ]
+   },
+   "kept": {
+    "first_week": "2026-W49",
+    "last_week": "2026-W52",
+    "groups": [
+     {
+      "downloads": 1,
+      "rate": 31000000,
+      "slowed_by": {}
+     }
+    ]
+   }
+  },
+  {
+   "name": "4 weeks over the end of a year",
+   "transfers": {
+    "first_week": "2026-W51",
+    "last_week": "2027-W01",
+    "groups": [
+     {
+      "link": "wifi",
+      "bars": 1,
+      "storage": "card",
+      "downloads": 12,
+      "rate": 9400000,
+      "slowed_by": {
+       "network": 8,
+       "limited": 2
+      }
+     }
+    ]
+   },
+   "kept": {
+    "first_week": "2026-W51",
+    "last_week": "2027-W01",
+    "groups": [
+     {
+      "downloads": 12,
+      "rate": 9400000,
+      "slowed_by": {
+       "network": 8,
+       "limited": 2
+      },
+      "link": "wifi",
+      "storage": "card",
+      "bars": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "5 weeks",
+   "transfers": {
+    "first_week": "2026-W48",
+    "last_week": "2026-W52",
+    "groups": [
+     {
+      "link": "wifi",
+      "bars": 1,
+      "storage": "card",
+      "downloads": 12,
+      "rate": 9400000,
+      "slowed_by": {
+       "network": 8,
+       "limited": 2
+      }
+     }
+    ]
+   },
+   "status": 400,
+   "code": "bad_request"
+  },
+  {
+   "name": "The weeks the wrong way round",
+   "transfers": {
+    "first_week": "2027-W01",
+    "last_week": "2026-W52",
+    "groups": []
+   },
+   "status": 400,
+   "code": "bad_request"
+  },
+  {
+   "name": "Fields to come: not kept",
+   "transfers": {
+    "first_week": "2026-W49",
+    "last_week": "2026-W52",
+    "groups": [
+     {
+      "link": "wifi",
+      "bars": 1,
+      "storage": "card",
+      "downloads": 12,
+      "rate": 9400000,
+      "slowed_by": {
+       "network": 8,
+       "limited": 2
+      },
+      "band": "5"
+     }
+    ],
+    "network": "Example Wi-Fi"
+   },
+   "kept": {
+    "first_week": "2026-W49",
+    "last_week": "2026-W52",
+    "groups": [
+     {
+      "downloads": 12,
+      "rate": 9400000,
+      "slowed_by": {
+       "network": 8,
+       "limited": 2
+      },
+      "link": "wifi",
+      "storage": "card",
+      "bars": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "A cause to come: left out",
+   "transfers": {
+    "first_week": "2026-W49",
+    "last_week": "2026-W52",
+    "groups": [
+     {
+      "link": "wifi",
+      "bars": 1,
+      "storage": "card",
+      "downloads": 12,
+      "rate": 9400000,
+      "slowed_by": {
+       "network": 8,
+       "future": 3
+      }
+     }
+    ]
+   },
+   "kept": {
+    "first_week": "2026-W49",
+    "last_week": "2026-W52",
+    "groups": [
+     {
+      "downloads": 12,
+      "rate": 9400000,
+      "slowed_by": {
+       "network": 8
+      },
+      "link": "wifi",
+      "storage": "card",
+      "bars": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "A link to come: its group is left out",
+   "transfers": {
+    "first_week": "2026-W49",
+    "last_week": "2026-W52",
+    "groups": [
+     {
+      "link": "future",
+      "storage": "internal",
+      "downloads": 1,
+      "rate": 31000000,
+      "slowed_by": {}
+     },
+     {
+      "link": "wifi",
+      "bars": 1,
+      "storage": "card",
+      "downloads": 12,
+      "rate": 9400000,
+      "slowed_by": {
+       "network": 8,
+       "limited": 2
+      }
+     }
+    ]
+   },
+   "kept": {
+    "first_week": "2026-W49",
+    "last_week": "2026-W52",
+    "groups": [
+     {
+      "downloads": 12,
+      "rate": 9400000,
+      "slowed_by": {
+       "network": 8,
+       "limited": 2
+      },
+      "link": "wifi",
+      "storage": "card",
+      "bars": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "A storage to come: its group is left out",
+   "transfers": {
+    "first_week": "2026-W49",
+    "last_week": "2026-W52",
+    "groups": [
+     {
+      "link": "wifi",
+      "bars": 1,
+      "storage": "card",
+      "downloads": 12,
+      "rate": 9400000,
+      "slowed_by": {
+       "network": 8,
+       "limited": 2
+      }
+     },
+     {
+      "link": "wired",
+      "storage": "future",
+      "downloads": 1,
+      "rate": 31000000,
+      "slowed_by": {}
+     }
+    ]
+   },
+   "kept": {
+    "first_week": "2026-W49",
+    "last_week": "2026-W52",
+    "groups": [
+     {
+      "downloads": 12,
+      "rate": 9400000,
+      "slowed_by": {
+       "network": 8,
+       "limited": 2
+      },
+      "link": "wifi",
+      "storage": "card",
+      "bars": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "A group twice",
+   "transfers": {
+    "first_week": "2026-W49",
+    "last_week": "2026-W52",
+    "groups": [
+     {
+      "link": "wired",
+      "storage": "internal",
+      "downloads": 1,
+      "rate": 31000000,
+      "slowed_by": {}
+     },
+     {
+      "link": "wired",
+      "storage": "internal",
+      "downloads": 1,
+      "rate": 31000000,
+      "slowed_by": {}
+     }
+    ]
+   },
+   "status": 400,
+   "code": "bad_request"
+  },
+  {
+   "name": "Bars by cable",
+   "transfers": {
+    "first_week": "2026-W49",
+    "last_week": "2026-W52",
+    "groups": [
+     {
+      "link": "wired",
+      "storage": "internal",
+      "downloads": 1,
+      "rate": 31000000,
+      "slowed_by": {},
+      "bars": 2
+     }
+    ]
+   },
+   "status": 400,
+   "code": "bad_request"
+  },
+  {
+   "name": "4 bars",
+   "transfers": {
+    "first_week": "2026-W49",
+    "last_week": "2026-W52",
+    "groups": [
+     {
+      "link": "wifi",
+      "bars": 4,
+      "storage": "card",
+      "downloads": 12,
+      "rate": 9400000,
+      "slowed_by": {
+       "network": 8,
+       "limited": 2
+      }
+     }
+    ]
+   },
+   "status": 400,
+   "code": "bad_request"
+  },
+  {
+   "name": "More causes than downloads",
+   "transfers": {
+    "first_week": "2026-W49",
+    "last_week": "2026-W52",
+    "groups": [
+     {
+      "link": "wifi",
+      "bars": 1,
+      "storage": "card",
+      "downloads": 12,
+      "rate": 9400000,
+      "slowed_by": {
+       "network": 13
+      }
+     }
+    ]
+   },
+   "status": 400,
+   "code": "bad_request"
+  },
+  {
+   "name": "As many causes as downloads",
+   "transfers": {
+    "first_week": "2026-W49",
+    "last_week": "2026-W52",
+    "groups": [
+     {
+      "link": "wifi",
+      "bars": 1,
+      "storage": "card",
+      "downloads": 12,
+      "rate": 9400000,
+      "slowed_by": {
+       "network": 6,
+       "cold": 6
+      }
+     }
+    ]
+   },
+   "kept": {
+    "first_week": "2026-W49",
+    "last_week": "2026-W52",
+    "groups": [
+     {
+      "downloads": 12,
+      "rate": 9400000,
+      "slowed_by": {
+       "network": 6,
+       "cold": 6
+      },
+      "link": "wifi",
+      "storage": "card",
+      "bars": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "A cause of 0 downloads",
+   "transfers": {
+    "first_week": "2026-W49",
+    "last_week": "2026-W52",
+    "groups": [
+     {
+      "link": "wifi",
+      "bars": 1,
+      "storage": "card",
+      "downloads": 12,
+      "rate": 9400000,
+      "slowed_by": {
+       "network": 0
+      }
+     }
+    ]
+   },
+   "status": 400,
+   "code": "bad_request"
+  },
+  {
+   "name": "A group of 0 downloads",
+   "transfers": {
+    "first_week": "2026-W49",
+    "last_week": "2026-W52",
+    "groups": [
+     {
+      "link": "wired",
+      "storage": "internal",
+      "downloads": 0,
+      "rate": 31000000,
+      "slowed_by": {}
+     }
+    ]
+   },
+   "status": 400,
+   "code": "bad_request"
+  },
+  {
+   "name": "Without a rate",
+   "transfers": {
+    "first_week": "2026-W49",
+    "last_week": "2026-W52",
+    "groups": [
+     {
+      "link": "wifi",
+      "bars": 1,
+      "storage": "card",
+      "downloads": 12,
+      "slowed_by": {
+       "network": 8,
+       "limited": 2
+      }
+     }
+    ]
+   },
+   "status": 400,
+   "code": "bad_request"
+  },
+  {
+   "name": "Without its groups",
+   "transfers": {
+    "first_week": "2026-W49",
+    "last_week": "2026-W52"
+   },
+   "status": 400,
+   "code": "bad_request"
+  }
+ ]
+}

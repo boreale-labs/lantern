@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "consent": "Zk3vQ0s1T9bXhR7mWc2LpA",
+  "uses": [
+    "view"
+  ],
+  "refused": [
+    "transfers"
+  ],
+  "app": {
+    "name": "ExampleShelf",
+    "version": "2.7.0"
+  },
+  "transfers": {
+    "first_week": "2026-W49",
+    "last_week": "2026-W52",
+    "groups": [
+      {
+        "link": "wifi",
+        "bars": 1,
+        "storage": "card",
+        "downloads": 12,
+        "rate": 9400000,
+        "slowed_by": {
+          "network": 8,
+          "limited": 2
+        }
+      }
+    ]
+  }
+}
