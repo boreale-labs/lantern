@@ -4,8 +4,8 @@ Seul le texte anglais fait foi. Pour la mettre à jour : traduire ce qui a
 changé dans SPEC.md depuis `commit`, puis donner ici le nouveau commit et la
 somme SHA-256 de SPEC.md à ce commit (sha256sum SPEC.md).
 language: fr
-commit: d4261b5811b9af5fd31fe9a906e83b1bae22c932
-sha256: 76228e772bf4ea3bd1117a1af37aa82b488b81f308e51e67144630afc43c9782
+commit: 5264baa4f63278b8b42d3449eb46eacd5e36603c
+sha256: 14b94062856b116afb9ef6c730e155fd6d5fbe741b82c4d7e9b41c7149b56425
 banner: Traduction informative ; seul le texte anglais fait foi.
 english: Lire le texte anglais, qui fait référence
 source: SPEC.fr.md sur GitHub
@@ -293,7 +293,8 @@ jeton, une signature, un corps JSON, `Lantern-Platform`, `Accept-Schema`,
   page lit : `Date`, `ETag`, `Content-Range`, `Accept-Ranges`,
   `Repr-Digest`, `Retry-After`, `WWW-Authenticate`, `Accept-Signature`,
   `Upload-Offset`, `Upload-Length`, `Lantern-Chunk-Size`, `Allow`,
-  `Deprecation`, `Sunset` et `Link`. [L-2.5-2]
+  `Deprecation`, `Sunset` et `Link`, [L-2.5-2] ainsi que `Lantern-Pace` là
+  où il l'envoie (§ 6.7).
 - À la requête préliminaire d'une telle requête (`OPTIONS` avec
   `Access-Control-Request-Method`), quelle que soit sa route, un serveur
   MUST répondre `204` sans demander de jeton, avec
@@ -1746,7 +1747,7 @@ le serveur propose la télémétrie.
 qui la famille est au-dessus de 0 :
 
 ```json
-"telemetry": {"sections": ["system", "apps", "homebrew", "play"],
+"telemetry": {"sections": ["system", "apps", "homebrew", "play", "transfers"],
               "uses": ["view", "statistics", "messages", "rankings", "downloads", "history"]}
 ```
 
@@ -1831,7 +1832,10 @@ qui la famille est au-dessus de 0 :
    {"id": "org.example.frostline", "version": "1.4.0", "build": 10400, "source": "server"},
    {"name": "Pocket Radio", "version": "0.6.0", "source": "manual"}],
  "play": {"first_week": "2026-W50", "last_week": "2026-W52", "partial": ["2026-W50", "2026-W52"],
-          "titles": [{"title_id": "0100ABCD00010000", "weeks": {"2026-W51": 340, "2026-W52": 95}}]}}
+          "titles": [{"title_id": "0100ABCD00010000", "weeks": {"2026-W51": 340, "2026-W52": 95}}]},
+ "transfers": {"first_week": "2026-W49", "last_week": "2026-W52",
+               "groups": [{"link": "wifi", "bars": 1, "storage": "card", "downloads": 12, "rate": 9400000,
+                           "slowed_by": {"network": 8, "limited": 2}}]}}
 ```
 
 - `consent` : 16 à 64 lettres, chiffres, `_` et `-`, tirés au hasard par le
@@ -1877,11 +1881,13 @@ qui la famille est au-dessus de 0 :
   et non listée pour un jeu vaut 0 minute ; une semaine non couverte est
   **inconnue**, et un lecteur MUST NOT l'afficher ni la compter comme 0.
   [L-5.10-17] Vecteurs de test : `vectors/telemetry.json`.
+- `transfers` : à quelle vitesse cette console télécharge depuis ce serveur, et
+  ce qui la ralentit (**Des téléchargements lents**, ci-dessous).
 
 Ce qu'un client MUST NOT y mettre : un jour ni une heure, le nom d'un
 utilisateur ou lequel a joué, un numéro de série ni aucun identifiant
-matériel, une adresse, une région, une langue, ni l'espace restant.
-[L-5.10-18]
+matériel, une adresse, le nom d'un réseau, un lieu, une région, une langue, ni
+l'espace restant. [L-5.10-18]
 
 **L'identifiant de la console.** `{console}` compte 22 à 64 lettres, chiffres,
 `_` et `-`. Un client MUST le tirer au hasard, sur 128 bits au moins, jamais à
@@ -1893,9 +1899,9 @@ cette console une fois.
 **Réception.**
 
 - Un serveur MUST répondre `400` à un document qui a un champ d'une autre forme
-  que ci-dessus, un `app_id` ou un jeu de `play` deux fois, une section à la
-  fois présente et refusée, plus de 12 semaines ou une semaine hors de celles
-  qu'il couvre, aucun des quatre usages, `history` sans `history_days`, ou
+  que ci-dessus, un `app_id`, un jeu de `play` ou un groupe de `transfers` deux
+  fois, une section à la fois présente et refusée, plus de 12 semaines (4 pour
+  `transfers`) ou une semaine hors de celles qu'il couvre, aucun des quatre usages, `history` sans `history_days`, ou
   `rankings` sans `rankings_accounts` ; et `413` à un document au-dessus de
   `limits.telemetry_size` ; et garder ce qu'il avait. [L-5.10-20]
 - Il MUST NOT garder un champ que ce texte ne définit pas, ni une section qu'il
@@ -2004,6 +2010,65 @@ l'activité telle qu'elle est (§ 5.8), aussi longtemps que le dit
 `limits.activity_days`, et pour les appareils dont l'entrée a cet usage en
 vigueur. Qui efface son activité la retire aussi de là. Un serveur MUST NOT
 l'utiliser ainsi pour les autres. [L-5.10-41]
+
+**Des téléchargements lents.** La section `transfers` permet à un serveur de dire
+à une personne, ou à celui qui le fait tourner, pourquoi les téléchargements sont
+lents : la liaison de la console, son stockage, ou le serveur lui-même. C'est une
+section comme les autres : un client la demande à son utilisateur, pour cela seul
+quand il a accepté les autres avant (`L-5.10-10`), et n'en envoie rien tant qu'il
+n'a pas accepté.
+
+```json
+{"first_week": "2026-W49", "last_week": "2026-W52",
+ "groups": [{"link": "wifi", "bars": 1, "storage": "card", "downloads": 12, "rate": 9400000,
+             "slowed_by": {"network": 8, "limited": 2}}]}
+```
+
+- *Quels téléchargements.* Ceux qui ont fini de `first_week` à `last_week`, 4
+  semaines ISO 8601 au plus, du fuseau horaire de la console elle-même. Un client
+  MUST ne compter que les fichiers qu'il a lus sur ce serveur ou sur les miroirs
+  que celui-ci nomme (§ 19.2, § 19.7), jamais ceux d'un autre serveur ni d'un
+  pair. [L-5.10-59] Il MUST ne compter que ceux qui lui ont donné 200 000 000
+  octets et ont duré 60 secondes, au moins : un plus court dit peu de chose.
+  [L-5.10-60] Un téléchargement dure de sa première requête jusqu'à l'écriture de
+  son dernier octet, sans le temps où il était en pause, où la console dormait, ou
+  pendant lequel le serveur lui a demandé d'attendre (`Retry-After`).
+- *`groups`* : un pour chaque `link` et `storage` qu'ont eus de tels
+  téléchargements ; quand il n'y en a pas, la liste est vide. `link` est `wifi` ou
+  `wired` ; `storage`, là où le fichier a été écrit, `internal` ou `card`. L'un ou
+  l'autre est omis quand le client ne le connaît pas, ou quand il a changé pendant
+  le téléchargement.
+- `bars`, facultatif, avec `wifi` seulement : la force du signal, de 0 à 3, la
+  médiane des téléchargements du groupe.
+- `downloads` : combien, 1 ou plus. `rate` : la médiane de leurs débits, chacun
+  étant ses octets divisés par sa durée, en octets par seconde. Un client MUST
+  l'arrondir à deux chiffres significatifs, la moitié vers le haut (9 437 184
+  donne `9400000`). [L-5.10-61] D'un nombre pair de valeurs, la médiane est la
+  plus basse des deux du milieu.
+- `slowed_by` : combien d'entre eux chaque cause a ralentis, sans les causes qui
+  n'en ont ralenti aucun :
+
+  | Cause | Le téléchargement était en train |
+  |---|---|
+  | `network` | d'attendre des octets, et le serveur n'a rien dit de lui-même |
+  | `limited`, `busy`, `cold` | d'attendre des octets, et le serveur a dit ce mot (§ 6.7) |
+  | `processing` | de déchiffrer, de décompresser ou de vérifier |
+  | `storage` | d'écrire |
+
+  Un client MUST ne compter une cause pour un téléchargement que quand elle a pris
+  70 % de sa durée, ou plus : une seule cause alors, ou aucune. [L-5.10-62] Un
+  téléchargement qu'aucune n'explique n'est que dans `downloads`, si bien que la
+  somme des causes peut être inférieure, jamais supérieure.
+- *Des mots à venir.* Une version ultérieure ajoute des liaisons, des stockages et
+  des causes. Un serveur MUST omettre une cause qu'il ne connaît pas, et un groupe
+  dont il ne connaît pas le `link` ou le `storage`, et prendre le reste du
+  document. [L-5.10-63] Ce qu'un client relit se lit de la même façon.
+- *Son historique.* Un historique MUST NOT contenir `transfers` : d'un document au
+  suivant, il dirait les jours des téléchargements. [L-5.10-64]
+
+Elle ne nomme aucun jeu, aucun fichier, aucun réseau ni aucun jour, et un client la
+montre à son utilisateur telle qu'elle serait envoyée. Vecteurs de test :
+`vectors/transfers.json`.
 
 **Classements.** Avec `rankings`, un serveur donne à ses utilisateurs des listes
 de ses jeux, comme des sections (§ 6.5) dont le `kind` dit ce qui a été
@@ -2411,6 +2476,71 @@ Une section peut aussi dire ce qu'elle est :
 Il en va de même pour tout fichier vers lequel pointe le protocole : les
 paquets de homebrews (§ 8), les sauvegardes (§ 9) et les lots de codes de
 triche (§ 10).
+
+### 6.7 Ce qui ralentit un fichier
+
+Un téléchargement va à l'allure de son maillon le plus lent, et un client ne voit
+que son propre côté. Quand le plus lent est le serveur, celui-ci peut le dire avec
+les octets, dans l'en-tête `Lantern-Pace`, pour qu'un client ne dise pas pour rien à
+son utilisateur de se rapprocher de son Wi-Fi :
+
+```
+Lantern-Pace: limited;on=account;for=12600
+```
+
+C'est un Item de la RFC 9651, un jeton de cette liste, celui qui pèse le plus quand
+plusieurs sont vrais :
+
+| Mot | Ce que dit le serveur |
+|---|---|
+| `limited` | Il n'envoie pas ces octets plus vite qu'une limite que son propriétaire a fixée. |
+| `busy` | Il envoie autant qu'il peut, à plusieurs à la fois. |
+| `cold` | Il n'a pas ces octets sous la main et va d'abord les chercher à un endroit plus lent. La fois suivante sera peut-être plus rapide. |
+
+Avec `limited`, deux paramètres, tous deux facultatifs :
+
+- `on` : `account` ou `device`, quand la limite est posée sur le compte de cet
+  appelant, ou sur cet appareil qui est à lui. Sans lui, la limite est celle du
+  serveur, ou le serveur ne le dit pas.
+- `for` : dans combien de secondes la limite prend fin, de 1 à 604800 (une semaine).
+  Sans lui, le serveur ne le dit pas, ou elle n'a pas de fin.
+
+**Ce que fait un serveur.** Tout cela est facultatif, et un serveur plus ancien n'en
+envoie rien.
+
+- Un serveur qui retient ou retarde les octets d'un fichier SHOULD le dire sur le
+  `200` ou le `206` qui les porte, et sur le `429` ou le `503` qui les fait attendre à
+  un client. [L-6.7-1] Il s'en tient à ce qu'il sait quand la réponse commence. Un
+  `HEAD`, qui ne porte pas d'octets, n'en a pas.
+- Il MUST NOT envoyer un mot qui n'est pas vrai de ces octets, pour ce qu'il en sait :
+  une limite qui n'est pas atteinte ne ralentit personne. [L-6.7-2]
+- Une limite posée sur un compte, ou sur un de ses appareils, ne regarde que ce
+  compte : un serveur MUST NOT la dire, ici ni nulle part ailleurs dans ce
+  protocole, à un autre compte, à un appelant sans jeton, à un miroir ni à un pair.
+  [L-6.7-3] Ses administrateurs, qui l'ont posée, la connaissent.
+- Il MUST NOT en dire plus des autres par là : ni combien ils sont, ni qui, ni d'où
+  viennent les octets. [L-6.7-4] Là où peu de personnes partagent un serveur, `busy`
+  dit qu'une autre télécharge, et `cold` que personne n'a lu ce fichier récemment :
+  son propriétaire peut préférer les omettre.
+- Un serveur qui limite SHOULD ralentir les octets plutôt que les refuser, et en
+  laisser toujours venir : un client prend une connexion qui reste muette pour une
+  connexion perdue (annexe B.1). [L-6.7-5]
+- Un miroir ou un pair MAY envoyer l'en-tête, à propos de lui seul, et MUST NOT
+  donner `on` : il ne connaît aucun compte. [L-6.7-6]
+
+**Ce que fait un client.**
+
+- Un client MUST lire comme absent un en-tête qu'il ne peut pas lire, qui dépasse 256
+  octets, ou dont il ne connaît pas le mot, et omettre un paramètre qu'il ne connaît
+  pas ou dont la valeur est d'une autre forme. [L-6.7-7] L'absence ne dit rien, et
+  surtout pas que le serveur est rapide.
+- C'est une indication pour des personnes. Un client MUST NOT la prendre pour une
+  erreur, ni vérifier moins, ni demander plus à la fois à cause d'elle. [L-6.7-8]
+- Il l'affiche avec ses propres mots, dans la langue de son utilisateur, et seulement
+  une fois qu'il a vu par lui-même que le téléchargement attend le serveur (annexe
+  B.20).
+
+Vecteurs de test : `pace` de `vectors/transfers.json`.
 
 ## 7. Titres (fonctionnalité `titles`)
 
@@ -3404,7 +3534,7 @@ ces limites : [L-13-2]
 | Le `body` d'un message (§ 5.9) | `limits.message_size`, 4 Kio au plus |
 | Les `rich`, `actions`, `image` d'un message (§ 5.9) | `limits.message_rich` blocs, 64 au plus, de 32 éléments chacun, de 64 runs chacun ; 3 boutons, 4 choix, un libellé de 80 octets, une `url` de 512 octets ; `limits.message_image`, 512 Kio au plus, 1280 sur 720 pixels |
 | `seen` (§ 5.9) | 100 identifiants |
-| La télémétrie (§ 5.10) | `limits.telemetry_size`, 4 Mio au plus ; 12 semaines, 64 `modules` ; une version de 64 octets |
+| La télémétrie (§ 5.10) | `limits.telemetry_size`, 4 Mio au plus ; 12 semaines, 4 pour `transfers` ; 64 `modules` ; une version de 64 octets |
 | Un classement (§ 6.5) | 20 apps |
 | Les `tags` d'un titre ou d'un homebrew | 32, de 64 octets chacun |
 | Les `requires_data` d'un portage | 256 fichiers, chaque liste `accept` 32 |
@@ -3415,6 +3545,7 @@ ces limites : [L-13-2]
 | Les `data` d'un événement (§ 18) | 4 Kio |
 | Les `mirrors` d'un fichier (§ 19.2), les `sources` d'une autorisation (§ 19.7) | 8 |
 | Une autorisation (§ 19.3) | 1 Kio |
+| `Lantern-Pace` (§ 6.7) | 256 octets |
 | Une écriture de synchronisation (§ 20.4) | 1000 éléments ; une collection `limits.sync_items`, 100 000 au plus |
 | Un index de morceaux (§ 22.1) | 8 Mio ; 100 000 morceaux, chacun de 4 fois la `size` de son découpeur au plus (16 Mio), ou de cette `size` avec `lantern-fixed-1` (4 Mio) |
 
@@ -3476,6 +3607,8 @@ lire, pour qu'un client ne les revalide jamais. [L-14-5]
   fichiers, par leur empreinte, aux détenteurs d'une autorisation (§ 19). Un
   miroir apprend l'adresse d'où un fichier est lu, et quel fichier, jamais de
   quel compte ni de quel appareil il s'agit (§ 19.7).
+- Un serveur dit d'un mot qu'il ralentit un fichier, et ne dit une limite posée sur
+  un compte qu'à ce compte (§ 6.7).
 - Ce qu'un serveur retient de l'activité d'un compte, c'est à ce compte de le
   lire et de l'effacer, 90 jours au plus, sans adresse réseau (§ 5.8).
 - Un message est lu par son compte et les administrateurs du serveur, jamais
@@ -3686,7 +3819,7 @@ d'un invité, une télévision connectée).
   autrement qu'il ne le dit, la copier ou la garder, et aucune règle de ce texte
   ne peut l'en empêcher, c'est pourquoi une personne accepte serveur par
   serveur ; les semaines et les jeux qu'elle contient, qui dans un foyer disent
-  qui était là ; un classement, quand il suffit de peu de comptes, ou quand tout
+  qui était là ; la qualité de la connexion d'un foyer, par `transfers` ; un classement, quand il suffit de peu de comptes, ou quand tout
   le monde joue au même jeu, d'où d'autres devinent qui joue (§ 5.10) ; la
   liste des téléchargements, aussi longtemps que le serveur la garde : son
   propriétaire peut la lire, ou en garder plus qu'il ne le dit ; les messages,
@@ -3835,7 +3968,7 @@ rapport.
 **Vecteurs de test** (`vectors/`), pour les bibliothèques de clients et de
 serveurs : requêtes signées (§ 5.4), signatures de homebrews (§ 8.4),
 l'icône d'un serveur (§ 4.2), empreintes SPKI (§ 5.3), chemins (§ 8.2), `version_code` par profil
-(annexe A), exigences (§ 8.7), `requires` et `includes` d'une app (§ 6.1, § 6.3), les consoles pour lesquelles un paquet est fait (§ 6.1, § 8.2), plafonds de classification (§ 5.6), ce qu'un client montre d'un message (§ 5.9), la télémétrie (§ 5.10),
+(annexe A), exigences (§ 8.7), `requires` et `includes` d'une app (§ 6.1, § 6.3), les consoles pour lesquelles un paquet est fait (§ 6.1, § 8.2), plafonds de classification (§ 5.6), ce qu'un client montre d'un message (§ 5.9), la télémétrie (§ 5.10), ce qui ralentit un téléchargement (§ 5.10, § 6.7),
 sauvegardes chiffrées et phrases de récupération (§ 9.4), les sauvegardes propres d'une app (§ 9.5), autorisations
 (§ 19.3) et leurs sources (§ 19.7), règle de fusion de la synchronisation (§ 20.4), JSON canonique
 (§ 2.3), organisation statique (§ 21.1) et morceaux et leurs index (§ 22),
@@ -4372,6 +4505,7 @@ son serveur, quel que soit le réseau du client :
 - Il SHOULD finir une réponse commencée pendant que l'autorisation était valable,
   même au-delà de son `exp`. [L-19.7-15]
 - Il MUST NOT rediriger vers une autre adresse. [L-19.7-16]
+- Il peut dire que c'est lui qui ralentit les octets (§ 6.7).
 - Il SHOULD ne garder ce que disent ses requêtes (une adresse, un fichier, une
   heure) que le temps qu'il lui faut pour servir et se protéger. [L-19.7-17]
 
@@ -4909,7 +5043,10 @@ encore de profil (annexe A.8).
   révision ultérieure de la même façon), `switch-lite`, `switch-oled` ou
   `switch-2` ; un lecteur affiche tel quel un nom qu'il ne connaît pas.
   `custom.name` est `atmosphere`. `version` est celle du micrologiciel,
-  `23.0.1`, sans ce qu'un système modifié ajoute à son texte.
+  `23.0.1`, sans ce qu'un système modifié ajoute à son texte. Dans `transfers`,
+  `bars` est ce que donne le système, de 0 à 3 ; `wired` est la prise de la station
+  d'accueil ou un adaptateur réseau ; `internal` est la mémoire de la console
+  elle-même, `card` la carte microSD.
 - **Jetons `requires`** (§ 6.1). Un paquet peut être stocké d'une façon que
   la console ne lit qu'avec de l'aide ; les jetons disent ce qu'il faut :
 
@@ -5545,7 +5682,9 @@ de l'appareil.
 
 - Demander sur un seul écran, une fois l'appareil appairé : « Living room shelf
   propose », puis une ligne pour chaque chose : les informations de cette console
-  (système, jeux, homebrews, temps joué par semaine) ; vous écrire d'après elles,
+  (système, jeux, homebrews, temps joué par semaine) ; à quelle vitesse vont ses
+  téléchargements depuis ce serveur et ce qui les ralentit (Wi-Fi ou câble, signal,
+  carte) ; vous écrire d'après elles,
   et d'après vos téléchargements ; l'historique de cette console et combien de
   temps il est gardé ; compter ses jeux dans les listes que voit chaque
   utilisateur du serveur (classements) ; et, là où le serveur a
@@ -5598,6 +5737,33 @@ de l'appareil.
   sources et le serveur ont échoué, dire ce qu'a répondu le serveur.
 - Un miroir dont les octets échouent à leur vérification mérite une ligne dans le
   journal, avec son adresse et le numéro du morceau, et jamais l'autorisation.
+
+### B.20 Dire ce qui ralentit un téléchargement
+
+- Mesurer où passe le temps : attendre des octets, travailler dessus (déchiffrer,
+  décompresser, vérifier), les écrire. Une lecture par plages entend ce que dit le
+  serveur à chaque réponse ; une seule longue réponse, à son début seulement.
+- Ne dire quelque chose qu'avec de quoi l'appuyer : 200 Mo, une minute, et une seule
+  cause pendant 70 % du temps, comme au § 5.10. Sinon ne rien dire.
+- Une cause, une chose à faire :
+
+  | Ce qu'on voit | Quoi dire |
+  |---|---|
+  | `network`, 0 ou 1 barre | Le signal est faible : rapprochez la console de la box. |
+  | `network`, un bon signal | C'est la vitesse habituelle en Wi-Fi. Un câble peut aller plus vite. |
+  | `network`, par câble, près de 11 Mo/s | L'adaptateur ou le câble semble limité à 100 Mb/s. |
+  | `storage`, vers une carte | La carte écrit lentement : installez dans la mémoire de la console, ou essayez une autre carte. |
+  | `processing` | La console décompresse : il n'y a rien à régler. |
+  | `limited` | Votre serveur limite la vitesse, jusqu'à 23 h quand `for` le dit ; avec `on`, pour votre compte ou pour cette console. |
+  | `busy` | Beaucoup de téléchargements sont en cours en ce moment. |
+  | `cold` | Votre serveur va chercher ce jeu : son prochain téléchargement sera plus rapide. |
+
+- Compter le temps de `for` à partir de l'arrivée de la réponse, et oublier un mot
+  quand une réponse ultérieure n'en a pas, ou en a un autre.
+- Garder la cause dans les détails du téléchargement. Ne donner un avis que quand la
+  même cause revient sur plusieurs téléchargements, rarement, avec un moyen de
+  l'arrêter.
+- Ne jamais dire ce que la console ne peut pas savoir, comme la bande de son Wi-Fi.
 
 ## Annexe C — La route vers la 1.0
 
@@ -5685,6 +5851,7 @@ Chaque mot est celui du texte ; la section qui le suit le définit.
 - **Message** : un texte brut entre un compte et les administrateurs du serveur, ou d'eux à tout le monde (§ 5.9).
 - **Vue** (*view*) : le fait que le texte entier d'un message a été à l'écran d'un compte, dit au serveur seulement par qui l'a accepté (§ 5.9).
 - **Miroir** : une autre adresse qui sert les mêmes octets d'un fichier (§ 19.2).
+- **Allure** (*pace*) : ce qu'un serveur dit de lui-même quand c'est lui qui ralentit un fichier : `limited`, `busy` ou `cold` (§ 6.7).
 - **Pair** (*peer*) : une console appariée qui sert, sur son réseau, les fichiers de son serveur qu'elle détient (§ 19.4).
 - **Épinglage** (*pinning*) : garder le SHA-256 entier de la clé d'un serveur pour son `uid` et refuser toute autre (§ 5.3).
 - **Plateforme** et **profil** : la plateforme sur laquelle tourne une appli, et la partie de l'annexe A qui dit ce qui change pour elle : identifiants, formats, chemins et racines (§ 4.3).
@@ -5729,6 +5896,7 @@ Une aide à la lecture du § 15 et du § 16, tirée des exigences qui portent le
 - n'envoie aucune télémétrie avant que son utilisateur en ait accepté chaque partie, sur un écran où refuser est aussi facile, et redemande pour ce qui est ajouté (`L-5.10-6` à `L-5.10-10`) ;
 - dit qui voit les classements et de combien de comptes un jeu a besoin, et redemande quand ce nombre baisse (`L-5.10-47`, `L-5.10-50`, `L-5.10-58`) ;
 - n'y met ni nom, ni identifiant du matériel, ni jour ni heure (`L-5.10-18`, `L-5.10-19`) ;
+- ne parle à un serveur que des téléchargements qu'il a faits depuis lui, en nombres et en débits arrondis (`L-5.10-59` à `L-5.10-62`) ;
 - borne tout ce qu'il lit (`L-13-1`).
 
 **Un serveur :**
@@ -5743,6 +5911,7 @@ Une aide à la lecture du § 15 et du § 16, tirée des exigences qui portent le
 - n'utilise la télémétrie que comme son utilisateur l'a acceptée, efface immédiatement ce qu'il arrête, et ne le reprend jamais d'une console endormie (`L-5.10-22`, `L-5.10-28` à `L-5.10-31`) ;
 - ne compte dans un classement que ceux qui ont accepté ce nombre de comptes, ne le donne qu'à des comptes, et ne dit jamais qui ni combien (`L-5.10-49`, `L-5.10-52`, `L-5.10-53`, `L-5.10-55`) ;
 - ne donne une autorisation que pour un fichier que l'appelant peut lire, pour quinze minutes au plus (`L-19.3-1`, `L-19.3-2`) ;
+- ne dit une limite posée sur un compte qu'à ce compte (`L-6.7-3`) ;
 - ne nomme comme source qu'un miroir qui détient le fichier et demande une autorisation, et continue de servir lui-même le fichier (`L-19.7-2`, `L-19.7-3`) ;
 - garde les octets d'une sauvegarde chiffrée tels qu'envoyés (`L-9.4-4`, `L-9.5-8`) ;
 - ne propose les sauvegardes d'apps qu'une fois que son propriétaire les a activées, et en refuse une en clair (`L-9.5-1`, `L-9.5-5`).
@@ -6452,3 +6621,19 @@ Aucun. Le suffixe d'URI bien connue `lantern` (§ 4.2) et les en-têtes de requ�
   - Un client plus ancien ignore `sources`, lit un index par `lantern-fixed-1` comme
     absent, et prend chaque fichier entier sur son serveur, qui le sert toujours. Un
     serveur plus ancien ne donne pas de `sources` : un client fait de même.
+- À venir (pas encore numéroté) : dire ce qui ralentit un téléchargement. Des ajouts
+  seulement : `schema` reste à 1.
+  - L'en-tête `Lantern-Pace` (§ 6.7), sur la réponse d'un fichier : le serveur limite,
+    est occupé, ou va chercher les octets à un endroit plus lent (`L-6.7-1` à
+    `L-6.7-8`). Une limite posée sur un compte n'est dite qu'à ce compte. Un serveur qui
+    laisse des pages d'autres origines le lire expose aussi l'en-tête (§ 2.5).
+  - La section `transfers` de la télémétrie (§ 5.10) : par liaison et par stockage,
+    combien de téléchargements, leur débit habituel et ce qui les a ralentis
+    (`L-5.10-59` à `L-5.10-64`). Elle ne nomme ni jeu, ni réseau, ni jour, aucun
+    historique ne la contient, et un client la demande avant de l'envoyer, comme toute
+    section qui s'ajoute.
+  - Conseils en annexe B.18 et B.20, les mots de la Switch en annexe A.1. Vecteurs :
+    `vectors/transfers.json`.
+  - Un client plus ancien ignore l'en-tête, et ne connaît ni n'envoie la section. Un
+    serveur plus ancien n'envoie pas l'en-tête et ne demande pas la section : un client
+    dit alors ce qu'il voit de son propre côté.
