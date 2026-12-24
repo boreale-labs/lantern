@@ -3800,6 +3800,11 @@ such mirror. A client that does not know the field ignores it, and reads the
 file from its server as before; a server that does not know it never sends
 it, and a client then does the same.
 
+A mirror need not hold the whole library. It may be a copy of the files a
+server has at hand, those most asked for, and change with them: `sources`
+then differ from one file to the next and from one moment to another, and a
+file few ask for has none.
+
 **What a server does.**
 
 - A server MUST give each source a `url` of § 19.2's form, with none of its
@@ -3844,7 +3849,9 @@ and takes the file from its server when none will do.
 - When a source refuses, stalls or goes away, a client SHOULD go on with the
   next one, then with its server, from the last byte it has (or the last
   chunk it checked), without showing its user a failure. [L-19.7-11] A
-  source's `403` may only mean that the grant expired.
+  source's `403` may only mean that the grant expired. Its `404` says that it
+  no longer holds the file, even in the middle of a download: it did not lie,
+  and a client may ask it for another file at once.
 - A grant is checked when a request begins. A client whose grant is about to
   expire SHOULD ask its server for another before its next request, and go by
   the sources of the new answer. [L-19.7-12]
@@ -3859,7 +3866,8 @@ its server names, whatever network the client is on:
   `WWW-Authenticate`. [L-19.7-13]
 - It MUST serve only files it holds whole, whose size and SHA-256 it checked
   against its server's document, and answer `404` `not_found` for any other.
-  [L-19.7-14]
+  [L-19.7-14] It may drop a file at any time, whatever grants are running for
+  it, between two requests of the same download too.
 - It SHOULD end a response it began while the grant was valid, even past its
   `exp`. [L-19.7-15]
 - It MUST NOT redirect to another address. [L-19.7-16]
@@ -5642,6 +5650,7 @@ None. The well-known URI suffix `lantern` (§ 4.2) and the `Lantern-*` request a
     (`L-19.7-1` to `L-19.7-18`). The client sends them the grant and nothing else, follows no redirect, checks
     all they give, and falls back to its server. `mirrors` (§ 19.2), open to whoever knows the address, does not
     change. Vectors: `vectors/sources.json`.
+    A mirror may hold a part of the library, which changes: a `404` sends the client on, and is no lie.
   - `lantern-fixed-1` (§ 22.4, `L-22.4-1`): chunks of one size, made while the file is hashed. Vectors: `fixed`
     of `vectors/chunks.json`.
   - **(wider)** A client may install a file as it reads it, from any source, when it has the server's index:

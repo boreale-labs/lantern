@@ -1030,7 +1030,7 @@ def source_vectors():
         ("Other bytes than the SHA-256 says", 206, False, "drop"),
         ("The whole file, which does not match", 200, False, "drop"),
         ("Forbidden: the grant may have expired", 403, None, "grant"),
-        ("It does not hold the file", 404, None, "next"), ("It asks to wait", 429, None, "next"),
+        ("It does not hold the file, or no longer: no lie, it may serve another", 404, None, "next"), ("It asks to wait", 429, None, "next"),
         ("A redirect, never followed", 302, None, "next"), ("A redirect that keeps the method", 307, None, "next"),
         ("It fails", 500, None, "next"), ("It does not answer, or stops", None, None, "next"),
     ]
