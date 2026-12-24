@@ -239,10 +239,7 @@ class Sweep:
         return out
 
     def c_head(self):
-        done = []
-        for path in self.head_routes():
-            raw = "/v1/files/" in path
-            get = self.http.request("GET", path, raw=raw, limit=1 if raw else 32 << 20)
+        def as_get(get):
             head = self.http.request("HEAD", path, raw=raw)
             expect(head.status == get.status, f"{head}: GET gave {get.status}")
             expect(not head.body, f"{head}: a body")
@@ -250,8 +247,26 @@ class Sweep:
                 if get.header(name) is not None and get.status == 200:
                     expect(head.header(name) == get.header(name),
                            f"{head}: {name} {head.header(name)!r}, GET's {get.header(name)!r}")
-            done.append(f"{urlsplit(path).path.removeprefix(self.base.rstrip('/'))} {head.status}")
+            return head.status
+
+        done = []
+        for path in self.head_routes():
+            raw = "/v1/files/" in path
+            status = self.while_same(path, as_get, raw=raw, limit=1 if raw else 32 << 20)
+            done.append(f"{urlsplit(path).path.removeprefix(self.base.rstrip('/'))} {status}")
         return ", ".join(done)
+
+    def while_same(self, path, compare, **asked):
+        """compare(the answer to GET path), which asks for it again. A page may change in between by no fault of the
+        server: its library did, or its `next` says when it was given (§ 6.2). Then, and only then, once more."""
+        first = self.http.request("GET", path, **asked)
+        try:
+            return compare(first)
+        except (Fail, Warn):
+            now = self.http.request("GET", path, **asked)
+            if now.header("ETag") == first.header("ETag"):
+                raise
+            return compare(now)
 
     def c_content_type(self):
         found = self.json_route()
@@ -317,7 +332,9 @@ class Sweep:
 
     def c_not_modified(self):
         path = self.api("/v1/apps?page_size=1")
-        r = self.http.request("GET", path)
+        return self.while_same(path, lambda r: self.not_modified(path, r))
+
+    def not_modified(self, path, r):
         tag = r.header("ETag")
         if not tag:
             raise Skip(f"{r}: no ETag (caching.etag warns)")

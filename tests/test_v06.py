@@ -106,6 +106,44 @@ class Values(Live):
         self.assertEqual((status, doc["items"], doc["next"], doc["total"]), (200, [], None, 0))
 
 
+class ChangingPages(unittest.TestCase):
+    """A page read twice by the suite, on a server whose `next` says when it was given (SPEC.md § 6.2)."""
+
+    CHECKS = ("apps.etag", "caching.not-modified", "routes.head")
+
+    def statuses(self, changes):
+        """The suite's word on CHECKS, for a server whose `next` changes between the first two reads of the page that
+        each check makes, when changes(how many times it was given) says so."""
+        given = []
+        page = ls.Library.page
+
+        def timed(library, entries, sort, size, cursor, scope, **kw):
+            doc = page(library, entries, sort, size, cursor, scope, **kw)
+            if doc["next"] and size == 1 and cursor is None and scope[0] == "apps":
+                given.append(1)
+                made = f"{doc['next']}.{changes(len(given))}"
+                library.cursors[made] = library.cursors[doc["next"]]
+                doc["next"] = made
+            return doc
+
+        srv = Running()
+        self.addCleanup(srv.close)
+        with unittest.mock.patch.object(ls.Library, "page", timed):
+            _, report = run_suite(srv.url)
+        return {cid: re.search(rf"^(\w+) +§ \S+ +{re.escape(cid)} ", report, re.M).group(1) for cid in self.CHECKS}
+
+    def test_a_page_that_changes_once_in_a_while(self):
+        """L-2.4-6, L-14-1: whenever the change falls, the page is read again and the server passes."""
+        for at in range(1, 18):                                       # it is given 16 times in a run
+            with self.subTest(at=at):
+                self.assertEqual(self.statuses(lambda n, at=at: int(n > at)), dict.fromkeys(self.CHECKS, "PASS"))
+
+    def test_a_page_that_never_is_the_same(self):
+        """L-2.4-6, L-14-1: an ETag that is new at each read is still refused."""
+        self.assertEqual(self.statuses(lambda n: n), {"apps.etag": "WARN", "caching.not-modified": "FAIL",
+                                                      "routes.head": "FAIL"})
+
+
 class Routes(Live):
     """SPEC.md § 2.4."""
 
