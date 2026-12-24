@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "type": "https://lantern.boreale.dev/errors/maintenance",
+  "title": "Maintenance",
+  "status": 503,
+  "code": "maintenance",
+  "language": "en"
+}

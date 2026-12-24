@@ -156,6 +156,10 @@ With --rate-limit, files are sent more slowly, never refused, and what a limit
 slows says so (Lantern-Pace, SPEC.md § 6.7): the whole server's to everyone, an
 account's to that account alone.
 
+With --maintenance, the server says that it is in maintenance, or soon will be
+(SPEC.md § 4.4): its handshake and its events go on, a file that was under way
+does for a while, the scope admin keeps everything, and the rest answers 503.
+
 Events (SPEC.md § 18): /v1/events streams them (Server-Sent Events), and
 /v1/changes?since=&wait= long-polls them, from a journal kept in memory,
 whose ids are /v1/changes's tokens: a library changed (at a scan), a request
@@ -310,6 +314,7 @@ import ipaddress
 import json
 import math
 import os
+import random
 import re
 import secrets
 import select
@@ -363,7 +368,10 @@ SCOPE_OF = {"library": "library", "titles": "library", "changes": "library", "ho
             "admin": "admin", "peers": "library", "sync": "sync.read", "sync.write": "sync.write",
             "encrypted_saves": "saves", "account.read": "account", "messages": "messages",
             "app_backups": "app_backups", "telemetry": "account", "sections": "library"}
-# Events (SPEC.md § 18): who may read each event, by the scope it needs; ready and shutdown go to every stream.
+# The family of features (SPEC.md § 4.2) whose routes a finer name stands for in ROUTES.
+FAMILY_OF = {"cheats.write": "cheats", "sync.write": "sync", "account.read": "account"}
+# Events (SPEC.md § 18): who may read each event, by the scope it needs; ready, maintenance and
+# shutdown go to every stream.
 EVENT_SCOPES = {"library": "library", "request": "requests", "save": "saves", "pairing": "admin", "sync": "sync.read",
                 "message": "messages"}
 HEARTBEAT = 15          # limits.heartbeat: seconds between two heartbeats at most (5 to 60)
@@ -402,6 +410,12 @@ CORS_HEADERS = ("Authorization", "Content-Type", "Content-Digest", "Signature", 
                 "Lantern-Platform", "Lantern-Save-Kind", "Lantern-Save-Slot", "Lantern-Game-Version",
                 "Lantern-Profile", "Lantern-Note", "Lantern-Save-Encryption", "Upload-Offset", "If-Match",
                 "If-None-Match", "If-Range", "Range", "Last-Event-ID")
+MAINTENANCE_LONGEST = 86400     # seconds of a maintenance without an end (SPEC.md § 4.4)
+MAINTENANCE_GRACE = 900         # seconds for which the files begun before it go on
+MAINTENANCE_FRESH = 600         # a file read that long before it was not under way any more
+MAINTENANCE_SPREAD = 60         # seconds over which the clients come back
+MAINTENANCE_TEXT = 512          # bytes of its text (SPEC.md § 13)
+MAINTENANCE_READS = 4096        # files under way that are remembered
 PACE_FRESH = 10         # seconds for which a limit that held bytes back is said to (SPEC.md § 6.7)
 CORS_EXPOSED = ("Date", "ETag", "Content-Range", "Accept-Ranges", "Repr-Digest", "Retry-After", "WWW-Authenticate",
                 "Accept-Signature", "Upload-Offset", "Upload-Length", "Lantern-Chunk-Size", "Allow", "Deprecation", "Sunset", "Link",
@@ -976,10 +990,11 @@ def best_language(prefs):
 class Problem(Exception):
     """An error answered as application/problem+json (SPEC.md § 12)."""
 
-    def __init__(self, status, code, title, detail=None, headers=None):
+    def __init__(self, status, code, title, detail=None, headers=None, more=None):
+        """`more`: members of its own beside those of § 12, a maintenance's (§ 4.4)."""
         super().__init__(title)
         self.status, self.code, self.title, self.detail = status, code, title, detail
-        self.headers = headers or {}
+        self.headers, self.more = headers or {}, more or {}
 
     def document(self, language="en"):
         """The problem in `language` (SPEC.md § 2.2): English, or one of server/texts.py's languages."""
@@ -994,7 +1009,7 @@ class Problem(Exception):
                "title": title, "status": self.status, "code": self.code, "language": language}
         if detail:
             doc["detail"] = clip(detail, 4096)
-        return doc
+        return {**doc, **self.more}
 
 
 def bad_request(detail):
@@ -3664,6 +3679,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.preflight()
             query = read_query(url.query)
             self.server.library.refresh(self.server.rescan)
+            self.server.maintenance.follow()
             self.route(method, path, query)
         except Problem as p:
             self.send_doc(p.status, p.document(self.language()), p.headers, problem=True)
@@ -3872,7 +3888,52 @@ class Handler(BaseHTTPRequestHandler):
             raise Problem(405, "bad_request", "Method not allowed", None, {"Allow": ", ".join(methods)})
         if family:
             self.allow(self.account, family)
+        self.closed(family, fn.__name__, query, args)
         fn(query, *args)
+
+    # Maintenance (SPEC.md § 4.4).
+
+    def maintenance(self, prefs):
+        """(`maintenance` as this caller reads it, its text's language), None when there is nothing to say: to who is
+        offered nothing here, only that one is under way (L-4.4-6)."""
+        m = self.server.maintenance
+        doc = m.document()
+        if doc is None:
+            return None, None
+        features = self.features(self.account)
+        if not any(v for f, v in features.items() if f not in ("pairing", "signatures")):
+            return ({"active": True, "retry": doc["retry"]}, None) if doc["active"] else (None, None)
+        language = None
+        if m.text:
+            doc["text"], language = localized(m.text, prefs)
+        if doc["active"]:
+            doc["open"] = [f for f, v in features.items() if v and (f in m.open or self.may("admin"))]
+        return doc, language
+
+    def closed(self, family, name, query, args):
+        """Raises the 503 of a maintenance under way (L-4.4-3) for a route it closes: all but the handshake, the
+        server's icon, the families left open and the files that the caller had begun (L-4.4-10)."""
+        m = self.server.maintenance
+        if name in ("handshake", "server_icon"):
+            return
+        if name == "file" and m.begun(self.stream_key(), args[0]):
+            return
+        if not m.active():
+            return
+        if name == "changes" and "wait" in query:
+            family = "events"
+        doc, language = self.maintenance(self.prefs())
+        if family is not None and FAMILY_OF.get(family, family) in doc.get("open", ()):
+            return
+        if family is None and self.may("admin"):
+            return
+        problem = Problem(503, "maintenance", "Maintenance", "This server is in maintenance; try again later.",
+                          {"Retry-After": str(doc["retry"])}, {"maintenance": doc})
+        if "text" in doc:
+            problem.more["detail"] = doc["text"]
+            if language:
+                problem.more["language"] = language
+        raise problem
 
     # Signed requests (SPEC.md § 5.4).
 
@@ -4022,6 +4083,11 @@ class Handler(BaseHTTPRequestHandler):
         about = self.about(doc.get("language"))
         if about:
             doc["about"], language = about
+            if language:
+                doc["language"] = language
+        maintenance, language = self.maintenance([doc["language"].lower()] if "language" in doc else self.prefs())
+        if maintenance:
+            doc["maintenance"] = maintenance
             if language:
                 doc["language"] = language
         doc.update({"account": self.account, "features": self.features(self.account),
@@ -4177,6 +4243,7 @@ class Handler(BaseHTTPRequestHandler):
                         break
                     lib.changed.wait(min(left, 1.0))
                 lib.refresh(self.server.rescan)
+                self.server.maintenance.follow()
         finally:
             self.server.release_stream(key)
         self.send_doc(200, doc, {"Cache-Control": "no-store"})
@@ -4207,7 +4274,7 @@ class Handler(BaseHTTPRequestHandler):
         """The data of event `e` for this caller, or None when it may not see it (SPEC.md § 18.2): of its scopes,
         its account, its platform and within its rating cap."""
         kind, audience = e["event"], e["audience"]
-        if kind == "shutdown":
+        if kind in ("maintenance", "shutdown"):
             return e["data"]
         platform = self.events_platform
         if kind in ("request", "save") and self.title_hidden(audience.get("platform"), e["data"].get("title_id")):
@@ -4310,6 +4377,7 @@ class Handler(BaseHTTPRequestHandler):
                 if time.monotonic() >= ends:
                     return
                 lib.refresh(server.rescan)
+                server.maintenance.follow()
         except OSError:
             return              # the client went away
         finally:
@@ -6022,6 +6090,80 @@ class Rates:
         return "limited" if None in held else "limited;on=account"
 
 
+class Maintenance:
+    """A maintenance that the server's owner plans, starts and ends (SPEC.md § 4.4). It ends by itself: at its `end`, or
+    after `longest` seconds without one (L-4.4-11)."""
+
+    def __init__(self, tell=None, longest=MAINTENANCE_LONGEST):
+        self.tell, self.longest, self.lock = tell or (lambda active: None), longest, threading.Lock()
+        self.start = self.end = self.text = None
+        self.open, self.grace, self.told, self.reads = frozenset(), 0, None, {}
+
+    def plan(self, start=None, end=None, text=None, open=("events",), grace=MAINTENANCE_GRACE):  # noqa: A002
+        """From `start` (now without one) to `end`, Unix seconds; `text`: one text, or one per language; `open`: the
+        families that go on; `grace`: for how many seconds the files begun before it still do."""
+        start = time.time() if start is None else start
+        if end is not None and end <= start:
+            raise ValueError("a maintenance ends after its start")
+        with self.lock:
+            self.start, self.end, self.text = start, end, text
+            self.open, self.grace, self.told = frozenset(open), grace, None
+        self.follow()
+
+    def stop(self):
+        """It is over, or called off."""
+        with self.lock:
+            self.start = None
+        self.follow()
+
+    def state(self, now):
+        """True while it lasts, False when it is planned, None without one."""
+        if self.start is None or now >= (self.end or self.start + self.longest):
+            return None
+        return now >= self.start
+
+    def active(self):
+        return bool(self.state(time.time()))
+
+    def follow(self):
+        """Tells what began, ended or changed since it was last told (L-4.4-13)."""
+        with self.lock:
+            now = (self.state(time.time()), self.start, self.end)
+            if now[0] is None:
+                now = None
+            if now == self.told:
+                return
+            self.told = now
+        self.tell(bool(now and now[0]))
+
+    def document(self):
+        """`maintenance`, without its text and what is open, for one answer: `retry` is drawn for it (L-4.4-9)."""
+        now = time.time()
+        state = self.state(now)
+        if state is None:
+            return None
+        doc = {"active": state, "start": utc(int(self.start) * 10 ** 9)}
+        if self.end and int(self.end) > max(now, int(self.start)):
+            doc["end"] = utc(int(self.end) * 10 ** 9)
+        if state:
+            left = (self.end or math.inf) - now
+            doc["retry"] = random.randint(300, 900) if left > 900 else math.ceil(left) + random.randint(1, MAINTENANCE_SPREAD)
+        return doc
+
+    def begun(self, caller, file):
+        """Whether `caller` may read `file` as one it had begun, within the grace; outside of a maintenance, notes
+        that it reads it."""
+        now = time.time()
+        with self.lock:
+            if not self.state(now):
+                self.reads[caller, file] = now
+                if len(self.reads) > MAINTENANCE_READS:
+                    del self.reads[min(self.reads, key=self.reads.get)]
+                return True
+            last = self.reads.get((caller, file))
+            return last is not None and self.start - last < MAINTENANCE_FRESH and now < self.start + self.grace
+
+
 class LanternServer(ThreadingHTTPServer):
     daemon_threads = True
 
@@ -6060,6 +6202,8 @@ class LanternServer(ThreadingHTTPServer):
         self.tls, self.spki = tls is not None, spki
         self.library, self.accounts, self.name = library, accounts, name
         self.sources, self.rates = list(sources), Rates(rates)
+        self.maintenance = Maintenance(lambda active: library.emit("maintenance", {
+            "schema": 1, "active": active, "spread": MAINTENANCE_SPREAD}))
         self.saves = saves if saves is not None else Saves(library.root / ".lantern-saves")
         self.app_backups = app_backups
         self.rescan, self.quiet = rescan, quiet
@@ -6295,6 +6439,11 @@ def main(argv=None):
     p.add_argument("--rate-limit", action="append", default=[], metavar="[ACCOUNT=]KIB",
                    help="send files at so many KiB per second at most, in all or to that account; each answer it slows "
                         "says so (SPEC.md § 6.7). May be given several times; none by default")
+    p.add_argument("--maintenance", metavar="TEXT",
+                   help="be in maintenance, with these words for people (SPEC.md § 4.4); the handshake, the events and "
+                        "the scope admin go on, the rest answers 503")
+    p.add_argument("--maintenance-start", metavar="TIME", help="when it starts, such as 2026-12-28T21:00:00Z (default: now)")
+    p.add_argument("--maintenance-end", metavar="TIME", help="when it ends, by itself (default: a day after its start)")
     p.add_argument("--rescan", type=float, default=30.0, help="seconds between library scans (0: every request)")
     p.add_argument("--tls-cert", help="certificate chain (PEM); with --tls-key, HTTPS")
     p.add_argument("--tls-key", help="private key (PEM)")
@@ -6439,6 +6588,15 @@ def main(argv=None):
                                sync=Sync(args.sync_file or Path(args.library) / ".lantern-sync.json"))
     except ValueError as e:
         p.error(str(e))
+    if args.maintenance is not None:
+        try:
+            start, end = (datetime.fromisoformat(t.replace("Z", "+00:00")).timestamp() if t else None
+                          for t in (args.maintenance_start, args.maintenance_end))
+            server.maintenance.plan(start, end, plain(args.maintenance, MAINTENANCE_TEXT))
+        except ValueError as e:
+            p.error(f"--maintenance: {e}")
+    elif args.maintenance_start or args.maintenance_end:
+        p.error("--maintenance-start and --maintenance-end go with --maintenance TEXT")
     port = server.server_address[1]
     if args.discovery:
         discovery(server, args.discovery_port, port)

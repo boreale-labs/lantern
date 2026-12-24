@@ -68,6 +68,12 @@
     },
     "account_url": "https://shelf.example.org/account"
   },
+  "maintenance": {
+    "active": false,
+    "start": "2026-12-28T21:00:00Z",
+    "end": "2026-12-28T22:30:00Z",
+    "text": "The shelf moves to a larger disk tonight."
+  },
   "auth": {
     "bearer_only": true,
     "skew": 300
