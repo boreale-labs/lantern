@@ -4,8 +4,8 @@ Seul le texte anglais fait foi. Pour la mettre à jour : traduire ce qui a
 changé dans SPEC.md depuis `commit`, puis donner ici le nouveau commit et la
 somme SHA-256 de SPEC.md à ce commit (sha256sum SPEC.md).
 language: fr
-commit: cc799cbcee665837423491488d1b754b185ec17c
-sha256: 9968a911e315c043c264b0f7b6ecbb966175dcf2d67ba224db1d577ca915f373
+commit: d4261b5811b9af5fd31fe9a906e83b1bae22c932
+sha256: 76228e772bf4ea3bd1117a1af37aa82b488b81f308e51e67144630afc43c9782
 banner: Traduction informative ; seul le texte anglais fait foi.
 english: Lire le texte anglais, qui fait référence
 source: SPEC.fr.md sur GitHub
@@ -92,7 +92,8 @@ L'annexe B donne des conseils aux auteurs de clients, sans exigences ; l'annexe 
   usage, les plus anciennes étant retirées (RFC 8996), et la RFC 9325 dit
   comment les configurer. Un client MUST vérifier le certificat auprès de son
   magasin d'autorités de certification, ou par rapport à la clé qu'il a épinglée à
-  l'appairage (§ 5.3). [L-2-1]
+  l'appairage (§ 5.3), ou, pour un miroir que nomme son serveur, par rapport à
+  l'empreinte que ce serveur donne (§ 19.7). [L-2-1]
 - HTTP en clair n'est permis que sur les adresses de bouclage
   (`127.0.0.0/8`, `::1`), pour les tests. Un client MUST NOT parler HTTP en
   clair à une autre adresse, sauf pour récupérer un fichier par son SHA-256
@@ -2404,8 +2405,8 @@ Une section peut aussi dire ce qu'elle est :
   sous une entrée d'app distincte (avec ses propres `format`, `size` et
   `sha256`), jamais en silence.
 - Un client MUST vérifier le SHA-256 de ce qu'il a téléchargé par rapport
-  au `sha256` de l'app avant de l'installer, et le refuser s'ils diffèrent.
-  [L-6.6-5]
+  au `sha256` de l'app avant de l'installer, et le refuser s'ils diffèrent,
+  sauf s'il installe morceau par morceau comme le dit le § 22.5. [L-6.6-5]
 
 Il en va de même pour tout fichier vers lequel pointe le protocole : les
 paquets de homebrews (§ 8), les sauvegardes (§ 9) et les lots de codes de
@@ -3412,10 +3413,10 @@ ces limites : [L-13-2]
 | L'icône du serveur (§ 4.2) | 256 Kio, 512 pixels de côté |
 | `Signature-Input`, `Signature` | 1 Kio chacun |
 | Les `data` d'un événement (§ 18) | 4 Kio |
-| Les `mirrors` d'un fichier (§ 19.2) | 8 |
+| Les `mirrors` d'un fichier (§ 19.2), les `sources` d'une autorisation (§ 19.7) | 8 |
 | Une autorisation (§ 19.3) | 1 Kio |
 | Une écriture de synchronisation (§ 20.4) | 1000 éléments ; une collection `limits.sync_items`, 100 000 au plus |
-| Un index de morceaux (§ 22.1) | 8 Mio ; 100 000 morceaux, chacun de 4 fois la `size` de son découpeur au plus (16 Mio) |
+| Un index de morceaux (§ 22.1) | 8 Mio ; 100 000 morceaux, chacun de 4 fois la `size` de son découpeur au plus (16 Mio), ou de cette `size` avec `lantern-fixed-1` (4 Mio) |
 
 Un serveur MUST refuser un document de requête qui dépasse ces limites, ou
 ses propres limites plus basses, avec `400` ou `413`, sans jamais défaillir
@@ -3471,8 +3472,10 @@ lire, pour qu'un client ne les revalide jamais. [L-14-5]
   utilisateurs sont comptés à partir de ceux qui l'ont accepté, et ne disent ni
   qui ni combien.
 - Un fichier pris sur un miroir ou un pair est vérifié comme s'il venait du
-  serveur ; un pair ne sert que des fichiers, par leur empreinte, aux
-  détenteurs d'une autorisation (§ 19).
+  serveur ; un pair, ou un miroir qui en demande une, ne sert que des
+  fichiers, par leur empreinte, aux détenteurs d'une autorisation (§ 19). Un
+  miroir apprend l'adresse d'où un fichier est lu, et quel fichier, jamais de
+  quel compte ni de quel appareil il s'agit (§ 19.7).
 - Ce qu'un serveur retient de l'activité d'un compte, c'est à ce compte de le
   lire et de l'effacer, 90 jours au plus, sans adresse réseau (§ 5.8).
 - Un message est lu par son compte et les administrateurs du serveur, jamais
@@ -3613,12 +3616,29 @@ console du réseau local qui ment, un pair qui répond lentement ou jamais).
 
 - Protégé : chaque fichier venu d'un miroir ou d'un pair est vérifié par sa
   taille et son SHA-256, d'après le document du serveur, avant d'être
-  conservé (§ 19.1) ; aucun jeton, aucune signature ni aucun cookie ne leur
-  est envoyé (§ 19.1) ; un client s'arrête à la taille annoncée et se
-  rabat sur son serveur.
+  conservé, ou morceau par morceau d'après l'index du serveur (§ 19.1,
+  § 22.5) ; aucun jeton, aucune signature ni aucun cookie ne leur est envoyé
+  (§ 19.1) ; un client s'arrête à la taille annoncée, quitte une source qui a
+  menti et se rabat sur son serveur (§ 19.7), si bien qu'une source qui ment ou
+  disparaît coûte du temps, et jamais un octet faux installé.
 - Non protégé : en HTTP en clair, quiconque observe le réseau voit quel
   fichier va où ; un pair ou un miroir peut refuser de servir, ou servir
-  lentement.
+  lentement. Un miroir voit l'adresse réseau de chaque client, les fichiers
+  qu'il lit, quand, et les plages qu'il demande, et peut les garder ou les
+  répéter ; avec le temps, il peut relier entre elles les lectures d'une même
+  adresse. Il peut se servir d'une autorisation qu'on lui a envoyée, jusqu'à ce
+  qu'elle expire, pour lire ce même fichier ailleurs (§ 19.7).
+
+**Une source qui n'est pas celle qu'a nommée le serveur** (§ 19.7 : un nom qui
+mène ailleurs, un imposteur sur le réseau).
+
+- Protégé : un client n'envoie son autorisation que sur une connexion dont le
+  certificat a le `spki` du serveur, ou que garantit son magasin d'autorités,
+  et ne suit aucune redirection ; ce qu'il lit est vérifié comme venant de
+  n'importe quel miroir.
+- Non protégé : en HTTP en clair sur un réseau privé, un imposteur ou
+  quiconque écoute lit l'autorisation, qui vaut ce seul fichier jusqu'à ce
+  qu'elle expire.
 
 **Quelqu'un sur le réseau local, contre un pair** (l'ordinateur portable
 d'un invité, une télévision connectée).
@@ -3763,7 +3783,8 @@ messages avec lui (§ 5.9). Avec `--static`, elle vérifie une bibliothèque sta
 lieu d'un serveur, à une adresse ou dans un dossier ; avec `--peer`, un pair
 (§ 19.4), jusqu'à remplir ses `slots` de téléchargement ; avec
 `--fetch-mirrors`, les octets de chaque miroir que nomme la bibliothèque
-(§ 19.2), lus sans jeton ni aucun identifiant du serveur ; avec
+(§ 19.2), lus sans jeton ni aucun identifiant du serveur, et ceux des
+sources de ses autorisations (§ 19.7), lus avec la seule autorisation ; avec
 `--origin`, les réponses à une page de cette origine, requêtes
 préliminaires comprises (§ 2.5), d'un serveur ou d'une bibliothèque
 statique en HTTP. Ses contrôles de
@@ -3787,7 +3808,7 @@ suite ; `server/peer.py` est un pair de référence.
 
 | `+admin` | Administration, invitations, plafonds de classification, suppression de comptes (§ 5.5–5.7), et décisions sur les demandes quand les demandes sont proposées (§ 11) |
 | `+events` | Événements : le flux, l'interrogation longue et leurs limites (§ 18) |
-| `+peers` | Autorisations et miroirs (§ 19.2, § 19.3) ; avec `--peer`, le profil du pair (§ 19.4) |
+| `+peers` | Autorisations, miroirs et sources (§ 19.2, § 19.3, § 19.7) ; avec `--peer`, le profil du pair (§ 19.4) |
 | `+sync` | Synchronisation : collections, règle de fusion, suppression (§ 20) |
 | `+encrypted_saves` | Sauvegardes chiffrées de bout en bout conservées telles qu'envoyées (§ 9.4) |
 | `+app_backups` | Les sauvegardes propres d'une app, toujours chiffrées : conservées telles qu'envoyées, refusées en clair, limitées, effacées (§ 9.5) |
@@ -3816,7 +3837,7 @@ serveurs : requêtes signées (§ 5.4), signatures de homebrews (§ 8.4),
 l'icône d'un serveur (§ 4.2), empreintes SPKI (§ 5.3), chemins (§ 8.2), `version_code` par profil
 (annexe A), exigences (§ 8.7), `requires` et `includes` d'une app (§ 6.1, § 6.3), les consoles pour lesquelles un paquet est fait (§ 6.1, § 8.2), plafonds de classification (§ 5.6), ce qu'un client montre d'un message (§ 5.9), la télémétrie (§ 5.10),
 sauvegardes chiffrées et phrases de récupération (§ 9.4), les sauvegardes propres d'une app (§ 9.5), autorisations
-(§ 19.3), règle de fusion de la synchronisation (§ 20.4), JSON canonique
+(§ 19.3) et leurs sources (§ 19.7), règle de fusion de la synchronisation (§ 20.4), JSON canonique
 (§ 2.3), organisation statique (§ 21.1) et morceaux et leurs index (§ 22),
 chaque cas avec ce que décide un lecteur.
 
@@ -3987,12 +4008,14 @@ rien qui soit désigné par un chemin.
 - Un client MUST vérifier la taille et le SHA-256 de ce qu'un miroir ou un
   pair a servi par rapport au document de son serveur (celui de l'app, ou
   celui du paquet) avant d'en conserver ou d'en installer quoi que ce soit,
-  en traitant miroirs et pairs comme non fiables : rien de ce qu'ils disent
+  ou chacun de ses morceaux par rapport à l'index de son serveur (§ 22.3,
+  § 22.5), en traitant miroirs et pairs comme non fiables : rien de ce qu'ils disent
   (une taille, un en-tête, une redirection, un document) ne décide de quoi
   que ce soit. [L-19.1-1]
 - Un client MUST NOT envoyer à un miroir ou à un pair son jeton, ses
   signatures, un cookie ni aucun identifiant de connexion de son serveur
-  (§ 2) ; un pair reçoit une autorisation, et rien d'autre (§ 19.3).
+  (§ 2) ; un pair (§ 19.4), ou un miroir nommé dans les `sources` d'une
+  autorisation (§ 19.7), reçoit une autorisation, et rien d'autre.
   [L-19.1-2]
 - Un client SHOULD cesser de lire une source dès qu'elle a donné plus
   d'octets que la taille, et prendre le fichier sur son serveur quand ce
@@ -4015,6 +4038,10 @@ plus 8 autres adresses des mêmes octets : `[{"url":
   reprendre. Un miroir est une indication : un client peut l'ignorer, et
   prend le fichier sur son serveur quand le miroir échoue.
 
+Quiconque connaît une telle adresse peut lire le fichier. Un miroir qui ne sert
+que ceux que son serveur autorise est nommé ailleurs, avec une autorisation :
+§ 19.7.
+
 ### 19.3 Autorisations
 
 Un pair ne sert un fichier qu'à un client que son serveur autorise à le
@@ -4027,8 +4054,13 @@ rien demander à personne.
 ```json
 {"schema": 1, "sha256": "3a7bd3e2…", "size": 734003200,
  "grant": "eyJleHAiOjE3OTMzNDYwMDAsInB1cnBvc2UiOi…Iq9k",
- "expires": "2026-10-30T09:40:00Z"}
+ "expires": "2026-10-30T09:40:00Z",
+ "sources": [{"url": "https://north.example.org/lantern/v1/blobs/sha256/3a7bd3e2…",
+              "spki": "4a5fd3e0…"}]}
 ```
+
+`sources`, facultatif, nomme les miroirs qui servent le fichier au détenteur de
+cette autorisation (§ 19.7).
 
 - Le serveur MUST répondre `200` avec une autorisation seulement pour un
   fichier qu'il servirait à l'appelant (selon ses portées et sa
@@ -4209,6 +4241,156 @@ ferme cela, et un client peut demander la comparaison avant d'épingler. Un pair
 dont le certificat est renouvelé apparaît comme **Changé** :
 
 - Un pair SHOULD garder sa clé quand il renouvelle son certificat. [L-19.6-9]
+
+### 19.7 Miroirs qui demandent une autorisation
+
+Un serveur qui a beaucoup d'appareils peut laisser l'envoi des fichiers à des
+miroirs à lui, sans les ouvrir à tout le monde : un tel miroir ne sert un
+fichier qu'avec une autorisation, comme le fait un pair. Le serveur les nomme
+dans la réponse d'autorisation (§ 19.3), dans `sources` : 8 au plus, dans
+l'ordre où les essayer, choisis pour cet appelant à ce moment.
+
+```json
+"sources": [{"url": "https://north.example.org/lantern/v1/blobs/sha256/3a7bd3e2…", "spki": "4a5fd3e0…", "load": "low"},
+            {"url": "http://192.168.1.30:47117/lantern/v1/blobs/sha256/3a7bd3e2…"}]
+```
+
+- `url` : l'adresse absolue du fichier sur ce miroir, de la forme que le
+  § 19.2 donne à celle d'un miroir.
+- `spki`, facultatif, avec une adresse `https` seulement : le SHA-256 du
+  `SubjectPublicKeyInfo` DER du certificat du miroir (§ 5.3), 64 chiffres
+  hexadécimaux en minuscules, pour un miroir dont aucune autorité ne garantit
+  le certificat.
+- `load`, facultatif : à quel point ce miroir est occupé, tel que le sait son
+  serveur quand il répond : `low` (peu), `medium` (moyennement) ou `high`
+  (beaucoup). Il vaut une minute.
+
+Elles sont là, et non dans le document de l'app, pour qu'un miroir qui arrive ou
+s'en va ne change aucun catalogue. Sans `sources`, ou avec une liste vide, il n'y
+a pas de tel miroir. Un client qui ne connaît pas le champ l'ignore, et lit le
+fichier sur son serveur comme avant ; un serveur qui ne le connaît pas ne
+l'envoie jamais, et un client fait alors de même.
+
+Un miroir n'a pas à détenir toute la bibliothèque. Il peut être une copie des
+fichiers qu'un serveur a sous la main, les plus demandés, et changer avec eux :
+les `sources` diffèrent alors d'un fichier à l'autre et d'un moment à l'autre, et
+un fichier que peu demandent n'en a aucune.
+
+**Ce que fait un serveur.**
+
+- Un serveur MUST donner à chaque source une `url` de la forme du § 19.2, sans
+  aucun de ses jetons et sans rien qui nomme le compte ou l'appareil de
+  l'appelant. [L-19.7-1]
+- Il MUST ne nommer qu'un miroir qui détient le fichier, d'après sa propre
+  vérification des octets du miroir ou sur la parole du miroir une fois que
+  celui-ci en a vérifié la taille et le SHA-256, et qui demande une
+  autorisation. [L-19.7-2]
+- Il MUST continuer de servir à sa propre adresse (le `file` de l'app, ou celui
+  du paquet) chaque fichier pour lequel il nomme des sources : `sources` est une
+  indication, qu'un client peut laisser de côté. [L-19.7-3] Quand trop de
+  clients demandent à la fois, il peut les faire attendre, par `429` ou `503`
+  et `Retry-After` (§ 12, annexe B.2).
+- Il SHOULD ne nommer une adresse d'un réseau privé qu'à un appelant de ce
+  réseau : ailleurs, la même adresse est celle d'une autre machine. [L-19.7-4]
+- L'ordre est son conseil, et sa première source celle dont se sert un client, sauf
+  s'il en sait plus. Il SHOULD mettre en premier le miroir qui servira le mieux cet
+  appelant, par sa place et sa charge, et donner dans un ordre différent d'un
+  appelant à l'autre les miroirs qui feraient aussi bien, pour que mille appareils
+  qui demandent à la fois n'aillent pas tous au même. [L-19.7-19] Là où il servirait
+  lui-même le mieux le fichier, il ne nomme aucune source.
+
+**Ce que fait un client.** Un client qui lit sur de tels miroirs demande à son
+serveur l'autorisation du fichier avant le téléchargement, essaie les sources
+dans leur ordre, et prend le fichier sur son serveur quand aucune ne convient.
+
+- Il MUST passer une source dont il ne peut pas se servir (une `url` d'une autre
+  forme, un `spki` qui n'est pas fait de 64 chiffres hexadécimaux en minuscules
+  ou qui accompagne du HTTP en clair), et se servir des autres et de
+  l'autorisation comme si elle n'y était pas. [L-19.7-5] Il ne lit jamais une
+  source dont le `spki` est faux comme une source qui n'en a pas. Un `load` qu'il ne
+  connaît pas vaut une absence, et la source est gardée.
+- En HTTPS, avant d'envoyer l'autorisation ou la moindre requête, un client MUST
+  vérifier le certificat de la connexion même dont il se sert ensuite : avec
+  `spki`, que sa clé a cette empreinte, ce qui tient lieu de magasin d'autorités
+  et remplace les noms et les dates du certificat ; sans lui, par son magasin
+  d'autorités, comme le dit le § 2. [L-19.7-6] Quand la vérification échoue, il
+  n'envoie rien et passe à la source suivante, et MUST NOT demander à son
+  utilisateur d'accepter le miroir. [L-19.7-18] Le serveur garantit chaque source
+  à chaque autorisation : un client n'en garde donc aucun épinglage, et les choix
+  du § 19.6 ne la concernent pas.
+- Il envoie l'autorisation dans `Lantern-Grant`, avec une requête qui MUST ne rien
+  porter d'autre de son utilisateur, de son appareil ni de son serveur :
+  `User-Agent`, `Range` et `If-Range`, et ce qu'il faut à HTTP lui-même, mais
+  aucun autre en-tête de ce texte, ni langue, ni nom, ni adresse de provenance.
+  [L-19.7-7]
+- Il MUST NOT suivre une redirection d'une source, qui porterait l'autorisation à
+  une adresse que son serveur n'a pas nommée. [L-19.7-8]
+- Il vérifie ce que donne une source comme le dit le § 19.1. Quand un morceau ou
+  le fichier échoue, il MUST jeter ce qui a échoué, et ne plus rien lire de ce
+  fichier sur cette source. [L-19.7-9] Il SHOULD NOT réessayer cette source pour
+  un autre fichier avant une heure. [L-19.7-10]
+- Quand une source refuse, traîne ou disparaît, un client SHOULD continuer avec la
+  suivante, puis avec son serveur, à partir du dernier octet qu'il a (ou du
+  dernier morceau qu'il a vérifié), sans montrer d'échec à son utilisateur.
+  [L-19.7-11] Le `403` d'une source peut seulement vouloir dire que
+  l'autorisation a expiré. Son `404` dit qu'elle ne détient plus le fichier, même
+  au milieu d'un téléchargement : elle n'a pas menti, et un client peut lui demander
+  un autre fichier aussitôt.
+- Une autorisation est vérifiée au début d'une requête. Un client dont
+  l'autorisation est sur le point d'expirer SHOULD en demander une autre à son
+  serveur avant sa prochaine requête, et suivre les sources de la nouvelle
+  réponse. [L-19.7-12]
+
+**Choisir parmi elles.** Un client qui ne fait rien ici suit l'ordre, et fait bien.
+Celui qui veut faire mieux sait une chose que son serveur ignore : à quelle vitesse
+va chaque miroir de là où il se trouve.
+
+- Il MAY mesurer les premières sources, trois au plus, chacune par une plage du
+  fichier dont il a de toute façon besoin, et MUST NOT demander des octets à une
+  source seulement pour la mesurer. [L-19.7-20]
+- Il SHOULD garder la première source qui répond, sauf si une autre est au moins deux
+  fois plus rapide et que son `load` n'est pas `high` ; de plusieurs dans ce cas, il
+  prend la plus rapide. [L-19.7-21] Une différence plus petite ne vaut pas de défaire
+  ce que le serveur a équilibré.
+- Il MAY passer à une autre source pendant un téléchargement quand celle qu'il lit
+  devient lente, et SHOULD NOT le faire plus d'une fois par minute. [L-19.7-22]
+- Il ne dit rien à son serveur de ce qu'il a mesuré.
+
+**Ce que fait un miroir.** Il répond comme un pair (§ 19.4), à l'adresse que nomme
+son serveur, quel que soit le réseau du client :
+
+- Il MUST ne servir un fichier, comme le dit le § 6.6, qu'avec une autorisation qui
+  se vérifie avec la `peers.key` de son serveur, lue sur une connexion qu'il a
+  authentifiée, dont l'`exp` n'est pas passé à son horloge quand la requête
+  commence et dont le `sha256` est celui du fichier, et répondre `403` `forbidden`
+  sinon, sans `WWW-Authenticate`. [L-19.7-13]
+- Il MUST ne servir que des fichiers qu'il détient en entier, dont il a vérifié la
+  taille et le SHA-256 d'après le document de son serveur, et répondre `404`
+  `not_found` pour tout autre. [L-19.7-14] Il peut se défaire d'un fichier à tout
+  moment, quelles que soient les autorisations en cours pour ce fichier, y compris
+  entre deux requêtes d'un même téléchargement.
+- Il SHOULD finir une réponse commencée pendant que l'autorisation était valable,
+  même au-delà de son `exp`. [L-19.7-15]
+- Il MUST NOT rediriger vers une autre adresse. [L-19.7-16]
+- Il SHOULD ne garder ce que disent ses requêtes (une adresse, un fichier, une
+  heure) que le temps qu'il lui faut pour servir et se protéger. [L-19.7-17]
+
+**Ce qu'apprend un miroir.** L'adresse réseau d'où un fichier est lu, le fichier par
+son SHA-256 et sa taille, l'`uid` du serveur, l'heure, les plages, et le nom et la
+version du client. Ni le compte, ni l'appareil, ni la bibliothèque, ni ce que
+l'utilisateur lit d'autre. Un miroir ne peut pas faire d'autorisation, et celle
+qu'on lui a envoyée vaut ce même fichier, jusqu'à ce qu'elle expire, sur un autre
+miroir ou un pair. Chaque source que mesure un client apprend cela, même quand il lit
+le reste ailleurs.
+
+**Quand un miroir ment ou disparaît.** On ne se fie à lui pour rien : la taille, le
+SHA-256 et l'index viennent du serveur seul. D'autres octets se découvrent au
+premier morceau qui échoue, 4 Mio au plus avec le découpeur du § 22.4, ou à la fin
+du fichier sans index ; le client continue alors ailleurs. Le pire que puisse faire
+un miroir est de faire perdre du temps, et le serveur du client est toujours la
+dernière source. Un miroir qui ne peut pas joindre son serveur sert encore les
+détenteurs d'une autorisation jusqu'à ce qu'elle expire ; aucune autorisation
+nouvelle n'est faite tant que le serveur est absent.
 
 ## 20. Synchronisation (fonctionnalité `sync`)
 
@@ -4475,6 +4657,11 @@ morceau est vérifié par son SHA-256, et le fichier reconstitué par le
 installé ; un client qui ne peut pas se servir d'un index lit le fichier
 entier, comme sans cette famille. Les sauvegardes ne sont pas concernées.
 
+Un index sert une seconde fin : un client qui lit un fichier entier sur un miroir
+ou un pair peut le vérifier au fur et à mesure, morceau par morceau, plutôt qu'à la
+fin (§ 22.5). Pour cela seul, une règle plus simple suffit, qui ne coûte à un
+serveur rien de plus que le SHA-256 du fichier (§ 22.4).
+
 ### 22.1 Index de morceaux
 
 Une app (§ 6.1) et un paquet de homebrew (§ 8.2) MAY porter `chunks`, qui
@@ -4495,7 +4682,7 @@ L'index, en JSON canonique (§ 2.3) :
 - `sha256` et `size` : ceux du fichier entier, tels que les donne son app
   ou son paquet.
 - `chunker` : comment le fichier a été découpé : `alg`, `lantern-cdc-1`
-  (§ 22.2), et sa `size`, une puissance de deux de 65 536 (64 Kio) à
+  (§ 22.2) ou `lantern-fixed-1` (§ 22.4), et sa `size`, une puissance de deux de 65 536 (64 Kio) à
   4 194 304 (4 Mio). Une version ultérieure peut ajouter des découpeurs.
 - `chunks` : chaque morceau du fichier, dans l'ordre, sous la forme
   `[size, sha256]` : sa taille en octets et le SHA-256 de ses octets, en
@@ -4505,10 +4692,10 @@ L'index, en JSON canonique (§ 2.3) :
 
 Un serveur qui donne `chunks` MUST servir à son `url` un index de ce
 fichier, de cette forme et dans les limites du § 13, découpé par son
-`chunker` exactement comme le dit le § 22.2 et écrit en JSON canonique
+`chunker` exactement comme le dit le § 22.2 ou le § 22.4 et écrit en JSON canonique
 (§ 2.3) : ses octets sont ceux dont `chunks` donne la `size` et le
 SHA-256. [L-22.1-1] Un fichier a ainsi le même index partout où il est
-découpé avec la même `size`. Vecteurs de test : `vectors/chunks.json`.
+découpé avec les mêmes `alg` et `size`. Vecteurs de test : `vectors/chunks.json`.
 
 `GET <base>/v1/chunks/sha256/{hex}`, avec la portée `library`, → l'index
 du fichier dont le SHA-256 est `{hex}`. Un serveur MUST y répondre pour
@@ -4557,7 +4744,7 @@ fichier d'une autre version : ses **graines**) reconstitue un fichier plus
 récent :
 
 1. Il lit l'index à `chunks.url`, et le vérifie.
-2. Il découpe chaque graine avec le `chunker` de l'index (§ 22.2), et y
+2. Il découpe chaque graine avec le `chunker` de l'index (§ 22.2, § 22.4), et y
    prend chaque morceau de l'index qu'il y trouve, de même taille et de
    même SHA-256.
 3. Il lit les autres morceaux comme des plages du fichier (§ 6.6), auprès
@@ -4571,13 +4758,15 @@ récent :
   quand son `schema` est plus élevé que celui qu'il connaît (§ 3.2) ou que
   son découpeur lui est inconnu ; et le refuser quand son `sha256` ou sa
   `size` ne sont pas ceux de son fichier, ou que ses morceaux ont une autre
-  forme que celle du § 22.1 : chacun de 1 octet au `max` du découpeur, son
+  forme que celle du § 22.1 : chacun de 1 octet au `max` du découpeur (avec
+  `lantern-fixed-1`, des tailles que donne le § 22.4), son
   SHA-256 en minuscules, 100 000 au plus, leurs tailles s'additionnant pour
   donner celle du fichier. [L-22.3-1]
 - Un client MUST vérifier le SHA-256 de chaque morceau, d'où qu'il vienne,
   avant de le garder, et la taille et le SHA-256 du fichier entier par
   rapport à ceux de son app ou de son paquet avant d'en installer quoi que
-  ce soit (§ 6.6), et refuser ce qui ne correspond pas. [L-22.3-2]
+  ce soit (§ 6.6), sauf ce que permet le § 22.5, et refuser ce qui ne
+  correspond pas. [L-22.3-2]
 - Un client MUST NOT écrire plus que la taille du fichier, ni lire d'une
   source plus que la plage qu'il a demandée. [L-22.3-3]
 - Un client SHOULD lire le fichier entier (§ 6.6) quand il ne peut pas se
@@ -4585,7 +4774,7 @@ récent :
   ferait sans cette famille. [L-22.3-4]
 
 Un miroir ou un pair se lit pour une plage comme pour un fichier : sans
-identifiant du serveur, un pair avec une autorisation (§ 19). Un fichier
+identifiant du serveur, un pair ou une source avec une autorisation (§ 19). Un fichier
 partiel garde les morceaux qu'il a vérifiés : un client reprend avec eux
 après une connexion perdue ou une mise en veille (annexe B.4).
 
@@ -4595,6 +4784,51 @@ flux, diffère partout d'une version à l'autre et n'y gagne rien ; un
 paquet compressé par blocs ou par fichier, comme le sont `nsz` et `zip`,
 garde identiques les octets des parties qui n'ont pas changé, que ses
 morceaux retrouvent.
+
+### 22.4 Le découpeur fixe, `lantern-fixed-1`
+
+Chaque morceau fait `size` octets, sauf le dernier du fichier, qui est ce qui
+reste : de 1 octet à `size`. Un fichier de N octets a N / `size` morceaux, arrondi
+au-dessus, et un fichier vide n'en a aucun. Le `max` du § 22.3 est `size`.
+
+- Un client MUST refuser un index découpé par `lantern-fixed-1` dont les morceaux
+  ont d'autres tailles que celles-là. [L-22.4-1]
+
+Un serveur fait cet index pendant qu'il lit le fichier pour son SHA-256, là où
+`lantern-cdc-1` regarde chaque octet une seconde fois. Il sert à vérifier un fichier
+à mesure qu'il arrive (§ 22.5) : deux versions ne partagent que les morceaux qui n'ont
+pas bougé, si bien qu'une mise à jour télécharge presque tout. Une `size` de 4 194 304
+(4 Mio) convient aux gros fichiers : 15 Go font environ 3 600 morceaux, dans un index
+d'environ 280 Ko.
+
+Un fichier a un seul index, quel que soit le découpeur. Un serveur qui en donne déjà un
+par `lantern-cdc-1` fait mieux de le garder : ses clients se mettent à jour par
+différences avec lui, et vérifient un miroir avec lui tout aussi bien. Un client qui ne
+connaît pas `lantern-fixed-1` lit un tel index comme absent (`L-22.3-1`), et le fichier
+en entier.
+
+### 22.5 Installer au fil de la lecture
+
+Certaines plateformes installent un paquet pendant qu'il se télécharge, sans place pour
+le garder d'abord. Le SHA-256 d'un fichier n'est connu qu'à sa fin, trop tard pour des
+octets d'une source que personne ne garantit ; son index, que le serveur a donné, est
+connu avant le premier octet.
+
+Un client MAY remettre à un installeur un fichier de n'importe quelle source (§ 19)
+avant de l'avoir lu en entier, à ces conditions :
+
+- Il MUST avoir l'index du fichier venu de son serveur, vérifié comme le dit le
+  § 22.3, avant de remettre le moindre octet. [L-22.5-1] Sans index, il n'installe ce
+  qu'un miroir ou un pair a donné qu'une fois le fichier entier vérifié (§ 19.1).
+- Il MUST tenir chaque morceau en entier et en vérifier la taille et le SHA-256 avant
+  qu'aucun de ses octets ne soit remis, décompressé ou lu pour ce qu'il contient.
+  [L-22.5-2]
+- Il MUST vérifier la taille et le SHA-256 du fichier entier à sa fin, avant que
+  l'installation soit rendue définitive, et la défaire quand ils diffèrent. [L-22.5-3]
+  L'index et le document se contredisent alors, ce qui est la faute du serveur et non
+  celle d'un miroir.
+- Quand un morceau échoue, il MUST n'en rien remettre, et prendre ce morceau à une autre
+  source. [L-22.5-4] Ce qui a été remis avant était vérifié, et reste.
 
 ## Annexe A — Profils de plateforme
 
@@ -4964,7 +5198,9 @@ qu'un navigateur permet et interdit ; le côté serveur en est le § 2.5.
   serveurs, miroirs et pairs qu'en HTTPS, sauf un serveur sur le bouclage.
   [L-A.7-2] Une page en HTTPS ne peut pas lire de HTTP en clair (contenu
   mixte) : un miroir ou un pair en HTTP en clair (§ 19) est laissé de côté,
-  et le fichier pris auprès du serveur.
+  et le fichier pris auprès du serveur. Il en va de même d'une source avec un
+  `spki` (§ 19.7), qu'une page ne peut pas vérifier, et d'une source qui ne répond
+  pas à la requête préliminaire que demande `Lantern-Grant` (§ 2.5).
 - **Pas d'épinglage.** Une page ne voit pas la clé du serveur qu'elle
   atteint : elle ne peut ni l'épingler (§ 5.3) ni afficher son empreinte à
   l'appairage. Un client dans un navigateur MUST n'atteindre qu'un serveur
@@ -5033,6 +5269,10 @@ utilisateurs et pour les serveurs qu'il lit.
   abandonner après 5 tentatives, et le dire.
 - `Retry-After` est un plancher : attendre au moins ce temps, quoi que dise
   l'espacement.
+- Attendre parce que le serveur le demande n'est pas un échec : un `429`, ou un
+  `503` avec `Retry-After`, sur un fichier ne compte pas parmi les 5 tentatives.
+  Montrer le téléchargement comme attendant son tour, non comme échoué, laisser
+  l'utilisateur l'annuler, et redemander quand le temps est écoulé.
 - Après `401` `signature_expired`, signer de nouveau une fois avec la `Date`
   du serveur (§ 5.4) ; après tout autre `401`, demander à l'utilisateur de
   s'appairer de nouveau plutôt que de retenter.
@@ -5339,6 +5579,26 @@ de l'appareil.
 - Hors ligne, garder l'arrêt et l'envoyer en premier à la prochaine connexion, et
   le dire : « Ce sera effacé quand le serveur sera joint. »
 
+### B.19 Prendre des fichiers sur des miroirs
+
+- Avec la famille `peers`, demander l'autorisation d'un fichier juste avant son
+  téléchargement, et de nouveau une minute avant qu'elle expire si le téléchargement
+  continue. Sans `sources` dans la réponse, continuer avec le serveur : il n'y a rien à
+  dire.
+- Lire d'abord l'index, quand le fichier en a un, puis les plages de ses morceaux ;
+  8 Mio à la fois ou plus gardent bas le nombre de requêtes. Deux sources à la fois au
+  plus.
+- Quitter une source qui ne donne rien pendant 10 secondes, ou qui reste 10 secondes
+  sous la moitié du débit qu'elle avait ; essayer la suivante, puis le serveur.
+- Ne mesurer que pour un gros fichier (100 Mo ou plus), avec un morceau ou 4 Mio de
+  chacune des premières sources, et garder ce qu'on a appris d'un miroir pour les autres
+  fichiers de la même heure. Pour un petit fichier, la première source suffit.
+- Ne rien dire à l'utilisateur d'un miroir qui échoue tant que le fichier vient encore
+  d'ailleurs ; dans les détails d'un téléchargement, dire d'où il vient. Quand toutes les
+  sources et le serveur ont échoué, dire ce qu'a répondu le serveur.
+- Un miroir dont les octets échouent à leur vérification mérite une ligne dans le
+  journal, avec son adresse et le numéro du morceau, et jamais l'autorisation.
+
 ## Annexe C — La route vers la 1.0
 
 Non normatif : ce dont ce texte a besoin avant sa version 1.0, quand
@@ -5401,7 +5661,7 @@ Le texte est long, et un client ou un serveur n'a pas besoin de tout. Le tableau
 | Une app qui garde ses propres données sur un serveur | § 9.4, § 9.5, annexe B.17 | § 5.2 (sa portée, à l'appairage) |
 | Un client qui tourne en arrière-plan (domotique, homebrew d'une console pendant que son utilisateur joue) | § 18, § 6.4, annexe B.10 | § 20 (synchro) |
 | Un serveur | § 2 à § 6, § 12 à § 14, § 17 | § 15 et § 16 ; puis chaque famille qu'il offre |
-| Un miroir ou un pair | § 19 | § 6.6 (fichiers et plages) |
+| Un miroir ou un pair | § 19 | § 6.6 (fichiers et plages), § 22.4 et § 22.5 (vérifier un fichier à mesure qu'il arrive) |
 | Une bibliothèque en simples fichiers | § 21 | § 22 (les index de blocs que contient une bibliothèque statique) |
 
 ### D.2 Glossaire
@@ -5417,7 +5677,7 @@ Chaque mot est celui du texte ; la section qui le suit le définit.
 - **Bloc** (*chunk*) : une partie d'un fichier, découpée par une règle qui ne dépend que des octets, si bien que deux versions d'un fichier partagent les blocs qui n'ont pas changé (§ 22).
 - **Console**, dans `consoles` : l'une des machines que nomme un profil au sein d'une plateforme, comme `switch1` et `switch2` (§ 6.1, annexe A.1).
 - **Fonction** (*feature*, aussi **famille**) : un groupe de routes qu'un serveur déclare dans `features`, avec le `schema` qu'il écrit, ou `0` quand il ne l'offre pas à cet appelant (§ 4.2).
-- **Autorisation** (*grant*) : une courte déclaration, signée par le serveur, qui permet à un pair de servir un fichier à un client sans interroger le serveur (§ 19.3).
+- **Autorisation** (*grant*) : une courte déclaration, signée par le serveur, qui permet à un pair ou à une source de servir un fichier à un client sans interroger le serveur (§ 19.3).
 - **Handshake** : le document à `/.well-known/lantern` et à `<base>/v1/` qui dit ce qu'est un serveur, ce qu'il offre et ses limites (§ 4.2).
 - **Homebrew** : un programme ou un portage de jeu avec un manifeste qui dit où va chacun de ses fichiers (§ 8).
 - **Index** (de blocs) : le document qui liste les blocs d'un fichier, chacun par sa taille et son SHA-256 (§ 22.1).
@@ -5432,6 +5692,7 @@ Chaque mot est celui du texte ; la section qui le suit le définit.
 - **Classement** (*ranking*) : une section dont l'ordre vient de ce que jouent, ont ou téléchargent les comptes qui l'ont accepté (§ 5.10, § 6.5).
 - **Clé de sauvegarde** (*save key*) : 32 octets aléatoires que détiennent les appareils d'un utilisateur et qu'aucun serveur ne voit, qui ouvrent ses sauvegardes chiffrées ; écrite, c'est la phrase de récupération (§ 9.4).
 - **Schéma** (*schema*) : l'entier de chaque document qui dit sa forme, qu'un lecteur qui ne la connaît pas laisse de côté (§ 3.2).
+- **Source** : un miroir qui demande une autorisation, que le serveur nomme avec elle (§ 19.7).
 - **Source locale** (*seed*) : des octets d'une version plus ancienne qu'un client détient et dont il prend des blocs pour reconstituer un fichier plus récent (§ 22.3).
 - **Bibliothèque statique** : une bibliothèque servie en fichiers qui ne changent que quand on les réécrit (§ 21).
 - **Télémétrie** : ce qu'une console dit d'elle-même à un serveur, pour que le serveur le lise, une fois que son utilisateur a accepté (§ 5.10).
@@ -5459,6 +5720,8 @@ Une aide à la lecture du § 15 et du § 16, tirée des exigences qui portent le
 - dit quand un message a été choisi par la télémétrie et mène à son arrêt, et ne dit lesquels il a montrés qu'une fois que son utilisateur a accepté (`L-5.9-50`, `L-5.9-54` à `L-5.9-56`) ;
 - dépose un `nup` sous `/Games/`, par un fichier `.part`, en parties de moins de 4 Gio sur FAT32, et ne remplace une version plus ancienne qu'une fois la nouvelle vérifiée (`L-A.1-2` à `L-A.1-5`) ;
 - traite un miroir ou un pair comme non fiable et ne lui envoie aucun identifiant (`L-19.1-1`, `L-19.1-2`) ;
+- n'envoie une autorisation qu'à une source dont il a vérifié le certificat, n'en suit aucune redirection, et quitte celle qui a menti (`L-19.7-6` à `L-19.7-9`) ;
+- n'installe un fichier à mesure qu'il arrive que d'après l'index du serveur, chaque bloc vérifié d'abord, puis l'ensemble (`L-22.5-1` à `L-22.5-4`) ;
 - vérifie la signature d'un homebrew et épingle la clé de son auteur (`L-8.4-2`, `L-8.4-3`) ;
 - n'envoie jamais la clé des sauvegardes à un serveur ou à un pair, et refuse une phrase mal saisie (`L-9.4-2`, `L-9.4-7`) ;
 - n'envoie la sauvegarde d'une app qu'au serveur qu'a choisi son utilisateur, et montre la phrase avant la première (`L-9.5-2`, `L-9.5-12`, `L-9.5-16`) ;
@@ -5480,10 +5743,13 @@ Une aide à la lecture du § 15 et du § 16, tirée des exigences qui portent le
 - n'utilise la télémétrie que comme son utilisateur l'a acceptée, efface immédiatement ce qu'il arrête, et ne le reprend jamais d'une console endormie (`L-5.10-22`, `L-5.10-28` à `L-5.10-31`) ;
 - ne compte dans un classement que ceux qui ont accepté ce nombre de comptes, ne le donne qu'à des comptes, et ne dit jamais qui ni combien (`L-5.10-49`, `L-5.10-52`, `L-5.10-53`, `L-5.10-55`) ;
 - ne donne une autorisation que pour un fichier que l'appelant peut lire, pour quinze minutes au plus (`L-19.3-1`, `L-19.3-2`) ;
+- ne nomme comme source qu'un miroir qui détient le fichier et demande une autorisation, et continue de servir lui-même le fichier (`L-19.7-2`, `L-19.7-3`) ;
 - garde les octets d'une sauvegarde chiffrée tels qu'envoyés (`L-9.4-4`, `L-9.5-8`) ;
 - ne propose les sauvegardes d'apps qu'une fois que son propriétaire les a activées, et en refuse une en clair (`L-9.5-1`, `L-9.5-5`).
 
 **Un pair** ne sert qu'avec une autorisation qui se vérifie, que des fichiers qu'il détient en entier, et qu'aux adresses de ses propres réseaux (`L-19.4-1`, `L-19.4-2`, `L-19.4-3`).
+
+**Un miroir nommé dans `sources`** ne sert qu'avec une autorisation qui se vérifie, que des fichiers qu'il détient en entier, ne redirige nulle part, et garde peu de chose de qui a lu quoi (`L-19.7-13`, `L-19.7-14`, `L-19.7-16`, `L-19.7-17`).
 
 ## Annexe E — Références
 
@@ -6158,3 +6424,31 @@ Aucun. Le suffixe d'URI bien connue `lantern` (§ 4.2) et les en-têtes de requ�
   - Un client plus ancien ne connaît pas l'usage, si bien qu'il ne l'accepte pas
     et n'est pas compté, et montre un classement comme un rayon avec son titre.
     Un serveur plus ancien n'offre pas un tel usage : un client ne demande rien.
+- À venir (pas encore numéroté) : des miroirs qui demandent une autorisation, et des
+  fichiers vérifiés à mesure qu'ils arrivent. Des ajouts seulement : `schema` reste
+  à 1. Un point élargit ce que peut faire un client, marqué **(plus large)**.
+  - `sources` dans la réponse d'autorisation (§ 19.3, § 19.7) : les miroirs qui servent
+    ce fichier à son détenteur, dans l'ordre où les essayer, chacun avec son adresse et,
+    pour un certificat qu'aucune autorité ne garantit, son `spki` (`L-19.7-1` à
+    `L-19.7-22`). Le client leur envoie l'autorisation et rien d'autre, ne suit aucune
+    redirection, vérifie tout ce qu'ils donnent, et se rabat sur son serveur. `mirrors`
+    (§ 19.2), ouvert à quiconque connaît l'adresse, ne change pas. Vecteurs :
+    `vectors/sources.json`.
+    L'ordre est le conseil du serveur, et `load` dit à quel point chacun est occupé : un
+    client peut mesurer les trois premiers et en prendre un deux fois plus rapide
+    (`L-19.7-19` à `L-19.7-22`).
+    Un miroir peut ne détenir qu'une partie de la bibliothèque, qui change : un `404`
+    envoie le client ailleurs, et n'est pas un mensonge.
+  - `lantern-fixed-1` (§ 22.4, `L-22.4-1`) : des morceaux d'une seule taille, faits
+    pendant le calcul de l'empreinte du fichier. Vecteurs : `fixed` de
+    `vectors/chunks.json`.
+  - **(plus large)** Un client peut installer un fichier à mesure qu'il le lit, de
+    n'importe quelle source, quand il a l'index du serveur : chaque morceau vérifié avant
+    qu'un seul de ses octets serve, le fichier entier avant que l'installation soit
+    définitive (§ 22.5, `L-22.5-1` à `L-22.5-4` ; `L-6.6-5`, `L-19.1-1` et `L-22.3-2` en
+    parlent).
+  - Annexe B.2 : attendre parce que le serveur le demande n'est pas un échec.
+    Annexe B.19 : prendre des fichiers sur des miroirs.
+  - Un client plus ancien ignore `sources`, lit un index par `lantern-fixed-1` comme
+    absent, et prend chaque fichier entier sur son serveur, qui le sert toujours. Un
+    serveur plus ancien ne donne pas de `sources` : un client fait de même.
