@@ -4,8 +4,8 @@ Seul le texte anglais fait foi. Pour la mettre à jour : traduire ce qui a
 changé dans SPEC.md depuis `commit`, puis donner ici le nouveau commit et la
 somme SHA-256 de SPEC.md à ce commit (sha256sum SPEC.md).
 language: fr
-commit: dd48edb48ed75c8e5c917178dee558849f4bbe6e
-sha256: 7d53578e84323cf739085820a68c753968c205b6b376004f3917af743ee37c86
+commit: 09bb78bbdf1cd05a9c98f0796c29854a451c9f20
+sha256: 56a8836a6b77e3b79355d220f20519456f83c1ba2adb6c4570732bdb55edeef4
 banner: Traduction informative ; seul le texte anglais fait foi.
 english: Lire le texte anglais, qui fait référence
 source: SPEC.fr.md sur GitHub
@@ -521,7 +521,8 @@ sans jeton. [L-4.2-1]
               "pairing": 1, "signatures": 1, "admin": 0, "events": 1,
               "peers": 1, "sync": 0, "encrypted_saves": 1, "deltas": 1,
               "account": 1, "messages": 1, "app_backups": 0,
-              "telemetry": 0},
+              "telemetry": 0, "pickups": 0},
+ "pages": ["title"],
  "auth": {"bearer_only": true, "skew": 300},
  "peers": {"key": "<base64 of 32 bytes>", "grant_lifetime": 600},
  "limits": {"page_size": 500, "save_body": 8388608,
@@ -547,13 +548,16 @@ sans jeton. [L-4.2-1]
 - `about`, facultatif : la façon dont le serveur se présente, ci-dessous.
 - `maintenance`, facultatif : que le serveur est en maintenance, ou le sera bientôt
   (§ 4.4).
+- `pages`, facultatif : les pages vers lesquelles un site web peut mener, `title` et
+  `share` (§ 24). Il MUST être le même pour chaque appelant ; [L-4.2-18] un lecteur
+  saute un nom qu'il ne connaît pas.
 - `account.state` : `anonymous` (pas de jeton), `active`, ou `frozen` (le
   compte existe mais ne peut rien faire ; `motd` dit pourquoi). Sans jeton,
   la poignée de main MUST répondre `200` avec `account.state` `anonymous`.
   [L-4.2-3]
 - `account.scopes` : ce que cet appelant peut faire : `library`, `saves`,
   `cheats`, `cheats.write`, `requests`, `admin`, `sync.read`, `sync.write`,
-  `account`, `messages`, `app_backups`. `library` couvre toutes les lectures
+  `account`, `messages`, `app_backups`, `pickups`. `library` couvre toutes les lectures
   du catalogue : apps, titres et homebrews. Une version ultérieure ajoute des
   portées : un lecteur MUST ignorer celle qu'il ne connaît pas, dans tout
   document qui en liste, et lire le reste. [L-4.2-10]
@@ -586,7 +590,8 @@ sans jeton. [L-4.2-1]
   quand il n'en accepte plus de nouvelle, `app_backups_new` à `false`
   (§ 9.5) ; avec `telemetry`, `telemetry_size`, `telemetry_days` et, quand un
   historique a une fin, `telemetry_history_days`, et avec l'usage `rankings`,
-  `rankings_accounts` (§ 5.10).
+  `rankings_accounts` (§ 5.10) ; avec `pickups`, `pickup_days`,
+  `pickups_per_console` et `pickups_per_account` (§ 23.3).
 - `telemetry`, avec la famille `telemetry` : les sections que veut le serveur,
   et ce qu'il en fait (§ 5.10).
 - `peers`, avec la famille `peers` : la clé publique des autorisations
@@ -1165,7 +1170,7 @@ chaque homebrew au-dessus de ce plafond, partout : [L-5.6-1]
   `unknown` ; les changements de titres (§ 7.3) les omettent ;
 - l'activité du compte (§ 5.8) omet ce qui les concerne, et un message
   (§ 5.9) garde son texte sans son `subject` ni le bouton qui les ouvre ou
-  les obtient ;
+  les obtient ; un retrait de l'un d'eux (§ 23) est omis ;
 - aucun événement sur l'un d'eux n'est envoyé (§ 18.2).
 
 - La poignée de main MUST montrer à son jeton son plafond dans
@@ -1189,7 +1194,7 @@ pages, comme au § 6.2 : `{"schema":1, "items":[…], "total":3,
 | `GET <base>/v1/admin/users` | Les comptes : `{"name":"lea", "state":"active", "scopes":["library","saves"], "devices":2, "created":"…"}`. |
 | `POST <base>/v1/admin/users` | `{"schema":1, "name":"sam", "scopes":["library"]}` → `201` le compte ; `409` `conflict` quand le nom est pris. |
 | `PATCH <base>/v1/admin/users/{name}` | `{"schema":1, "state":"frozen"}`, ou `"active"`, et `scopes` → `200` le compte. |
-| `DELETE <base>/v1/admin/users/{name}?confirm=<name>` | Supprime le compte → `204` : ses appareils, invitations et appairages en attente, ses sauvegardes, les sauvegardes de ses apps, ses demandes, ses données de synchronisation, son activité, ses messages et sa télémétrie. |
+| `DELETE <base>/v1/admin/users/{name}?confirm=<name>` | Supprime le compte → `204` : ses appareils, invitations et appairages en attente, ses sauvegardes, les sauvegardes de ses apps, ses demandes, ses données de synchronisation, son activité, ses messages, sa télémétrie et ses retraits. |
 | `GET <base>/v1/admin/devices?user=` | Les appareils, un jeton chacun : `{"id":"d_…", "user":"lea", "device":"Lea's Switch", "scopes":[…], "created":"…", "bound":true, "key":"<short fingerprint>", "rating_cap":{…}, "invitation":"i_…", "expires":"…"}`, et, quand le serveur les connaît, `app` (§ 5.2) et `last_used` (§ 5.8). |
 | `DELETE <base>/v1/admin/devices/{id}` | Révoque le jeton de l'appareil → `204`. |
 | `GET <base>/v1/admin/pairings` | Les appairages en attente d'approbation : `{"id":"pr_…", "code":"KQ4M-7TXD", "device":"Lea's Switch", "scopes":[…], "key":"<short fingerprint>", "created":"…", "expires":"…"}`, et `app` quand l'appareil l'a donné. |
@@ -1239,8 +1244,8 @@ demande à son utilisateur de le saisir.
   jetons du compte donnent `401` dès leur requête suivante, ses invitations
   `410`, ses appairages en attente sont refusés, et ses sauvegardes, les
   sauvegardes de ses apps (§ 9.5), ses demandes, ses données de
-  synchronisation (§ 20), son activité (§ 5.8), ses messages (§ 5.9) et sa
-  télémétrie (§ 5.10) sont effacés ; le nom donne ensuite `404` sur les routes de cette famille. [L-5.7-7] Un compte
+  synchronisation (§ 20), son activité (§ 5.8), ses messages (§ 5.9), sa
+  télémétrie (§ 5.10) et ses retraits (§ 23) sont effacés ; le nom donne ensuite `404` sur les routes de cette famille. [L-5.7-7] Un compte
   créé plus tard sous le même nom n'en hérite rien.
 - Une suppression ne peut pas être annulée : le protocole ne garde aucun
   compte dans une corbeille.
@@ -3585,10 +3590,10 @@ le tableau donne pour ce statut. [L-12-2] Son `type` est la page du code,
 |---|---|---|
 | 400 | `bad_request`, `key_required` | Une requête ou un corps mal formés, un paramètre donné deux fois, un corps qui n'est pas en I-JSON (§ 2.3, § 2.4) ; un curseur ou un jeton `since` que le serveur n'a jamais donné ; une plateforme manquante là où il en faut une ; un message vide, qui contient un caractère de contrôle ou n'a pas de destinataire unique (§ 5.9) ; la sauvegarde d'une app en clair (§ 9.5) ; un appairage sans clé d'appareil, sur un serveur qui ne délivre que des jetons liés (§ 5.4) |
 | 401 | `unauthorized`, `signature_required`, `signature_invalid`, `signature_expired`, `signature_replayed` | Pas de jeton là où il en faut un, ou un jeton inconnu, révoqué ou expiré (avec `WWW-Authenticate: Bearer`) ; un jeton lié sans signature (§ 5.4) ; une signature qui ne se vérifie pas ou n'a pas la forme que donne le § 5.4 ; le `created` d'une signature hors de la fenêtre du serveur ; le `nonce` d'une signature déjà vu |
-| 403 | `forbidden`, `account_frozen` | Une portée manquante ; la sauvegarde d'une app envoyée à un serveur qui n'en accepte plus de nouvelle (§ 9.5) ; une télémétrie dont le serveur ne fait aucun des usages (§ 5.10) ; un compte gelé ; l'autorisation d'un pair absente ou non valide (§ 19.4) ; l'`installed` d'un autre appareil (§ 20.4) |
+| 403 | `forbidden`, `account_frozen` | Une portée manquante ; la sauvegarde d'une app envoyée à un serveur qui n'en accepte plus de nouvelle (§ 9.5) ; une télémétrie dont le serveur ne fait aucun des usages (§ 5.10) ; un compte gelé ; l'autorisation d'un pair absente ou non valide (§ 19.4) ; l'`installed` d'un autre appareil (§ 20.4) ; `auto` d'une console plafonnée, le retrait d'une autre console (§ 23) |
 | 404 | `not_found` | |
 | 405 | `bad_request` | Une méthode que la route n'accepte pas (avec `Allow`) |
-| 409 | `conflict` | Le décalage d'un envoi qui n'est pas celui du serveur (avec `Upload-Offset`) ; un lot de codes de triche ou un compte qui existe déjà (§ 10, § 5.7) ; un compte qui ne peut pas être supprimé (§ 5.7) ; une écriture de synchronisation d'une autre génération (§ 20.4) ; une décision sur une demande qui n'est plus ouverte (§ 11) ; un `client_id` utilisé pour un autre message (§ 5.9) |
+| 409 | `conflict` | Le décalage d'un envoi qui n'est pas celui du serveur (avec `Upload-Offset`) ; un lot de codes de triche ou un compte qui existe déjà (§ 10, § 5.7) ; un compte qui ne peut pas être supprimé (§ 5.7) ; une écriture de synchronisation d'une autre génération (§ 20.4) ; une décision sur une demande qui n'est plus ouverte (§ 11) ; un `client_id` utilisé pour un autre message (§ 5.9) ou pour d'autres retraits (§ 23.2) ; un passage qu'un retrait ne peut pas faire (§ 23.3) |
 | 410 | `gone` | Un curseur, un jeton `since`, un identifiant d'événement, une révision de synchronisation, un appairage, une invitation ou un identifiant de fichier expirés ; une télémétrie que son utilisateur a arrêtée (§ 5.10) |
 | 412 | `precondition_failed` | Une écriture de synchronisation dont le `If-Match` n'est pas celui de la collection (§ 20.4) |
 | 413 | `too_large` | Une sauvegarde ou un morceau au-delà de la limite du serveur ; une collection de synchronisation pleine (§ 20.5) ; un message au-delà de `limits.message_size` (§ 5.9) ; la sauvegarde d'une app au-delà de `limits.app_backup_size`, ou un compte qui en est plein (§ 9.5) ; une télémétrie au-delà de `limits.telemetry_size` (§ 5.10) |
@@ -3639,6 +3644,8 @@ ces limites : [L-13-2]
 | Les `mirrors` d'un fichier (§ 19.2), les `sources` d'une autorisation (§ 19.7) | 8 |
 | Une autorisation (§ 19.3) | 1 Kio |
 | `Lantern-Pace` (§ 6.7) | 256 octets |
+| Les `title_ids`, `consoles` laissés à la fois (§ 23.2) | 8 ; 32 |
+| Une liste partagée (§ 24.2) | 50 000 identifiants |
 | `text`, `open` d'une maintenance (§ 4.4) | 512 octets ; 32 familles |
 | Une écriture de synchronisation (§ 20.4) | 1000 éléments ; une collection `limits.sync_items`, 100 000 au plus |
 | Un index de morceaux (§ 22.1) | 8 Mio ; 100 000 morceaux, chacun de 4 fois la `size` de son découpeur au plus (16 Mio), ou de cette `size` avec `lantern-fixed-1` (4 Mio) |
@@ -3713,6 +3720,11 @@ lire, pour qu'un client ne les revalide jamais. [L-14-5]
   ouvrent un écran quand on les presse.
 - Quels messages une personne a vus n'est dit à personne tant qu'elle ne l'a
   pas accepté, et arrêter l'efface (§ 5.9).
+- Un jeu laissé à une console est proposé, jamais poussé : la console demande, sauf si son
+  utilisateur en a choisi autrement là, et le soumet à chaque vérification. Le serveur
+  apprend ce que sont devenus les jeux laissés là, et d'aucun autre (§ 23).
+- Un site web mène à un serveur par un simple lien, ne détient aucun jeton, et n'a la liste de
+  ses jeux que quand la personne l'envoie, sans ce qui lui est caché (§ 24).
 - La découverte est une indication, jamais une preuve (§ 4.1). Le nom et le
   logo d'un serveur non plus (§ 4.2).
 - Un serveur ne peut pas changer les réglages d'un client ni ajouter
@@ -3801,6 +3813,9 @@ trafic).
   faible l'est à l'appairage (§ 8.4, § 5.4) : avec elles, l'équation seule
   accepte une contrefaçon pour environ un message sur 8, pour les requêtes
   comme pour les homebrews.
+- Un jeu laissé avec lui aux autres consoles du compte (§ 23) attend que la personne qui les
+  tient accepte, sauf si elle a choisi `auto` ; il n'installe rien d'autre qu'un jeu de ce
+  serveur.
 - Non protégé : un appareil volé détient sa clé et son jeton jusqu'à ce que
   l'utilisateur le révoque ; un jeton porteur seul, qu'un serveur peut
   refuser (§ 5.4), fonctionne pour quiconque le copie.
@@ -3972,8 +3987,17 @@ navigateur où tourne un client Lantern, une page d'une autre origine).
   lue hors du stockage de son origine, et son jeton ne vaut rien sans elle
   (annexe A.7) ; un client dans un navigateur n'atteint que les serveurs
   auxquels son navigateur fait confiance, et ne demande jamais à son
-  utilisateur d'accepter un avertissement de certificat (annexe A.7).
-- Non protégé : un script qui s'exécute dans une page d'une origine
+  utilisateur d'accepter un avertissement de certificat (annexe A.7) ; un lien vers la page d'un
+  jeu ne change rien en étant ouvert, ne peut pas être encadré, et ne dit rien avant une
+  connexion (§ 24.1) ; la liste des jeux va à l'origine exacte d'un site que permet le
+  propriétaire du serveur, après un geste, et à personne d'autre, quelle que soit la page qui a
+  ouvert la fenêtre (§ 24.2) ; un site ne la prend que de la fenêtre et de l'origine qu'il a
+  ouvertes (§ 24.3).
+- Non protégé : une adresse mal saisie, ou saisie sur la foi de quelqu'un d'autre, mène à un faux
+  serveur, dont la page peut demander un mot de passe : l'hôte est montré d'abord, et les clés
+  d'accès (*passkeys*), qu'un navigateur lie à lui, ne donnent rien à un autre. Un script qui
+  s'exécute dans un site qui garde une adresse et une liste lit les deux, et rien de plus ;
+  un script qui s'exécute dans une page d'une origine
   autorisée (une faille de script intersite du client) se sert de la clé
   tant qu'il s'exécute ; un serveur qui autorise toutes les origines laisse
   n'importe quelle page qu'ouvre son utilisateur lire ce qu'il donne
@@ -4005,7 +4029,7 @@ l'intérieur d'un serveur) sont listées par identifiant sur la
 Avec un jeton, elle n'écrit que ce qu'elle supprime ensuite : des
 sauvegardes, les sauvegardes d'une app, la télémétrie d'une console qui
 n'existe pas, un lot de codes de triche, une demande, des éléments de
-synchronisation, les appareils qu'elle appaire et les invitations qu'elle
+synchronisation, un jeu laissé à son propre appareil, les appareils qu'elle appaire et les invitations qu'elle
 crée (ce que l'activité d'un compte en retient demeure, § 5.8), et, avec
 `--admin-writes`, un compte à elle, qu'elle supprime ensuite (§ 5.7), ses
 messages avec lui (§ 5.9). Avec `--static`, elle vérifie une bibliothèque statique (§ 21) au
@@ -4044,6 +4068,7 @@ suite ; `server/peer.py` est un pair de référence.
 | `+encrypted_saves` | Sauvegardes chiffrées de bout en bout conservées telles qu'envoyées (§ 9.4) |
 | `+app_backups` | Les sauvegardes propres d'une app, toujours chiffrées : conservées telles qu'envoyées, refusées en clair, limitées, effacées (§ 9.5) |
 | `+telemetry` | Télémétrie : ce que dit le serveur, un document gardé, refusé, arrêté et effacé, et jamais remis ; les classements qu'on en tire (§ 5.10) |
+| `+pickups` | Jeux laissés à une console : ce que chacune accepte, laisser, refus, états, annuler (§ 23) |
 | `+deltas` | Mises à jour différentielles : les index de morceaux, leur route et les morceaux qu'ils nomment (§ 22) |
 | `Lantern Static` | Une bibliothèque statique : son organisation, ses documents et ses fichiers (§ 21), sans les routes d'un serveur |
 
@@ -4066,7 +4091,7 @@ rapport.
 **Vecteurs de test** (`vectors/`), pour les bibliothèques de clients et de
 serveurs : requêtes signées (§ 5.4), signatures de homebrews (§ 8.4),
 l'icône d'un serveur (§ 4.2), empreintes SPKI (§ 5.3), chemins (§ 8.2), `version_code` par profil
-(annexe A), exigences (§ 8.7), `requires` et `includes` d'une app (§ 6.1, § 6.3), les consoles pour lesquelles un paquet est fait (§ 6.1, § 8.2), plafonds de classification (§ 5.6), ce qu'un client montre d'un message (§ 5.9), la télémétrie (§ 5.10), ce qui ralentit un téléchargement (§ 5.10, § 6.7), une maintenance (§ 4.4),
+(annexe A), exigences (§ 8.7), `requires` et `includes` d'une app (§ 6.1, § 6.3), les consoles pour lesquelles un paquet est fait (§ 6.1, § 8.2), plafonds de classification (§ 5.6), ce qu'un client montre d'un message (§ 5.9), la télémétrie (§ 5.10), ce qui ralentit un téléchargement (§ 5.10, § 6.7), une maintenance (§ 4.4), les jeux laissés à une console (§ 23), les liens depuis un site (§ 24),
 sauvegardes chiffrées et phrases de récupération (§ 9.4), les sauvegardes propres d'une app (§ 9.5), autorisations
 (§ 19.3) et leurs sources (§ 19.7), règle de fusion de la synchronisation (§ 20.4), JSON canonique
 (§ 2.3), organisation statique (§ 21.1), morceaux et leurs index (§ 22)
@@ -4154,8 +4179,8 @@ data: {"schema":1,"id":"r_7Qm2","platform":"switch","title_id":"0100ABCD00010000
 | `save` | Portée `saves` : les sauvegardes du compte lui-même | Une sauvegarde conservée : `{"schema":1, "platform", "title_id", "save_id", "created", "device"}` (§ 9). |
 | `sync` | Portée `sync.read` : celles du compte lui-même | `{"schema":1, "collection":"wishes", "rev":42}` : une collection a changé (§ 20). |
 | `message` | Portée `messages` : la conversation du compte lui-même, annonces comprises ; portée `admin` : celle de chaque compte, avec son `user` | Un message a été écrit : `{"schema":1, "id", "from", "level", "unread", "unread_quiet"}` (§ 5.9). Quand seul ce qui est lu, retiré ou répondu a changé, `{"schema":1, "unread"}`, sans `id`, au compte seul. |
-
 | `maintenance` | Chaque flux | `{"schema":1, "active":true, "spread":60}` : la `maintenance` de la poignée de main a changé (§ 4.4). Le client relit la poignée de main, après une attente qu'il tire au hasard entre 0 et `spread` secondes (0 à 3600). |
+| `pickup` | Portée `pickups` : ceux du compte lui-même | `{"schema":1, "id", "console", "platform", "title_id", "state"}` (§ 23.3) : un retrait a été laissé ou a changé d'état ; `"deleted": true` à la place de `state` quand il a été annulé. |
 | `shutdown` | Chaque flux | `{"schema":1, "retry":30}` : le serveur s'arrête ; le client se reconnecte au moins `retry` secondes plus tard. |
 
 - Un serveur MUST n'envoyer à un appelant que les événements de ce qu'il
@@ -4165,7 +4190,7 @@ data: {"schema":1,"id":"r_7Qm2","platform":"switch","title_id":"0100ABCD00010000
   [L-18.2-1] Un événement `library` ne nomme que les familles et les
   plateformes dont l'appelant voit un changement ; un changement qu'il ne
   peut pas voir ne lui donne aucun événement. Un événement qui nomme un titre
-  (`request`, `save`) n'est pas envoyé à un jeton dont le plafond cache ce
+  (`request`, `save`, `pickup`) n'est pas envoyé à un jeton dont le plafond cache ce
   titre, que ce soit la demande ou la sauvegarde du compte lui-même, ou un
   jeton de la portée `admin` ; un titre que le serveur n'a pas est non classé,
   comme au § 5.6.
@@ -4823,7 +4848,7 @@ racine.
   quand elle n'en a pas), et donner 0 dans `features` à chaque famille
   qu'une bibliothèque statique ne peut pas proposer : `changes`,
   `sections`, `saves`, `encrypted_saves`, `app_backups`, `requests`, `pairing`,
-  `signatures`, `account`, `messages`, `telemetry`, `admin`, `events`, `peers`
+  `signatures`, `account`, `messages`, `telemetry`, `pickups`, `admin`, `events`, `peers`
   et `sync` (ou l'omettre). [L-21.2-1]
 - Il peut porter `about` (§ 4.2), dont l'icône est un fichier de la
   bibliothèque (`v1/blobs/sha256/<hex>`) ; il n'a pas d'`account_url`.
@@ -5161,6 +5186,285 @@ MUST NOT y voir une faute. [L-22.6-13]
   et n'ouvrir pas plus de connexions pour deux qu'il n'en ouvrirait pour un. [L-22.6-16]
 
 Conseils en annexe B.5. Vecteurs de test : `vectors/several-servers.json`.
+
+## 23. Jeux laissés à une console (fonctionnalité `pickups`, portée `pickups`)
+
+Une personne choisit un jeu sur son téléphone, ou sur la page de son serveur,
+et une de ses consoles le trouve à son prochain passage. Un **retrait**
+(*pickup*) est un jeu laissé à une console, qui vient le prendre : ce n'est pas
+un ordre. La console, et la personne qui la tient, ont le dernier mot. Personne
+n'atteint une console endormie, ou dont le client est fermé : le retrait attend
+sur le serveur.
+
+| Route | Rôle |
+|---|---|
+| `GET <base>/v1/pickups/consoles` | Les consoles du compte qui ont dit ce qu'elles font d'un retrait : une page, comme au § 6.2. |
+| `PUT <base>/v1/pickups/consoles/current` | `{"schema":1, "accept":"ask"}` : l'appareil appelant dit ce qu'il en fait → `200` la console. Il faut une plateforme (§ 4.3). |
+| `GET <base>/v1/pickups` | Les retraits du compte, du plus récent au plus ancien : une page, comme au § 6.2. `?console=` garde ceux d'une console (son identifiant, ou `current` pour l'appelant), `?state=` ceux d'un état (ou `open`, pour `waiting`, `seen` et `queued`) ; la plateforme nommée (§ 4.3), ceux de cette plateforme. |
+| `POST <base>/v1/pickups` | Laisse des jeux à des consoles → `201`, ci-dessous. |
+| `PUT <base>/v1/pickups/{id}/state` | `{"schema":1, "state":"queued"}` : la console dit ce qu'un retrait est devenu → `200` le retrait. |
+| `DELETE <base>/v1/pickups/{id}` | En annule un → `204`. |
+
+`features.pickups` est au-dessus de 0 pour un jeton d'un compte actif qui détient
+les portées `pickups` et `library`. Un appareil appairé avant que son client ne
+demande `pickups` s'appaire de nouveau pour l'obtenir, comme pour `messages`
+(§ 5.9), et un serveur MAY de même donner la portée aux comptes qu'il a déjà :
+elle n'ouvre que ce qui est au compte lui-même.
+
+- Un serveur MUST laisser son propriétaire désactiver cette famille. [L-23-1]
+- Il MUST ne donner les retraits et les consoles d'un compte qu'à ce compte, et
+  n'accepter un retrait que pour une console du compte de l'appelant. [L-23-2] Un
+  administrateur n'a aucune route ici : pour signaler un jeu à quelqu'un, il y a
+  le message et son bouton (§ 5.9).
+
+### 23.1 Ce qu'une console accepte
+
+```json
+{"schema": 1, "total": 2, "next": null, "items": [
+  {"id": "d_4kP9", "device": "Living room Switch", "platform": "switch", "accept": "ask",
+   "current": true, "last_used": "2026-12-24T18:03:00Z"},
+  {"id": "d_7mQ2", "device": "Lea's Switch", "platform": "switch", "accept": "none",
+   "last_used": "2026-12-20T09:41:00Z"}]}
+```
+
+`accept` vaut `none`, `ask` ou `auto` : aucun retrait, demander sur la console
+avant chacun, ou les mettre dans sa file sans demander. `id`, `device`, `current`
+et `last_used` sont ceux du § 5.8. Une console qui ne l'a jamais dit n'est pas
+dans la liste, et ne reçoit rien.
+
+- Un client MUST commencer à `ask`, [L-23.1-1] et MUST NOT passer à `auto` sans que
+  son utilisateur l'ait choisi sur cette console : rien de ce que dit le serveur
+  n'y change quoi que ce soit. [L-23.1-2]
+- Là où son utilisateur choisit, un client MUST dire que le serveur apprend ce que
+  devient chaque jeu laissé là. [L-23.1-3]
+- Un jeton qui porte un plafond de classification (§ 5.6) n'a jamais `auto` : un
+  serveur MUST y répondre `403` `forbidden`, et donner et appliquer `ask` pour une
+  console plafonnée depuis. [L-23.1-4]
+- Quand une console passe à `none`, un serveur MUST mettre à `declined` les
+  retraits qui sont `waiting` ou `seen` pour elle. [L-23.1-5]
+- Un serveur MUST sortir de la liste l'appareil dont le jeton est révoqué, expiré ou
+  déconnecté, et effacer ses retraits. [L-23.1-6]
+
+### 23.2 Laisser un jeu
+
+```json
+{"schema": 1, "client_id": "n5Yw0Kq2Zr8Tb1Lx", "platform": "switch",
+ "title_ids": ["0100ABCD00010000"], "consoles": ["d_4kP9", "d_7mQ2"]}
+```
+
+→
+
+```json
+{"schema": 1, "items": [
+   {"id": "pk_81", "platform": "switch", "title_id": "0100ABCD00010000", "name": "Frostline Tales",
+    "console": "d_4kP9", "state": "waiting", "by": "Lea's phone",
+    "created": "2026-12-24T09:12:00Z", "updated": "2026-12-24T09:12:00Z", "expires": "2027-01-23T09:12:00Z"}],
+ "refused": [{"title_id": "0100ABCD00010000", "console": "d_7mQ2", "reason": "console"}]}
+```
+
+- `title_ids` : 1 à 8, chacun une fois ; `consoles` : 1 à 32 identifiants du § 23.1,
+  chacun une fois, ou `"all": true` à la place, pour celles de cette plateforme dont
+  `accept` n'est pas `none` à l'arrivée de la requête. Une console ajoutée plus tard
+  n'en reçoit rien. Un serveur MUST répondre `400` aux deux ensemble, à aucun des
+  deux, et à un identifiant qui n'a pas sa forme. [L-23.2-1]
+- Il y a un retrait par jeu et par console. `name` est celui de la bibliothèque,
+  quand l'appelant peut le voir ; `by`, le nom de l'appareil qui l'a laissé, absent
+  quand c'est une page du serveur. Seul le titre est laissé : la console choisit ses
+  paquets comme quand son utilisateur demande ce jeu là.
+- Un serveur MUST décider pour chaque jeu et chaque console à part, et dire dans
+  `refused` ceux qu'il n'a pas pris, avec le premier `reason` qui s'applique :
+  [L-23.2-2]
+
+| `reason` | Quand |
+|---|---|
+| `title` | La bibliothèque n'a pas ce jeu pour cet appelant. |
+| `console` | Ce n'est pas une console du § 23.1 de ce compte et de cette plateforme, ou elle n'en accepte aucun. |
+| `rating_cap` | Le plafond de classification de la console cache le jeu (§ 5.6). |
+| `waiting` | Le même jeu est déjà ouvert pour cette console. |
+| `full` | `limits.pickups_per_console` ou `limits.pickups_per_account` est atteint. |
+
+- Un jeu que cache le plafond de l'appelant MUST être refusé avec `title`, comme un
+  jeu que la bibliothèque n'a pas. [L-23.2-3]
+- Le statut est `201` quand quelque chose a été laissé, et `200` sinon.
+- `client_id` est tiré comme au § 5.9, et renvoyé avec la même requête faute de
+  réponse. Un serveur MUST alors répondre `200` avec les retraits qu'il a créés pour
+  lui, tels qu'ils sont à présent, et n'en créer aucun ; [L-23.2-4] et répondre `409`
+  `conflict` quand le contenu est autre. [L-23.2-5] Il s'en souvient pendant
+  `limits.pickup_days`.
+- Un client SHOULD dire avant l'envoi qu'une console prend le jeu à son prochain
+  passage, et montrer `last_used`. [L-23.2-6]
+
+### 23.3 Ce qu'il devient
+
+| De | À | Qui |
+|---|---|---|
+| (rien) | `waiting` | Le compte le laisse. |
+| `waiting` | `seen` | La console : il a été montré à son utilisateur. |
+| `waiting`, `seen` | `queued` | La console : il est dans sa file. |
+| `waiting`, `seen`, `queued` | `installed` | La console : le jeu y est, à présent ou déjà. |
+| `waiting`, `seen`, `queued` | `declined` | La console : son utilisateur n'en veut pas. |
+| `waiting`, `seen`, `queued` | `failed` | La console, avec un `reason`. |
+| `waiting`, `seen`, `queued` | `expired` | Le serveur, `limits.pickup_days` après son dernier changement. |
+
+`installed`, `declined`, `failed` et `expired` sont définitifs. `reason` va avec
+`failed`, et vaut `space` (pas de place), `incompatible` (cette console ne peut pas
+le lancer ou l'installer), `gone` (le serveur ne le donne plus), `download`,
+`install` ou `other`.
+
+- Un serveur MUST ne changer un état que comme le dit le tableau : `409` `conflict`
+  pour un autre passage, `200` et rien de changé pour l'état qu'il a déjà. [L-23.3-1]
+  Il MUST répondre `400` à un état que la console ne peut pas donner (`waiting`,
+  `expired`, ou un qu'il ne connaît pas), à `failed` sans un `reason` qu'il connaît,
+  et à un `reason` avec un autre état. [L-23.3-2]
+- Un serveur MUST accepter un état de la console à qui le retrait est destiné, et
+  d'aucune autre : `403` `forbidden` pour un autre appareil du compte, `404` pour
+  celui d'un autre compte. [L-23.3-3]
+- Un serveur qui offre cette famille MUST donner dans `limits` `pickup_days`, de 1 à
+  30 ; `pickups_per_console`, de 1 à 100 ; et `pickups_per_account`, de 1 à 1000, ces
+  deux-là comptant les ouverts. [L-23.3-4] 30, 50 et 200 sont de bons défauts. Il MUST
+  effacer un retrait `pickup_days` après son passage à un état définitif. [L-23.3-5]
+- Un serveur MUST omettre, pour un jeton qui porte un plafond de classification,
+  chaque retrait d'un jeu qu'il ne donnerait pas à ce jeton, caché ou absent de la
+  bibliothèque sans distinction, quel que soit celui qui l'a laissé, et répondre `404`
+  à son identifiant. [L-23.3-6]
+- `DELETE` annule un retrait dans n'importe quel état, depuis n'importe quel appareil
+  du compte. La console qui ne l'a pas commencé l'abandonne ; celle qui l'a commencé
+  peut continuer.
+- Un lecteur MUST sauter un retrait sans `title_id` qu'il puisse lire, et ne rien
+  faire d'un retrait dont il ne connaît pas le `state`. [L-23.3-7]
+- Un serveur qui offre `events` MUST envoyer l'événement `pickup` (§ 18.2) quand un
+  retrait est laissé, change d'état ou est annulé. [L-23.3-8]
+
+### 23.4 Ce que fait une console
+
+- Un client MUST lire `?console=current&state=open`, et n'agir sur aucun autre.
+  [L-23.4-1] Il regarde quand il s'ouvre, quand il se réveille et à l'événement
+  `pickup` (annexe B.22).
+- Avec `ask`, il MUST montrer ce qui a été laissé, et par qui, et n'ajouter à sa file
+  que ce que son utilisateur accepte sur cette console. [L-23.4-2]
+- Un retrait ne donne aucun droit et ne fait sauter aucune vérification : un client
+  MUST lire le titre et ses paquets par les routes du serveur lui-même, et soumettre
+  le téléchargement et l'installation à chaque règle, réglage, contrôle parental et
+  question que rencontre un jeu demandé là par son utilisateur. [L-23.4-3]
+- Un client MUST NOT supprimer, déplacer, lancer ni remplacer quoi que ce soit, ni
+  changer un réglage, à cause d'un retrait ; celui qui manque de place le dit, avec
+  `failed` et `space`. [L-23.4-4]
+- Le même jeu laissé par deux serveurs SHOULD n'être qu'une fois dans la file.
+  [L-23.4-5]
+- Un client dont l'utilisateur a cessé d'accepter MUST dire `none` au serveur, dès
+  qu'il peut le joindre, et n'en prendre aucun d'ici là. [L-23.4-6]
+
+Conseils en annexe B.22. Vecteurs de test : `vectors/pickups.json`.
+
+## 24. Liens depuis un site web
+
+Un site qui parle de jeux peut mener son visiteur à son propre serveur, avec un jeu
+déjà choisi, sans compte, sans jeton et sans requête à ce serveur : il y ouvre une
+page, où la personne est chez elle. Et il peut garder, dans le navigateur, la liste
+des jeux qu'a ce serveur, une fois que la personne la lui a envoyée.
+
+Ces deux adresses sont des pages pour un navigateur, à la racine de l'origine. Ce ne
+sont pas des routes de ce texte : le § 2.4 et le § 2.5 ne s'y appliquent pas, et une
+page peut avoir la session des pages propres du serveur. Un serveur dit lesquelles il
+a dans sa poignée de main (§ 4.2), dans `pages` : `title` (§ 24.1), `share` (§ 24.2).
+Un serveur plus ancien répond `404`.
+
+### 24.1 La page d'un jeu
+
+`GET /.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`
+
+`title_id` porte 1 à 8 identifiants, séparés par des virgules, puisqu'un jeu peut en
+avoir un par région : la page montre ceux qu'a la bibliothèque. Ce que la personne
+peut y faire revient au serveur : le laisser à ses consoles (§ 23), le souhaiter
+(§ 20), le demander (§ 11).
+
+- Un serveur MUST répondre `400`, avec une page qui ne répète rien de la requête, quand
+  `platform` ou `title_id` manque, est donné deux fois ou n'a pas sa forme (§ 4.3,
+  § 6.1). [L-24.1-1] Il ignore tout autre paramètre.
+- Ouvrir l'adresse MUST ne rien changer, que la personne soit connectée ou non : aucun
+  retrait, souhait ni demande n'en naît. [L-24.1-2]
+- Ce que la personne y fait ensuite MUST passer par un `POST` qui porte une valeur que
+  ce serveur a créée pour cette session, et qu'aucun autre site ne peut connaître ; un
+  serveur refuse celui dont l'`Origin` n'est pas la sienne. [L-24.1-3]
+- Un serveur MUST ne prendre de la requête que la plateforme et les identifiants :
+  chaque nom, image et adresse qu'il montre est de lui. [L-24.1-4]
+- Tant que la personne n'est pas connectée, un serveur dont la bibliothèque n'est pas
+  ouverte à tous MUST répondre la même chose, quels que soient les identifiants bien
+  formés qu'il a reçus. [L-24.1-5]
+- Une fois qu'elle l'est, un jeu qui lui est caché (§ 5.6) MUST être montré comme un jeu
+  que la bibliothèque n'a pas, dans les mêmes mots. [L-24.1-6]
+- Un serveur MUST NOT accepter d'adresse où revenir, ni mener de lui-même de ces pages à
+  une autre origine. [L-24.1-7]
+- Aucune des deux pages ne peut être encadrée ni lue par un autre site : un serveur MUST
+  envoyer `Content-Security-Policy` avec `frame-ancestors 'none'`, et aucun
+  `Access-Control-Allow-Origin`. [L-24.1-8] Il SHOULD envoyer `Cache-Control: no-store` et
+  `Referrer-Policy: same-origin`. [L-24.1-9] (Avec `no-referrer`, un navigateur envoie
+  `Origin: null` avec les formulaires de la page elle-même, ce que refuse la règle
+  ci-dessus.)
+- Un bouton qui envoie ou partage SHOULD ne rien faire pendant la première demi-seconde où
+  la page est visible, pour qu'un clic commencé sur une autre page ne finisse pas dessus.
+  [L-24.1-10]
+- Un cookie de session en `SameSite=Strict` ne vient pas avec un lien d'un autre site, ni
+  après une redirection. Un serveur SHOULD le garder ainsi, et faire que la page se
+  recharge une fois depuis sa propre origine, plutôt que de l'assouplir ou de demander de
+  se connecter à qui l'est déjà. [L-24.1-11]
+
+### 24.2 Partager la liste des jeux
+
+`GET /.well-known/lantern-share?platform=switch&origin=https://games.example.org&state=…`
+
+`origin` est celle du site, telle que l'écrit un navigateur ; `state`, 22 à 64 lettres,
+chiffres, `_` et `-`, tirés au hasard par le site pour cette fois. La page dit à quel site
+elle enverrait quoi, et a un seul bouton. Quand on le presse, elle envoie un seul message
+(`postMessage`, le standard HTML du WHATWG) à la fenêtre qui l'a ouverte, puis se ferme :
+
+```json
+{"schema": 1, "lantern": "titles", "state": "n5Yw0Kq2Zr8Tb1Lx7cVd3f", "platform": "switch",
+ "title_ids": ["0100ABCD00010000", "0100ABCD00020000"], "complete": true}
+```
+
+- Un serveur MUST ne partager qu'avec une origine d'une liste que son propriétaire peut
+  lire et changer. [L-24.2-1] La liste peut être livrée avec une origine ou deux. Avec une
+  autre `origin`, la page dit qu'elle ne partage pas avec elle, et n'a pas de bouton.
+- Il MUST ne rien envoyer avant que la personne, connectée, presse le bouton d'une page qui
+  nomme l'hôte entier d'`origin`. [L-24.2-2] Rien ne retient ce geste pour une autre fois.
+- Le message MUST avoir `origin` pour cible exacte, jamais `*`, [L-24.2-3] pour qu'un
+  navigateur ne le donne à aucun autre site, quel que soit celui qui a ouvert la page.
+- Il MUST contenir ce qui est ci-dessus et rien d'autre : aucun nom du compte, du serveur
+  ou d'un jeu, aucun jeton, version, nombre ni date. [L-24.2-4]
+- `title_ids` sont les jeux de la plateforme que peut voir la personne connectée, chacun une
+  fois, 50 000 au plus. Un serveur MUST omettre ceux qui lui sont cachés (§ 5.6), et ne dire
+  nulle part, ni au site ni sur la page, qu'il y en avait. [L-24.2-5] `complete` ne vaut
+  `false` que quand 50 000 n'ont pas suffi ; ceux envoyés sont alors les derniers ajoutés.
+- La page MUST n'écouter aucun message. [L-24.2-6]
+- Le lien de la fenêtre avec celle qui l'a ouverte doit durer jusqu'au geste : un serveur MUST
+  NOT envoyer, sur cette page ni sur la connexion par laquelle elle passe, un
+  `Cross-Origin-Opener-Policy` autre que `unsafe-none`. [L-24.2-7]
+
+### 24.3 Le site
+
+- Un site MUST ne prendre l'adresse d'un serveur que de la personne qui la saisit, jamais d'un
+  lien, d'un paramètre ni d'un fichier. [L-24.3-1] Il garde une origine : `https`, un hôte, et
+  un port s'il le faut ; il MUST refuser tout autre schéma, un utilisateur ou un mot de passe,
+  un chemin, une requête et un fragment. [L-24.3-2]
+- Il MUST montrer l'hôte entier à côté de ce qui l'ouvre, et ne l'ouvrir que sur un clic.
+  [L-24.3-3] Un lien vers le § 24.1 porte `rel="noopener noreferrer"` ; la fenêtre du § 24.2 a
+  besoin de celle qui l'a ouverte, et est la seule qui la garde.
+- Il MUST ne lire un message que quand son `origin` est celle qu'il a ouverte, sa `source` la
+  fenêtre que le site a ouverte, et que son `state`, sa `platform` et sa forme sont ceux
+  attendus ; il laisse tomber tout autre, ne répond à aucun, et cesse d'écouter après le premier
+  qu'il accepte. [L-24.3-4]
+- Il MUST vérifier chaque identifiant d'après la forme de la plateforme (annexe A), et laisser
+  tomber le message entier quand un seul ne l'a pas, ou quand il y en a plus de 50 000.
+  [L-24.3-5]
+- L'adresse et la liste MUST rester dans le navigateur, dans le stockage de l'origine du site
+  lui-même : dans aucune requête, URL, journal ni mesure d'audience. [L-24.3-6] Le site MUST
+  laisser la personne effacer les deux à tout moment. [L-24.3-7]
+- La liste est un souvenir, pas une réponse : un site SHOULD dire de quand elle date. [L-24.3-8]
+  Elle ne prouve jamais qu'un jeu est là, ni, que `complete` soit vrai ou non, qu'il manque :
+  certains peuvent être cachés.
+
+Conseils en annexe B.23. Vecteurs de test : `vectors/links.json`.
 
 ## Annexe A — Profils de plateforme
 
@@ -6005,6 +6309,35 @@ de l'appareil.
 - Quand elle est finie, ne le dire que là où l'utilisateur l'attendait.
 - Comparer les heures avec l'horloge du serveur (B.9).
 
+### B.22 Jeux laissés à une console
+
+- Regarder une fois à l'ouverture de l'app, une fois après un réveil, et à chaque événement
+  `pickup` ; sans flux, avec les changements de la bibliothèque. Jamais de boucle à part.
+- Mettre ce qui a été laissé en premier sur l'écran d'accueil : « Le téléphone de Lea vous a
+  laissé Frostline Tales », avec *Ajouter à la file* et *Non merci*. Dire `seen` quand il a été
+  à l'écran, pas quand il a été lu sur le serveur.
+- Garder les réponses qui n'ont pas pu partir, et les envoyer ensuite, dans l'ordre. Un `409`
+  ou un `404` veut dire que le serveur a avancé : relire, et laisser tomber la sienne.
+- Un jeu déjà installé est `installed` tout de suite, sans question.
+- Du côté de l'envoi : « Switch du salon le trouvera la prochaine fois que l'app y sera ouverte.
+  Vue hier, à 18 h 03. » Ensuite, montrer l'état en mots, et *Annuler* tant qu'il est ouvert.
+- Nommer chaque refus par ce que la personne peut faire : l'activer sur cette console, attendre,
+  ou rien. Pour `title`, dire que le serveur n'a pas le jeu, et rien de plus.
+
+### B.23 Un site qui mène à des serveurs
+
+- Demander l'adresse une fois, et accepter `shelf.example.org` tel que saisi : ajouter
+  `https://`, puis montrer ce qui a été gardé. En garder plusieurs, et laisser la personne
+  choisir.
+- Ouvrir la fenêtre du § 24.2 dans le clic lui-même, sinon le navigateur la bloque. Renoncer
+  quand elle est fermée sans message : la personne a changé d'avis, ce qui n'est pas une erreur.
+- Dire « Sur votre serveur, au 24 décembre » et jamais « disponible ». Proposer d'actualiser et
+  d'effacer, côte à côte. Les navigateurs effacent d'eux-mêmes ce stockage : Safari après sept
+  jours sans visite.
+- Un serveur à la maison peut avoir un certificat contre lequel le navigateur met en garde, ou
+  ne répondre que sur le réseau de la maison : le dire à côté du lien, et ne jamais dire à la
+  personne de passer outre un avertissement.
+
 ## Annexe C — La route vers la 1.0
 
 Non normatif : ce dont ce texte a besoin avant sa version 1.0, quand
@@ -6021,7 +6354,7 @@ critère à ce brouillon, le 0.11.
 
 Ensuite, à la 1.0 :
 
-- Les familles au-delà du cœur (§ 7 à § 11, § 18 à § 22) peuvent rester au
+- Les familles au-delà du cœur (§ 7 à § 11, § 18 à § 24) peuvent rester au
   `schema` 1 et continuer de grandir après la 1.0, par ajouts seulement
   (§ 3.5).
 - La règle des brouillons (§ 3.5) prend fin : un changement de forme fait
@@ -6044,7 +6377,7 @@ différences (§ 22), sur la liste jusqu'au 0.6, sont tranchés par le 0.7.
 |---|---|
 | § 2 à § 14, et § 17 : le cœur | Tranché : aucune partie marquée « à vérifier » (critère 2). |
 | § 5.4, § 9.4, § 9.5 et § 19 : les requêtes signées, les sauvegardes chiffrées, les autorisations et les pairs | Tranché dans ce texte, et encore à faire relire par quelqu'un qui ne les a pas écrits (critère 4). |
-| § 7 à § 11 et § 18 à § 22 : les familles au-delà du cœur | Tranché dans leur forme ; elles pourront encore grandir par ajouts après la 1.0 (§ 3.5). |
+| § 7 à § 11 et § 18 à § 24 : les familles au-delà du cœur | Tranché dans leur forme ; elles pourront encore grandir par ajouts après la 1.0 (§ 3.5). |
 | Annexe A : le profil de la Switch | Complet. |
 | Annexe A.2 à A.6 : les profils des autres brouillons | En brouillon, chacun avec ses « (à vérifier) », à trancher par quelqu'un qui connaît la plateforme. |
 | Annexe A.7 : le navigateur | Tranché par le 0.7. |
@@ -6065,6 +6398,8 @@ Le texte est long, et un client ou un serveur n'a pas besoin de tout. Le tableau
 | Des sauvegardes | § 9 | § 9.4 (chiffrement sur l'appareil et sa clé) |
 | Une app qui parle de sa console à un serveur | § 5.8, § 5.10, annexe B.18 | § 5.9 (ce que le serveur écrit ensuite) |
 | Une app qui garde ses propres données sur un serveur | § 9.4, § 9.5, annexe B.17 | § 5.2 (sa portée, à l'appairage) |
+| Une app ou une page qui envoie un jeu à une console | § 23, annexe B.22 | § 18 (événements), § 5.8 (les appareils) |
+| Un site web qui mène à des serveurs | § 24, annexe B.23 | L'annexe A pour les identifiants |
 | Un client qui tourne en arrière-plan (domotique, homebrew d'une console pendant que son utilisateur joue) | § 18, § 6.4, annexe B.10 | § 20 (synchro) |
 | Un serveur | § 2 à § 6, § 12 à § 14, § 17 | § 15 et § 16 ; puis chaque famille qu'il offre |
 | Un miroir ou un pair | § 19 | § 6.6 (fichiers et plages), § 22.4 et § 22.5 (vérifier un fichier à mesure qu'il arrive) |
@@ -6096,7 +6431,8 @@ Chaque mot est celui du texte ; la section qui le suit le définit.
 - **Pair** (*peer*) : une console appariée qui sert, sur son réseau, les fichiers de son serveur qu'elle détient (§ 19.4).
 - **Épinglage** (*pinning*) : garder le SHA-256 entier de la clé d'un serveur pour son `uid` et refuser toute autre (§ 5.3).
 - **Plateforme** et **profil** : la plateforme sur laquelle tourne une appli, et la partie de l'annexe A qui dit ce qui change pour elle : identifiants, formats, chemins et racines (§ 4.3).
-- **Portée** (*scope*) : ce qu'un jeton laisse faire à son appareil : `library`, `saves`, `cheats`, `cheats.write`, `requests`, `admin`, `sync.read`, `sync.write`, `account`, `messages`, `app_backups` (§ 4.2).
+- **Retrait** (*pickup*) : un jeu laissé à une console, qui le trouve à son prochain passage et décide (§ 23).
+- **Portée** (*scope*) : ce qu'un jeton laisse faire à son appareil : `library`, `saves`, `cheats`, `cheats.write`, `requests`, `admin`, `sync.read`, `sync.write`, `account`, `messages`, `app_backups`, `pickups` (§ 4.2).
 - **Classement** (*ranking*) : une section dont l'ordre vient de ce que jouent, ont ou téléchargent les comptes qui l'ont accepté (§ 5.10, § 6.5).
 - **Clé de sauvegarde** (*save key*) : 32 octets aléatoires que détiennent les appareils d'un utilisateur et qu'aucun serveur ne voit, qui ouvrent ses sauvegardes chiffrées ; écrite, c'est la phrase de récupération (§ 9.4).
 - **Schéma** (*schema*) : l'entier de chaque document qui dit sa forme, qu'un lecteur qui ne la connaît pas laisse de côté (§ 3.2).
@@ -6140,6 +6476,7 @@ Une aide à la lecture du § 15 et du § 16, tirée des exigences qui portent le
 - dit qui voit les classements et de combien de comptes un jeu a besoin, et redemande quand ce nombre baisse (`L-5.10-47`, `L-5.10-50`, `L-5.10-58`) ;
 - n'y met ni nom, ni identifiant du matériel, ni jour ni heure (`L-5.10-18`, `L-5.10-19`) ;
 - ne parle à un serveur que des téléchargements qu'il a faits depuis lui, en nombres et en débits arrondis (`L-5.10-59` à `L-5.10-62`) ;
+- demande avant de prendre un jeu qu'on lui a laissé, sauf si son utilisateur en a choisi autrement sur cette console, et le soumet à chaque vérification (`L-23.1-1`, `L-23.1-2`, `L-23.4-2` à `L-23.4-4`) ;
 - borne tout ce qu'il lit (`L-13-1`).
 
 **Un serveur :**
@@ -6157,7 +6494,11 @@ Une aide à la lecture du § 15 et du § 16, tirée des exigences qui portent le
 - ne dit une limite posée sur un compte qu'à ce compte (`L-6.7-3`) ;
 - ne nomme comme source qu'un miroir qui détient le fichier et demande une autorisation, et continue de servir lui-même le fichier (`L-19.7-2`, `L-19.7-3`) ;
 - garde les octets d'une sauvegarde chiffrée tels qu'envoyés (`L-9.4-4`, `L-9.5-8`) ;
-- ne propose les sauvegardes d'apps qu'une fois que son propriétaire les a activées, et en refuse une en clair (`L-9.5-1`, `L-9.5-5`).
+- ne propose les sauvegardes d'apps qu'une fois que son propriétaire les a activées, et en refuse une en clair (`L-9.5-1`, `L-9.5-5`) ;
+- ne laisse un jeu qu'aux consoles du compte de l'appelant, et n'accepte un état que de cette console (`L-23-2`, `L-23.3-3`) ;
+- ne change rien quand un lien est ouvert, ne dit rien avant une connexion, et ne partage sa liste que sur un geste, avec une origine que permet son propriétaire, sans un mot sur ce qui est caché (`L-24.1-2`, `L-24.1-5`, `L-24.2-1` à `L-24.2-5`).
+
+**Un site web** ne prend l'adresse d'un serveur que de la personne, ne lit la liste que de la fenêtre et de l'origine qu'il a ouvertes, et garde les deux dans le navigateur (`L-24.3-1`, `L-24.3-4`, `L-24.3-6`).
 
 **Un pair** ne sert qu'avec une autorisation qui se vérifie, que des fichiers qu'il détient en entier, et qu'aux adresses de ses propres réseaux (`L-19.4-1`, `L-19.4-2`, `L-19.4-3`).
 
@@ -6180,7 +6521,7 @@ Non normatif : les documents sur lesquels ce texte s'appuie, et pour quoi. Les e
 | RFC 9114, RFC 6797 | HTTP/3 (§ 2), et `Strict-Transport-Security` (§ 2). |
 | RFC 9562 | Les UUID : la forme de `uid` (§ 4.2). |
 | RFC 8246 | `immutable` dans `Cache-Control` (§ 14). |
-| RFC 8615 | L'URI bien connue `/.well-known/lantern` (§ 4.2). |
+| RFC 8615 | Les URI bien connues `/.well-known/lantern` (§ 4.2), `/.well-known/lantern-title` et `/.well-known/lantern-share` (§ 24). |
 | RFC 6585 | `429 Too Many Requests` (§ 12). |
 | RFC 8288, RFC 8594, RFC 9745 | `Link`, `Sunset` et `Deprecation` (§ 3.4). |
 | RFC 7932, RFC 8878 | Les codages de contenu Brotli et Zstandard (§ 2.1). |
@@ -6196,7 +6537,7 @@ Non normatif : les documents sur lesquels ce texte s'appuie, et pour quoi. Les e
 
 ### E.3 Noms enregistrés
 
-Aucun. Le suffixe d'URI bien connue `lantern` (§ 4.2) et les en-têtes de requête et de réponse `Lantern-*` (§ 2, § 8, § 9) sont propres à Lantern, ne figurent dans aucun registre de l'IANA, et aucun enregistrement n'est demandé : un nom qu'une autre partie aurait pris serait découvert par la poignée de main (§ 4.2), que tout client lit en premier.
+Aucun. Les suffixes d'URI bien connue `lantern` (§ 4.2), `lantern-title` et `lantern-share` (§ 24) et les en-têtes de requête et de réponse `Lantern-*` (§ 2, § 8, § 9) sont propres à Lantern, ne figurent dans aucun registre de l'IANA, et aucun enregistrement n'est demandé : un nom qu'une autre partie aurait pris serait découvert par la poignée de main (§ 4.2), que tout client lit en premier.
 
 ## Modifications {#changes}
 
@@ -6911,3 +7252,20 @@ Aucun. Le suffixe d'URI bien connue `lantern` (§ 4.2) et les en-têtes de requ�
     `vectors/several-servers.json`.
   - Un client plus ancien prend chaque fichier à un seul serveur, comme avant. Avec un serveur
     plus ancien, qui ne donne pas de `chunks`, un client prend le fichier à un serveur à la fois.
+- À venir (pas encore numéroté) : un jeu laissé à une console, et des liens depuis un site web.
+  Des ajouts seulement : `schema` reste à 1.
+  - La famille `pickups` (§ 23) et sa portée : un jeu choisi sur un téléphone ou sur la page du
+    serveur attend l'une des consoles du compte, ou toutes, qui le trouve à son prochain passage.
+    La console demande, sauf si son utilisateur en a choisi autrement là, et dit ce qu'il est
+    devenu (`L-23-1` à `L-23.4-6`). `limits.pickup_days`, `limits.pickups_per_console` et
+    `limits.pickups_per_account` (§ 4.2) ; l'événement `pickup` (§ 18.2). Supprimer un compte les
+    efface (`L-5.7-7`). Niveau `+pickups` (§ 17), conseils en annexe B.22. Vecteurs :
+    `vectors/pickups.json`.
+  - Deux pages pour un navigateur (§ 24), nommées dans `pages` de la poignée de main
+    (`L-4.2-18`) : `/.well-known/lantern-title`, la page d'un jeu, qui ne change rien en étant
+    ouverte, et `/.well-known/lantern-share`, par laquelle une personne envoie la liste de ses
+    jeux à un site web que permet le propriétaire du serveur, par `postMessage`, sans jeton
+    (`L-24.1-1` à `L-24.3-8`). Conseils en annexe B.23. Vecteurs : `vectors/links.json`.
+  - Un client plus ancien ignore tout cela, et ne reçoit aucun retrait, puisqu'il n'a jamais dit
+    qu'il en accepte. Avec un serveur plus ancien, `features.pickups` est absent, et les pages
+    répondent `404` : un client cache la fonction, et le lien d'un site ne mène nulle part.
