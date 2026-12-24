@@ -116,7 +116,11 @@ The protocol's features, version by version, moved out of the README. [SPEC.md](
   them; the console finds it at its next visit, asks unless told otherwise, and says what became of it. It gives no right and
   skips no check. And **links from a web site**: two pages of a server, a game's (`/.well-known/lantern-title`) and the one
   that sends the list of one's games to a site its owner allows (`/.well-known/lantern-share`), which stays in the browser;
-  the site gets neither an account nor a token. Additions only: `schema` stays 1.
+  the site gets neither an account nor a token.
+  **One file from several servers**: two servers that know nothing of each
+  other and list the same SHA-256 hold the same file, so a client can go on with one when the other stops, or read both
+  at once, each chunk checked by one index, each server getting its own credentials alone and never learning of the
+  other. Additions only: `schema` stays 1.
 - **What 0.11 adds**: TLS 1.2 at least on both sides, `Strict-Transport-Security` for a server that browsers
   reach, a `uid` that is a random UUID of version 4 or 7 in lower case, and `immutable` for what an address names
   by its SHA-256; the suite checks them. Annex E says that no name is registered with IANA.

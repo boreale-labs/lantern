@@ -45,6 +45,11 @@ for the conformance suite to apply to what a server serves.
   one before it uses it; delta_plan() and assemble(), a file put together
   from the chunks of what the client holds and ranges of the file, checked
   chunk by chunk, then whole;
+- one file from several servers (§ 22.6): same_file(), shared_index(), which
+  servers it may be read from at once and by which index, take_shared(), the
+  file read from them, tells_of_others(), what a request must not carry,
+  servers_to_ask(), each server's own limits, and may_finish(), the end of an
+  installation (§ 22.5);
 - telemetry (§ 5.10): telemetry_plan(), what a client asks its user and what it
   may send, and minutes_played(), which tells 0 from what is not known;
 - what slows a download: read_pace(), what a server says of itself (§ 6.7);
@@ -1220,6 +1225,7 @@ def sync_wins(sent, have):
 
 CDC_ALG = "lantern-cdc-1"
 FIXED_ALG = "lantern-fixed-1"
+FIXED_SIZE = 4 << 20        # the size a server gives its chunks (SPEC.md § 22.4)
 CDC_SIZES = tuple(1 << b for b in range(16, 23))     # a chunker's size: 64 KiB to 4 MiB
 CHUNKS_LIMIT = 100000       # chunks in an index (SPEC.md § 13)
 INDEX_LIMIT = 8 << 20       # an index's bytes (SPEC.md § 13)
@@ -1423,6 +1429,104 @@ def assemble(index, seeds, read_range, sha256, size):
     if len(out) != size or hashlib.sha256(out).hexdigest() != sha256:
         raise Refused("the file put together does not match its sha256: read it whole")
     return bytes(out)
+
+
+# One file from several servers (SPEC.md § 22.6).
+
+def same_file(a, b):
+    """Whether two documents (an app's, a package's) are of the same file: their `sha256` and `size`, and nothing else."""
+    return (a["sha256"], a["size"]) == (b["sha256"], b["size"])
+
+
+def shared_index(servers):
+    """What a client does of a file that several servers list: `servers`, the one its user chose first, each
+    {"uid", "file": its document, "index": the bytes read at its chunks.url, or None}. Gives (the places of the
+    servers that hold the chosen one's file, one per uid; the place of the one whose index checks every chunk).
+    The second is None when their bytes must not be mixed: no usable index, or two that contradict each other."""
+    held, seen = [], set()
+    for i, s in enumerate(servers):
+        if s["uid"] not in seen and same_file(s["file"], servers[0]["file"]):
+            held.append(i)
+            seen.add(s["uid"])
+    usable, by_cut = [], {}
+    for i in held:
+        f, raw = servers[i]["file"], servers[i].get("index")
+        if raw is None or "chunks" not in f:
+            continue
+        try:
+            doc = read_chunk_index(raw, f["chunks"], f["sha256"], f["size"])
+        except Unusable:
+            continue
+        usable.append(i)
+        by_cut.setdefault((doc["chunker"]["alg"], doc["chunker"]["size"]), set()).add(raw)
+    if not usable or any(len(raws) > 1 for raws in by_cut.values()):
+        return held, None
+    return held, usable[0]
+
+
+def take_shared(index, servers):
+    """A file read from several `servers` at once, each a function read(start, end) that gives the bytes, or None
+    when it does not answer: the n-th chunk is asked of the (n modulo how many are left)-th of those left, then of the
+    others in turn. Gives {"data": the file or None, "from": the server of each chunk, "wrong": those that sent a
+    chunk that does not match, "away": those that did not answer, "index": whether the index still holds}. A server
+    of either list is asked nothing more of this file. The index is given up when a chunk fails from two."""
+    out = {"data": None, "from": [], "wrong": [], "away": [], "index": True}
+    left, data, offset = list(range(len(servers))), bytearray(), 0
+    for n, (length, digest) in enumerate(index["chunks"]):
+        turn = n % len(left) if left else 0
+        failed = 0
+        for i in left[turn:] + left[:turn]:
+            piece = servers[i](offset, offset + length - 1)
+            if piece is None:
+                out["away"].append(i)
+                left.remove(i)
+                continue
+            if len(piece) == length and hashlib.sha256(piece).hexdigest() == digest:
+                break
+            out["wrong"].append(i)
+            left.remove(i)
+            failed += 1
+            if failed == 2:
+                out["index"] = False
+                return out
+        else:
+            return out
+        data += piece
+        out["from"].append(i)
+        offset += length
+    out["data"] = bytes(data)
+    return out
+
+
+def tells_of_others(request, own, others):
+    """What a `request` ({"target", "headers", "body"}, the last a text or absent) says of a server that is not the one
+    it goes to: the names of the values of `others` (each {name: value}: its token, uid, host, an ETag…) found in it,
+    sorted. A value that is also the server's `own` tells nothing."""
+    said = "\n".join([request["target"], *request.get("headers", {}).values(), request.get("body") or ""])
+    return sorted({name for o in others for name, value in o.items() if value in said and value not in own.values()})
+
+
+def servers_to_ask(answers, count, now):
+    """The places of the servers, of `count`, that a client may ask for a file at `now` (seconds), after `answers`:
+    [{"server", "at", "status", "retry_after" (seconds, optional)}] in their order. Each answer holds for its server
+    alone: a wait it asks for, or a refusal, which leaves it out for this file."""
+    until, out = [0] * count, set()
+    for a in answers:
+        if a["status"] in (401, 403, 404, 410):
+            out.add(a["server"])
+        elif "retry_after" in a:
+            until[a["server"]] = a["at"] + a["retry_after"]
+    return [i for i in range(count) if i not in out and now >= until[i]]
+
+
+def may_finish(profile_digests, chunks_checked, whole, contents):
+    """Whether an installation made as the file came is made final (SPEC.md § 22.5): by the `whole` file (whether its
+    size and SHA-256 match, None when not computed), or else by each of the installed `contents` (True: its digest matches,
+    False: it does not, None: not checked), where the platform's profile gives their digests and every byte used is
+    of a checked chunk. One that failed decides, whatever the others say."""
+    if not chunks_checked or whole is False or False in contents:
+        return False
+    return whole is True or (profile_digests and bool(contents) and None not in contents)
 
 
 # Static libraries (SPEC.md § 21.3).
