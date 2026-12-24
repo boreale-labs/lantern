@@ -16,7 +16,7 @@ and signatures, cheats, requests, resumable saves, errors, limits, signed reques
 stale and replayed signatures refused), compression, languages, the cold
 start's budget, and LAN discovery; with `admin`, the administration API,
 invitations and their limits, rating caps, and deleting an account; event
-streams and long polling, grants and mirrors (their bytes with `--fetch-mirrors`), sync,
+streams and long polling, grants, mirrors and the sources of a grant (their bytes with `--fetch-mirrors`), sync,
 encrypted backups, an app's own backups, DNS-SD (`--dns-sd`), a peer and its slots (`--peer`), requests
 declined and done, who runs the server and its icon, one's own account (its devices,
 its activity, signing out), messages with the administrators, the console a package says it is made
@@ -100,7 +100,10 @@ python3 -m server.peer --folder ~/switch-sd --server https://shelf.example.org/ 
   with its chunk indexes.
 - `--cors-origin ORIGIN` lets the pages of that origin read the server
   (SPEC.md § 2.5); `--deltas-max BYTES` bounds the files it cuts into chunks
-  for differential updates (SPEC.md § 22).
+  for differential updates (SPEC.md § 22); a larger file is cut into chunks of 4 MiB by `lantern-fixed-1`, for a
+  client to check it as it comes.
+- `--source URL[#SPKI]` names a mirror that holds the library and asks for a grant (SPEC.md § 19.7), by its base; again
+  for more. `server/peer.py` stands in for one on a private network.
 - JSON goes compressed when a client asks: with zstd from Python 3.14,
   whose standard library has it, and with **gzip only below 3.14** (never
   br): the suite then warns that a SHOULD (`L-2.1-1`) is not met, and the
@@ -124,7 +127,7 @@ with a device key.
 signature bases and signatures of requests, homebrew signatures, SPKI
 fingerprints, a server's icon, paths accepted and refused, `version_code` per profile,
 requirements' decisions, an app's `requires` and `includes`, rating caps, encrypted backups and recovery
-phrases, an app's own backups, grants, sync's merge rule, canonical JSON, the static layout, and
+phrases, an app's own backups, grants and their sources, sync's merge rule, canonical JSON, the static layout, and
 chunks and their indexes;
 `tools/make_vectors.py` writes them, and the tests check them against the
 reference.

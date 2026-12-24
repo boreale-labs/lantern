@@ -43,13 +43,16 @@ decides.
   not known, what a client asks its user and may send, the documents a
   server takes or refuses, and the rankings it counts;
 - grants.json: grants (§ 19.3), and what a peer decides of each (§ 19.4);
+- sources.json: the sources of a grant (§ 19.7): those a client may try, whether it sends one the grant, and
+  what it does of an answer;
 - sync-merge.json: sync's merge rule (§ 20.4), item by item, numbers of
   several forms included;
 - canonical-json.json: values and their canonical JSON (§ 2.3, RFC 8785),
   numbers as ECMAScript writes them;
 - chunks.json: lantern-cdc-1 (§ 22.2): its gear table, files cut into
   chunks and their indexes' bytes, a newer version put together from an
-  older one, and the indexes a client refuses (§ 22.4);
+  older one, and the indexes a client refuses (§ 22.3); under `fixed`, the
+  same for lantern-fixed-1 (§ 22.4), and a file read as it comes (§ 22.5);
 - static-layout.json: each read route's file in a static library, and the
   paths a document may point at (§ 21.1).
 
@@ -62,6 +65,7 @@ against the reference, both ways. Standard library only.
 """
 import base64
 import hashlib
+import io
 import json
 import struct
 import subprocess
@@ -984,6 +988,155 @@ def stream(seed, size):
     return bytes(out[:size])
 
 
+def source_vectors():
+    sha, spki, other = "3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817", "4a" * 32, "5b" * 32
+    path = f"/lantern/v1/blobs/sha256/{sha}"
+    north, near = f"https://north.example.org{path}", f"http://192.168.1.30:47117{path}"
+    entries = [
+        ("None given", None, []),
+        ("An empty list", [], []),
+        ("Not a list: as none", {"url": north}, []),
+        ("Two, in the order to try them", [{"url": north, "spki": spki}, {"url": near}], [0, 1]),
+        ("Plain HTTP at a name: skipped, the next one kept", [{"url": f"http://north.example.org{path}"}, {"url": north}], [1]),
+        ("Plain HTTP at a public address", [{"url": f"http://203.0.113.9{path}"}], []),
+        ("Plain HTTP on private networks, IPv6 included", [{"url": f"http://10.0.0.5{path}"}, {"url": f"http://[fd00::5]{path}"}],
+         [0, 1]),
+        ("Not an HTTP address, or no address", [{"url": f"ftp://north.example.org{path}"}, {"url": path}, {"spki": spki}, 7], []),
+        ("An spki in upper case: skipped, not read as one without", [{"url": north, "spki": spki.upper()}], []),
+        ("An spki that is null, too short or not a text", [{"url": north, "spki": x} for x in (None, spki[:16], 4)], []),
+        ("An spki over plain HTTP, which has no certificate", [{"url": near, "spki": spki}], []),
+        ("A field this text does not know: ignored", [{"url": north, "region": "north"}], [0]),
+        ("How busy each is: the order stays the server's", [{"url": north, "load": "high"}, {"url": near, "load": "low"}], [0, 1]),
+        ("A load this text does not know: as none, the source kept", [{"url": north, "load": "idle"}, {"url": near, "load": 3}],
+         [0, 1]),
+        ("More than 8: the first 8", [{"url": near}] * 9, list(range(8))),
+    ]
+    def kept_as(given, kept):
+        return [{k: given[i][k] for k in ("url", "spki", "load") if k in given[i]
+                 and (k != "load" or given[i][k] in ("low", "medium", "high"))} for i in kept]
+    lists = []
+    for name, given, kept in entries:
+        assert client.usable_sources(given) == kept_as(given, kept), name
+        lists.append({"name": name, **({} if given is None else {"sources": given}), "usable": kept})
+    connections = [
+        ("The spki given, a certificate no authority vouches for", {"url": north, "spki": spki}, spki, False, True),
+        ("The spki given, expired or for another name: its key is what counts", {"url": north, "spki": spki}, spki, False, True),
+        ("Another key, though an authority vouches for it", {"url": north, "spki": spki}, other, True, False),
+        ("No spki, an authority vouches for it", {"url": north}, other, True, True),
+        ("No spki, no authority: never asked about", {"url": north}, other, False, False),
+        ("Plain HTTP on a private network: the server named it", {"url": near}, None, False, True),
+    ]
+    trusted = []
+    for name, source, presented, vouched, sends in connections:
+        assert client.source_trusted(source, presented, vouched) == sends, name
+        trusted.append({"name": name, "source": source, "certificate_spki": presented, "ca_store_accepts": vouched,
+                        "sends_grant": sends})
+    answers = [
+        ("The bytes asked for, whole or a range, which match", 200, True, "keep"), ("A range, which matches", 206, True, "keep"),
+        ("Other bytes than the SHA-256 says", 206, False, "drop"),
+        ("The whole file, which does not match", 200, False, "drop"),
+        ("Forbidden: the grant may have expired", 403, None, "grant"),
+        ("It does not hold the file, or no longer: no lie, it may serve another", 404, None, "next"), ("It asks to wait", 429, None, "next"),
+        ("A redirect, never followed", 302, None, "next"), ("A redirect that keeps the method", 307, None, "next"),
+        ("It fails", 500, None, "next"), ("It does not answer, or stops", None, None, "next"),
+    ]
+    after = []
+    for name, status, intact, does in answers:
+        assert client.after_source(status, intact) == does, name
+        after.append({"name": name, "status": status, "matches": intact, "then": does})
+    choices = [
+        ("The first, when they do as well", [None, None, None], [40, 45, 38], 0),
+        ("Another a little faster: the server's order holds", ["low", "low"], [40, 79], 0),
+        ("Another twice as fast", ["low", "low"], [40, 80], 1),
+        ("Two that are: the fastest", ["medium", "medium", "low"], [10, 30, 50], 2),
+        ("Two as fast as each other: the first of them", [None, None, None], [10, 30, 30], 1),
+        ("One much faster, but under a high load: left to those it was given to", ["low", "high"], [10, 90], 0),
+        ("The fastest under a high load, another twice as fast", ["low", "high", "medium"], [10, 90, 25], 2),
+        ("The first under a high load, and no other twice as fast: the server knew", ["high", "low"], [40, 50], 0),
+        ("The first failed: the next one that answers", ["low", "low", "low"], [None, 20, 30], 1),
+        ("The first failed, the next under a high load", ["low", "high", "low"], [None, 20, 30], 1),
+        ("Only the first measured", ["low", "low"], [12], 0),
+        ("None answered: the next sources, then the server", [None, None], [None, None], None),
+    ]
+    chosen = []
+    for name, loads, rates, takes in choices:
+        given = [{"url": f"https://m{i}.example.org{path}", **({"load": x} if x else {})} for i, x in enumerate(loads)]
+        assert client.choose_source(given, rates) == takes, name
+        chosen.append({"name": name, "sources": given, "rates": rates, "takes": takes})
+    return doc("sources", "The sources of a grant (SPEC.md § 19.7): `lists`, a grant answer's sources and the places of "
+               "those a client may try, in their order; `connections`, whether it sends the grant over a connection, by "
+               "the certificate it shows; `answers`, what it does of an answer: keep the bytes, drop them and leave the "
+               "source for this file, ask its server once for a new grant, or go on with the next source, the server last; "
+               "`choices`, for a client that measures, the place of the source it takes by the rate of each of the "
+               "first ones (null: it failed), null when none answered. A `load` that is not known is dropped.",
+               lists=lists, connections=trusted, answers=after, choices=chosen)
+
+
+def fixed_vectors():
+    files = [
+        ("An empty file: no chunk", b"", 65536, {"seed": "", "size": 0}),
+        ("One byte: one chunk", stream("lantern-fixed-1 vector", 1), 65536, {"seed": "lantern-fixed-1 vector", "size": 1}),
+        ("Twice the size: two chunks, no empty one after", stream("lantern-fixed-1 vector", 131072), 65536,
+         {"seed": "lantern-fixed-1 vector", "size": 131072}),
+        ("One byte more: a last chunk of 1 byte", stream("lantern-fixed-1 vector", 131073), 65536,
+         {"seed": "lantern-fixed-1 vector", "size": 131073}),
+        ("10,000,000 zero bytes, chunks of 4 MiB", bytes(10000000), 4194304, {"zeros": 10000000}),
+    ]
+    cases = []
+    for name, data, size, made in files:
+        index, raw = client.chunk_index(data, size, client.FIXED_ALG)
+        assert raw == cdc.fixed_index(io.BytesIO(data), size)[1], name
+        assert b"".join(client.checked_chunks(index, lambda a, b, d=data: d[a:b + 1], index["sha256"], len(data))) == data
+        cases.append({"name": name, "file": made, "file_sha256": index["sha256"], "file_size": len(data),
+                      "chunker": index["chunker"], "chunks": index["chunks"], "index": raw.decode(),
+                      "index_size": len(raw), "index_sha256": hashlib.sha256(raw).hexdigest()})
+    data = stream("lantern-fixed-1 vector", 131073)
+    good, _ = client.chunk_index(data, 65536, client.FIXED_ALG)
+
+    def pieces(*sizes):
+        out, at = [], 0
+        for n in sizes:
+            out.append([n, hashlib.sha256(data[at:at + n]).hexdigest()])
+            at += n
+        return {**good, "chunks": out}
+    refused = []
+    for name, d in [("A first chunk shorter than the chunker's size", pieces(65535, 65536, 2)),
+                    ("A chunk above the chunker's size", pieces(65537, 65536)),
+                    ("A chunker's size that is not one of lantern-fixed-1's", {**good, "chunker": {"alg": client.FIXED_ALG, "size": 65535}}),
+                    ("A last chunk left out", pieces(65536, 65536))]:
+        raw = client.canonical(d)
+        ref = {"url": "v1/chunks/sha256/" + good["sha256"] + ".json", "size": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+        try:
+            client.read_chunk_index(raw, ref, good["sha256"], len(data))
+            raise AssertionError(f"accepted: {name}")
+        except client.Unusable:
+            pass
+        refused.append({"name": name, "file_sha256": good["sha256"], "file_size": len(data), "chunks": ref,
+                        "index": raw.decode(), "usable": False})
+    last = client.chunk_index(data[:-1] + bytes([data[-1] ^ 1]), 65536, client.FIXED_ALG)[0]["chunks"]
+    reads = [("Every chunk matches, and the file", good, None, 3, True),
+             ("The second chunk has one bit changed: nothing of it is handed over", good, 70000, 1, False),
+             ("Every chunk matches an index that is not the file's: found at the end, and undone",
+              {**good, "chunks": last}, 131072, 3, False)]
+    streamed = []
+    for name, index, changed, handed, final in reads:
+        served = bytearray(data)
+        if changed is not None:
+            served[changed] ^= 1
+        got, ended = 0, False
+        try:
+            for _ in client.checked_chunks(index, lambda a, b, d=served: bytes(d[a:b + 1]), good["sha256"], len(data)):
+                got += 1
+            ended = True
+        except client.Refused:
+            pass
+        assert (got, ended) == (handed, final), name
+        streamed.append({"name": name, "chunks": index["chunks"], "changed_byte": changed, "handed_over": handed, "final": final})
+    return {"cases": cases, "refused": refused,
+            "streamed": {"file": {"seed": "lantern-fixed-1 vector", "size": 131073}, "file_sha256": good["sha256"],
+                         "chunker": good["chunker"], "reads": streamed}}
+
+
 def chunk_vectors():
     gear_bytes = b"".join(g.to_bytes(8, "big") for g in client.GEAR)
     assert client.GEAR == cdc.GEAR
@@ -1054,10 +1207,12 @@ def chunk_vectors():
                "are SHA-256(seed ‖ i, i on 8 bytes big-endian) for i = 0, 1, …, cut to its size, unless said "
                "otherwise), with each chunk's offset, size and SHA-256 and the index's canonical bytes (§ 22.1); a "
                "newer version put together from an older one; then indexes a client refuses, and so reads the file "
-               "whole (§ 22.4).",
+               "whole (§ 22.3). `fixed` has the same for lantern-fixed-1 (§ 22.4), and, under `streamed`, a file that "
+               "a client hands to its installer as it comes (§ 22.5): how many chunks it hands over when the source "
+               "changed the byte at `changed_byte` (its lowest bit), and whether the installation is made final.",
                gear={"first": [f"{g:016x}" for g in client.GEAR[:4]], "last": f"{client.GEAR[255]:016x}",
                      "sha256": hashlib.sha256(gear_bytes).hexdigest()},
-               cases=cases, update=update, refused=refused)
+               cases=cases, update=update, refused=refused, fixed=fixed_vectors())
 
 
 def static_vectors():
@@ -1378,7 +1533,7 @@ def everything():
             "app-requires": app_requires_vectors(), "min-system": min_system_vectors(),
             "consoles": consoles_vectors(), "nup-placement": nup_vectors(), "rating-caps": cap_vectors(), "ed25519-refused": ed25519_vectors(), "encrypted-saves": e2e_vectors(), "app-backups": app_backup_vectors(),
             "messages": message_vectors(), "telemetry": telemetry_vectors(),
-            "grants": grant_vectors(), "sync-merge": sync_vectors(), "static-layout": static_vectors(),
+            "grants": grant_vectors(), "sources": source_vectors(), "sync-merge": sync_vectors(), "static-layout": static_vectors(),
             "canonical-json": canonical_vectors(), "chunks": chunk_vectors()}
 
 

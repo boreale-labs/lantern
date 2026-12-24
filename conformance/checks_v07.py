@@ -93,8 +93,8 @@ class Seven:
         sizes = set()
         for where, doc, platform in files:
             _, index = self.index_bytes(where, doc, platform)
-            sizes.add(index["chunker"]["size"])
-        return f"{len(files)} index(es), chunkers of {', '.join(str(s) for s in sorted(sizes))} bytes"
+            sizes.add((index["chunker"]["alg"], index["chunker"]["size"]))
+        return f"{len(files)} index(es), {', '.join(f'{a} of {s} bytes' for a, s in sorted(sizes))}"
 
     def c_deltas_cut(self):
         files = sorted(self.chunked(), key=lambda f: f[1]["size"])
@@ -108,8 +108,9 @@ class Seven:
             data = self.fetch(doc["file"], doc["size"], doc["sha256"], platform)
             budget -= doc["size"]
             done += 1
-            _, mine = client.chunk_index(data, index["chunker"]["size"])
-            expect(mine == raw, f"{where}: not cut as lantern-cdc-1 cuts it (§ 22.2): a client's seeds would not match")
+            alg = index["chunker"]["alg"]
+            _, mine = client.chunk_index(data, index["chunker"]["size"], alg)
+            expect(mine == raw, f"{where}: not cut as {alg} cuts it (§ 22.2, § 22.4): a client's chunks would not match")
             offset = 0
             for n, (length, digest) in enumerate(index["chunks"]):
                 if n < RANGES_PER_FILE:
@@ -306,8 +307,9 @@ class Seven:
             if doc["size"] <= budget:
                 data = self.read(doc["file"], limit=doc["size"])
                 if data is not None and len(data) == doc["size"]:
-                    expect(client.chunk_index(data, index["chunker"]["size"])[1] == raw,
-                           f"{where}: not cut as lantern-cdc-1 cuts it (§ 22.2)")
+                    alg = index["chunker"]["alg"]
+                    expect(client.chunk_index(data, index["chunker"]["size"], alg)[1] == raw,
+                           f"{where}: not cut as {alg} cuts it (§ 22.2, § 22.4)")
                     budget -= doc["size"]
                     cut += 1
         return f"{len(files)} index(es), {cut} file(s) cut again and compared"

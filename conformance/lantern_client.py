@@ -32,9 +32,15 @@ for the conformance suite to apply to what a server serves.
 - grants (§ 19.3): grant_payload() and read_grant(), what a peer checks
   before it serves a file, and mirror_ok(), the mirrors a client may read
   (§ 19.2);
+- the sources of a grant (§ 19.7): usable_sources(), those a client may try;
+  choose_source(), the one a client that measures reads;
+  source_trusted(), whether it sends one the grant; after_source(), what it
+  does of an answer;
 - sync (§ 20.4): sync_time() and sync_wins(), the merge rule, and canonical(),
   the canonical JSON of § 2.3 (RFC 8785);
-- differential updates (§ 22): cdc_cut(), lantern-cdc-1's chunks;
+- differential updates (§ 22): cdc_cut(), lantern-cdc-1's chunks, and
+  fixed_cut(), lantern-fixed-1's; checked_chunks(), a file as it comes
+  (§ 22.5);
   chunk_index(), a file's index; read_chunk_index(), what a client checks of
   one before it uses it; delta_plan() and assemble(), a file put together
   from the chunks of what the client holds and ranges of the file, checked
@@ -1065,6 +1071,56 @@ def mirror_ok(url):
     return u.scheme == "http" and any(ip in ipaddress.ip_network(n) for n in PRIVATE_NETS + LOOPBACK_NETS)
 
 
+SOURCES_LIMIT = 8
+
+
+def usable_sources(sources):
+    """Of a grant answer's `sources` (SPEC.md § 19.7), those a client may try, in their order: an address of a
+    mirror's form, an `spki`, when there is one, of 64 digits of lower-case hex and with https. The others are
+    skipped, one with a wrong `spki` never read as one without; [] for anything that is not a list. A `load` is
+    kept when it is one this text knows."""
+    out = []
+    for s in sources[:SOURCES_LIMIT] if isinstance(sources, list) else []:
+        if not (isinstance(s, dict) and mirror_ok(s.get("url"))):
+            continue
+        load = {"load": s["load"]} if s.get("load") in ("low", "medium", "high") else {}
+        if "spki" not in s:
+            out.append({"url": s["url"], **load})
+        elif isinstance(s["spki"], str) and re.fullmatch(r"[0-9a-f]{64}", s["spki"]) and s["url"].startswith("https:"):
+            out.append({"url": s["url"], "spki": s["spki"], **load})
+    return out
+
+
+def choose_source(sources, rates):
+    """The place of the source a client that measures reads from (SPEC.md § 19.7): `rates`, bytes per second from
+    each of the first of the usable `sources` (three at most), None for one that failed. The first that answers,
+    unless others are at least twice as fast and not under a high load: then the fastest. None when all failed."""
+    answered = [i for i, rate in enumerate(rates[:3]) if rate is not None]
+    if not answered:
+        return None
+    first = answered[0]
+    faster = [i for i in answered[1:] if rates[i] >= 2 * rates[first] and sources[i].get("load") != "high"]
+    return max(faster, key=lambda i: rates[i], default=first)
+
+
+def source_trusted(source, presented, vouched):
+    """Whether a client sends its grant over this connection to a usable `source` (SPEC.md § 19.7): `presented`
+    the fingerprint of the certificate it shows (None over plain HTTP), `vouched` whether the CA store accepts it
+    for that name. An `spki` stands in for the CA store; without one, the store alone decides."""
+    if source["url"].startswith("http:"):
+        return True
+    return presented == source["spki"] if "spki" in source else bool(vouched)
+
+
+def after_source(status, intact=None):
+    """What a client does of a source's answer (SPEC.md § 19.7): "keep" the bytes; "drop" them and the source; ask
+    for a new "grant" (once: it may have expired); or go on with the "next" one, the server last. `status` is None
+    when the source did not answer or stopped, `intact` whether the chunk or the file matched its SHA-256."""
+    if status in (200, 206):
+        return "keep" if intact else "drop"
+    return "grant" if status == 403 else "next"
+
+
 # Sync (SPEC.md § 20.4).
 
 def sync_time(text, now, skew):
@@ -1158,6 +1214,7 @@ def sync_wins(sent, have):
 # Differential updates (SPEC.md § 22): chunk indexes and the chunker.
 
 CDC_ALG = "lantern-cdc-1"
+FIXED_ALG = "lantern-fixed-1"
 CDC_SIZES = tuple(1 << b for b in range(16, 23))     # a chunker's size: 64 KiB to 4 MiB
 CHUNKS_LIMIT = 100000       # chunks in an index (SPEC.md § 13)
 INDEX_LIMIT = 8 << 20       # an index's bytes (SPEC.md § 13)
@@ -1196,6 +1253,16 @@ def cdc_cut(data, size):
     return out
 
 
+def fixed_cut(data, size):
+    """lantern-fixed-1 (SPEC.md § 22.4): the (offset, length) of each chunk of `data`, `size` bytes each but the last."""
+    if size not in CDC_SIZES:
+        raise ValueError(f"a chunker's size is a power of two from 65536 to 4194304, not {size}")
+    return [(o, min(size, len(data) - o)) for o in range(0, len(data), size)]
+
+
+CHUNKERS = {CDC_ALG: cdc_cut, FIXED_ALG: fixed_cut}
+
+
 def chunk_size_for(length):
     """The chunker's size a server may choose for a file of `length` bytes: the smallest from 64 KiB whose chunks
     stay about 16,384 and, whatever the bytes, within the limit of 100,000; None for a file too large for any."""
@@ -1207,15 +1274,15 @@ def chunk_size_for(length):
     return size if length // ((size >> 2) + 1) + 1 <= CHUNKS_LIMIT else None
 
 
-def chunk_index(data, size=None):
+def chunk_index(data, size=None, alg=CDC_ALG):
     """The chunk index of a file (SPEC.md § 22.1): (its document, its canonical bytes). `size`: the chunker's,
-    by default chunk_size_for()'s."""
+    by default chunk_size_for()'s; `alg`: which one."""
     size = size or chunk_size_for(len(data))
     if size is None:
         raise ValueError("a file too large for a chunk index")
-    chunks = [[length, hashlib.sha256(data[o:o + length]).hexdigest()] for o, length in cdc_cut(data, size)]
+    chunks = [[length, hashlib.sha256(data[o:o + length]).hexdigest()] for o, length in CHUNKERS[alg](data, size)]
     doc = {"schema": 1, "sha256": hashlib.sha256(data).hexdigest(), "size": len(data),
-           "chunker": {"alg": CDC_ALG, "size": size}, "chunks": chunks}
+           "chunker": {"alg": alg, "size": size}, "chunks": chunks}
     return doc, canonical(doc)
 
 
@@ -1225,12 +1292,12 @@ def chunks_ref(url, index_bytes):
 
 
 class Unusable(Exception):
-    """A chunk index a client cannot use: it takes the whole file instead (SPEC.md § 22.4)."""
+    """A chunk index a client cannot use: it takes the whole file instead (SPEC.md § 22.3)."""
 
 
 def read_chunk_index(raw, ref, sha256, size):
     """The index a client may use for the file of `sha256` and `size`, from the bytes `raw` it read at
-    `ref["url"]` (SPEC.md § 22.4): their size and SHA-256 those of `ref`, a document of schema 1 that names that
+    `ref["url"]` (SPEC.md § 22.3): their size and SHA-256 those of `ref`, a document of schema 1 that names that
     file, a chunker it knows, chunks of 1 byte to the chunker's max whose sizes add up to the file's, 100,000 at
     most. Raises Unusable otherwise; a schema above 1 is unusable too, as absent (§ 3.2)."""
     if not (isinstance(ref, dict) and isinstance(ref.get("sha256"), str) and isinstance(ref.get("size"), int)):
@@ -1248,7 +1315,7 @@ def read_chunk_index(raw, ref, sha256, size):
     if doc["schema"] != 1:
         raise Unusable(f"schema {doc['schema']}, which this client does not read")
     chunker = doc.get("chunker")
-    if not (isinstance(chunker, dict) and chunker.get("alg") == CDC_ALG and chunker.get("size") in CDC_SIZES
+    if not (isinstance(chunker, dict) and chunker.get("alg") in tuple(CHUNKERS) and chunker.get("size") in CDC_SIZES
             and type(chunker.get("size")) is int):
         raise Unusable("a chunker this client does not know")
     if doc.get("sha256") != sha256 or doc.get("size") != size or type(doc.get("size")) is not int:
@@ -1265,23 +1332,26 @@ def read_chunk_index(raw, ref, sha256, size):
         total += c[0]
     if total != size:
         raise Unusable(f"its chunks add up to {total} bytes, not the file's {size}")
+    if chunker["alg"] == FIXED_ALG and any(c[0] != chunker["size"] for c in chunks[:-1]) or (
+            chunker["alg"] == FIXED_ALG and chunks and chunks[-1][0] > chunker["size"]):
+        raise Unusable("chunks of other sizes than lantern-fixed-1's")
     return doc
 
 
-def seed_chunks(seed, size):
+def seed_chunks(seed, size, alg=CDC_ALG):
     """{sha256: (offset, length)} of the chunks of `seed`, bytes the client holds (an older package, say), cut by
-    the chunker of the index it reads (SPEC.md § 22.4)."""
+    the chunker of the index it reads (SPEC.md § 22.3)."""
     out = {}
-    for o, length in cdc_cut(seed, size):
+    for o, length in CHUNKERS[alg](seed, size):
         out.setdefault(hashlib.sha256(seed[o:o + length]).hexdigest(), (o, length))
     return out
 
 
 def delta_plan(index, seeds):
-    """What a client takes from where (SPEC.md § 22.4): [(offset, length, sha256, source)] for each chunk of the
+    """What a client takes from where (SPEC.md § 22.3): [(offset, length, sha256, source)] for each chunk of the
     index, `source` (n, offset) for the n-th seed's bytes at that offset, or None for a range of the file to
     read. Adjacent chunks to read are kept apart here; a client may ask for them in one range."""
-    found = [seed_chunks(s, index["chunker"]["size"]) for s in seeds]
+    found = [seed_chunks(s, index["chunker"]["size"], index["chunker"]["alg"]) for s in seeds]
     plan, offset = [], 0
     for length, digest in index["chunks"]:
         source = next(((n, f[digest][0]) for n, f in enumerate(found)
@@ -1304,8 +1374,25 @@ def ranges_of(plan, gap=0):
     return out
 
 
+def checked_chunks(index, read_range, sha256, size):
+    """A file as it comes, for an installer that does not wait for its end (SPEC.md § 22.5): yields each chunk of a
+    usable `index` once its bytes, read by `read_range(start, end)`, match its size and SHA-256. Raises Refused at
+    the first chunk that does not, of which nothing is yielded, and at the end when the whole file is not the
+    document's: the installation is final only when this ends without raising."""
+    whole, offset = hashlib.sha256(), 0
+    for length, digest in index["chunks"]:
+        piece = read_range(offset, offset + length - 1)
+        if len(piece) != length or hashlib.sha256(piece).hexdigest() != digest:
+            raise Refused(f"the chunk at {offset} does not match its size and SHA-256")
+        whole.update(piece)
+        offset += length
+        yield piece
+    if offset != size or whole.hexdigest() != sha256:
+        raise Refused("the whole file does not match its document's size and SHA-256")
+
+
 def assemble(index, seeds, read_range, sha256, size):
-    """The file an index describes (SPEC.md § 22.4): each chunk from a seed or read by `read_range(start, end)`
+    """The file an index describes (SPEC.md § 22.3): each chunk from a seed or read by `read_range(start, end)`
     (the file's bytes from start to end, inclusive), checked by its SHA-256 as it comes, then the whole file by
     the document's `sha256` and `size`, before anything of it is used. Raises Refused when a chunk or the file
     does not match: the client then reads the whole file (§ 6.6)."""

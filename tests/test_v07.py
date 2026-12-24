@@ -89,6 +89,35 @@ class Vectors(unittest.TestCase):
         with self.assertRaises(client.Refused):      # a source that lies: the chunk is caught, nothing kept
             client.assemble(index, [base], lambda a, b: bytes(b - a + 1), hashlib.sha256(new).hexdigest(), len(new))
 
+    def test_fixed(self):
+        """L-22.1-1, L-22.4-1, L-22.5-2, L-22.5-3: lantern-fixed-1's indexes, those a client refuses, and a file as it comes."""
+        v = vector("chunks")["fixed"]
+        for case in v["cases"]:
+            f = case["file"]
+            data = bytes(f["zeros"]) if "zeros" in f else stream(f["seed"], f["size"])
+            size = case["chunker"]["size"]
+            for doc, raw in (cdc.fixed_index(io.BytesIO(data), size), client.chunk_index(data, size, client.FIXED_ALG)):
+                self.assertEqual((doc["chunks"], raw.decode()), (case["chunks"], case["index"]), case["name"])
+            ref = {"url": "x", "size": case["index_size"], "sha256": case["index_sha256"]}
+            client.read_chunk_index(case["index"].encode(), ref, case["file_sha256"], len(data))
+        for r in v["refused"]:
+            with self.assertRaises(client.Unusable, msg=r["name"]):
+                client.read_chunk_index(r["index"].encode(), r["chunks"], r["file_sha256"], r["file_size"])
+        s = v["streamed"]
+        data = stream(s["file"]["seed"], s["file"]["size"])
+        for case in s["reads"]:
+            served = bytearray(data)
+            if case["changed_byte"] is not None:
+                served[case["changed_byte"]] ^= 1
+            handed, final = [], False
+            try:
+                for piece in client.checked_chunks(case, lambda a, b, d=served: bytes(d[a:b + 1]), s["file_sha256"], len(data)):
+                    handed.append(piece)
+                final = True
+            except client.Refused:
+                pass
+            self.assertEqual((len(handed), final), (case["handed_over"], case["final"]), case["name"])
+
     def test_canonical_json(self):
         """L-20.4-1: canonical JSON (RFC 8785), numbers as ECMAScript writes them, both references alike."""
         for case in vector("canonical-json")["cases"]:
@@ -174,6 +203,23 @@ class Deltas(unittest.TestCase):
         self.assertEqual(hello["features"]["deltas"], 0)
         apps = json.loads(self.srv.get("/api/lantern/v1/apps?page_size=500")[2])["items"]
         self.assertFalse([a for a in apps if a.get("chunks")])
+
+
+    def test_large_files(self):
+        """L-22.1-1, L-22.4-1: a file above --deltas-max is cut by lantern-fixed-1, and the suite cuts it again alike."""
+        self.srv.lib.deltas = (ls.DELTAS_MIN, ls.DELTAS_MIN)
+        self.srv.lib.indexes = {}
+        with unittest.mock.patch.dict(ls.Library.cut_before, clear=True):
+            self.srv.lib.scan()
+        apps = json.loads(self.srv.get("/api/lantern/v1/apps?page_size=500")[2])["items"]
+        chunked = [a for a in apps if a.get("chunks")]
+        self.assertTrue(chunked)
+        for a in chunked:
+            index = client.read_chunk_index(self.srv.get(a["chunks"]["url"])[2], a["chunks"], a["sha256"], a["size"])
+            self.assertEqual(index["chunker"], {"alg": client.FIXED_ALG, "size": 4194304})
+        code, report = run_suite(self.srv.url)
+        self.assertEqual(code, 0, report)
+        self.assertRegex(report, r"PASS  § 22.2 +deltas.cut ")
 
 
 class Browsers(unittest.TestCase):
