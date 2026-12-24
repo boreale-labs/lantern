@@ -410,7 +410,8 @@ Lantern has its own discovery, on UDP port **47115**:
 ### 4.2 Handshake
 
 `GET /.well-known/lantern` (at the origin's root, a well-known URI, RFC 8615) and `GET <base>/v1/` MUST
-return the same document, with or without a token. [L-4.2-1]
+return the same document, but for a `retry` drawn each time (§ 4.4), with or
+without a token. [L-4.2-1]
 
 ```json
 {"schema": 1,
@@ -454,6 +455,8 @@ return the same document, with or without a token. [L-4.2-1]
   be the same for every caller. [L-4.2-2]
 - `motd`, optional: a message for people, in `language` (§ 2.2).
 - `about`, optional: how the server presents itself, below.
+- `maintenance`, optional: that the server is in maintenance, or soon will be
+  (§ 4.4).
 - `account.state`: `anonymous` (no token), `active`, or `frozen` (the
   account exists but may do nothing; `motd` says why). Without a token, the
   handshake MUST answer `200` with `account.state` `anonymous`. [L-4.2-3]
@@ -581,6 +584,97 @@ vendor's own begins with `x-<vendor>-`.
   anything of a platform it has no profile for. [L-4.3-7] The same holds
   for what a profile leaves out: Linux's has no apps yet (Annex A.6), so a
   client installs none of them.
+
+### 4.4 Maintenance
+
+A server that is being worked on (moved, updated, restored) can say so, before
+it starts and while it lasts, so that a client tells its user in plain words,
+keeps what it holds, and goes on by itself afterwards. The handshake (§ 4.2)
+says it, in `maintenance`, which is absent the rest of the time:
+
+```json
+"maintenance": {"active": true,
+                "start": "2026-12-28T21:00:00Z", "end": "2026-12-28T22:30:00Z",
+                "text": "The shelf moves to a larger disk tonight.",
+                "open": ["events", "peers"], "retry": 412}
+```
+
+- `active`: `true` while it lasts; `false` when it is only planned.
+- `start`: when it starts or started. It MUST be there when `active` is
+  `false`. [L-4.4-1]
+- `end`, optional: when the server expects to be back. It is no promise.
+- `text`, optional: a few words for people, 512 bytes at most, in the
+  handshake's `language` (§ 2.2).
+- `open`, optional, with `active` at `true`: the families of `features` that
+  this caller may go on using. Without it, none.
+- `retry`, with `active` at `true`: in how many seconds the client asks again,
+  1 to 3600.
+
+**What a server does.** An older server sends none of this.
+
+- During a maintenance, the handshake MUST still answer `200`, with
+  `maintenance`, and with the `account`, `features` and `limits` it would give
+  outside of it: a family that waits keeps its number, so that no client reads
+  it as gone. [L-4.4-2]
+- A route of a family that is not in `open` MUST answer either as usual or
+  `503` `maintenance` (§ 12), with `Retry-After` and, in the problem document,
+  the member `maintenance` as the handshake gives it to this caller, whose
+  `retry` is the seconds of `Retry-After`. [L-4.4-3] A client that knows
+  nothing of maintenance thus meets a `503` like another.
+- A caller who would get `401`, `403` or `404` outside of a maintenance SHOULD
+  get it during one too. [L-4.4-4] But a server that cannot tell (its accounts
+  are being restored) MUST answer `503`, on the handshake too, and never
+  `401`: a client told that its token is worth nothing asks its user to pair
+  again. [L-4.4-5]
+- `text` and a planned maintenance are for the people of the server: it MUST
+  give them only to a caller to whom it offers a family beyond `pairing` and
+  `signatures`. [L-4.4-6] Another one reads `active` and `retry` at most.
+- An `end` MUST be after `start` and still to come when it is sent: a
+  maintenance that lasts longer than planned gives a new `end`, or none.
+  [L-4.4-7]
+- `retry` MUST be 1 to 3600, [L-4.4-8] and SHOULD be drawn at random for each
+  answer, over a minute at least and longer with many devices; when `end` is
+  near, it falls after it. [L-4.4-9] A thousand consoles then come back
+  one after the other, and find soon enough a server that is back early.
+- A server SHOULD NOT cut the files it is sending when the maintenance starts:
+  it lets them end, the next ranges of a file that the caller had begun
+  included, until a moment that its owner sets. [L-4.4-10] After it, `503`.
+- A maintenance SHOULD NOT outlive its owner's attention: it ends by itself, at
+  its `end` or after a length its owner knows, and a restart of the server
+  neither ends it nor makes it longer. [L-4.4-11] Its owner's own way to end it
+  MUST NOT need a route that the maintenance closes. [L-4.4-12] A server MAY
+  leave everything `open` to the scope `admin`, so that its owner looks before
+  the others come back.
+- With `events`, it SHOULD send the event `maintenance` (§ 18.2) when one is
+  planned, changed, begun, ended or called off. [L-4.4-13]
+
+With `peers` in `open`, the server still gives grants, and its mirrors (§ 19.7)
+serve files that the client knows already. A mirror or a peer goes on without
+its server for as long as a grant lasts. A static library (§ 21) has no
+maintenance.
+
+**What a client does.**
+
+- A client MUST read as absent a `maintenance` that is not an object, whose
+  `active` is not a boolean, or that is planned without a `start` it can read,
+  and leave out any other field that is not of its form, an `end` that is past
+  or not after `start` included. [L-4.4-14] A `retry` left out of an active one
+  is read as 600.
+- A maintenance is no failure: a client MUST NOT forget, because of it, a
+  token, a pinned key, its queue or the library it keeps, nor present it as an
+  error. [L-4.4-15] It shows the library it keeps, and says until when.
+- While `active`, it MUST NOT call a family that is not in `open` before
+  `retry` seconds have passed, unless its user asks to try again;
+  [L-4.4-16] then it reads the handshake first, once for all that waits.
+  [L-4.4-17] A download under way goes on for as long as the server answers it.
+- What waits SHOULD go on by itself when the maintenance is over, downloads
+  from where they stopped (Annex B.4). [L-4.4-18]
+- It shows `text` as a text of the server: bounded, without control
+  characters, and with nothing in it that opens.
+- A `503` with the code `maintenance` and without the member is read as
+  `active`, with the `Retry-After` as `retry`.
+
+Advice in Annex B.21. Test vectors: `vectors/maintenance.json`.
 
 ## 5. Authentication and access
 
@@ -3131,7 +3225,7 @@ that status. [L-12-2] Its `type` is the code's page,
 | 422 | `unsupported_schema`, `digest_mismatch` | A request document of a schema the server cannot read; a body whose SHA-256 is not the one announced |
 | 429 | `slow_down` | Too many requests, messages, pairing attempts, polls, event streams or downloads from a peer (with `Retry-After`) |
 | 500 | `internal` | A failure of the server itself; the client may try again later |
-| 503 | `unavailable` | Scanning, maintenance (with `Retry-After`) |
+| 503 | `unavailable`, `maintenance` | Scanning, or a short stop (with `Retry-After`); a maintenance, with the member `maintenance` (§ 4.4) |
 
 - An unknown route MUST give `404` `not_found`. [L-12-3]
 - The answer to a `HEAD` has no body, an error's included: its status and
@@ -3173,6 +3267,7 @@ A client MUST bound what it reads. [L-13-1] A server MUST stay within:
 | A file's `mirrors` (§ 19.2), a grant's `sources` (§ 19.7) | 8 |
 | A grant (§ 19.3) | 1 KiB |
 | `Lantern-Pace` (§ 6.7) | 256 bytes |
+| A maintenance's `text`, `open` (§ 4.4) | 512 bytes; 32 families |
 | A sync write (§ 20.4) | 1000 items; a collection `limits.sync_items`, 100,000 at most |
 | A chunk index (§ 22.1) | 8 MiB; 100,000 chunks, each 4 times its chunker's `size` at most (16 MiB), or that `size` with `lantern-fixed-1` (4 MiB) |
 
@@ -3222,6 +3317,8 @@ What an address names by the SHA-256 of what it carries never changes: the serve
   a peer, or a mirror that asks for one, serves only files, by their hash,
   to the holders of a grant (§ 19). A mirror learns the address a file is
   read from, and which file, never whose account or device it is (§ 19.7).
+- What a server says of its maintenance, and that one is planned, is for those
+  who may read something of it (§ 4.4).
 - A server says that it slows a file in a word, and tells a limit placed on an
   account to that account alone (§ 6.7).
 - What a server remembers of an account's activity is that account's to read
@@ -3533,7 +3630,7 @@ registry by a pull request with its report.
 **Test vectors** (`vectors/`), for the libraries of clients and servers:
 signed requests (§ 5.4), homebrew signatures (§ 8.4), a server's icon (§ 4.2), SPKI fingerprints
 (§ 5.3), paths (§ 8.2), `version_code` per profile (Annex A),
-requirements (§ 8.7), an app's `requires` and `includes` (§ 6.1, § 6.3), the consoles a package is made for (§ 6.1, § 8.2), rating caps (§ 5.6), what a client shows of a message (§ 5.9), telemetry (§ 5.10), what slows a download (§ 5.10, § 6.7), encrypted backups and recovery
+requirements (§ 8.7), an app's `requires` and `includes` (§ 6.1, § 6.3), the consoles a package is made for (§ 6.1, § 8.2), rating caps (§ 5.6), what a client shows of a message (§ 5.9), telemetry (§ 5.10), what slows a download (§ 5.10, § 6.7), a maintenance (§ 4.4), encrypted backups and recovery
 phrases (§ 9.4), an app's own backups (§ 9.5), grants (§ 19.3) and their sources (§ 19.7), sync's merge rule (§ 20.4), canonical
 JSON (§ 2.3), the static layout (§ 21.1), chunks and their indexes
 (§ 22) and one file from several servers (§ 22.6), each case with what a reader decides.
@@ -3615,6 +3712,7 @@ data: {"schema":1,"id":"r_7Qm2","platform":"switch","title_id":"0100ABCD00010000
 | `save` | Scope `saves`: the account's own backups | A backup kept: `{"schema":1, "platform", "title_id", "save_id", "created", "device"}` (§ 9). |
 | `sync` | Scope `sync.read`: the account's own | `{"schema":1, "collection":"wishes", "rev":42}`: a collection changed (§ 20). |
 | `message` | Scope `messages`: the account's own conversation, announcements included; scope `admin`: every account's, with its `user` | A message was written: `{"schema":1, "id", "from", "level", "unread", "unread_quiet"}` (§ 5.9). When only what is read, removed or answered changed, `{"schema":1, "unread"}`, without `id`, to the account alone. |
+| `maintenance` | Every stream | `{"schema":1, "active":true, "spread":60}`: the handshake's `maintenance` changed (§ 4.4). The client reads the handshake again, after a wait it draws at random between 0 and `spread` seconds (0 to 3600). |
 | `shutdown` | Every stream | `{"schema":1, "retry":30}`: the server is stopping; the client connects again after `retry` seconds at least. |
 
 - A server MUST send a caller only the events of what it could read with
@@ -3635,6 +3733,10 @@ data: {"schema":1,"id":"r_7Qm2","platform":"switch","title_id":"0100ABCD00010000
   announcement. A client that tells its user of a new message does so for an
   event with an `id` whose `from` is `server` and whose `level` is not `quiet`: the others only bring a count
   or a screen up to date.
+- A client MUST wait as the event `maintenance` says before it reads the
+  handshake again. [L-18.2-4] `active` tells whether one is under way. The event
+  holds no `text`. A server that ends its streams for a maintenance sends it
+  first.
 - An event says what changed, never the documents: the client reads them
   from their routes, under their own rules, and an event's `data` stays
   small (§ 13). A later version may add events.
@@ -4520,7 +4622,7 @@ does a download that its user stopped. A server MUST NOT read it as a fault.
 **To each its own rules.**
 
 - What a server asks or refuses holds for it alone, and in full: a `Retry-After`,
-  a `429`, a `503`, a limit it says it applies (§ 6.7), a `401`, a `403` or a
+  a `429`, a `503`, a maintenance (§ 4.4), a limit it says it applies (§ 6.7), a `401`, a `403` or a
   `404`. A client MUST keep to it with that server, whatever the others allow.
   [L-22.6-14] It may take from another, meanwhile, what that other one lists.
 - Two addresses whose handshakes give the same `uid` are one server: a client
@@ -4934,6 +5036,7 @@ that follows it is kinder to its users and to the servers it reads.
   `Retry-After`, on a file does not count among the 5 tries. Show the download
   as waiting its turn, not as failed, let the user cancel it, and ask again
   when the time is up.
+- A maintenance (§ 4.4) is such a wait, for everything at once: see B.21.
 - After `401` `signature_expired`, sign again once with the server's
   `Date` (§ 5.4); after any other `401`, ask the user to pair again
   rather than retry.
@@ -4972,6 +5075,9 @@ that follows it is kinder to its users and to the servers it reads.
 - Titles merge by `platform` and `title_id`; homebrew by `platform` and
   `id`, the highest `build` first. A homebrew's pinned key is the id's,
   whatever the server: a server cannot bring another key (§ 8.4).
+- A server in maintenance (§ 4.4) is passed by, not removed: what another one
+  lists under the same `sha256` comes from there, and only what it alone has
+  waits for it.
 - Each server keeps its own token, key, pin and rating cap; a cap one
   server sets says nothing of another.
 - When a download stops, try the same server again for a short break, then
@@ -5251,6 +5357,26 @@ device's own zone.
   same cause comes back over several downloads, rarely, with a way to stop it.
 - Never say what the console cannot know, such as the band of its Wi-Fi.
 
+### B.21 A server in maintenance
+
+- Planned: one quiet line where the server is shown, with its hours in the
+  device's own zone, such as "Maintenance tonight, 22:00 to 23:30". A notice at
+  most once for each `start`. Before a download that will not end in time, say
+  that it will pause.
+- Under way: the library kept, marked "In maintenance, back around 23:30", the
+  server's `text` under it, and a button to try now. Without an `end`, no hour:
+  "Back soon". Past the hour first announced: "It takes longer than planned".
+- A download that waits says "Waiting for the end of the maintenance", and
+  keeps its place in the queue and its partial file. With `peers` in `open`, or
+  with another server that lists the same `sha256`, it goes on from there.
+- A backup or a message that could not be sent stays on the device and leaves
+  afterwards, if its user still wants it.
+- One request when `retry` is over, the handshake, whatever waits. Coming back
+  from sleep does not make it sooner. Then the downloads, one after the other as
+  usual, and the library's changes (§ 6.4) rather than the whole library.
+- When it is over, say so only where the user was waiting for it.
+- Compare times with the server's clock (B.9).
+
 ## Annex C — The road to 1.0
 
 Not normative: what this text needs before its version 1.0, when `/v1/`
@@ -5332,6 +5458,7 @@ Each word is the one the text uses; the section after it defines it.
 - **Homebrew**: a program or a game port with a manifest that says where each of its files goes (§ 8).
 - **Index** (of chunks): the document that lists a file's chunks, each by its size and SHA-256 (§ 22.1).
 - **Invitation**: a code or a link made by an admin, with which a device pairs without anyone signing in (§ 5.5).
+- **Maintenance**: a time, planned or not, during which a server answers `503` and says until when (§ 4.4).
 - **Message**: a plain text between an account and the server's administrators, or from them to everyone (§ 5.9).
 - **View**: that the whole text of a message was on an account's screen, told to the server only by who agreed to it (§ 5.9).
 - **Mirror**: another address that serves the same bytes of a file (§ 19.2).
@@ -5978,6 +6105,17 @@ None. The well-known URI suffix `lantern` (§ 4.2) and the `Lantern-*` request a
   - Advice in Annex B.18 and B.20, the Switch's words in Annex A.1. Vectors: `vectors/transfers.json`.
   - An older client ignores the header, and neither knows nor sends the section. An older server sends no header
     and does not ask for the section: a client then says what it sees from its own side.
+- Next (not numbered yet): maintenance. Additions only: `schema` stays 1.
+  - `maintenance` in the handshake (§ 4.4, `L-4.4-1` to `L-4.4-18`): planned or under way, its hours, a few
+    words, what stays open and when to ask again. The handshake goes on answering; the other routes give `503`
+    with the new code `maintenance`, whose document holds the same object (§ 12). `unavailable` stays for a scan
+    or a short stop.
+  - The event `maintenance` (§ 18.2, `L-18.2-4`), which every stream gets, without the words.
+  - `retry`, drawn for each answer, spreads the return of many devices. `L-4.2-1` leaves it out of what is the
+    same in the two addresses of the handshake.
+  - Advice in Annex B.21, B.2 and B.5. Vectors: `vectors/maintenance.json`.
+  - An older client ignores the field and the event, and reads the code by its status: a `503` with
+    `Retry-After`. An older server says nothing before it stops, and a client reads its `503` as before.
 - Next (not numbered yet): one file from several servers. Additions only: `schema` stays 1, and nothing new is
   asked of a server. One point widens what a client may do, marked **(wider)**.
   - § 22.6 (`L-22.6-1` to `L-22.6-16`): when a client may take one file from two servers that know nothing of each

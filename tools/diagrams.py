@@ -205,7 +205,7 @@ DIAGRAMS = {
                          ("422 unsupported_schema", "3.2")]),
             ("@er_state", [("404 not_found", "12"), ("409 conflict", "9.3"), ("410 gone", "6.4"),
                            ("412 precondition_failed", "20.4")]),
-            ("@er_server", [("500 internal", "12"), ("503 unavailable", "12")]),
+            ("@er_server", [("500 internal", "12"), ("503 unavailable", "12"), ("503 maintenance", "4.4")]),
         ],
     },
     # ---- Updating a file from an older version, chunk by chunk (§ 22).

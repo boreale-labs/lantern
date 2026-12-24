@@ -1,0 +1,565 @@
+{
+ "about": "A server's maintenance (SPEC.md § 4.4). `cases`: the handshake's `maintenance` (null: absent), and what a client reads of it when the server's clock says `now` (null: nothing). `ask`: whether a client may call a route of `family`, `waited` seconds after it read `maintenance`, without its user asking.",
+ "now": "2026-12-28T21:30:00Z",
+ "cases": [
+  {
+   "name": "Absent",
+   "maintenance": null,
+   "reads": null
+  },
+  {
+   "name": "Under way, with everything",
+   "maintenance": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "retry": 412,
+    "end": "2026-12-28T22:30:00Z",
+    "text": "The shelf moves to a larger disk.",
+    "open": [
+     "events",
+     "peers"
+    ]
+   },
+   "reads": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "end": "2026-12-28T22:30:00Z",
+    "text": "The shelf moves to a larger disk.",
+    "open": [
+     "events",
+     "peers"
+    ],
+    "retry": 412
+   }
+  },
+  {
+   "name": "Under way, and no more said",
+   "maintenance": {
+    "active": true,
+    "retry": 60
+   },
+   "reads": {
+    "active": true,
+    "open": [],
+    "retry": 60
+   }
+  },
+  {
+   "name": "Planned",
+   "maintenance": {
+    "active": false,
+    "start": "2026-12-29T21:00:00Z",
+    "end": "2026-12-29T22:00:00Z",
+    "text": "Tomorrow."
+   },
+   "reads": {
+    "active": false,
+    "start": "2026-12-29T21:00:00Z",
+    "end": "2026-12-29T22:00:00Z",
+    "text": "Tomorrow."
+   }
+  },
+  {
+   "name": "Planned, without an end",
+   "maintenance": {
+    "active": false,
+    "start": "2026-12-29T21:00:00Z"
+   },
+   "reads": {
+    "active": false,
+    "start": "2026-12-29T21:00:00Z"
+   }
+  },
+  {
+   "name": "Planned without a start: absent",
+   "maintenance": {
+    "active": false,
+    "end": "2026-12-28T22:30:00Z"
+   },
+   "reads": null
+  },
+  {
+   "name": "Planned, a start with an offset: absent",
+   "maintenance": {
+    "active": false,
+    "start": "2026-12-29T22:00:00+01:00"
+   },
+   "reads": null
+  },
+  {
+   "name": "Planned, a start on no day: absent",
+   "maintenance": {
+    "active": false,
+    "start": "2026-02-30T21:00:00Z"
+   },
+   "reads": null
+  },
+  {
+   "name": "Planned, its start past by a clock: still planned",
+   "maintenance": {
+    "active": false,
+    "start": "2026-12-28T21:00:00Z"
+   },
+   "reads": {
+    "active": false,
+    "start": "2026-12-28T21:00:00Z"
+   }
+  },
+  {
+   "name": "Not an object: absent",
+   "maintenance": true,
+   "reads": null
+  },
+  {
+   "name": "Without active: absent",
+   "maintenance": {
+    "start": "2026-12-28T21:00:00Z",
+    "retry": 412
+   },
+   "reads": null
+  },
+  {
+   "name": "active is a number: absent",
+   "maintenance": {
+    "active": 1,
+    "start": "2026-12-28T21:00:00Z",
+    "retry": 412
+   },
+   "reads": null
+  },
+  {
+   "name": "Under way, a start that is no time: left out",
+   "maintenance": {
+    "active": true,
+    "start": "tonight",
+    "retry": 412
+   },
+   "reads": {
+    "active": true,
+    "open": [],
+    "retry": 412
+   }
+  },
+  {
+   "name": "An end that is past: left out",
+   "maintenance": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "retry": 412,
+    "end": "2026-12-28T21:29:59Z"
+   },
+   "reads": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "open": [],
+    "retry": 412
+   }
+  },
+  {
+   "name": "An end that is now: left out",
+   "maintenance": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "retry": 412,
+    "end": "2026-12-28T21:30:00Z"
+   },
+   "reads": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "open": [],
+    "retry": 412
+   }
+  },
+  {
+   "name": "An end before its start: left out",
+   "maintenance": {
+    "active": false,
+    "start": "2026-12-29T21:00:00Z",
+    "end": "2026-12-28T22:30:00Z"
+   },
+   "reads": {
+    "active": false,
+    "start": "2026-12-29T21:00:00Z"
+   }
+  },
+  {
+   "name": "An end that is no time: left out",
+   "maintenance": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "retry": 412,
+    "end": 1798497000
+   },
+   "reads": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "open": [],
+    "retry": 412
+   }
+  },
+  {
+   "name": "Times with a fraction of a second",
+   "maintenance": {
+    "active": true,
+    "start": "2026-12-28T21:00:00.250Z",
+    "retry": 412,
+    "end": "2026-12-28T22:30:00.5Z"
+   },
+   "reads": {
+    "active": true,
+    "start": "2026-12-28T21:00:00.250Z",
+    "end": "2026-12-28T22:30:00.5Z",
+    "open": [],
+    "retry": 412
+   }
+  },
+  {
+   "name": "Without retry: 600",
+   "maintenance": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z"
+   },
+   "reads": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "open": [],
+    "retry": 600
+   }
+  },
+  {
+   "name": "A retry of 0: 600",
+   "maintenance": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "retry": 0
+   },
+   "reads": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "open": [],
+    "retry": 600
+   }
+  },
+  {
+   "name": "A retry of an hour",
+   "maintenance": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "retry": 3600
+   },
+   "reads": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "open": [],
+    "retry": 3600
+   }
+  },
+  {
+   "name": "A retry of more than an hour: 600",
+   "maintenance": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "retry": 3601
+   },
+   "reads": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "open": [],
+    "retry": 600
+   }
+  },
+  {
+   "name": "A retry that is a text: 600",
+   "maintenance": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "retry": "412"
+   },
+   "reads": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "open": [],
+    "retry": 600
+   }
+  },
+  {
+   "name": "A retry that is true: 600",
+   "maintenance": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "retry": true
+   },
+   "reads": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "open": [],
+    "retry": 600
+   }
+  },
+  {
+   "name": "A text of 512 bytes",
+   "maintenance": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "retry": 412,
+    "text": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+   },
+   "reads": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "text": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+    "open": [],
+    "retry": 412
+   }
+  },
+  {
+   "name": "A text of 513 bytes: left out",
+   "maintenance": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "retry": 412,
+    "text": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé."
+   },
+   "reads": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "open": [],
+    "retry": 412
+   }
+  },
+  {
+   "name": "An empty text: left out",
+   "maintenance": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "retry": 412,
+    "text": ""
+   },
+   "reads": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "open": [],
+    "retry": 412
+   }
+  },
+  {
+   "name": "A text that is a list: left out",
+   "maintenance": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "retry": 412,
+    "text": [
+     "Soon"
+    ]
+   },
+   "reads": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "open": [],
+    "retry": 412
+   }
+  },
+  {
+   "name": "A family to come in open: kept",
+   "maintenance": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "retry": 412,
+    "open": [
+     "peers",
+     "holograms"
+    ]
+   },
+   "reads": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "open": [
+     "peers",
+     "holograms"
+    ],
+    "retry": 412
+   }
+  },
+  {
+   "name": "open is a text: none",
+   "maintenance": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "retry": 412,
+    "open": "peers"
+   },
+   "reads": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "open": [],
+    "retry": 412
+   }
+  },
+  {
+   "name": "open holds a number: none",
+   "maintenance": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "retry": 412,
+    "open": [
+     "peers",
+     1
+    ]
+   },
+   "reads": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "open": [],
+    "retry": 412
+   }
+  },
+  {
+   "name": "open of 33 families: none",
+   "maintenance": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "retry": 412,
+    "open": [
+     "family_0",
+     "family_1",
+     "family_2",
+     "family_3",
+     "family_4",
+     "family_5",
+     "family_6",
+     "family_7",
+     "family_8",
+     "family_9",
+     "family_10",
+     "family_11",
+     "family_12",
+     "family_13",
+     "family_14",
+     "family_15",
+     "family_16",
+     "family_17",
+     "family_18",
+     "family_19",
+     "family_20",
+     "family_21",
+     "family_22",
+     "family_23",
+     "family_24",
+     "family_25",
+     "family_26",
+     "family_27",
+     "family_28",
+     "family_29",
+     "family_30",
+     "family_31",
+     "family_32"
+    ]
+   },
+   "reads": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "open": [],
+    "retry": 412
+   }
+  },
+  {
+   "name": "open and retry go with one under way alone",
+   "maintenance": {
+    "active": false,
+    "start": "2026-12-29T21:00:00Z",
+    "open": [
+     "peers"
+    ],
+    "retry": 60
+   },
+   "reads": {
+    "active": false,
+    "start": "2026-12-29T21:00:00Z"
+   }
+  },
+  {
+   "name": "A field to come: left out",
+   "maintenance": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "retry": 412,
+    "why": "disk"
+   },
+   "reads": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "open": [],
+    "retry": 412
+   }
+  }
+ ],
+ "ask": [
+  {
+   "name": "No maintenance",
+   "maintenance": null,
+   "family": "library",
+   "waited": 0,
+   "may": true
+  },
+  {
+   "name": "Planned",
+   "maintenance": {
+    "active": false,
+    "start": "2026-12-29T21:00:00Z"
+   },
+   "family": "library",
+   "waited": 0,
+   "may": true
+  },
+  {
+   "name": "Too soon",
+   "maintenance": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "retry": 412
+   },
+   "family": "library",
+   "waited": 411,
+   "may": false
+  },
+  {
+   "name": "Once retry has passed",
+   "maintenance": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "retry": 412
+   },
+   "family": "library",
+   "waited": 412,
+   "may": true
+  },
+  {
+   "name": "A family left open",
+   "maintenance": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "retry": 412,
+    "open": [
+     "peers"
+    ]
+   },
+   "family": "peers",
+   "waited": 0,
+   "may": true
+  },
+  {
+   "name": "Another one",
+   "maintenance": {
+    "active": true,
+    "start": "2026-12-28T21:00:00Z",
+    "retry": 412,
+    "open": [
+     "peers"
+    ]
+   },
+   "family": "library",
+   "waited": 0,
+   "may": false
+  }
+ ]
+}

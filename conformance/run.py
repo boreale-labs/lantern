@@ -100,6 +100,7 @@ from urllib.parse import quote, unquote, urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import checks_account
 import checks_app_backups
+import checks_maintenance
 import checks_messages
 import checks_several
 import checks_telemetry
@@ -145,7 +146,7 @@ CODES = {400: {"bad_request", "key_required"},
          401: {"unauthorized", "signature_required", "signature_invalid", "signature_expired", "signature_replayed"}, 403: {"forbidden", "account_frozen"},
          404: {"not_found"}, 405: {"bad_request"}, 409: {"conflict"}, 410: {"gone"}, 412: {"precondition_failed"},
          413: {"too_large"}, 416: {"bad_request"}, 422: {"unsupported_schema", "digest_mismatch"},
-         429: {"slow_down"}, 500: {"internal"}, 503: {"unavailable"}}
+         429: {"slow_down"}, 500: {"internal"}, 503: {"unavailable", "maintenance"}}
 # A route per family, to see whether the server honours what it declares (SPEC.md § 4.2).
 PROBES = {
     "library": ("GET", "/v1/apps?page_size=1", None, "apps"),
@@ -292,6 +293,9 @@ REQS = {
     "app-backups.limits": ["L-9.5-7"], "app-backups.list": ["L-9.5-4"],
     "app-backups.refused": ["L-9.5-5", "L-9.5-6", "L-9.5-7"], "app-backups.cycle": ["L-9.5-8", "L-9.5-9", "L-9.5-11"],
     "app-backups.closed": ["L-9.5-22"], "app-backups.kept": ["L-9.5-7"], "app-backups.erase": ["L-9.5-10", "L-9.5-11"],
+    # Maintenance (checks_maintenance.py).
+    "maintenance.said": ["L-4.4-1", "L-4.4-6", "L-4.4-7", "L-4.4-8"], "maintenance.closed": ["L-4.4-2", "L-4.4-3"],
+    "maintenance.refusals": ["L-4.4-4"],
     # Telemetry (checks_telemetry.py).
     "telemetry.limits": ["L-5.10-1", "L-5.10-46"], "telemetry.list": ["L-5.10-25", "L-5.10-34", "L-5.10-43"], "telemetry.closed": ["L-5.10-23"],
     "telemetry.refused": ["L-5.10-15", "L-5.10-20", "L-5.10-48"], "telemetry.cycle": ["L-5.10-16", "L-5.10-21"],
@@ -367,6 +371,11 @@ CLIENT_RULES = [
      "The archive of a backup is the same through every pass of an upload, checked by its chunks' tags"),
     ("9.4", ["L-9.4-6", "L-9.4-7", "L-9.4-8", "L-9.4-9"],
      "Profile and note left out of an encrypted backup; a phrase's check; the phrase shown on request only"),
+    ("4.4", ["L-4.4-14", "L-4.4-15"], "A maintenance that is not of its form is read as absent, and one that is makes a client "
+     "forget nothing and show no error"),
+    ("4.4", ["L-4.4-16", "L-4.4-17", "L-4.4-18"], "A client waits as long as it is told, asks once for all that waits, and goes on "
+     "by itself"),
+    ("18.2", ["L-18.2-4"], "A client told that a maintenance changed waits a time drawn at random before it reads the handshake"),
     ("5.9", ["L-5.9-27"], "An admin app sends no part of a message that limits does not announce"),
     ("5.9", ["L-5.9-28", "L-5.9-35"], "A part of a message that a client cannot show is left out, its whole text is not"),
     ("5.9", ["L-5.9-29", "L-5.9-30", "L-5.9-31", "L-5.9-32"], "How much of the screen a message takes is its user's to say, server "
@@ -465,6 +474,9 @@ UNSEEN = {
     "L-6.1-7": "whether a package states its system version is in its own content meta, which the suite does not read",
     "L-3.4-3": "a Sunset is in the future of a run", "L-3.4-4": "as is an older schema's last day",
     "L-4.1-2": "the suite asks from one network",
+    "L-4.4-5": "that a server cannot read its accounts is seen inside it", "L-4.4-9": "as is how it draws a number",
+    "L-4.4-10": "a maintenance starts when its owner says, not the suite", "L-4.4-11": "and lasts longer than a run",
+    "L-4.4-12": "how its owner ends it is not of this protocol", "L-4.4-13": "the suite waits for no maintenance",
     "L-4.2-12": "what a server's owner chose to publish is known to them alone",
     "L-2-12": "a server's TLS groups are its library's; the suite offers none of its own to try",
     "L-5.9-17": "an announcement would reach every real account of the server",
@@ -633,7 +645,7 @@ class Client:
         return res
 
 
-class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v09.Nine, checks_v11.Eleven, checks_account.Account,
+class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v09.Nine, checks_v11.Eleven, checks_account.Account,
             checks_messages.Messages, checks_app_backups.AppBackups,
             checks_telemetry.Telemetry, checks_several.Several, static_check.StaticChecks):
     version = VERSION
@@ -763,6 +775,15 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
                    "checks it", self.c_about)
         self.check("handshake.auth", "5.4", "signatures and auth: the same for every caller, offered with pairing",
                    self.c_auth)
+        self.check("maintenance.said", "4.4", "A maintenance, where the handshake has one: a client can read it, and who "
+                   "is offered nothing learns no more than that it is under way", self.c_maintenance_said)
+        if self.in_maintenance():
+            self.check("maintenance.closed", "4.4", "Under way: a family that is not open answers as usual, or 503 "
+                       "maintenance, with Retry-After and the same document", self.c_maintenance_closed)
+            self.check("maintenance.refusals", "4.4", "Who may read nothing gets 401 as usual",
+                       self.c_maintenance_refusals, level="should")
+            print("The server is in maintenance: nothing else can be checked before its end.", file=self.out)
+            return self.summary()
         self.check("auth.unknown-token", "5.1", "An unknown token gives 401 with WWW-Authenticate: Bearer",
                    self.c_unknown_token)
         self.check("auth.unknown-handshake", "4.2", "An unknown token gives 401 on the handshake too",
@@ -1229,7 +1250,9 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
         for level in LEVELS:
             mine_results = [r for r in self.results if r[5] == level]
             offered = mine["library"] if level == "core" else mine[level]
-            if not offered:
+            if self.in_maintenance():
+                why = "the server is in maintenance"
+            elif not offered:
                 why = "not offered to this caller" + (" (run it with a token)" if self.args.token is None else "")
             elif any(r[0] == "FAIL" for r in mine_results):
                 why = "a check failed"
@@ -3215,6 +3238,8 @@ def bind_checks():
     checks_v07.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_v09.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_v11.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
+    checks_maintenance.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, PROBES=PROBES,
+                            problem_detail=lambda r: problem_detail(r))
     checks_several.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_messages.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_app_backups.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))

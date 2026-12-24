@@ -821,6 +821,23 @@
    ]
   },
   {
+   "name": "One in maintenance, which says when to ask again: the other goes on",
+   "servers": 2,
+   "answers": [
+    {
+     "server": 0,
+     "at": 100,
+     "status": 503,
+     "code": "maintenance",
+     "retry_after": 1800
+    }
+   ],
+   "now": 1000,
+   "ask": [
+    1
+   ]
+  },
+  {
    "name": "Both ask to wait, each its own time",
    "servers": 2,
    "answers": [

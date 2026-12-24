@@ -42,6 +42,8 @@ decides.
 - telemetry.json: telemetry (§ 5.10): the minutes of a week, 0 told from what is
   not known, what a client asks its user and may send, the documents a
   server takes or refuses, and the rankings it counts;
+- maintenance.json: what a client reads of a server's maintenance, and when it asks
+  again (§ 4.4);
 - transfers.json: what slows a download: the header Lantern-Pace a client reads
   (§ 6.7), a download's cause, the section `transfers` made of many, and the
   sections a server takes or refuses (§ 5.10);
@@ -80,7 +82,7 @@ import tempfile
 import threading
 import types
 import zlib
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -1312,6 +1314,8 @@ def several_vectors():
             ("The first asks to wait: the second goes on", 2, [{"server": 0, "at": 100, "status": 429, "retry_after": 30}], 110, [1]),
             ("Its wait is over", 2, [{"server": 0, "at": 100, "status": 429, "retry_after": 30}], 130, [0, 1]),
             ("A 503 with a wait", 2, [{"server": 1, "at": 100, "status": 503, "retry_after": 600}], 699, [0]),
+            ("One in maintenance, which says when to ask again: the other goes on", 2,
+             [{"server": 0, "at": 100, "status": 503, "code": "maintenance", "retry_after": 1800}], 1000, [1]),
             ("Both ask to wait, each its own time", 2, [{"server": 0, "at": 100, "status": 429, "retry_after": 60},
                                                        {"server": 1, "at": 105, "status": 503, "retry_after": 10}], 120, [1]),
             ("Both wait: nobody is asked", 2, [{"server": 0, "at": 100, "status": 429, "retry_after": 60},
@@ -1739,13 +1743,50 @@ def transfer_vectors():
             "pace": pace, "causes": causes, "sections": sections, "received": received}
 
 
+def maintenance_vectors():
+    now = "2026-12-28T21:30:00Z"
+    at = datetime.fromisoformat(now.replace("Z", "+00:00"))
+    start, end = "2026-12-28T21:00:00Z", "2026-12-28T22:30:00Z"
+    on, planned = {"active": True, "start": start, "retry": 412}, {"active": False, "start": "2026-12-29T21:00:00Z"}
+    cases = [{"name": n, "maintenance": m, "reads": client.read_maintenance(m, at)} for n, m in (
+        ("Absent", None), ("Under way, with everything", {**on, "end": end, "text": "The shelf moves to a larger disk.", "open": ["events", "peers"]}),
+        ("Under way, and no more said", {"active": True, "retry": 60}), ("Planned", {**planned, "end": "2026-12-29T22:00:00Z", "text": "Tomorrow."}),
+        ("Planned, without an end", planned), ("Planned without a start: absent", {"active": False, "end": end}),
+        ("Planned, a start with an offset: absent", {"active": False, "start": "2026-12-29T22:00:00+01:00"}),
+        ("Planned, a start on no day: absent", {"active": False, "start": "2026-02-30T21:00:00Z"}),
+        ("Planned, its start past by a clock: still planned", {"active": False, "start": start}),
+        ("Not an object: absent", True), ("Without active: absent", {"start": start, "retry": 412}),
+        ("active is a number: absent", {**on, "active": 1}), ("Under way, a start that is no time: left out", {**on, "start": "tonight"}),
+        ("An end that is past: left out", {**on, "end": "2026-12-28T21:29:59Z"}), ("An end that is now: left out", {**on, "end": now}),
+        ("An end before its start: left out", {**planned, "end": end}), ("An end that is no time: left out", {**on, "end": 1798497000}),
+        ("Times with a fraction of a second", {**on, "start": "2026-12-28T21:00:00.250Z", "end": "2026-12-28T22:30:00.5Z"}),
+        ("Without retry: 600", {"active": True, "start": start}), ("A retry of 0: 600", {**on, "retry": 0}),
+        ("A retry of an hour", {**on, "retry": 3600}), ("A retry of more than an hour: 600", {**on, "retry": 3601}),
+        ("A retry that is a text: 600", {**on, "retry": "412"}), ("A retry that is true: 600", {**on, "retry": True}),
+        ("A text of 512 bytes", {**on, "text": "é" * 256}), ("A text of 513 bytes: left out", {**on, "text": "é" * 256 + "."}),
+        ("An empty text: left out", {**on, "text": ""}), ("A text that is a list: left out", {**on, "text": ["Soon"]}),
+        ("A family to come in open: kept", {**on, "open": ["peers", "holograms"]}), ("open is a text: none", {**on, "open": "peers"}),
+        ("open holds a number: none", {**on, "open": ["peers", 1]}), ("open of 33 families: none", {**on, "open": [f"family_{i}" for i in range(33)]}),
+        ("open and retry go with one under way alone", {**planned, "open": ["peers"], "retry": 60}),
+        ("A field to come: left out", {**on, "why": "disk"}))]
+    ask = [{"name": n, "maintenance": m, "family": f, "waited": w, "may": client.may_ask(client.read_maintenance(m, at), f, w)}
+           for n, m, f, w in (
+        ("No maintenance", None, "library", 0), ("Planned", planned, "library", 0), ("Too soon", on, "library", 411),
+        ("Once retry has passed", on, "library", 412), ("A family left open", {**on, "open": ["peers"]}, "peers", 0),
+        ("Another one", {**on, "open": ["peers"]}, "library", 0))]
+    return {"about": "A server's maintenance (SPEC.md § 4.4). `cases`: the handshake's `maintenance` (null: absent), and what a client "
+                     "reads of it when the server's clock says `now` (null: nothing). `ask`: whether a client may call a route of "
+                     "`family`, `waited` seconds after it read `maintenance`, without its user asking.",
+            "now": now, "cases": cases, "ask": ask}
+
+
 def everything():
     return {"signatures": signature_vectors(), "homebrew-signatures": homebrew_vectors(), "spki": spki_vectors(), "peer-pinning": peer_pinning_vectors(),
             "server-icon": icon_vectors(),
             "paths": path_vectors(), "version-codes": version_vectors(), "requires": requires_vectors(),
             "app-requires": app_requires_vectors(), "min-system": min_system_vectors(),
             "consoles": consoles_vectors(), "nup-placement": nup_vectors(), "rating-caps": cap_vectors(), "ed25519-refused": ed25519_vectors(), "encrypted-saves": e2e_vectors(), "app-backups": app_backup_vectors(),
-            "messages": message_vectors(), "telemetry": telemetry_vectors(), "transfers": transfer_vectors(),
+            "messages": message_vectors(), "telemetry": telemetry_vectors(), "transfers": transfer_vectors(), "maintenance": maintenance_vectors(),
             "grants": grant_vectors(), "sources": source_vectors(), "sync-merge": sync_vectors(), "static-layout": static_vectors(),
             "canonical-json": canonical_vectors(), "chunks": chunk_vectors(),
             "several-servers": several_vectors()}

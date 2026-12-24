@@ -109,7 +109,9 @@ The protocol's features, version by version, moved out of the README. [SPEC.md](
   busy or fetches a file from a slower place says so with the file (`Lantern-Pace`), and tells a limit placed on an
   account to that account alone; and a section of telemetry, `transfers`, by which a console tells its server how
   fast its downloads go and what slows them (its link, its signal, its storage, the server), without a game, a
-  network or a day, once its user agreed to it. **One file from several servers**: two servers that know nothing of each
+  network or a day, once its user agreed to it. **Maintenance**: a server says in its handshake that it is in
+  maintenance, or soon will be, until when and in a few words, and answers `503` meanwhile; a client keeps the library
+  it has, waits as long as it is told and goes on by itself. **One file from several servers**: two servers that know nothing of each
   other and list the same SHA-256 hold the same file, so a client can go on with one when the other stops, or read both
   at once, each chunk checked by one index, each server getting its own credentials alone and never learning of the
   other. Additions only: `schema` stays 1.
