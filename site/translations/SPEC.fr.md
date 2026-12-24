@@ -4,8 +4,8 @@ Seul le texte anglais fait foi. Pour la mettre à jour : traduire ce qui a
 changé dans SPEC.md depuis `commit`, puis donner ici le nouveau commit et la
 somme SHA-256 de SPEC.md à ce commit (sha256sum SPEC.md).
 language: fr
-commit: 5264baa4f63278b8b42d3449eb46eacd5e36603c
-sha256: 14b94062856b116afb9ef6c730e155fd6d5fbe741b82c4d7e9b41c7149b56425
+commit: dd48edb48ed75c8e5c917178dee558849f4bbe6e
+sha256: 7d53578e84323cf739085820a68c753968c205b6b376004f3917af743ee37c86
 banner: Traduction informative ; seul le texte anglais fait foi.
 english: Lire le texte anglais, qui fait référence
 source: SPEC.fr.md sur GitHub
@@ -497,7 +497,8 @@ Lantern a sa propre découverte, sur le port UDP **47115** :
 
 `GET /.well-known/lantern` (à la racine de l'origine, une URI bien connue,
 RFC 8615) et `GET <base>/v1/`
-MUST renvoyer le même document, avec ou sans jeton. [L-4.2-1]
+MUST renvoyer le même document, à un `retry` tiré à chaque fois près (§ 4.4), avec ou
+sans jeton. [L-4.2-1]
 
 ```json
 {"schema": 1,
@@ -544,6 +545,8 @@ MUST renvoyer le même document, avec ou sans jeton. [L-4.2-1]
 - `motd`, facultatif : un message pour les personnes, dans la langue
   `language` (§ 2.2).
 - `about`, facultatif : la façon dont le serveur se présente, ci-dessous.
+- `maintenance`, facultatif : que le serveur est en maintenance, ou le sera bientôt
+  (§ 4.4).
 - `account.state` : `anonymous` (pas de jeton), `active`, ou `frozen` (le
   compte existe mais ne peut rien faire ; `motd` dit pourquoi). Sans jeton,
   la poignée de main MUST répondre `200` avec `account.state` `anonymous`.
@@ -686,6 +689,96 @@ ultérieure ajoute des noms à cette liste ; ceux propres à un éditeur commenc
   il n'a pas de profil. [L-4.3-7] Il en va de même pour ce qu'un profil
   laisse de côté : celui de Linux n'a pas encore d'apps (annexe A.6), donc
   un client n'en installe aucune.
+
+### 4.4 Maintenance
+
+Un serveur sur lequel on travaille (déplacé, mis à jour, restauré) peut le dire, avant que
+cela commence et tant que cela dure, pour qu'un client le dise à son utilisateur en mots
+simples, garde ce qu'il détient, et reprenne de lui-même ensuite. La poignée de main
+(§ 4.2) le dit, dans `maintenance`, qui est absent le reste du temps :
+
+```json
+"maintenance": {"active": true,
+                "start": "2026-12-28T21:00:00Z", "end": "2026-12-28T22:30:00Z",
+                "text": "The shelf moves to a larger disk tonight.",
+                "open": ["events", "peers"], "retry": 412}
+```
+
+- `active` : `true` tant qu'elle dure ; `false` quand elle est seulement prévue.
+- `start` : quand elle commence ou a commencé. Il MUST être là quand `active` est à
+  `false`. [L-4.4-1]
+- `end`, facultatif : quand le serveur pense être de retour. Ce n'est pas une promesse.
+- `text`, facultatif : quelques mots pour les personnes, 512 octets au plus, dans la
+  `language` de la poignée de main (§ 2.2).
+- `open`, facultatif, avec `active` à `true` : les familles de `features` que cet appelant
+  peut continuer d'utiliser. Sans lui, aucune.
+- `retry`, avec `active` à `true` : dans combien de secondes le client redemande, de 1 à
+  3600.
+
+**Ce que fait un serveur.** Un serveur plus ancien n'envoie rien de tout cela.
+
+- Pendant une maintenance, la poignée de main MUST encore répondre `200`, avec
+  `maintenance`, et avec les `account`, `features` et `limits` qu'elle donnerait en dehors :
+  une famille qui attend garde son numéro, pour qu'aucun client ne la lise comme disparue.
+  [L-4.4-2]
+- Une route d'une famille qui n'est pas dans `open` MUST répondre soit comme d'habitude,
+  soit `503` `maintenance` (§ 12), avec `Retry-After` et, dans le document de problème, le
+  membre `maintenance` tel que la poignée de main le donne à cet appelant, dont le `retry`
+  est les secondes de `Retry-After`. [L-4.4-3] Un client qui ne sait rien de la maintenance
+  rencontre ainsi un `503` comme un autre.
+- Un appelant qui recevrait `401`, `403` ou `404` en dehors d'une maintenance SHOULD le
+  recevoir pendant aussi. [L-4.4-4] Mais un serveur qui ne peut pas le savoir (ses comptes
+  sont en cours de restauration) MUST répondre `503`, sur la poignée de main aussi, et jamais
+  `401` : un client à qui l'on dit que son jeton ne vaut rien demande à son utilisateur de
+  s'appairer de nouveau. [L-4.4-5]
+- `text` et une maintenance prévue sont pour les personnes du serveur : il MUST ne les
+  donner qu'à un appelant à qui il propose une famille au-delà de `pairing` et de
+  `signatures`. [L-4.4-6] Un autre lit `active` et `retry` tout au plus.
+- Un `end` MUST être après `start` et encore à venir quand il est envoyé : une maintenance
+  qui dure plus que prévu donne un nouvel `end`, ou aucun. [L-4.4-7]
+- `retry` MUST être de 1 à 3600, [L-4.4-8] et SHOULD être tiré au hasard pour chaque
+  réponse, sur une minute au moins et plus avec beaucoup d'appareils ; quand `end` est
+  proche, il tombe après lui. [L-4.4-9] Mille consoles reviennent alors l'une après l'autre,
+  et trouvent assez tôt un serveur revenu en avance.
+- Un serveur SHOULD NOT couper les fichiers qu'il envoie quand la maintenance commence : il
+  les laisse finir, y compris les plages suivantes d'un fichier que l'appelant avait
+  commencé, jusqu'à un moment que fixe son propriétaire. [L-4.4-10] Après, `503`.
+- Une maintenance SHOULD NOT durer plus que l'attention de son propriétaire : elle finit
+  d'elle-même, à son `end` ou après une durée que son propriétaire connaît, et un
+  redémarrage du serveur ne la termine ni ne l'allonge. [L-4.4-11] Le moyen qu'a son
+  propriétaire de la terminer MUST NOT avoir besoin d'une route que la maintenance ferme.
+  [L-4.4-12] Un serveur MAY laisser tout `open` à la portée `admin`, pour que son
+  propriétaire regarde avant que les autres reviennent.
+- Avec `events`, il SHOULD envoyer l'événement `maintenance` (§ 18.2) quand une maintenance
+  est prévue, changée, commencée, finie ou annulée. [L-4.4-13]
+
+Avec `peers` dans `open`, le serveur donne encore des autorisations, et ses miroirs
+(§ 19.7) servent les fichiers que le client connaît déjà. Un miroir ou un pair continue sans
+son serveur aussi longtemps que dure une autorisation. Une bibliothèque statique (§ 21) n'a
+pas de maintenance.
+
+**Ce que fait un client.**
+
+- Un client MUST lire comme absente une `maintenance` qui n'est pas un objet, dont
+  l'`active` n'est pas un booléen, ou qui est prévue sans un `start` qu'il sache lire, et
+  laisser de côté tout autre champ qui n'est pas de sa forme, y compris un `end` passé ou qui
+  n'est pas après `start`. [L-4.4-14] Un `retry` absent d'une maintenance en cours se lit
+  comme 600.
+- Une maintenance n'est pas une panne : un client MUST NOT oublier, à cause d'elle, un
+  jeton, une clé épinglée, sa file ou la bibliothèque qu'il garde, ni la présenter comme une
+  erreur. [L-4.4-15] Il montre la bibliothèque qu'il garde, et dit jusqu'à quand.
+- Tant que `active` est à `true`, il MUST NOT appeler une famille qui n'est pas dans `open`
+  avant que `retry` secondes soient passées, sauf si son utilisateur demande de réessayer ;
+  [L-4.4-16] ensuite il lit d'abord la poignée de main, une fois pour tout ce qui attend.
+  [L-4.4-17] Un téléchargement en cours continue tant que le serveur y répond.
+- Ce qui attend SHOULD reprendre de soi-même quand la maintenance est finie, les
+  téléchargements là où ils s'étaient arrêtés (annexe B.4). [L-4.4-18]
+- Il montre `text` comme un texte du serveur : borné, sans caractères de contrôle, et sans
+  rien dedans qui s'ouvre.
+- Un `503` avec le code `maintenance` et sans le membre se lit comme `active`, avec le
+  `Retry-After` pour `retry`.
+
+Conseils en annexe B.21. Vecteurs de test : `vectors/maintenance.json`.
 
 ## 5. Authentification et accès
 
@@ -3503,7 +3596,7 @@ le tableau donne pour ce statut. [L-12-2] Son `type` est la page du code,
 | 422 | `unsupported_schema`, `digest_mismatch` | Un document de requête d'un schéma que le serveur ne sait pas lire ; un corps dont le SHA-256 n'est pas celui annoncé |
 | 429 | `slow_down` | Trop de requêtes, de messages, de tentatives d'appairage, d'interrogations, de flux d'événements ou de téléchargements depuis un pair (avec `Retry-After`) |
 | 500 | `internal` | Une défaillance du serveur lui-même ; le client peut réessayer plus tard |
-| 503 | `unavailable` | Analyse en cours, maintenance (avec `Retry-After`) |
+| 503 | `unavailable`, `maintenance` | Analyse en cours, ou un court arrêt (avec `Retry-After`) ; une maintenance, avec le membre `maintenance` (§ 4.4) |
 
 - Une route inconnue MUST donner `404` `not_found`. [L-12-3]
 - La réponse à un `HEAD` n'a pas de corps, celle d'une erreur comprise :
@@ -3546,6 +3639,7 @@ ces limites : [L-13-2]
 | Les `mirrors` d'un fichier (§ 19.2), les `sources` d'une autorisation (§ 19.7) | 8 |
 | Une autorisation (§ 19.3) | 1 Kio |
 | `Lantern-Pace` (§ 6.7) | 256 octets |
+| `text`, `open` d'une maintenance (§ 4.4) | 512 octets ; 32 familles |
 | Une écriture de synchronisation (§ 20.4) | 1000 éléments ; une collection `limits.sync_items`, 100 000 au plus |
 | Un index de morceaux (§ 22.1) | 8 Mio ; 100 000 morceaux, chacun de 4 fois la `size` de son découpeur au plus (16 Mio), ou de cette `size` avec `lantern-fixed-1` (4 Mio) |
 
@@ -3607,6 +3701,8 @@ lire, pour qu'un client ne les revalide jamais. [L-14-5]
   fichiers, par leur empreinte, aux détenteurs d'une autorisation (§ 19). Un
   miroir apprend l'adresse d'où un fichier est lu, et quel fichier, jamais de
   quel compte ni de quel appareil il s'agit (§ 19.7).
+- Ce qu'un serveur dit de sa maintenance, et qu'une est prévue, est pour ceux qui peuvent
+  y lire quelque chose (§ 4.4).
 - Un serveur dit d'un mot qu'il ralentit un fichier, et ne dit une limite posée sur
   un compte qu'à ce compte (§ 6.7).
 - Ce qu'un serveur retient de l'activité d'un compte, c'est à ce compte de le
@@ -3918,6 +4014,8 @@ lieu d'un serveur, à une adresse ou dans un dossier ; avec `--peer`, un pair
 `--fetch-mirrors`, les octets de chaque miroir que nomme la bibliothèque
 (§ 19.2), lus sans jeton ni aucun identifiant du serveur, et ceux des
 sources de ses autorisations (§ 19.7), lus avec la seule autorisation ; avec
+`--second`, qu'un autre serveur et celui-ci s'accordent sur les fichiers qu'ils listent
+tous les deux, et qu'un client peut en lire un chez les deux (§ 22.6) ; avec
 `--origin`, les réponses à une page de cette origine, requêtes
 préliminaires comprises (§ 2.5), d'un serveur ou d'une bibliothèque
 statique en HTTP. Ses contrôles de
@@ -3968,11 +4066,11 @@ rapport.
 **Vecteurs de test** (`vectors/`), pour les bibliothèques de clients et de
 serveurs : requêtes signées (§ 5.4), signatures de homebrews (§ 8.4),
 l'icône d'un serveur (§ 4.2), empreintes SPKI (§ 5.3), chemins (§ 8.2), `version_code` par profil
-(annexe A), exigences (§ 8.7), `requires` et `includes` d'une app (§ 6.1, § 6.3), les consoles pour lesquelles un paquet est fait (§ 6.1, § 8.2), plafonds de classification (§ 5.6), ce qu'un client montre d'un message (§ 5.9), la télémétrie (§ 5.10), ce qui ralentit un téléchargement (§ 5.10, § 6.7),
+(annexe A), exigences (§ 8.7), `requires` et `includes` d'une app (§ 6.1, § 6.3), les consoles pour lesquelles un paquet est fait (§ 6.1, § 8.2), plafonds de classification (§ 5.6), ce qu'un client montre d'un message (§ 5.9), la télémétrie (§ 5.10), ce qui ralentit un téléchargement (§ 5.10, § 6.7), une maintenance (§ 4.4),
 sauvegardes chiffrées et phrases de récupération (§ 9.4), les sauvegardes propres d'une app (§ 9.5), autorisations
 (§ 19.3) et leurs sources (§ 19.7), règle de fusion de la synchronisation (§ 20.4), JSON canonique
-(§ 2.3), organisation statique (§ 21.1) et morceaux et leurs index (§ 22),
-chaque cas avec ce que décide un lecteur.
+(§ 2.3), organisation statique (§ 21.1), morceaux et leurs index (§ 22)
+et un fichier chez plusieurs serveurs (§ 22.6), chaque cas avec ce que décide un lecteur.
 
 ## 18. Événements (fonctionnalité `events`)
 
@@ -4057,6 +4155,7 @@ data: {"schema":1,"id":"r_7Qm2","platform":"switch","title_id":"0100ABCD00010000
 | `sync` | Portée `sync.read` : celles du compte lui-même | `{"schema":1, "collection":"wishes", "rev":42}` : une collection a changé (§ 20). |
 | `message` | Portée `messages` : la conversation du compte lui-même, annonces comprises ; portée `admin` : celle de chaque compte, avec son `user` | Un message a été écrit : `{"schema":1, "id", "from", "level", "unread", "unread_quiet"}` (§ 5.9). Quand seul ce qui est lu, retiré ou répondu a changé, `{"schema":1, "unread"}`, sans `id`, au compte seul. |
 
+| `maintenance` | Chaque flux | `{"schema":1, "active":true, "spread":60}` : la `maintenance` de la poignée de main a changé (§ 4.4). Le client relit la poignée de main, après une attente qu'il tire au hasard entre 0 et `spread` secondes (0 à 3600). |
 | `shutdown` | Chaque flux | `{"schema":1, "retry":30}` : le serveur s'arrête ; le client se reconnecte au moins `retry` secondes plus tard. |
 
 - Un serveur MUST n'envoyer à un appelant que les événements de ce qu'il
@@ -4080,6 +4179,9 @@ data: {"schema":1,"id":"r_7Qm2","platform":"switch","title_id":"0100ABCD00010000
   utilisateur un nouveau message le fait pour un événement avec un `id` dont le
   `from` est `server` et dont le `level` n'est pas `quiet` : les autres ne font
   que mettre à jour un compteur ou un écran.
+- Un client MUST attendre comme le dit l'événement `maintenance` avant de relire la poignée
+  de main. [L-18.2-4] `active` dit si une maintenance est en cours. L'événement ne contient
+  aucun `text`. Un serveur qui termine ses flux pour une maintenance l'envoie d'abord.
 - Un événement dit ce qui a changé, jamais les documents : le client les
   lit sur leurs routes, selon leurs propres règles, et les `data` d'un
   événement restent petites (§ 13). Une version ultérieure peut ajouter des
@@ -4794,7 +4896,8 @@ entier, comme sans cette famille. Les sauvegardes ne sont pas concernées.
 Un index sert une seconde fin : un client qui lit un fichier entier sur un miroir
 ou un pair peut le vérifier au fur et à mesure, morceau par morceau, plutôt qu'à la
 fin (§ 22.5). Pour cela seul, une règle plus simple suffit, qui ne coûte à un
-serveur rien de plus que le SHA-256 du fichier (§ 22.4).
+serveur rien de plus que le SHA-256 du fichier (§ 22.4). C'est aussi ce qui permet à un
+client de prendre un même fichier chez plusieurs de ses serveurs à la fois (§ 22.6).
 
 ### 22.1 Index de morceaux
 
@@ -4927,13 +5030,16 @@ au-dessus, et un fichier vide n'en a aucun. Le `max` du § 22.3 est `size`.
 
 - Un client MUST refuser un index découpé par `lantern-fixed-1` dont les morceaux
   ont d'autres tailles que celles-là. [L-22.4-1]
+- Un serveur qui écrit un index par `lantern-fixed-1` SHOULD prendre une `size` de
+  4 194 304 (4 Mio) pour chaque fichier. [L-22.4-2] Deux serveurs qui ont le même fichier
+  donnent alors le même index, à l'octet près, qu'un client peut comparer (§ 22.6). Un
+  fichier de cette taille ou moins n'y gagne rien : son seul morceau est le fichier.
 
 Un serveur fait cet index pendant qu'il lit le fichier pour son SHA-256, là où
 `lantern-cdc-1` regarde chaque octet une seconde fois. Il sert à vérifier un fichier
 à mesure qu'il arrive (§ 22.5) : deux versions ne partagent que les morceaux qui n'ont
-pas bougé, si bien qu'une mise à jour télécharge presque tout. Une `size` de 4 194 304
-(4 Mio) convient aux gros fichiers : 15 Go font environ 3 600 morceaux, dans un index
-d'environ 280 Ko.
+pas bougé, si bien qu'une mise à jour télécharge presque tout. En morceaux de 4 Mio,
+15 Go en font environ 3 600, dans un index d'environ 280 Ko.
 
 Un fichier a un seul index, quel que soit le découpeur. Un serveur qui en donne déjà un
 par `lantern-cdc-1` fait mieux de le garder : ses clients se mettent à jour par
@@ -4957,12 +5063,104 @@ avant de l'avoir lu en entier, à ces conditions :
 - Il MUST tenir chaque morceau en entier et en vérifier la taille et le SHA-256 avant
   qu'aucun de ses octets ne soit remis, décompressé ou lu pour ce qu'il contient.
   [L-22.5-2]
-- Il MUST vérifier la taille et le SHA-256 du fichier entier à sa fin, avant que
-  l'installation soit rendue définitive, et la défaire quand ils diffèrent. [L-22.5-3]
-  L'index et le document se contredisent alors, ce qui est la faute du serveur et non
-  celle d'un miroir.
+- Avant que l'installation soit rendue définitive, il MUST faire l'une des deux
+  vérifications ci-dessous, et défaire l'installation quand elle échoue. [L-22.5-3]
 - Quand un morceau échoue, il MUST n'en rien remettre, et prendre ce morceau à une autre
   source. [L-22.5-4] Ce qui a été remis avant était vérifié, et reste.
+
+Les deux vérifications qui terminent une installation :
+
+1. **Le fichier entier** : sa taille et son SHA-256 sont ceux de son app ou de son
+   paquet. Quand ils diffèrent alors que chaque morceau correspondait, l'index et le
+   document se contredisent, ce qui est la faute du serveur et non celle d'un miroir.
+2. **Ce qui a été installé**, pour un client qui lit le fichier dans le désordre, ou qui
+   laisse de côté ce que l'appareil a déjà : chaque octet qu'il a utilisé vient d'un
+   morceau qu'il a vérifié, et chaque contenu qu'il a installé, en entier, a l'empreinte
+   que le paquet lui-même en donne. Le profil d'une plateforme dit de quelle empreinte il
+   s'agit (annexe A) ; là où il n'en dit aucune, seule la première vérification convient.
+
+La seconde ne montre pas que l'index est celui du fichier dont le document donne le
+`sha256` : elle croit le serveur sur parole, comme pour le document. Un client qui a lu
+tout le fichier dans l'ordre a son SHA-256 sans rien payer, et fait la première.
+
+### 22.6 Un fichier chez plusieurs serveurs
+
+Un client peut connaître plusieurs serveurs, chacun avec sa bibliothèque, son compte et
+ses règles, qui ne savent rien les uns des autres. Deux d'entre eux qui listent le même
+`sha256` ont le même fichier, si bien qu'un client peut continuer avec l'un quand l'autre
+s'arrête, ou lire les deux à la fois. Cette section dit à quelles conditions. Elle ne
+demande rien de nouveau à un serveur : celui qui donne les `chunks` d'un fichier a fait
+sa part.
+
+**Le même fichier, et son index.**
+
+- Deux fichiers sont le même quand leur `sha256` et leur `size` le sont. Un client MUST
+  NOT assembler des octets de fichiers qui diffèrent par l'un ou l'autre, quoi que ce soit
+  d'autre qui soit égal : le titre, l'`app_id`, la version, le nom. [L-22.6-1]
+- Il MUST n'utiliser les octets d'un second serveur dans un fichier que s'il détient
+  l'index de ce fichier, donné par l'un de ses serveurs et vérifié contre le document de
+  ce serveur comme le dit le § 22.3, et s'il vérifie chaque morceau avec lui, quel que
+  soit le serveur d'où vient le morceau. [L-22.6-2] Il garde ce seul index jusqu'à la fin
+  du fichier, même quand le serveur qui l'a donné s'en va.
+- Sans index, il prend le fichier à un serveur à la fois. Il MAY continuer avec un autre
+  depuis le dernier octet qu'il a, comme avec un miroir ; il MUST alors vérifier le
+  fichier entier avant d'en utiliser quoi que ce soit, et, quand cela échoue, tout jeter
+  et prendre le fichier à un seul serveur. [L-22.6-3] Rien ne dit lequel était dans l'erreur.
+- Deux index d'un même fichier, du même `alg` et de la même `size`, sont les mêmes octets
+  (§ 22.1), et ont donc le même `sha256` dans `chunks`. Quand deux serveurs en donnent de
+  différents, l'un des deux est faux : un client MUST NOT mélanger leurs octets, et prend
+  le fichier à l'un d'eux, par son propre index. [L-22.6-4] Des index découpés autrement
+  peuvent être justes tous les deux, et ne disent rien l'un de l'autre.
+
+Un index vaut ce que vaut le serveur qui l'a donné. Un client SHOULD utiliser celui du
+serveur où son utilisateur a choisi le fichier, quand il en donne un. [L-22.6-5]
+
+**Quand un morceau est faux.**
+
+- Un client MUST jeter un morceau qui échoue, le prendre à un autre serveur, et ne plus
+  rien lire de ce fichier chez le serveur qui l'a envoyé. [L-22.6-6] Il SHOULD NOT
+  mélanger de nouveau les octets de ce serveur à ceux d'un autre avant qu'une heure soit
+  passée ; [L-22.6-7] la bibliothèque de ce serveur reste, et peut être lue seule.
+- Quand le même morceau échoue chez deux serveurs, l'index est douteux : le client MUST
+  cesser de s'en servir, et prendre le fichier entier à un seul serveur, par l'index de
+  celui-ci ou sans index. [L-22.6-8]
+- Il SHOULD laisser son utilisateur savoir quel serveur a envoyé des octets qui ne
+  correspondaient pas, dans le détail du téléchargement. [L-22.6-9] Il dit qu'ils ne
+  correspondaient pas, non que le serveur a menti : un disque qui lâche fait de même, et
+  un index faux aussi.
+
+**Ce que chaque serveur apprend.**
+
+- Une requête MUST porter les identifiants du serveur auquel elle va et d'aucun autre :
+  son jeton, sa signature, ses autorisations ; et de même pour ce qui est venu d'autre
+  d'un serveur, un `ETag`, un id, un curseur ou l'adresse d'un fichier. [L-22.6-10] Chaque
+  connexion est vérifiée comme celle de ce serveur (§ 2, § 5.3).
+- Un client MUST NOT dire à un serveur que son utilisateur en a un autre : ni son nom, ni
+  son adresse, ni son `uid`, ni qu'un fichier s'y trouve aussi, en vient ou pour quelle
+  part. [L-22.6-11] Cela vaut pour toute requête, y compris un message, un jeu demandé et
+  la télémétrie ; ce qui est partagé des téléchargements compte les octets du serveur
+  auquel cela va (§ 5.10).
+- Il MUST ne demander à un serveur un fichier, son index ou son autorisation que quand ce
+  serveur lui liste le fichier. [L-22.6-12] Demander par un SHA-256 appris ailleurs dirait
+  ce que l'autre détient.
+
+Un serveur peut encore deviner : il voit qu'une partie seulement d'un fichier a été
+demandée. C'est aussi le cas d'un téléchargement que son utilisateur a arrêté. Un serveur
+MUST NOT y voir une faute. [L-22.6-13]
+
+**À chacun ses règles.**
+
+- Ce qu'un serveur demande ou refuse vaut pour lui seul, et entièrement : un
+  `Retry-After`, un `429`, un `503`, une maintenance (§ 4.4), une limite qu'il dit
+  appliquer (§ 6.7), un `401`, un `403` ou un `404`. Un client MUST s'y tenir avec ce
+  serveur, quoi que permettent les autres. [L-22.6-14] Il peut prendre pendant ce temps à
+  un autre ce que cet autre liste.
+- Deux adresses dont les poignées de main donnent le même `uid` sont un seul serveur : un
+  client MUST les compter pour un ici. [L-22.6-15]
+- Un client SHOULD lire un fichier chez deux serveurs à la fois au plus, miroirs compris,
+  et n'ouvrir pas plus de connexions pour deux qu'il n'en ouvrirait pour un. [L-22.6-16]
+
+Conseils en annexe B.5. Vecteurs de test : `vectors/several-servers.json`.
 
 ## Annexe A — Profils de plateforme
 
@@ -5047,6 +5245,11 @@ encore de profil (annexe A.8).
   `bars` est ce que donne le système, de 0 à 3 ; `wired` est la prise de la station
   d'accueil ou un adaptateur réseau ; `internal` est la mémoire de la console
   elle-même, `card` la carte microSD.
+- **Empreintes des contenus** (§ 22.5). Un contenu (`.nca`) est vérifié par son
+  SHA-256, une fois décompressé quand le paquet le contient en NCZ : les métadonnées
+  de contenu le donnent pour chaque contenu qu'elles listent, et le leur commence par les
+  32 chiffres hexadécimaux de leur nom de fichier. Un `nup`, qui est posé, est toujours
+  vérifié en entier (`L-A.1-3`).
 - **Jetons `requires`** (§ 6.1). Un paquet peut être stocké d'une façon que
   la console ne lit qu'avec de l'aide ; les jetons disent ce qu'il faut :
 
@@ -5410,6 +5613,7 @@ utilisateurs et pour les serveurs qu'il lit.
   `503` avec `Retry-After`, sur un fichier ne compte pas parmi les 5 tentatives.
   Montrer le téléchargement comme attendant son tour, non comme échoué, laisser
   l'utilisateur l'annuler, et redemander quand le temps est écoulé.
+- Une maintenance (§ 4.4) est une attente de ce genre, pour tout à la fois : voir B.21.
 - Après `401` `signature_expired`, signer de nouveau une fois avec la `Date`
   du serveur (§ 5.4) ; après tout autre `401`, demander à l'utilisateur de
   s'appairer de nouveau plutôt que de retenter.
@@ -5456,9 +5660,24 @@ utilisateurs et pour les serveurs qu'il lit.
   `platform` et `id`, le `build` le plus élevé d'abord. La clé épinglée
   d'un homebrew est celle de l'identifiant, quel que soit le serveur : un
   serveur ne peut pas apporter une autre clé (§ 8.4).
+- Un serveur en maintenance (§ 4.4) est passé, non retiré : ce qu'un autre liste sous le
+  même `sha256` vient de là, et seul ce qu'il est seul à avoir l'attend.
 - Chaque serveur garde son propre jeton, sa clé, son épinglage et son
   plafond de classification ; un plafond fixé par un serveur ne dit rien
   d'un autre.
+- Quand un téléchargement s'arrête, retenter le même serveur si la coupure est
+  courte, puis un autre qui liste le même `sha256` (§ 22.6), puis un autre paquet de la
+  même version, qui est un autre fichier et recommence du début. Quitter un serveur qui
+  ne donne rien pendant 10 secondes ; celui qui demande d'attendre moins de 30 secondes
+  vaut l'attente. L'utilisateur n'apprend un échec que quand il n'en reste aucun.
+- Deux serveurs à la fois ne vont plus vite que quand le serveur est le maillon le plus
+  lent : une console en Wi-Fi ne gagne rien à un second serveur à la maison. Commencer
+  par un seul ; ajouter le second pour un gros fichier (100 Mo ou plus) quand le
+  téléchargement attend le réseau, et ne le garder que si l'ensemble va au moins un
+  cinquième plus vite. Donner à chacun des morceaux au rythme où il les envoie, et
+  redemander au plus rapide un morceau qui retient la suite.
+- Dans le détail d'un téléchargement, nommer les serveurs et ce que chacun a donné. Cela
+  reste sur l'appareil.
 
 ### B.6 Erreurs et empreintes
 
@@ -5765,6 +5984,27 @@ de l'appareil.
   l'arrêter.
 - Ne jamais dire ce que la console ne peut pas savoir, comme la bande de son Wi-Fi.
 
+### B.21 Un serveur en maintenance
+
+- Prévue : une ligne discrète là où le serveur est montré, avec ses heures dans le fuseau de
+  l'appareil, comme « Maintenance ce soir, de 22 h à 23 h 30 ». Un avis au plus une fois pour
+  chaque `start`. Avant un téléchargement qui ne finira pas à temps, dire qu'il sera mis en
+  pause.
+- En cours : la bibliothèque gardée, marquée « En maintenance, de retour vers 23 h 30 », le
+  `text` du serveur en dessous, et un bouton pour réessayer tout de suite. Sans `end`, pas
+  d'heure : « Bientôt de retour ». Passé l'heure annoncée d'abord : « Cela prend plus de temps
+  que prévu ».
+- Un téléchargement qui attend dit « En attente de la fin de la maintenance », et garde sa
+  place dans la file et son fichier partiel. Avec `peers` dans `open`, ou avec un autre serveur
+  qui liste le même `sha256`, il continue de là.
+- Une sauvegarde ou un message qui n'a pas pu être envoyé reste sur l'appareil et part
+  ensuite, si son utilisateur le veut encore.
+- Une seule requête quand `retry` est passé, la poignée de main, quoi qui attende. Sortir de
+  veille ne l'avance pas. Ensuite les téléchargements, l'un après l'autre comme d'habitude, et
+  les changements de la bibliothèque (§ 6.4) plutôt que la bibliothèque entière.
+- Quand elle est finie, ne le dire que là où l'utilisateur l'attendait.
+- Comparer les heures avec l'horloge du serveur (B.9).
+
 ## Annexe C — La route vers la 1.0
 
 Non normatif : ce dont ce texte a besoin avant sa version 1.0, quand
@@ -5848,6 +6088,7 @@ Chaque mot est celui du texte ; la section qui le suit le définit.
 - **Homebrew** : un programme ou un portage de jeu avec un manifeste qui dit où va chacun de ses fichiers (§ 8).
 - **Index** (de blocs) : le document qui liste les blocs d'un fichier, chacun par sa taille et son SHA-256 (§ 22.1).
 - **Invitation** : un code ou un lien fait par un admin, avec lequel un appareil s'apparie sans que personne se connecte (§ 5.5).
+- **Maintenance** : un temps, prévu ou non, pendant lequel un serveur répond `503` et dit jusqu'à quand (§ 4.4).
 - **Message** : un texte brut entre un compte et les administrateurs du serveur, ou d'eux à tout le monde (§ 5.9).
 - **Vue** (*view*) : le fait que le texte entier d'un message a été à l'écran d'un compte, dit au serveur seulement par qui l'a accepté (§ 5.9).
 - **Miroir** : une autre adresse qui sert les mêmes octets d'un fichier (§ 19.2).
@@ -5888,7 +6129,9 @@ Une aide à la lecture du § 15 et du § 16, tirée des exigences qui portent le
 - dépose un `nup` sous `/Games/`, par un fichier `.part`, en parties de moins de 4 Gio sur FAT32, et ne remplace une version plus ancienne qu'une fois la nouvelle vérifiée (`L-A.1-2` à `L-A.1-5`) ;
 - traite un miroir ou un pair comme non fiable et ne lui envoie aucun identifiant (`L-19.1-1`, `L-19.1-2`) ;
 - n'envoie une autorisation qu'à une source dont il a vérifié le certificat, n'en suit aucune redirection, et quitte celle qui a menti (`L-19.7-6` à `L-19.7-9`) ;
-- n'installe un fichier à mesure qu'il arrive que d'après l'index du serveur, chaque bloc vérifié d'abord, puis l'ensemble (`L-22.5-1` à `L-22.5-4`) ;
+- n'installe un fichier à mesure qu'il arrive que d'après l'index du serveur, chaque bloc vérifié d'abord, puis le fichier entier ou chaque contenu installé (`L-22.5-1` à `L-22.5-4`) ;
+- ne prend un fichier à plusieurs serveurs que quand son SHA-256 et sa taille sont les mêmes, chaque morceau vérifié par un seul index (`L-22.6-1`, `L-22.6-2`, `L-22.6-4`) ;
+- n'envoie à chaque serveur que ses propres identifiants, et ne parle jamais de l'un à l'autre (`L-22.6-10` à `L-22.6-12`) ;
 - vérifie la signature d'un homebrew et épingle la clé de son auteur (`L-8.4-2`, `L-8.4-3`) ;
 - n'envoie jamais la clé des sauvegardes à un serveur ou à un pair, et refuse une phrase mal saisie (`L-9.4-2`, `L-9.4-7`) ;
 - n'envoie la sauvegarde d'une app qu'au serveur qu'a choisi son utilisateur, et montre la phrase avant la première (`L-9.5-2`, `L-9.5-12`, `L-9.5-16`) ;
@@ -6637,3 +6880,34 @@ Aucun. Le suffixe d'URI bien connue `lantern` (§ 4.2) et les en-têtes de requ�
   - Un client plus ancien ignore l'en-tête, et ne connaît ni n'envoie la section. Un
     serveur plus ancien n'envoie pas l'en-tête et ne demande pas la section : un client
     dit alors ce qu'il voit de son propre côté.
+- À venir (pas encore numéroté) : la maintenance. Des ajouts seulement : `schema` reste à 1.
+  - `maintenance` dans la poignée de main (§ 4.4, `L-4.4-1` à `L-4.4-18`) : prévue ou en cours,
+    ses heures, quelques mots, ce qui reste ouvert et quand redemander. La poignée de main
+    continue de répondre ; les autres routes donnent `503` avec le nouveau code `maintenance`,
+    dont le document contient le même objet (§ 12). `unavailable` reste pour une analyse ou un
+    court arrêt.
+  - L'événement `maintenance` (§ 18.2, `L-18.2-4`), que reçoit chaque flux, sans les mots.
+  - `retry`, tiré pour chaque réponse, étale le retour de beaucoup d'appareils. `L-4.2-1` le
+    laisse hors de ce qui est le même aux deux adresses de la poignée de main.
+  - Conseils en annexe B.21, B.2 et B.5. Vecteurs : `vectors/maintenance.json`.
+  - Un client plus ancien ignore le champ et l'événement, et lit le code par son statut : un
+    `503` avec `Retry-After`. Un serveur plus ancien ne dit rien avant de s'arrêter, et un client
+    lit son `503` comme avant.
+- À venir (pas encore numéroté) : un fichier chez plusieurs serveurs. Des ajouts seulement :
+  `schema` reste à 1, et rien de nouveau n'est demandé à un serveur. Un point élargit ce que
+  peut faire un client, marqué **(plus large)**.
+  - § 22.6 (`L-22.6-1` à `L-22.6-16`) : quand un client peut prendre un même fichier à deux
+    serveurs qui ne savent rien l'un de l'autre, d'après le même SHA-256, la même taille et un
+    seul index ; ce qu'il fait d'un morceau faux ; que chaque serveur ne reçoit que ses propres
+    identifiants et n'apprend jamais l'existence d'un autre ; que les limites de chacun valent
+    pour lui seul.
+  - **(plus large)** `L-22.5-3` : un client qui installe un fichier à mesure qu'il le lit peut
+    finir en vérifiant chaque contenu installé contre l'empreinte que donne le paquet, au lieu
+    du fichier entier, là où le profil de la plateforme dit laquelle (annexe A.1 pour la
+    Switch) : il peut alors lire dans le désordre, et laisser de côté ce que l'appareil a.
+  - `L-22.4-2` : des morceaux de 4 Mio pour chaque fichier découpé par `lantern-fixed-1`, pour
+    que deux serveurs donnent le même index.
+  - Le `--second` de la suite compare deux serveurs. Conseils en annexe B.5. Vecteurs :
+    `vectors/several-servers.json`.
+  - Un client plus ancien prend chaque fichier à un seul serveur, comme avant. Avec un serveur
+    plus ancien, qui ne donne pas de `chunks`, un client prend le fichier à un serveur à la fois.
