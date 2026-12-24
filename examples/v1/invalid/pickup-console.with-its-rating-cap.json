@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "d_4kP9",
+  "device": "Living room Switch",
+  "platform": "switch",
+  "accept": "ask",
+  "current": true,
+  "last_used": "2026-12-24T18:03:00Z",
+  "rating_cap": {
+    "age": 12
+  }
+}

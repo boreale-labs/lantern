@@ -57,7 +57,8 @@ packages and homebrew, for the platforms with a profile, with the families
 `saves` and `encrypted_saves`, `requests` (declined or done by an admin),
 `events`, `peers`, `sync` and `deltas`, and
 `pairing`, `account`, `messages` and `admin` when it has accounts, and `app_backups` when
-its owner asks for it (`--app-backups open`), and `telemetry` when they name its uses (`--telemetry`), with `sections` when `rankings` is among them. Its
+its owner asks for it (`--app-backups open`), and `telemetry` when they name its uses (`--telemetry`), with `sections` when `rankings` is among them. An account
+with the scope `pickups` has that family, unless `--no-pickups` says otherwise. Its
 docstring says how it reads the folder. Standard library only; a
 reference, not a product:
 
@@ -90,6 +91,9 @@ python3 -m server.peer --folder ~/switch-sd --server https://shelf.example.org/ 
 - `--app-backups open` keeps the backups that apps make of their own data, encrypted
   on the device (§ 9.5); it is off by default. `--app-backups closed` takes no
   new one, and still gives and erases those it has.
+- `--no-pickups` turns off the games left for a console (§ 23). With accounts, the server has the page of a game that a web
+  site may link to (§ 24.1); `--share-origin ORIGIN`, again for more, names a site that a person may send the list of
+  their games to from its other page (§ 24.2). It has no session: each page asks for the name and the password.
 - `--maintenance TEXT` puts it in maintenance (§ 4.4), from `--maintenance-start TIME` (now) to `--maintenance-end TIME` (a day
   later): the handshake, the events and the scope `admin` go on, the rest answers `503`. The suite then checks that alone,
   and gives no level.

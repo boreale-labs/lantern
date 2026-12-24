@@ -49,7 +49,8 @@
     "account": 1,
     "messages": 1,
     "app_backups": 0,
-    "telemetry": 0
+    "telemetry": 0,
+    "pickups": 0
   },
   "language": "en",
   "about": {
@@ -118,5 +119,8 @@
   "peers": {
     "key": "Uuckp2eU24qJ8WLBXUoCj1vmEl2aUvzM44GnHHWfPL4=",
     "grant_lifetime": 600
-  }
+  },
+  "pages": [
+    "title"
+  ]
 }

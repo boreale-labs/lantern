@@ -81,6 +81,7 @@ DIAGRAMS = {
             ("sync.read · sync.write", [("sync", "20")]),
             ("account", [("account", "5.8"), ("telemetry", "5.10")]),
             ("messages", [("messages", "5.9")]),
+            ("pickups", [("pickups", "23")]),
             ("admin", [("admin", "5.7")]),
             ("@feat_any", [("pairing", "5.2"), ("signatures", "5.4"), ("events", "18"), ("peers", "19")]),
         ],
