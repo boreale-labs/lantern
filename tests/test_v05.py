@@ -16,6 +16,7 @@ import json
 import queue
 import re
 import socket
+import ssl
 import struct
 import sys
 import tempfile
@@ -182,6 +183,19 @@ class Vectors(unittest.TestCase):
             for read in (ls.read_grant, client.read_grant):
                 doc = read(case["grant"], keys, case["peer_time"])
                 self.assertEqual(doc is not None and doc["sha256"] == case["path_sha256"], case["serves"], case["name"])
+
+    def test_sources(self):
+        """L-19.7-5, L-19.7-6, L-19.7-8, L-19.7-9: the sources a client tries, those it sends the grant, what it does then."""
+        v = vector("sources")
+        for case in v["lists"]:
+            given = case.get("sources")
+            self.assertEqual(client.usable_sources(given),
+                             [{k: given[i][k] for k in ("url", "spki") if k in given[i]} for i in case["usable"]], case["name"])
+        for case in v["connections"]:
+            self.assertEqual(client.source_trusted(case["source"], case["certificate_spki"], case["ca_store_accepts"]),
+                             case["sends_grant"], case["name"])
+        for case in v["answers"]:
+            self.assertEqual(client.after_source(case["status"], case["matches"]), case["then"], case["name"])
 
     def test_sync_merge(self):
         """L-20.4-1, L-20.4-2: the merge rule, the server's and the client's alike."""
@@ -440,6 +454,68 @@ class Peers(Live):
         server_reply = ls.discovery_reply(self.srv.server, self.srv.port, b'{"schema":1,"lantern":"discover",'
                                           b'"peers":true}', "127.0.0.1", ls.Limiter(5, 1.0))
         self.assertEqual(json.loads(server_reply)["lantern"], "server")         # a server answers as ever
+
+    def test_sources(self):
+        """L-19.7-1, L-19.7-4: --source's form, and a grant's sources by where its caller is."""
+        spki = "4a" * 32
+        self.assertEqual(ls.source_of("https://north.example.org/lantern/#" + spki),
+                         {"url": "https://north.example.org/lantern", "spki": spki})
+        for bad in ("http://north.example.org/lantern", "http://192.168.1.30/lantern#" + spki, "https://north.example.org/#4A",
+                    "north.example.org", "https://north.example.org/?q=1"):
+            self.assertIsNone(ls.source_of(bad), bad)
+        north, near, here = (ls.source_of(u) for u in ("https://north.example.org/l", "http://192.168.1.30:47117/l",
+                                                       "http://127.0.0.1:8090/l"))
+        sha = "0" * 64
+        for caller, expected in (("203.0.113.9", [north]), ("192.168.1.8", [near, north]), ("127.0.0.1", [near, north, here])):
+            self.assertEqual(ls.sources_for([near, north, here], sha, caller),
+                             [{"url": f"{s['url']}/v1/blobs/sha256/{sha}"} for s in expected], caller)
+
+    def run_with_source(self, lie=False, handler=None, spki=None):
+        """The suite's --fetch-mirrors on a server that names a reference peer as the source of its files."""
+        srv = Running()
+        self.addCleanup(srv.close)
+        uid, key, wanted = peer.server_files(srv.url)
+        held = peer.held_files(srv.root, wanted)
+        if lie:
+            other = self.srv.root / "other-bytes"
+            for h in held.values():
+                other.write_bytes(bytes(max([h["size"]] + [x["size"] for x in held.values()])))
+                h["path"] = other
+        tls = None
+        if spki:
+            secure = Running(tls=True)
+            self.addCleanup(secure.close)
+            tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            tls.load_cert_chain(secure.cafile, Path(secure.cafile).with_name("key.pem"))
+            spki = secure.server.spki if spki is True else spki
+        p = peer.Peer(("127.0.0.1", 0), held, {uid: key}, tls=tls)
+        if handler:
+            p.RequestHandlerClass = handler
+        threading.Thread(target=p.serve_forever, args=(0.05,), daemon=True).start()
+        self.addCleanup(p.server_close)
+        self.addCleanup(p.shutdown)
+        srv.server.sources = [ls.source_of(f"http://127.0.0.1:{p.server_address[1]}/lantern") if not spki else
+                              ls.source_of(f"https://127.0.0.1:{p.server_address[1]}/lantern#{spki}")]
+        return run_suite(srv.url, "--fetch-mirrors")
+
+    def test_suite_reads_a_source(self):
+        """Over plain HTTP on loopback, and over TLS by the certificate's spki alone."""
+        for options in ({}, {"spki": True}):
+            code, report = self.run_with_source(**options)
+            self.assertEqual(code, 0, report)
+            for cid in ("peers.sources", "peers.sources-fetch"):
+                self.assertRegex(report, rf"PASS  § 19.7\s+{re.escape(cid)} ")
+
+    def test_suite_catches_a_lying_source(self):
+        """L-19.7-2: other bytes; L-19.7-13: a mirror that serves without a grant; L-19.7-6: another certificate."""
+        class Open(peer.PeerHandler):
+            def serve(self):
+                held = self.server.files[self.path.rsplit("/", 1)[1]]
+                self.send_file(held["path"], held["size"], self.path.rsplit("/", 1)[1])
+        for options in ({"lie": True}, {"handler": Open}, {"spki": "4a" * 32}):
+            code, report = self.run_with_source(**options)
+            self.assertEqual(code, 1, report)
+            self.assertRegex(report, r"FAIL  § 19.7\s+peers.sources-fetch ")
 
     def test_suite_with_a_peer(self):
         """The suite's --peer checks pass against the reference peer."""

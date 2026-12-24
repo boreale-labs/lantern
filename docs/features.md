@@ -99,7 +99,11 @@ The protocol's features, version by version, moved out of the README. [SPEC.md](
   and stopping erases. **Rankings**: the games most played, rising, most installed and most downloaded on a server,
   as sections that its accounts see, counted once a week from those who agreed to it and never saying who or how many;
   the server's owner chooses how many accounts a game needs, from 1, the consent screen says it, and a lower number is
-  asked again. Additions only: `schema` stays 1.
+  asked again. **Mirrors that ask for a grant**: a server names in a grant's answer the mirrors that serve that
+  file to its holder (`sources`), for a server whose own line is not enough; a client sends them the grant and
+  nothing else, checks all they give, and comes back to its server when they fail. **Files checked as they come**:
+  `lantern-fixed-1`, an index of chunks of one size, made while a file is hashed, by which a client may install a
+  file from a mirror before its end, each chunk checked first. Additions only: `schema` stays 1.
 - **What 0.11 adds**: TLS 1.2 at least on both sides, `Strict-Transport-Security` for a server that browsers
   reach, a `uid` that is a random UUID of version 4 or 7 in lower case, and `immutable` for what an address names
   by its SHA-256; the suite checks them. Annex E says that no name is registered with IANA.

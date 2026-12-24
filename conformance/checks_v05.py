@@ -557,6 +557,7 @@ class NewFamilies:
             expect(payload["exp"] <= now + lifetime + 60, f"{r}: exp {payload['exp']} is beyond grant_lifetime")
             checked += 1
             self.granted = getattr(self, "granted", []) + [(sha, size, doc["grant"])]
+            self.sourced = getattr(self, "sourced", []) + [(sha, size, doc["grant"], s) for s in doc.get("sources", [])]
         r = self.grant_for("0" * 64)
         self.expect_problem(r, [404], {"not_found"})
         return f"{checked} grant(s) verified; an unknown file 404"
@@ -570,6 +571,19 @@ class NewFamilies:
         if not mirrors:
             raise Skip("no mirror in the library read")
         return f"{len(mirrors)} mirror(s)"
+
+    def c_peers_sources(self):
+        """The form of a grant's sources (§ 19.7): a client can use each, and nothing in it says who asks."""
+        sourced = getattr(self, "sourced", [])
+        if not sourced:
+            raise Skip("no source in the grants read")
+        told = [self.args.token, ((self.hello.get("account") or {}).get("device") or {}).get("id")]
+        for sha, _, grant, source in sourced:
+            url = source["url"]
+            expect(client.usable_sources([source]), f"source {source}: not of § 19.7's form")
+            expect(grant not in url and not any(t and str(t) in url for t in told),
+                   f"source {url}: it holds the token, the grant or the device's id")
+        return f"{len(sourced)} source(s)"
 
     # A peer (SPEC.md § 19.4), with --peer.
 

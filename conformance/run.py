@@ -233,6 +233,7 @@ REQS = {
     "events.long-poll": ["L-18.3-1", "L-18.3-3"], "events.limit": ["L-18.4-2"], "events.revoked": ["L-18.1-8"],
     "events.rating-cap": ["L-5.6-1", "L-11-6", "L-18.2-1"],
     "peers.handshake": ["L-19.3-3"], "peers.grant": ["L-19.3-1", "L-19.3-2"], "peers.mirrors": ["L-19.2-2"],
+    "peers.sources": ["L-19.7-1"], "peers.sources-fetch": ["L-19.7-2", "L-19.7-13", "L-19.7-16"],
     "peer.refused": ["L-19.4-1", "L-19.4-5"], "peer.serves": ["L-19.4-2"], "peer.rate": ["L-19.4-4"],
     "peer.discovery": ["L-19.5-1", "L-19.5-3"],
     "sync.overview": [], "sync.write": ["L-20.4-1", "L-20.3-1"], "sync.future": ["L-20.4-2"],
@@ -402,6 +403,11 @@ CLIENT_RULES = [
      "A peer's certificate is pinned per peer; a missing, changed or downgraded protection, or plain HTTP, "
      "asks the user (trust once, pin, refuse), never silently"),
     ("19.6", ["L-19.6-7", "L-19.6-8"], "A peer shows its fingerprint; a client lets its user forget a pin"),
+    ("19.7", ["L-19.7-5", "L-19.7-6", "L-19.7-18"],
+     "A source that cannot be used is skipped; its certificate is checked before the grant goes, never asked about"),
+    ("19.7", ["L-19.7-7", "L-19.7-8"], "A source gets the grant and nothing else; no redirect is followed"),
+    ("19.7", ["L-19.7-9", "L-19.7-10", "L-19.7-11", "L-19.7-12"],
+     "A source that lied is left; one that fails gives way to the next, then to the server; a grant is renewed"),
     ("20.1", ["L-20.1-1", "L-20.1-2", "L-20.1-3"], "Sync only with the user's consent, installed games by name"),
     ("20.3", ["L-20.3-2"], "Another generation: nothing written back, sync off, the user asked again"),
     ("21.3", ["L-21.3-1", "L-21.3-2"], "A static library's files read whatever their type, checked; missing computed"),
@@ -409,6 +415,9 @@ CLIENT_RULES = [
     ("22.3", ["L-22.3-1"], "A chunk index checked (its bytes, its file, its chunks) before it is used"),
     ("22.3", ["L-22.3-2", "L-22.3-3"], "Each chunk, then the whole file, checked; nothing written beyond its size"),
     ("22.3", ["L-22.3-4"], "The whole file read when an index, a chunk or a source fails"),
+    ("22.4", ["L-22.4-1"], "An index by lantern-fixed-1 with chunks of other sizes is refused"),
+    ("22.5", ["L-22.5-1", "L-22.5-2", "L-22.5-3", "L-22.5-4"],
+     "A file installed as it comes: by the server's index, each chunk checked first, the whole before it is final"),
     ("A.1", ["L-A.1-2", "L-A.1-3", "L-A.1-4", "L-A.1-5"],
      "A nup is placed under /Games/, through a .part file, in parts under 4 GiB on FAT32, replaced once checked"),
     ("A.7", ["L-A.7-2", "L-A.7-3"], "A browser client: over HTTPS, to servers its browser trusts, no warning accepted"),
@@ -446,6 +455,10 @@ UNSEEN = {
     "L-18.2-2": "a server stops when its owner says, not the suite",
     "L-18.4-4": "a poll waits 30 seconds at least, and keeps its place until it answers",
     "L-19.4-3": "whether a peer's user allowed it, and its networks, are the device's",
+    "L-19.7-3": "that the server serves a file it names sources for is what files.* read; which it leaves out is its own",
+    "L-19.7-4": "the suite asks from one network",
+    "L-19.7-14": "what a mirror checked before it served is inside it", "L-19.7-15": "a grant outlives a run's downloads",
+    "L-19.7-17": "what a mirror keeps is inside it",
     "L-20.5-2": "thirty days are longer than a run",
     "L-2.5-1": "which origins a server allows is its owner's choice",
 }
@@ -1081,6 +1094,10 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
                        self.c_peers_mirrors)
             self.check("peers.mirrors-fetch", "19.2", "Mirrors serve the file's bytes, read without a credential",
                        self.c_mirrors_fetch)
+            self.check("peers.sources", "19.7", "The sources of a grant: an address a client can use, nothing of its "
+                       "caller in it", self.c_peers_sources)
+            self.check("peers.sources-fetch", "19.7", "Sources serve the file's bytes to the holder of the grant alone",
+                       self.c_sources_fetch)
             self.check("values.hex-case", "2.3", "A SHA-256 in a path, in upper case: 404", self.c_hex_case)
             self.check("peer.refused", "19.4", "The peer: without a grant, with a changed one or another file's, 403",
                        self.c_peer_refused)
@@ -1096,7 +1113,7 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
                        "canonical JSON, a client can use them", self.c_deltas_index)
             self.check("cache.immutable", "14", "Chunk indexes: a long lifetime and immutable", self.c_immutable,
                        level="should")
-            self.check("deltas.cut", "22.2", "Files cut again by lantern-cdc-1: the same index; chunks read as "
+            self.check("deltas.cut", "22.2", "Files cut again by the chunker named: the same index; chunks read as "
                        "ranges", self.c_deltas_cut)
             self.check("deltas.route", "22.1", "<base>/v1/chunks/sha256/{hex}: the index of a file; an unknown one "
                        "404", self.c_deltas_route)
@@ -1202,6 +1219,10 @@ class Suite(checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v
         return 1 if counts["FAIL"] or not self.results else 0
 
     # Transport and handshake (SPEC.md § 2, 4).
+
+    def spki_of(self, der):
+        """A certificate's fingerprint (§ 5.3), for the checks of the other files."""
+        return spki_of(der)
 
     def c_pin(self):
         expect(self.http.peer_spki == self.http.pin, f"the server's key {self.http.peer_spki}, pinned {self.http.pin}")

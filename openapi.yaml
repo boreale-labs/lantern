@@ -278,10 +278,10 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
   /v1/grants/sha256/{hex}:
     get:
-      summary: A grant for a file, which a peer takes (§ 19.3)
+      summary: A grant for a file, which a peer or a source takes, and its sources (§ 19.3, § 19.7)
       parameters: [ { name: hex, in: path, required: true, schema: { $ref: "schemas/v1/common.json#/$defs/sha256" } }, { $ref: "#/components/parameters/Platform" } ]
       responses:
-        "200": { description: "The grant, signed by the server's grant key.", content: { application/json: { schema: { $ref: "schemas/v1/grant.json" } } } }
+        "200": { description: "The grant, signed by the server's grant key, and the mirrors that serve the file to its holder.", content: { application/json: { schema: { $ref: "schemas/v1/grant.json" } } } }
         "404": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
   /v1/chunks/sha256/{hex}:
@@ -295,7 +295,7 @@ paths:
   /v1/blobs/sha256/{hex}:
     get:
       tags: [ peer ]
-      summary: A file a peer holds, by its SHA-256 (§ 19.4), served by a console under its own base
+      summary: A file a peer holds, by its SHA-256 (§ 19.4), served by a console under its own base; a source answers alike at the url its server gives (§ 19.7)
       security: []
       parameters:
         - { name: hex, in: path, required: true, schema: { $ref: "schemas/v1/common.json#/$defs/sha256" } }

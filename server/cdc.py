@@ -5,7 +5,9 @@ reference server: standard library only.
   rule compares values (§ 20.4) and a chunk index is written (§ 22.1);
 - cut(): lantern-cdc-1, the chunker of § 22.2: a gear hash over each byte
   from a chunk's min-th on, a chunk ending where its top bits are clear;
-- index(): a file's chunk index, its document and its canonical bytes.
+- index(): a file's chunk index, its document and its canonical bytes;
+- fixed_index(): the same by lantern-fixed-1 (§ 22.4), from a file read once,
+  a chunk at a time.
 
 conformance/lantern_client.py has the same, written apart, for clients;
 tools/make_vectors.py checks that both agree with vectors/chunks.json and
@@ -16,6 +18,8 @@ import json
 from decimal import Decimal
 
 ALG = "lantern-cdc-1"
+FIXED_ALG = "lantern-fixed-1"
+FIXED_SIZE = 4 << 20        # its chunks here: 4 MiB (SPEC.md § 22.4)
 SIZES = tuple(1 << b for b in range(16, 23))     # a chunker's size: 64 KiB to 4 MiB
 CHUNKS_LIMIT = 100000       # chunks in an index (SPEC.md § 13)
 INDEX_LIMIT = 8 << 20       # an index's bytes (SPEC.md § 13)
@@ -128,3 +132,19 @@ def index(data, size=None):
     doc = {"schema": 1, "sha256": hashlib.sha256(data).hexdigest(), "size": len(data),
            "chunker": {"alg": ALG, "size": size}, "chunks": chunks}
     return doc, canonical(doc)
+
+
+def fixed_index(f, size=FIXED_SIZE):
+    """(document, canonical bytes) of the index by lantern-fixed-1 (SPEC.md § 22.4) of the open binary file `f`: its
+    chunks and the whole file hashed in one read, a chunk at a time in memory; None past § 13's limits."""
+    whole, chunks, total = hashlib.sha256(), [], 0
+    while piece := f.read(size):
+        if len(chunks) == CHUNKS_LIMIT:
+            return None
+        whole.update(piece)
+        chunks.append([len(piece), hashlib.sha256(piece).hexdigest()])
+        total += len(piece)
+    doc = {"schema": 1, "sha256": whole.hexdigest(), "size": total, "chunker": {"alg": FIXED_ALG, "size": size},
+           "chunks": chunks}
+    raw = canonical(doc)
+    return (doc, raw) if len(raw) <= INDEX_LIMIT else None

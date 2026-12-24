@@ -2,7 +2,7 @@
  "schema": 1,
  "about": "Lantern test vectors (https://lantern.boreale.dev/spec/). Fictional keys, tokens and names; MIT.",
  "vectors": "chunks",
- "description": "Differential updates (SPEC.md § 22): lantern-cdc-1's gear table (each value the first 8 bytes, big-endian, of SHA-256('lantern-cdc-1' ‖ the byte)), files cut into chunks (each file's bytes are SHA-256(seed ‖ i, i on 8 bytes big-endian) for i = 0, 1, …, cut to its size, unless said otherwise), with each chunk's offset, size and SHA-256 and the index's canonical bytes (§ 22.1); a newer version put together from an older one; then indexes a client refuses, and so reads the file whole (§ 22.4).",
+ "description": "Differential updates (SPEC.md § 22): lantern-cdc-1's gear table (each value the first 8 bytes, big-endian, of SHA-256('lantern-cdc-1' ‖ the byte)), files cut into chunks (each file's bytes are SHA-256(seed ‖ i, i on 8 bytes big-endian) for i = 0, 1, …, cut to its size, unless said otherwise), with each chunk's offset, size and SHA-256 and the index's canonical bytes (§ 22.1); a newer version put together from an older one; then indexes a client refuses, and so reads the file whole (§ 22.3). `fixed` has the same for lantern-fixed-1 (§ 22.4), and, under `streamed`, a file that a client hands to its installer as it comes (§ 22.5): how many chunks it hands over when the source changed the byte at `changed_byte` (its lowest bit), and whether the installation is made final.",
  "gear": {
   "first": [
    "3b4be79c064a7c38",
@@ -504,5 +504,256 @@
    "index": "{\"chunker\":{\"alg\":\"lantern-cdc-1\",\"size\":65536},\"chunks\":[[1000,\"B5CA432F78AA497417836CB44D9BDC03D4ECFF920E68A86138E9A353A75D99B7\"]],\"schema\":1,\"sha256\":\"b5ca432f78aa497417836cb44d9bdc03d4ecff920e68a86138e9a353a75d99b7\",\"size\":1000}",
    "usable": false
   }
- ]
+ ],
+ "fixed": {
+  "cases": [
+   {
+    "name": "An empty file: no chunk",
+    "file": {
+     "seed": "",
+     "size": 0
+    },
+    "file_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "file_size": 0,
+    "chunker": {
+     "alg": "lantern-fixed-1",
+     "size": 65536
+    },
+    "chunks": [],
+    "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":65536},\"chunks\":[],\"schema\":1,\"sha256\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"size\":0}",
+    "index_size": 158,
+    "index_sha256": "a67337c3a6ed4471b844d0cf5dedf7c6ecdf84b52f93c1a2e322ee46e4d1ab08"
+   },
+   {
+    "name": "One byte: one chunk",
+    "file": {
+     "seed": "lantern-fixed-1 vector",
+     "size": 1
+    },
+    "file_sha256": "50e721e49c013f00c62cf59f2163542a9d8df02464efeb615d31051b0fddc326",
+    "file_size": 1,
+    "chunker": {
+     "alg": "lantern-fixed-1",
+     "size": 65536
+    },
+    "chunks": [
+     [
+      1,
+      "50e721e49c013f00c62cf59f2163542a9d8df02464efeb615d31051b0fddc326"
+     ]
+    ],
+    "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":65536},\"chunks\":[[1,\"50e721e49c013f00c62cf59f2163542a9d8df02464efeb615d31051b0fddc326\"]],\"schema\":1,\"sha256\":\"50e721e49c013f00c62cf59f2163542a9d8df02464efeb615d31051b0fddc326\",\"size\":1}",
+    "index_size": 228,
+    "index_sha256": "d50186ec773f978bf7bef7fcc571b30d085d131dea56e68a6f77b2eca077bc50"
+   },
+   {
+    "name": "Twice the size: two chunks, no empty one after",
+    "file": {
+     "seed": "lantern-fixed-1 vector",
+     "size": 131072
+    },
+    "file_sha256": "c00c45f24d5ab48db5d4f0198f72c130c1492ed2530c9fa667dad4abaad2d26c",
+    "file_size": 131072,
+    "chunker": {
+     "alg": "lantern-fixed-1",
+     "size": 65536
+    },
+    "chunks": [
+     [
+      65536,
+      "e0d8ff9b3f719e40f595b82ce87c7d6044dcdad2f18da33432984bd550558194"
+     ],
+     [
+      65536,
+      "4b3031567a26e80bac522e3429d460c4f7f0b3d52925f02857e82af07d2c27a9"
+     ]
+    ],
+    "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":65536},\"chunks\":[[65536,\"e0d8ff9b3f719e40f595b82ce87c7d6044dcdad2f18da33432984bd550558194\"],[65536,\"4b3031567a26e80bac522e3429d460c4f7f0b3d52925f02857e82af07d2c27a9\"]],\"schema\":1,\"sha256\":\"c00c45f24d5ab48db5d4f0198f72c130c1492ed2530c9fa667dad4abaad2d26c\",\"size\":131072}",
+    "index_size": 312,
+    "index_sha256": "60682ac86f0c91ed8f472a120f09f3937c84fe5722286e0532104ad52b0adbec"
+   },
+   {
+    "name": "One byte more: a last chunk of 1 byte",
+    "file": {
+     "seed": "lantern-fixed-1 vector",
+     "size": 131073
+    },
+    "file_sha256": "5f3b12d364285c5308984005204bc9c397911e0be383b3124c68df53896e65e5",
+    "file_size": 131073,
+    "chunker": {
+     "alg": "lantern-fixed-1",
+     "size": 65536
+    },
+    "chunks": [
+     [
+      65536,
+      "e0d8ff9b3f719e40f595b82ce87c7d6044dcdad2f18da33432984bd550558194"
+     ],
+     [
+      65536,
+      "4b3031567a26e80bac522e3429d460c4f7f0b3d52925f02857e82af07d2c27a9"
+     ],
+     [
+      1,
+      "1b16b1df538ba12dc3f97edbb85caa7050d46c148134290feba80f8236c83db9"
+     ]
+    ],
+    "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":65536},\"chunks\":[[65536,\"e0d8ff9b3f719e40f595b82ce87c7d6044dcdad2f18da33432984bd550558194\"],[65536,\"4b3031567a26e80bac522e3429d460c4f7f0b3d52925f02857e82af07d2c27a9\"],[1,\"1b16b1df538ba12dc3f97edbb85caa7050d46c148134290feba80f8236c83db9\"]],\"schema\":1,\"sha256\":\"5f3b12d364285c5308984005204bc9c397911e0be383b3124c68df53896e65e5\",\"size\":131073}",
+    "index_size": 383,
+    "index_sha256": "c1fb4cdbaf843ad1b327320a86b266839a921eb55eb1c756f0146889e0a311d6"
+   },
+   {
+    "name": "10,000,000 zero bytes, chunks of 4 MiB",
+    "file": {
+     "zeros": 10000000
+    },
+    "file_sha256": "f5e02aa71e67f41d79023a128ca35bad86cf7b6656967bfe0884b3a3c4325eaf",
+    "file_size": 10000000,
+    "chunker": {
+     "alg": "lantern-fixed-1",
+     "size": 4194304
+    },
+    "chunks": [
+     [
+      4194304,
+      "bb9f8df61474d25e71fa00722318cd387396ca1736605e1248821cc0de3d3af8"
+     ],
+     [
+      4194304,
+      "bb9f8df61474d25e71fa00722318cd387396ca1736605e1248821cc0de3d3af8"
+     ],
+     [
+      1611392,
+      "1be1c0834ec485800639b8c225cd47e63db2b3a3416d5a8c14997f7adc0cc8e7"
+     ]
+    ],
+    "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":4194304},\"chunks\":[[4194304,\"bb9f8df61474d25e71fa00722318cd387396ca1736605e1248821cc0de3d3af8\"],[4194304,\"bb9f8df61474d25e71fa00722318cd387396ca1736605e1248821cc0de3d3af8\"],[1611392,\"1be1c0834ec485800639b8c225cd47e63db2b3a3416d5a8c14997f7adc0cc8e7\"]],\"schema\":1,\"sha256\":\"f5e02aa71e67f41d79023a128ca35bad86cf7b6656967bfe0884b3a3c4325eaf\",\"size\":10000000}",
+    "index_size": 397,
+    "index_sha256": "84fe43efc134821705d588fb22e4ce60b81be4c39d2ea4820a691624836a9019"
+   }
+  ],
+  "refused": [
+   {
+    "name": "A first chunk shorter than the chunker's size",
+    "file_sha256": "5f3b12d364285c5308984005204bc9c397911e0be383b3124c68df53896e65e5",
+    "file_size": 131073,
+    "chunks": {
+     "url": "v1/chunks/sha256/5f3b12d364285c5308984005204bc9c397911e0be383b3124c68df53896e65e5.json",
+     "size": 383,
+     "sha256": "3d15f382321753c125e67528365cc7b082a426243d1ebdaf9ce5b91193e625ae"
+    },
+    "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":65536},\"chunks\":[[65535,\"8089765f4e5452a99acaff90c5816586b044a378846898af436e0faef9a579f5\"],[65536,\"1d17b91c2c40eb309607be791da00c76e04bbed353f0c34019084fd98c7378a2\"],[2,\"41fb5baa7cded6567f75a9f373d072c4a1841d86d38484a39f185541a16d22c8\"]],\"schema\":1,\"sha256\":\"5f3b12d364285c5308984005204bc9c397911e0be383b3124c68df53896e65e5\",\"size\":131073}",
+    "usable": false
+   },
+   {
+    "name": "A chunk above the chunker's size",
+    "file_sha256": "5f3b12d364285c5308984005204bc9c397911e0be383b3124c68df53896e65e5",
+    "file_size": 131073,
+    "chunks": {
+     "url": "v1/chunks/sha256/5f3b12d364285c5308984005204bc9c397911e0be383b3124c68df53896e65e5.json",
+     "size": 312,
+     "sha256": "0fce471756e5caecbc9cd97a50dd3f0ab57d300821e12f20dbc47e89fc455b4f"
+    },
+    "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":65536},\"chunks\":[[65537,\"7f32f9a87ee31b091b6d4352503e5b24a2da8c2e26339b7e717a45b301aa13de\"],[65536,\"5196855701a722ba50595b90d8b7cd1d6979ce0a212b4b3cbe54d07a17601489\"]],\"schema\":1,\"sha256\":\"5f3b12d364285c5308984005204bc9c397911e0be383b3124c68df53896e65e5\",\"size\":131073}",
+    "usable": false
+   },
+   {
+    "name": "A chunker's size that is not one of lantern-fixed-1's",
+    "file_sha256": "5f3b12d364285c5308984005204bc9c397911e0be383b3124c68df53896e65e5",
+    "file_size": 131073,
+    "chunks": {
+     "url": "v1/chunks/sha256/5f3b12d364285c5308984005204bc9c397911e0be383b3124c68df53896e65e5.json",
+     "size": 383,
+     "sha256": "97975ba6fa4d9ddec22d3b6f8e3f586c102680374b6cb883c1e08519e0578b29"
+    },
+    "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":65535},\"chunks\":[[65536,\"e0d8ff9b3f719e40f595b82ce87c7d6044dcdad2f18da33432984bd550558194\"],[65536,\"4b3031567a26e80bac522e3429d460c4f7f0b3d52925f02857e82af07d2c27a9\"],[1,\"1b16b1df538ba12dc3f97edbb85caa7050d46c148134290feba80f8236c83db9\"]],\"schema\":1,\"sha256\":\"5f3b12d364285c5308984005204bc9c397911e0be383b3124c68df53896e65e5\",\"size\":131073}",
+    "usable": false
+   },
+   {
+    "name": "A last chunk left out",
+    "file_sha256": "5f3b12d364285c5308984005204bc9c397911e0be383b3124c68df53896e65e5",
+    "file_size": 131073,
+    "chunks": {
+     "url": "v1/chunks/sha256/5f3b12d364285c5308984005204bc9c397911e0be383b3124c68df53896e65e5.json",
+     "size": 312,
+     "sha256": "236a416a13e6f3027a4149dccfe482a016bba751c92b750509a65ab06740355e"
+    },
+    "index": "{\"chunker\":{\"alg\":\"lantern-fixed-1\",\"size\":65536},\"chunks\":[[65536,\"e0d8ff9b3f719e40f595b82ce87c7d6044dcdad2f18da33432984bd550558194\"],[65536,\"4b3031567a26e80bac522e3429d460c4f7f0b3d52925f02857e82af07d2c27a9\"]],\"schema\":1,\"sha256\":\"5f3b12d364285c5308984005204bc9c397911e0be383b3124c68df53896e65e5\",\"size\":131073}",
+    "usable": false
+   }
+  ],
+  "streamed": {
+   "file": {
+    "seed": "lantern-fixed-1 vector",
+    "size": 131073
+   },
+   "file_sha256": "5f3b12d364285c5308984005204bc9c397911e0be383b3124c68df53896e65e5",
+   "chunker": {
+    "alg": "lantern-fixed-1",
+    "size": 65536
+   },
+   "reads": [
+    {
+     "name": "Every chunk matches, and the file",
+     "chunks": [
+      [
+       65536,
+       "e0d8ff9b3f719e40f595b82ce87c7d6044dcdad2f18da33432984bd550558194"
+      ],
+      [
+       65536,
+       "4b3031567a26e80bac522e3429d460c4f7f0b3d52925f02857e82af07d2c27a9"
+      ],
+      [
+       1,
+       "1b16b1df538ba12dc3f97edbb85caa7050d46c148134290feba80f8236c83db9"
+      ]
+     ],
+     "changed_byte": null,
+     "handed_over": 3,
+     "final": true
+    },
+    {
+     "name": "The second chunk has one bit changed: nothing of it is handed over",
+     "chunks": [
+      [
+       65536,
+       "e0d8ff9b3f719e40f595b82ce87c7d6044dcdad2f18da33432984bd550558194"
+      ],
+      [
+       65536,
+       "4b3031567a26e80bac522e3429d460c4f7f0b3d52925f02857e82af07d2c27a9"
+      ],
+      [
+       1,
+       "1b16b1df538ba12dc3f97edbb85caa7050d46c148134290feba80f8236c83db9"
+      ]
+     ],
+     "changed_byte": 70000,
+     "handed_over": 1,
+     "final": false
+    },
+    {
+     "name": "Every chunk matches an index that is not the file's: found at the end, and undone",
+     "chunks": [
+      [
+       65536,
+       "e0d8ff9b3f719e40f595b82ce87c7d6044dcdad2f18da33432984bd550558194"
+      ],
+      [
+       65536,
+       "4b3031567a26e80bac522e3429d460c4f7f0b3d52925f02857e82af07d2c27a9"
+      ],
+      [
+       1,
+       "65c74c15a686187bb6bbf9958f494fc6b80068034a659a9ad44991b08c58f2d2"
+      ]
+     ],
+     "changed_byte": 131072,
+     "handed_over": 3,
+     "final": false
+    }
+   ]
+  }
+ }
 }

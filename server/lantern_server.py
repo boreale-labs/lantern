@@ -166,7 +166,11 @@ that a test run need not wait for one.
 Grants (SPEC.md § 19.3): the server's own Ed25519 key, kept in the state
 file ("grant_seed"), signs them; server/peer.py is a reference peer that
 takes them. library.json's entries and homebrew.json's packages may give
-`mirrors` ([{"url"}], HTTPS, or HTTP on a private network).
+`mirrors` ([{"url"}], HTTPS, or HTTP on a private network). --source
+URL[#SPKI] (again for more, 8 at most) names a mirror that holds the whole
+library and asks for a grant (§ 19.7), by its base: each grant's answer
+gives the file's address there, a private one only to a caller of a private
+network. server/peer.py stands in for one on such a network.
 
 Sync (SPEC.md § 20): each account's wishes and installed items, in
 --sync-file (default DIR/.lantern-sync.json), merged by § 20.4's rule,
@@ -179,7 +183,9 @@ Differential updates (SPEC.md § 22): every app and homebrew package of 128
 KiB to --deltas-max bytes (64 MiB by default; 0 turns the family off) is
 cut into chunks by lantern-cdc-1 (server/cdc.py) at the scan that finds it,
 once per SHA-256, and carries `chunks`; its index, in canonical JSON, is at
-/v1/chunks/sha256/<hex>, and the export holds it.
+/v1/chunks/sha256/<hex>, and the export holds it. A larger file is cut by
+lantern-fixed-1 (§ 22.4) into chunks of 4 MiB, for a client to check it as
+it comes.
 
 Browsers (SPEC.md § 2.5): --cors-origin ORIGIN (again for more, or *)
 names the origins whose pages may read the server: their requests get
@@ -1122,6 +1128,30 @@ def mirror_url_ok(url):
     return u.scheme == "http" and (ip.is_loopback or any(ip in net for net in PRIVATE_NETS))    # loopback: § 2
 
 
+def source_of(text):
+    """A mirror that asks for a grant (SPEC.md § 19.7) from --source's URL[#SPKI]: {"url": its base, "spki"}; None
+    when not of that form."""
+    base, _, spki = text.partition("#")
+    base = base.rstrip("/")
+    if not mirror_url_ok(base) or "?" in base or (spki and not (SHA256.match(spki) and base.startswith("https://"))):
+        return None
+    return {"url": base, **({"spki": spki} if spki else {})}
+
+
+def sources_for(sources, sha256, caller):
+    """The `sources` of a grant for the caller at the address `caller` (SPEC.md § 19.7): each mirror's address of
+    the file; one of a private network only for a caller of one, one of loopback only for a caller on it."""
+    def network(address):
+        try:
+            ip = ipaddress.ip_address((address or "").split("%")[0])
+        except ValueError:
+            return "elsewhere"      # a name
+        return "loopback" if ip.is_loopback else "private" if any(ip in net for net in PRIVATE_NETS) else "elsewhere"
+    near = {"loopback": ("loopback", "private", "elsewhere"), "private": ("private", "elsewhere")}
+    return [{**s, "url": f"{s['url']}/v1/blobs/sha256/{sha256}"} for s in sources
+            if network(urlsplit(s["url"]).hostname) in near.get(network(caller), ("elsewhere",))][:MIRRORS_LIMIT]
+
+
 def ratings_of(items):
     """Age ratings from a file, checked (SPEC.md § 7.1): [{"system", "rating"}]."""
     return [{"system": r["system"], "rating": plain(r["rating"], 16)} for r in items
@@ -1853,18 +1883,23 @@ class Library:
 
     def chunks(self, path, size, sha256):
         """A file's `chunks` (SPEC.md § 22.1): its index made once, by its SHA-256, kept in memory; None for a file
-        this server does not cut (too small to gain, too large for a scan, or past the chunker's limits)."""
-        if not self.deltas[0] <= size <= self.deltas[1] or cdc.size_for(size) is None:
+        this server does not cut (too small to gain, or past the chunker's limits). By lantern-cdc-1 up to the
+        family's largest size, by lantern-fixed-1 above, which costs no more than the file's SHA-256."""
+        if not self.deltas[1] or size < self.deltas[0]:
             return None
         raw = self.indexes.get(sha256) or Library.cut_before.get(sha256)
         if raw is None:
             try:
-                data = Path(path).read_bytes()
+                if size <= self.deltas[1] and cdc.size_for(size) is not None:
+                    made = cdc.index(Path(path).read_bytes())
+                else:
+                    with Path(path).open("rb") as f:
+                        made = cdc.fixed_index(f)
             except OSError:
                 return None
-            if hashlib.sha256(data).hexdigest() != sha256:
-                return None     # it changed meanwhile: the next scan sees it
-            _, raw = cdc.index(data)
+            if made is None or made[0]["sha256"] != sha256:
+                return None     # past the limits, or it changed meanwhile: the next scan sees it
+            raw = made[1]
             Library.cut_before[sha256] = raw
             while len(Library.cut_before) > 64:
                 Library.cut_before.pop(next(iter(Library.cut_before)))
@@ -4325,9 +4360,12 @@ class Handler(BaseHTTPRequestHandler):
     def grant(self, query, hexdigest):
         lib, found = self.server.library, self.visible_file(query, hexdigest)
         exp = int(time.time()) + GRANT_LIFETIME
-        self.send_doc(200, {"schema": 1, "sha256": hexdigest, "size": found["size"],
-                            "grant": make_grant(lib.grant_seed, lib.uid, hexdigest, found["size"], exp),
-                            "expires": utc(exp * 10 ** 9)}, {"Cache-Control": "no-store"})
+        doc = {"schema": 1, "sha256": hexdigest, "size": found["size"],
+               "grant": make_grant(lib.grant_seed, lib.uid, hexdigest, found["size"], exp), "expires": utc(exp * 10 ** 9)}
+        sources = sources_for(self.server.sources, hexdigest, self.client_address[0])
+        if sources:
+            doc["sources"] = sources
+        self.send_doc(200, doc, {"Cache-Control": "no-store"})
 
     # Differential updates (SPEC.md § 22).
 
@@ -5938,7 +5976,7 @@ class LanternServer(ThreadingHTTPServer):
                  bound_only=False, motd=None, skew=signatures.SKEW, sync=None, heartbeat=HEARTBEAT,
                  event_streams=EVENT_STREAMS, wait_limit=WAIT_LIMIT, stream_max=STREAM_MAX, beat=None,
                  cors_origins=(), about=None, activity_days=ACTIVITY_DAYS, messages=None, app_backups=None,
-                 telemetry_options=None):
+                 telemetry_options=None, sources=()):
         """`tls`: an ssl.SSLContext; without it, only a loopback address (SPEC.md § 2).
         `spki`: the SHA-256 of the certificate's key, for /pair (SPEC.md § 5.3).
         `saves`: a Saves, by default in the library's .lantern-saves/.
@@ -5953,7 +5991,8 @@ class LanternServer(ThreadingHTTPServer):
         limits.activity_days, 0 to 90 (SPEC.md § 5.8). `messages`: what Messages takes beside the library, its
         limits (SPEC.md § 5.9). `app_backups`: an AppBackups, for a server whose owner turned them on; none by
         default (SPEC.md § 9.5). `telemetry_options`: what telemetry.Telemetry takes beside its file, its uses first:
-        none by default, so that it is off (SPEC.md § 5.10)."""
+        none by default, so that it is off (SPEC.md § 5.10). `sources`: the mirrors that hold the library and ask
+        for a grant (SPEC.md § 19.7), each {"url": its base, "spki"}; none by default."""
         if tls is None and not is_loopback(address[0]):
             raise ValueError(f"plain HTTP only on a loopback address, not {address[0] or 'every address'}: "
                              "give --tls-cert and --tls-key (SPEC.md § 2)")
@@ -5965,6 +6004,7 @@ class LanternServer(ThreadingHTTPServer):
             self.socket = tls.wrap_socket(self.socket, server_side=True, do_handshake_on_connect=False)
         self.tls, self.spki = tls is not None, spki
         self.library, self.accounts, self.name = library, accounts, name
+        self.sources = list(sources)
         self.saves = saves if saves is not None else Saves(library.root / ".lantern-saves")
         self.app_backups = app_backups
         self.rescan, self.quiet = rescan, quiet
@@ -6232,8 +6272,13 @@ def main(argv=None):
                    help="an origin whose pages may read this server (https://app.example.org), or * for every one; "
                         "again for more (SPEC.md § 2.5). None by default")
     p.add_argument("--deltas-max", type=int, default=DELTAS_MAX, metavar="BYTES",
-                   help=f"cut files of {DELTAS_MIN} to this many bytes into chunks, for differential updates "
+                   help=f"cut files of {DELTAS_MIN} to this many bytes into chunks, for differential updates, and "
+                        "larger ones into chunks of 4 MiB, to check them as they come "
                         f"(SPEC.md § 22; default {DELTAS_MAX}, 0: none, and the family deltas is not offered)")
+    p.add_argument("--source", action="append", default=[], metavar="URL[#SPKI]",
+                   help="a mirror that holds the library and asks for a grant (SPEC.md § 19.7), by its base "
+                        "(https://north.example.org/lantern), with its certificate's SPKI SHA-256 when no authority "
+                        f"vouches for it; again for more, {MIRRORS_LIMIT} at most")
     p.add_argument("--export", metavar="DIR", help="write the library as a static library into DIR (SPEC.md § 21), "
                                                    "then exit")
     p.add_argument("--page-size", type=int, default=100, help="--export: items per page (1 to 1000)")
@@ -6282,6 +6327,10 @@ def main(argv=None):
     if bad:
         p.error(f"--cors-origin {bad[0]}: an origin is a scheme, a host and a port, without a path "
                 "(https://app.example.org), or *")
+    sources = [source_of(s) for s in args.source]
+    if None in sources or len(sources) > MIRRORS_LIMIT:
+        p.error(f"--source is https://…, or http:// at an address of a private network, then #<64 hex digits> with "
+                f"https only; {MIRRORS_LIMIT} at most (SPEC.md § 19.7)")
     if args.deltas_max < 0:
         p.error("--deltas-max is 0 or more")
     library = Library(args.library, args.state or Path(args.library) / ".lantern-state.json",
@@ -6316,7 +6365,7 @@ def main(argv=None):
         server = LanternServer((args.host, args.port), library, Accounts(args.users), args.name, args.rescan,
                                args.quiet, tls=tls, spki=spki, token_lifetime=lifetime, saves=saves,
                                bound_only=args.bound_only, motd=motd, heartbeat=args.heartbeat,
-                               beat=args.test_heartbeat, cors_origins=args.cors_origin,
+                               beat=args.test_heartbeat, cors_origins=args.cors_origin, sources=sources,
                                about=read_about(Path(args.about)) if args.about else None,
                                activity_days=args.activity_days, messages={"days": args.message_days, "offered": message_parts},
                                app_backups=app_backups,

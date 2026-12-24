@@ -7,6 +7,7 @@ images' cache lifetime (§ 7.1) and the tokens' length (§ 5.1). A mixin of
 run.py's Suite, which gives it http, hello, validate(), expect_problem() and
 the rest, as checks_v05.py is.
 """
+import base64
 import hashlib
 import http.client
 import json
@@ -476,6 +477,70 @@ class Sweep:
         if not read:
             raise Skip(f"no mirror reachable from here or within --max-download: {'; '.join(unreachable[:3])}")
         return f"{read} mirror(s) read whole, their size and SHA-256 those of the file; no credential sent" + (
+            f"; {len(unreachable)} unreachable from here" if unreachable else "")
+
+    # The sources of the grants (SPEC.md § 19.7), with --fetch-mirrors.
+
+    def fetch_source(self, source, size, grant):
+        """(status, headers, bytes) of a source, with the grant and nothing else of the server's or the user's; its
+        certificate is checked over this very connection, before anything is sent (§ 19.7). None when it is not the
+        one the server names."""
+        u, spki = urlsplit(source["url"]), source.get("spki")
+        timeout = min(self.args.timeout, 10)
+        if u.scheme == "https":
+            context = ssl.create_default_context(cafile=self.args.cafile)
+            context.minimum_version = ssl.TLSVersion.TLSv1_2
+            if spki:    # its key alone is what is trusted
+                context.check_hostname, context.verify_mode = False, ssl.CERT_NONE
+            conn = http.client.HTTPSConnection(u.hostname, u.port, timeout=timeout, context=context)
+        else:
+            conn = http.client.HTTPConnection(u.hostname, u.port, timeout=timeout)
+        try:
+            conn.connect()
+            if spki and self.spki_of(conn.sock.getpeercert(binary_form=True)) != spki:
+                return None
+            conn.request("GET", (u.path or "/") + (f"?{u.query}" if u.query else ""),
+                         headers={"User-Agent": f"LanternConformance/{self.version}",
+                                  **({"Lantern-Grant": grant} if grant else {})})
+            r = conn.getresponse()
+            return r.status, r.headers, r.read(size + 1) if r.status == 200 else r.read(65536)
+        finally:
+            conn.close()
+
+    def c_sources_fetch(self):
+        if not self.args.fetch_mirrors:
+            raise Skip("no --fetch-mirrors given")
+        sourced = [s for s in getattr(self, "sourced", []) if client.usable_sources([s[3]])]
+        if not sourced:
+            raise Skip("no source in the grants read")
+        read, unreachable, budget = 0, [], self.args.max_download
+        if self.args.peer:
+            time.sleep(1.1)     # the source may be that peer: out of its window of requests per second
+        for sha, size, grant, source in sourced:
+            if size > budget:
+                continue
+            url = source["url"]
+            try:
+                bare, whole = self.fetch_source(source, size, None), self.fetch_source(source, size, grant)
+            except (OSError, http.client.HTTPException) as e:
+                unreachable.append(f"{url}: {e}")
+                continue
+            expect(bare is not None and whole is not None, f"source {url}: its certificate is not the spki given")
+            expect(bare[0] == 403, f"source {url}: {bare[0]} without a grant, expected 403")
+            expect(not bare[1].get("WWW-Authenticate"), f"source {url}: a 403 with WWW-Authenticate")
+            status, headers, data = whole
+            expect(status == 200, f"source {url}: {status} with the grant, not the file (no redirect: § 19.7)")
+            expect(len(data) == size and hashlib.sha256(data).hexdigest() == sha,
+                   f"source {url}: not the bytes of the file the grant names")
+            digest = f"sha-256=:{base64.b64encode(bytes.fromhex(sha)).decode()}:"
+            expect(headers.get("Repr-Digest") == digest, f"source {url}: Repr-Digest {headers.get('Repr-Digest')!r}")
+            read += 1
+            budget -= size
+        if self.args.peer:
+            time.sleep(1.1)
+        if not read:
+            raise Skip(f"no source reachable from here or within --max-download: {'; '.join(unreachable[:3])}")
+        return f"{read} file(s) read from their sources with the grant alone; 403 without it" + (
             f"; {len(unreachable)} unreachable from here" if unreachable else "")
 
     # A peer's slots (SPEC.md § 19.4), with --peer.

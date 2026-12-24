@@ -1,0 +1,313 @@
+{
+ "schema": 1,
+ "about": "Lantern test vectors (https://lantern.boreale.dev/spec/). Fictional keys, tokens and names; MIT.",
+ "vectors": "sources",
+ "description": "The sources of a grant (SPEC.md § 19.7): `lists`, a grant answer's sources and the places of those a client may try, in their order; `connections`, whether it sends the grant over a connection, by the certificate it shows; `answers`, what it does of an answer: keep the bytes, drop them and leave the source for this file, ask its server once for a new grant, or go on with the next source, the server last.",
+ "lists": [
+  {
+   "name": "None given",
+   "usable": []
+  },
+  {
+   "name": "An empty list",
+   "sources": [],
+   "usable": []
+  },
+  {
+   "name": "Not a list: as none",
+   "sources": {
+    "url": "https://north.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+   },
+   "usable": []
+  },
+  {
+   "name": "Two, in the order to try them",
+   "sources": [
+    {
+     "url": "https://north.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "spki": "4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a"
+    },
+    {
+     "url": "http://192.168.1.30:47117/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+    }
+   ],
+   "usable": [
+    0,
+    1
+   ]
+  },
+  {
+   "name": "Plain HTTP at a name: skipped, the next one kept",
+   "sources": [
+    {
+     "url": "http://north.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+    },
+    {
+     "url": "https://north.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+    }
+   ],
+   "usable": [
+    1
+   ]
+  },
+  {
+   "name": "Plain HTTP at a public address",
+   "sources": [
+    {
+     "url": "http://203.0.113.9/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+    }
+   ],
+   "usable": []
+  },
+  {
+   "name": "Plain HTTP on private networks, IPv6 included",
+   "sources": [
+    {
+     "url": "http://10.0.0.5/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+    },
+    {
+     "url": "http://[fd00::5]/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+    }
+   ],
+   "usable": [
+    0,
+    1
+   ]
+  },
+  {
+   "name": "Not an HTTP address, or no address",
+   "sources": [
+    {
+     "url": "ftp://north.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+    },
+    {
+     "url": "/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+    },
+    {
+     "spki": "4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a"
+    },
+    7
+   ],
+   "usable": []
+  },
+  {
+   "name": "An spki in upper case: skipped, not read as one without",
+   "sources": [
+    {
+     "url": "https://north.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "spki": "4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A"
+    }
+   ],
+   "usable": []
+  },
+  {
+   "name": "An spki that is null, too short or not a text",
+   "sources": [
+    {
+     "url": "https://north.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "spki": null
+    },
+    {
+     "url": "https://north.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "spki": "4a4a4a4a4a4a4a4a"
+    },
+    {
+     "url": "https://north.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "spki": 4
+    }
+   ],
+   "usable": []
+  },
+  {
+   "name": "An spki over plain HTTP, which has no certificate",
+   "sources": [
+    {
+     "url": "http://192.168.1.30:47117/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "spki": "4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a"
+    }
+   ],
+   "usable": []
+  },
+  {
+   "name": "A field this text does not know: ignored",
+   "sources": [
+    {
+     "url": "https://north.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+     "region": "north"
+    }
+   ],
+   "usable": [
+    0
+   ]
+  },
+  {
+   "name": "More than 8: the first 8",
+   "sources": [
+    {
+     "url": "http://192.168.1.30:47117/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+    },
+    {
+     "url": "http://192.168.1.30:47117/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+    },
+    {
+     "url": "http://192.168.1.30:47117/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+    },
+    {
+     "url": "http://192.168.1.30:47117/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+    },
+    {
+     "url": "http://192.168.1.30:47117/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+    },
+    {
+     "url": "http://192.168.1.30:47117/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+    },
+    {
+     "url": "http://192.168.1.30:47117/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+    },
+    {
+     "url": "http://192.168.1.30:47117/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+    },
+    {
+     "url": "http://192.168.1.30:47117/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+    }
+   ],
+   "usable": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  }
+ ],
+ "connections": [
+  {
+   "name": "The spki given, a certificate no authority vouches for",
+   "source": {
+    "url": "https://north.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+    "spki": "4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a"
+   },
+   "certificate_spki": "4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a",
+   "ca_store_accepts": false,
+   "sends_grant": true
+  },
+  {
+   "name": "The spki given, expired or for another name: its key is what counts",
+   "source": {
+    "url": "https://north.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+    "spki": "4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a"
+   },
+   "certificate_spki": "4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a",
+   "ca_store_accepts": false,
+   "sends_grant": true
+  },
+  {
+   "name": "Another key, though an authority vouches for it",
+   "source": {
+    "url": "https://north.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+    "spki": "4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a"
+   },
+   "certificate_spki": "5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b",
+   "ca_store_accepts": true,
+   "sends_grant": false
+  },
+  {
+   "name": "No spki, an authority vouches for it",
+   "source": {
+    "url": "https://north.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+   },
+   "certificate_spki": "5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b",
+   "ca_store_accepts": true,
+   "sends_grant": true
+  },
+  {
+   "name": "No spki, no authority: never asked about",
+   "source": {
+    "url": "https://north.example.org/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+   },
+   "certificate_spki": "5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b",
+   "ca_store_accepts": false,
+   "sends_grant": false
+  },
+  {
+   "name": "Plain HTTP on a private network: the server named it",
+   "source": {
+    "url": "http://192.168.1.30:47117/lantern/v1/blobs/sha256/3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+   },
+   "certificate_spki": null,
+   "ca_store_accepts": false,
+   "sends_grant": true
+  }
+ ],
+ "answers": [
+  {
+   "name": "The bytes asked for, whole or a range, which match",
+   "status": 200,
+   "matches": true,
+   "then": "keep"
+  },
+  {
+   "name": "A range, which matches",
+   "status": 206,
+   "matches": true,
+   "then": "keep"
+  },
+  {
+   "name": "Other bytes than the SHA-256 says",
+   "status": 206,
+   "matches": false,
+   "then": "drop"
+  },
+  {
+   "name": "The whole file, which does not match",
+   "status": 200,
+   "matches": false,
+   "then": "drop"
+  },
+  {
+   "name": "Forbidden: the grant may have expired",
+   "status": 403,
+   "matches": null,
+   "then": "grant"
+  },
+  {
+   "name": "It does not hold the file",
+   "status": 404,
+   "matches": null,
+   "then": "next"
+  },
+  {
+   "name": "It asks to wait",
+   "status": 429,
+   "matches": null,
+   "then": "next"
+  },
+  {
+   "name": "A redirect, never followed",
+   "status": 302,
+   "matches": null,
+   "then": "next"
+  },
+  {
+   "name": "A redirect that keeps the method",
+   "status": 307,
+   "matches": null,
+   "then": "next"
+  },
+  {
+   "name": "It fails",
+   "status": 500,
+   "matches": null,
+   "then": "next"
+  },
+  {
+   "name": "It does not answer, or stops",
+   "status": null,
+   "matches": null,
+   "then": "next"
+  }
+ ]
+}

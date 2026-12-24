@@ -53,7 +53,7 @@ covers. Annex B is advice to client authors, without requirements; Annex D is a 
 
 - HTTPS (RFC 9110 § 4.2.2). TLS 1.2 and 1.3 (RFC 8446) are the versions in use, the older ones being
   retired (RFC 8996), and RFC 9325 says how to set them up. A client MUST verify the certificate against its CA store, or
-  against the key it pinned at pairing (§ 5.3). [L-2-1]
+  against the key it pinned at pairing (§ 5.3), or, for a mirror its server names, against the fingerprint that server gives (§ 19.7). [L-2-1]
 - Plain HTTP is allowed only on loopback addresses (`127.0.0.0/8`, `::1`),
   for testing. A client MUST NOT speak plain HTTP to any other address,
   but to fetch a file by its SHA-256 from a mirror or a peer on a private
@@ -2121,7 +2121,8 @@ A section may also say what it is:
 - A server MAY offer a decompressed form of a compressed file under its own
   app entry (its own `format`, `size` and `sha256`), never silently.
 - A client MUST check the SHA-256 of what it downloaded against the app's
-  `sha256` before installing it, and refuse it when they differ. [L-6.6-5]
+  `sha256` before installing it, and refuse it when they differ, but for one
+  that installs chunk by chunk as § 22.5 says. [L-6.6-5]
 
 The same holds for every file the protocol points at: homebrew packages
 (§ 8), save backups (§ 9) and cheat sets (§ 10).
@@ -3045,10 +3046,10 @@ A client MUST bound what it reads. [L-13-1] A server MUST stay within:
 | The server's icon (§ 4.2) | 256 KiB, 512 pixels a side |
 | `Signature-Input`, `Signature` | 1 KiB each |
 | An event's `data` (§ 18) | 4 KiB |
-| A file's `mirrors` (§ 19.2) | 8 |
+| A file's `mirrors` (§ 19.2), a grant's `sources` (§ 19.7) | 8 |
 | A grant (§ 19.3) | 1 KiB |
 | A sync write (§ 20.4) | 1000 items; a collection `limits.sync_items`, 100,000 at most |
-| A chunk index (§ 22.1) | 8 MiB; 100,000 chunks, each 4 times its chunker's `size` at most (16 MiB) |
+| A chunk index (§ 22.1) | 8 MiB; 100,000 chunks, each 4 times its chunker's `size` at most (16 MiB), or that `size` with `lantern-fixed-1` (4 MiB) |
 
 A server MUST refuse a request document beyond these limits, or beyond
 its own lower ones, with `400` or `413`, never fail on it. [L-13-3]
@@ -3093,8 +3094,9 @@ What an address names by the SHA-256 of what it carries never changes: the serve
   erases it (§ 5.10). The rankings that users see are counted from those who
   agreed to it, and say neither who nor how many.
 - A file taken from a mirror or a peer is checked as one from the server;
-  a peer serves only files, by their hash, to the holders of a grant
-  (§ 19).
+  a peer, or a mirror that asks for one, serves only files, by their hash,
+  to the holders of a grant (§ 19). A mirror learns the address a file is
+  read from, and which file, never whose account or device it is (§ 19.7).
 - What a server remembers of an account's activity is that account's to read
   and erase, for 90 days at most, without a network address (§ 5.8).
 - A message is read by its account and the server's administrators, never by
@@ -3216,11 +3218,26 @@ it says).
 on the LAN that lies, a peer that answers slowly or never).
 
 - Protected: every file from a mirror or a peer is checked by its size and
-  SHA-256 against the server's document before it is kept (§ 19.1); no
-  token, signature or cookie goes to them (§ 19.1); a client stops at the
-  size and falls back to its server.
+  SHA-256 against the server's document before it is kept, or chunk by
+  chunk against the server's index (§ 19.1, § 22.5); no token, signature or
+  cookie goes to them (§ 19.1); a client stops at the size, leaves a source
+  that lied, and falls back to its server (§ 19.7), so that one that lies or
+  goes away costs time and never a wrong byte installed.
 - Not protected: on plain HTTP, whoever watches the network sees which
   file goes where; a peer or a mirror may refuse to serve, or serve slowly.
+  A mirror sees the network address of each client, the files it reads, when,
+  and the ranges it asks for, and may keep or tell them; over time it can tie
+  the reads of one address together. It may use a grant it was sent, until it
+  expires, to read that same file elsewhere (§ 19.7).
+
+**A source that is not the one the server named** (§ 19.7: a name that leads
+elsewhere, an impostor on the network).
+
+- Protected: a client sends its grant only over a connection whose
+  certificate has the server's `spki`, or that its CA store vouches for, and
+  follows no redirect; what it reads is checked as from any mirror.
+- Not protected: over plain HTTP on a private network, an impostor or whoever
+  listens reads the grant, worth that one file until it expires.
 
 **Someone on the LAN, against a peer** (a guest's laptop, a smart TV).
 
@@ -3340,7 +3357,8 @@ and, with `--admin-writes`, an account of its own, which it then deletes
 server, at an address or in a folder; with `--peer`, a peer (§ 19.4), its
 slots of downloads included; with `--fetch-mirrors`, the bytes of every
 mirror the library names (§ 19.2), read without a token or any credential
-of the server; with `--origin`, the answers to a page of that origin, its
+of the server, and of the sources of its grants (§ 19.7), read with the grant
+alone; with `--origin`, the answers to a page of that origin, its
 preflights included (§ 2.5), of a server or of a static library over
 HTTP. Its rate limits of pairing and invitations come last: they
 leave the suite's address limited for a while. A
@@ -3362,7 +3380,7 @@ reference peer.
 | `+messages` | Messages: a conversation, what is read, removing, the limits, and the administrators' side with `admin`; the blocks, images, buttons and views it announces (§ 5.9) |
 | `+admin` | Administration, invitations, rating caps, deleting accounts (§ 5.5–5.7), and deciding requests when requests are offered (§ 11) |
 | `+events` | Events: the stream, long polling and their limits (§ 18) |
-| `+peers` | Grants and mirrors (§ 19.2, § 19.3); with `--peer`, the peer's profile (§ 19.4) |
+| `+peers` | Grants, mirrors and sources (§ 19.2, § 19.3, § 19.7); with `--peer`, the peer's profile (§ 19.4) |
 | `+sync` | Sync: collections, the merge rule, deletion (§ 20) |
 | `+encrypted_saves` | End-to-end encrypted backups kept as sent (§ 9.4) |
 | `+app_backups` | An app's own backups, always encrypted: kept as sent, refused in clear, limited, erased (§ 9.5) |
@@ -3388,7 +3406,7 @@ registry by a pull request with its report.
 signed requests (§ 5.4), homebrew signatures (§ 8.4), a server's icon (§ 4.2), SPKI fingerprints
 (§ 5.3), paths (§ 8.2), `version_code` per profile (Annex A),
 requirements (§ 8.7), an app's `requires` and `includes` (§ 6.1, § 6.3), the consoles a package is made for (§ 6.1, § 8.2), rating caps (§ 5.6), what a client shows of a message (§ 5.9), telemetry (§ 5.10), encrypted backups and recovery
-phrases (§ 9.4), an app's own backups (§ 9.5), grants (§ 19.3), sync's merge rule (§ 20.4), canonical
+phrases (§ 9.4), an app's own backups (§ 9.5), grants (§ 19.3) and their sources (§ 19.7), sync's merge rule (§ 20.4), canonical
 JSON (§ 2.3), the static layout (§ 21.1) and chunks and their indexes
 (§ 22), each case with what a reader decides.
 
@@ -3542,12 +3560,14 @@ anything named by a path.
 
 - A client MUST check the size and SHA-256 of what a mirror or a peer
   served against its server's document (the app's, or the package's)
-  before it keeps or installs any of it, treating mirrors and peers as
+  before it keeps or installs any of it, or each chunk of it against its
+  server's index (§ 22.3, § 22.5), treating mirrors and peers as
   untrusted: nothing they say (a size, a header, a redirect, a
   document) decides anything. [L-19.1-1]
 - A client MUST NOT send a mirror or a peer its token, its signatures, a
-  cookie or any credential of its server (§ 2); a peer gets a grant, and
-  nothing else (§ 19.3). [L-19.1-2]
+  cookie or any credential of its server (§ 2); a peer (§ 19.4), or a
+  mirror named in a grant's `sources` (§ 19.7), gets a grant, and nothing
+  else. [L-19.1-2]
 - A client SHOULD stop reading from a source once it gave more bytes than
   the size, and take the file from its server when what a source gave
   fails its check. [L-19.1-3]
@@ -3568,6 +3588,9 @@ An app (§ 6.1) or a homebrew package (§ 8.2) MAY carry `mirrors`, at most
   mirror is a hint: a client may pass it by, and takes the file from its
   server when the mirror fails.
 
+Whoever knows such an address can read the file. A mirror that serves only
+those its server allows is named elsewhere, with a grant: § 19.7.
+
 ### 19.3 Grants
 
 A peer serves a file only to a client its server allows to read it. The
@@ -3579,8 +3602,13 @@ server's own, that a peer checks without asking anyone.
 ```json
 {"schema": 1, "sha256": "3a7bd3e2…", "size": 734003200,
  "grant": "eyJleHAiOjE3OTMzNDYwMDAsInB1cnBvc2UiOi…Iq9k",
- "expires": "2026-10-30T09:40:00Z"}
+ "expires": "2026-10-30T09:40:00Z",
+ "sources": [{"url": "https://north.example.org/lantern/v1/blobs/sha256/3a7bd3e2…",
+              "spki": "4a5fd3e0…"}]}
 ```
+
+`sources`, optional, names the mirrors that serve the file to the holder of
+this grant (§ 19.7).
 
 - The server MUST answer `200` with a grant only for a file it would serve
   the caller (of its scopes and platform, within its rating cap: § 5.6),
@@ -3746,6 +3774,111 @@ that, and a client can ask for the comparison before it pins. A peer whose
 certificate is renewed shows up as **Changed**:
 
 - A peer SHOULD keep its key when it renews its certificate. [L-19.6-9]
+
+### 19.7 Mirrors that ask for a grant
+
+A server with many devices may leave the sending of files to mirrors of its
+own, without opening them to everyone: such a mirror serves a file only with
+a grant, as a peer does. The server names them in the grant's answer
+(§ 19.3), as `sources`: at most 8, in the order to try them, chosen for this
+caller at this moment.
+
+```json
+"sources": [{"url": "https://north.example.org/lantern/v1/blobs/sha256/3a7bd3e2…", "spki": "4a5fd3e0…"},
+            {"url": "http://192.168.1.30:47117/lantern/v1/blobs/sha256/3a7bd3e2…"}]
+```
+
+- `url`: the absolute address of the file on that mirror, of the form
+  § 19.2 gives a mirror's.
+- `spki`, optional, with an `https` address only: the SHA-256 of the DER
+  `SubjectPublicKeyInfo` of the mirror's certificate (§ 5.3), 64 digits of
+  lower-case hex, for a mirror whose certificate no authority vouches for.
+
+They are there, and not in the app's document, so that a mirror that comes
+or goes changes no catalogue. Without `sources`, or with none, there is no
+such mirror. A client that does not know the field ignores it, and reads the
+file from its server as before; a server that does not know it never sends
+it, and a client then does the same.
+
+**What a server does.**
+
+- A server MUST give each source a `url` of § 19.2's form, with none of its
+  tokens in it and nothing that names the caller's account or device.
+  [L-19.7-1]
+- It MUST name only a mirror that holds the file, by its own check of the
+  mirror's bytes or by the mirror's word once it checked their size and
+  SHA-256, and that asks for a grant. [L-19.7-2]
+- It MUST go on serving at its own address (the app's `file`, or the
+  package's) every file it names sources for: `sources` is a hint, which a
+  client may pass by. [L-19.7-3] When too many ask at once, it may have them
+  wait, with `429` or `503` and `Retry-After` (§ 12, Annex B.2).
+- It SHOULD name an address of a private network only to a caller on that
+  network: elsewhere the same address is another machine's. [L-19.7-4]
+
+**What a client does.** A client that reads from such mirrors asks its server
+for the file's grant before the download, tries the sources in their order,
+and takes the file from its server when none will do.
+
+- It MUST skip a source it cannot use (a `url` of another form, an `spki`
+  that is not 64 digits of lower-case hex or that comes with plain HTTP),
+  and use the others and the grant as if it were not there. [L-19.7-5] It
+  never reads a source whose `spki` is wrong as one that has none.
+- Over HTTPS, before it sends the grant or any request, a client MUST check
+  the certificate of the very connection it then uses: with `spki`, that its
+  key has that fingerprint, which stands in for the CA store and for the
+  names and dates of the certificate; without, by its CA store, as § 2 says.
+  [L-19.7-6] When the check fails, it sends nothing and passes to the next
+  source, and MUST NOT ask its user to accept the mirror. [L-19.7-18] The server vouches
+  for each source at each grant, so a client keeps no pin of it, and the
+  choices of § 19.6 do not concern it.
+- It sends the grant in `Lantern-Grant`, with a request that MUST carry
+  nothing else of its user, its device or its server: `User-Agent`, `Range`
+  and `If-Range`, and what HTTP itself needs, but no other header of this
+  text, no language, no name and no referring address. [L-19.7-7]
+- It MUST NOT follow a redirect from a source, which would take the grant to
+  an address its server did not name. [L-19.7-8]
+- It checks what a source gives as § 19.1 says. When a chunk or the file
+  fails, it MUST throw away what failed, and read nothing more of that file
+  from that source. [L-19.7-9] It SHOULD NOT try that source again for
+  another file before an hour has passed. [L-19.7-10]
+- When a source refuses, stalls or goes away, a client SHOULD go on with the
+  next one, then with its server, from the last byte it has (or the last
+  chunk it checked), without showing its user a failure. [L-19.7-11] A
+  source's `403` may only mean that the grant expired.
+- A grant is checked when a request begins. A client whose grant is about to
+  expire SHOULD ask its server for another before its next request, and go by
+  the sources of the new answer. [L-19.7-12]
+
+**What a mirror does.** It answers as a peer does (§ 19.4), at the address
+its server names, whatever network the client is on:
+
+- It MUST serve a file, as § 6.6 says, only with a grant that verifies with
+  the `peers.key` of its server, read over a connection it authenticated,
+  whose `exp` is not past by its clock when the request begins and whose
+  `sha256` is the file's, and answer `403` `forbidden` otherwise, without
+  `WWW-Authenticate`. [L-19.7-13]
+- It MUST serve only files it holds whole, whose size and SHA-256 it checked
+  against its server's document, and answer `404` `not_found` for any other.
+  [L-19.7-14]
+- It SHOULD end a response it began while the grant was valid, even past its
+  `exp`. [L-19.7-15]
+- It MUST NOT redirect to another address. [L-19.7-16]
+- It SHOULD keep what its requests tell (an address, a file, a time) no
+  longer than it needs to serve and to protect itself. [L-19.7-17]
+
+**What a mirror learns.** The network address a file is read from, the file
+by its SHA-256 and size, the `uid` of the server, the time, the ranges, and
+the client's name and version. Not the account, the device, the library or
+what else the user reads. A mirror cannot make a grant, and one it was sent is
+worth that same file, until it expires, at another mirror or a peer.
+
+**When a mirror lies or goes away.** It is trusted for nothing: the size, the
+SHA-256 and the index come from the server alone. Other bytes are found by
+the first chunk that fails, 4 MiB at most with § 22.4's chunker, or at the
+end of the file without an index; the client then goes on elsewhere. The
+worst a mirror can do is waste time, and the client's server is always the
+last source. A mirror that cannot reach its server still serves the holders
+of a grant until it expires; no new grant is made while the server is away.
 
 ## 20. Sync (feature `sync`)
 
@@ -3979,6 +4112,11 @@ together by its app's or package's `sha256`, before anything of it is
 installed; a client that cannot use an index reads the whole file, as
 without this family. Save backups are not concerned.
 
+An index serves a second end: a client that reads a whole file from a mirror
+or a peer can check it as it goes, chunk by chunk, instead of at its end
+(§ 22.5). For that alone, a simpler rule will do, which costs a server no
+more than the file's own SHA-256 (§ 22.4).
+
 ### 22.1 Chunk indexes
 
 An app (§ 6.1) and a homebrew package (§ 8.2) MAY carry `chunks`, where
@@ -3998,9 +4136,9 @@ canonical JSON (§ 2.3):
 
 - `sha256` and `size`: those of the whole file, as its app or package
   gives them.
-- `chunker`: how the file was cut: `alg`, `lantern-cdc-1` (§ 22.2), and its
-  `size`, a power of two from 65,536 (64 KiB) to 4,194,304 (4 MiB). A later
-  version may add chunkers.
+- `chunker`: how the file was cut: `alg`, `lantern-cdc-1` (§ 22.2) or
+  `lantern-fixed-1` (§ 22.4), and its `size`, a power of two from 65,536
+  (64 KiB) to 4,194,304 (4 MiB). A later version may add chunkers.
 - `chunks`: each chunk of the file, in its order, as `[size, sha256]`: its
   size in bytes and the SHA-256 of its bytes, lower-case hex. A chunk's
   offset is the sizes before it added up; the sizes add up to the file's.
@@ -4008,9 +4146,9 @@ canonical JSON (§ 2.3):
 
 A server that gives `chunks` MUST serve at its `url` an index of that
 file, of this form and within § 13's limits, cut by its `chunker` exactly
-as § 22.2 says and written in canonical JSON (§ 2.3): its bytes are those
+as § 22.2 or § 22.4 says and written in canonical JSON (§ 2.3): its bytes are those
 whose `size` and SHA-256 `chunks` gives. [L-22.1-1] A file thus has the
-same index wherever it is cut with the same `size`. Test vectors:
+same index wherever it is cut with the same `alg` and `size`. Test vectors:
 `vectors/chunks.json`.
 
 `GET <base>/v1/chunks/sha256/{hex}`, with the scope `library`, → the index
@@ -4053,7 +4191,7 @@ and kept, the files an archive installed, a file of another version: its
 **seeds**) puts a newer file together:
 
 1. It reads the index at `chunks.url`, and checks it.
-2. It cuts each seed with the index's `chunker` (§ 22.2), and takes from it
+2. It cuts each seed with the index's `chunker` (§ 22.2, § 22.4), and takes from it
    each chunk of the index it finds there, of the same size and SHA-256.
 3. It reads the other chunks as ranges of the file (§ 6.6), from its
    server, a mirror or a peer (§ 19), joining neighbours into one range as
@@ -4065,12 +4203,12 @@ and kept, the files an archive installed, a file of another version: its
   `schema` is above the one it knows (§ 3.2) or its chunker is one it does
   not know; and refuse it when its `sha256` or `size` is not its file's, or
   its chunks are of another form than § 22.1's: each of 1 byte to the
-  chunker's `max`, its SHA-256 in lower case, 100,000 at most, their sizes
+  chunker's `max` (with `lantern-fixed-1`, of the sizes § 22.4 gives), its SHA-256 in lower case, 100,000 at most, their sizes
   adding up to the file's. [L-22.3-1]
 - A client MUST check each chunk's SHA-256, wherever it comes from, before
   it keeps it, and the whole file's size and SHA-256 against its app's or
-  package's before it installs anything of it (§ 6.6), and refuse what does
-  not match. [L-22.3-2]
+  package's before it installs anything of it (§ 6.6), but for what § 22.5
+  allows, and refuse what does not match. [L-22.3-2]
 - A client MUST NOT write more than the file's size, nor read more of a
   source than the range it asked for. [L-22.3-3]
 - A client SHOULD read the whole file (§ 6.6) when it cannot use an index,
@@ -4078,7 +4216,7 @@ and kept, the files an archive installed, a file of another version: its
   [L-22.3-4]
 
 A mirror or a peer is read for a range as for a file: without a
-credential of the server, a peer with a grant (§ 19). A partial file keeps
+credential of the server, a peer or a source with a grant (§ 19). A partial file keeps
 the chunks it checked: a client resumes with them after a lost connection
 or a sleep (Annex B.4).
 
@@ -4087,6 +4225,51 @@ package that its format compresses whole, as one stream, differs
 everywhere from one version to the next, and gains nothing; one that
 compresses by blocks or by file, as `nsz` and `zip` do, keeps the parts
 that did not change the same bytes, which its chunks find.
+
+### 22.4 The fixed chunker, `lantern-fixed-1`
+
+Every chunk is `size` bytes, but the file's last, which is what is left: from
+1 byte to `size`. A file of N bytes has N / `size` chunks, rounded up, and an
+empty one none. The `max` of § 22.3 is `size`.
+
+- A client MUST refuse an index cut by `lantern-fixed-1` whose chunks are of
+  other sizes than these. [L-22.4-1]
+
+A server makes this index while it reads the file for its SHA-256, where
+`lantern-cdc-1` looks at each byte a second time. It is for checking a file
+as it comes (§ 22.5): two versions share only the chunks that did not move,
+so an update downloads nearly everything. A `size` of 4,194,304 (4 MiB) suits
+large files: 15 GB make about 3,600 chunks, in an index of about 280 KB.
+
+A file has one index, whichever chunker cut it. A server that already gives
+one by `lantern-cdc-1` does better to keep it: its clients update by
+differences with it, and check a mirror with it just as well. A client that
+does not know `lantern-fixed-1` reads such an index as absent (`L-22.3-1`),
+and the file whole.
+
+### 22.5 Installing as it reads
+
+Some platforms install a package while it downloads, without room to keep it
+first. A file's SHA-256 is known only at its end, too late for bytes from a
+source nobody vouches for; its index, which the server gave, is known before
+the first byte.
+
+A client MAY hand an installer a file from any source (§ 19) before it read
+it whole, on these conditions:
+
+- It MUST have the file's index from its server, checked as § 22.3 says,
+  before it hands over any byte. [L-22.5-1] Without one, it installs what a
+  mirror or a peer gave only once the whole file is checked (§ 19.1).
+- It MUST hold each chunk whole and check its size and SHA-256 before any
+  byte of it is handed over, decompressed or read for what it holds.
+  [L-22.5-2]
+- It MUST check the whole file's size and SHA-256 at its end, before the
+  installation is made final, and undo it when they differ. [L-22.5-3] Then
+  the index and the document disagree, which is the server's fault and not a
+  mirror's.
+- When a chunk fails, it MUST hand over nothing of it, and take that chunk
+  from another source. [L-22.5-4] What was handed over before it was checked,
+  and stays.
 
 ## Annex A — Platform profiles
 
@@ -4418,7 +4601,9 @@ what a browser allows and forbids; a server's side of them is § 2.5.
   from loopback, for testing), and read servers, mirrors and peers over
   HTTPS only, but a server on loopback. [L-A.7-2] A page over HTTPS cannot
   read plain HTTP (mixed content): a mirror or a peer over plain HTTP
-  (§ 19) is passed by, and the file taken from the server.
+  (§ 19) is passed by, and the file taken from the server. So is a source
+  with an `spki` (§ 19.7), which a page cannot check, and one that does not
+  answer the preflight that `Lantern-Grant` asks for (§ 2.5).
 - **No pinning.** A page cannot see the key of the server it reaches, so
   it can neither pin it (§ 5.3) nor show its fingerprint at pairing. A
   browser client MUST reach only a server whose certificate its browser
@@ -4477,6 +4662,10 @@ that follows it is kinder to its users and to the servers it reads.
   say so.
 - `Retry-After` is a floor: wait at least that long, whatever the backoff
   says.
+- Waiting because the server asks is not a failure: a `429`, or a `503` with
+  `Retry-After`, on a file does not count among the 5 tries. Show the download
+  as waiting its turn, not as failed, let the user cancel it, and ask again
+  when the time is up.
 - After `401` `signature_expired`, sign again once with the server's
   `Date` (§ 5.4); after any other `401`, ask the user to pair again
   rather than retry.
@@ -4736,6 +4925,22 @@ device's own zone.
 - Offline, keep the stop and send it first at the next connection, and say so:
   "It will be erased when the server is reached."
 
+### B.19 Taking files from mirrors
+
+- With the family `peers`, ask for a file's grant just before its download,
+  and again a minute before it expires if the download goes on. With no
+  `sources` in the answer, go on with the server: there is nothing to say.
+- Read the index first, when the file has one, then the ranges of its chunks;
+  8 MiB at a time or more keeps the number of requests low. Two sources at
+  once at most.
+- Leave a source that gives nothing for 10 seconds, or that stays far slower
+  than the server was; come back to the server rather than wait.
+- Tell the user nothing of a mirror that fails while the file still comes from
+  elsewhere; in the details of a download, say where it comes from. When every
+  source and the server failed, say what the server answered.
+- A mirror whose bytes fail their check is worth a line in the log, with its
+  address and the chunk's number, and never the grant.
+
 ## Annex C — The road to 1.0
 
 Not normative: what this text needs before its version 1.0, when `/v1/`
@@ -4796,7 +5001,7 @@ The text is long, and a client or a server does not need all of it. The table sa
 | An app that keeps its own data on a server | § 9.4, § 9.5, Annex B.17 | § 5.2 (its scope, at pairing) |
 | A client that runs in the background (home automation, a console's homebrew while its user plays) | § 18, § 6.4, Annex B.10 | § 20 (sync) |
 | A server | § 2 to § 6, § 12 to § 14, § 17 | § 15 and § 16; then each family it offers |
-| A mirror or a peer | § 19 | § 6.6 (files and ranges) |
+| A mirror or a peer | § 19 | § 6.6 (files and ranges), § 22.4 and § 22.5 (checking a file as it comes) |
 | A library as plain files | § 21 | § 22 (the chunk indexes a static library holds) |
 
 ### D.2 Glossary
@@ -4812,7 +5017,7 @@ Each word is the one the text uses; the section after it defines it.
 - **Chunk**: a part of a file, cut by a rule that depends on the bytes alone, so that two versions of a file share the chunks that did not change (§ 22).
 - **Console**, in `consoles`: one of the machines that a profile names within a platform, such as `switch1` and `switch2` (§ 6.1, Annex A.1).
 - **Feature** (also **family**): a group of routes that a server declares in `features`, with the `schema` it writes, or `0` when it does not offer it to this caller (§ 4.2).
-- **Grant**: a short statement, signed by the server, that lets a peer serve one file to a client without asking the server (§ 19.3).
+- **Grant**: a short statement, signed by the server, that lets a peer or a source serve one file to a client without asking the server (§ 19.3).
 - **Handshake**: the document at `/.well-known/lantern` and at `<base>/v1/` that says what a server is, what it offers and its limits (§ 4.2).
 - **Homebrew**: a program or a game port with a manifest that says where each of its files goes (§ 8).
 - **Index** (of chunks): the document that lists a file's chunks, each by its size and SHA-256 (§ 22.1).
@@ -4828,6 +5033,7 @@ Each word is the one the text uses; the section after it defines it.
 - **Save key**: 32 random bytes that a user's devices hold and no server sees, which opens their encrypted backups; written down, it is the recovery phrase (§ 9.4).
 - **Schema**: the integer in every document that says its shape, which a reader that does not know it skips (§ 3.2).
 - **Seed**: bytes of an older version that a client holds and takes chunks from to put a newer file together (§ 22.3).
+- **Source**: a mirror that asks for a grant, which the server names with it (§ 19.7).
 - **Static library**: a library served as files that change only when written again (§ 21).
 - **Telemetry**: what a console tells a server about itself, for the server to read, once its user agreed (§ 5.10).
 - **Token**: the secret a device holds for a server, which the user can revoke from the server (§ 5.1).
@@ -4854,6 +5060,8 @@ A reading aid for § 15 and § 16, from the requirements that carry the weight. 
 - says when a message was chosen by telemetry and leads to stopping it, and tells which it showed only once its user agreed (`L-5.9-50`, `L-5.9-54` to `L-5.9-56`);
 - places a `nup` under `/Games/`, through a `.part` file, in parts under 4 GiB on FAT32, and replaces an older version only once the new one is checked (`L-A.1-2` to `L-A.1-5`);
 - treats a mirror or a peer as untrusted and sends it no credential (`L-19.1-1`, `L-19.1-2`);
+- sends a grant only to a source whose certificate it checked, follows no redirect from it, and leaves one that lied (`L-19.7-6` to `L-19.7-9`);
+- installs a file as it comes only by the server's index, each chunk checked first, then the whole (`L-22.5-1` to `L-22.5-4`);
 - checks a homebrew's signature and pins its author's key (`L-8.4-2`, `L-8.4-3`);
 - never sends the save key to a server or a peer, and refuses a mistyped phrase (`L-9.4-2`, `L-9.4-7`);
 - sends an app's backup only to the server its user chose, and shows the phrase before the first (`L-9.5-2`, `L-9.5-12`, `L-9.5-16`);
@@ -4875,10 +5083,13 @@ A reading aid for § 15 and § 16, from the requirements that carry the weight. 
 - uses telemetry only as its user accepted, erases what they stop at once, and never takes it back from a console asleep (`L-5.10-22`, `L-5.10-28` to `L-5.10-31`);
 - counts in a ranking only who agreed to that number of accounts, gives it to accounts alone, and never says who or how many (`L-5.10-49`, `L-5.10-52`, `L-5.10-53`, `L-5.10-55`);
 - gives a grant only for a file the caller may read, for fifteen minutes at most (`L-19.3-1`, `L-19.3-2`);
+- names as a source only a mirror that holds the file and asks for a grant, and goes on serving the file itself (`L-19.7-2`, `L-19.7-3`);
 - keeps an encrypted backup's bytes as sent (`L-9.4-4`, `L-9.5-8`);
 - offers apps' backups only once its owner turned them on, and refuses one in clear (`L-9.5-1`, `L-9.5-5`).
 
 **A peer** serves only with a grant that verifies, only files it holds whole, and only to the addresses of its own networks (`L-19.4-1`, `L-19.4-2`, `L-19.4-3`).
+
+**A mirror named in `sources`** serves only with a grant that verifies, only files it holds whole, redirects nowhere, and keeps little of who read what (`L-19.7-13`, `L-19.7-14`, `L-19.7-16`, `L-19.7-17`).
 
 ## Annex E — References
 
@@ -5424,3 +5635,18 @@ None. The well-known URI suffix `lantern` (§ 4.2) and the `Lantern-*` request a
     `vectors/telemetry.json`.
   - An older client does not know the use, so that it does not agree to it and is not counted, and shows a
     ranking as a shelf with its title. An older server offers no such use: a client asks nothing.
+- Next (not numbered yet): mirrors that ask for a grant, and files checked as they come. Additions only:
+  `schema` stays 1. One point widens what a client may do, marked **(wider)**.
+  - `sources` in a grant's answer (§ 19.3, § 19.7): the mirrors that serve this file to its holder, in the
+    order to try, each with its address and, for a certificate no authority vouches for, its `spki`
+    (`L-19.7-1` to `L-19.7-18`). The client sends them the grant and nothing else, follows no redirect, checks
+    all they give, and falls back to its server. `mirrors` (§ 19.2), open to whoever knows the address, does not
+    change. Vectors: `vectors/sources.json`.
+  - `lantern-fixed-1` (§ 22.4, `L-22.4-1`): chunks of one size, made while the file is hashed. Vectors: `fixed`
+    of `vectors/chunks.json`.
+  - **(wider)** A client may install a file as it reads it, from any source, when it has the server's index:
+    each chunk checked before a byte of it is used, the whole file before the installation is final (§ 22.5,
+    `L-22.5-1` to `L-22.5-4`; `L-6.6-5`, `L-19.1-1` and `L-22.3-2` speak of it).
+  - Annex B.2: waiting because the server asks is not a failure. Annex B.19: taking files from mirrors.
+  - An older client ignores `sources`, reads an index by `lantern-fixed-1` as absent, and takes each file whole
+    from its server, which still serves it. An older server gives no `sources`: a client does the same.

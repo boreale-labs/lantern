@@ -6,7 +6,8 @@
 # key that its requests are signed with (SPEC.md § 5.4); the public run
 # also checks DNS-SD, a reference peer and its slots (SPEC.md § 4.1, § 19.4),
 # and reads the bytes of a mirror, the library's folder served by a plain
-# HTTP server on loopback (--fetch-mirrors, § 19.2). Then the
+# HTTP server on loopback (--fetch-mirrors, § 19.2), and those of the
+# sources of its grants, which are that peer (§ 19.7). Then the
 # library exported as a static library, which the suite checks (§ 21), and
 # a short run of the fuzz harness on the server's parsers, another seed each
 # time. The servers allow the pages of one origin (--cors-origin), whose
@@ -43,6 +44,7 @@ jobs:
           # The server needs only the standard library: the system Python runs it.
           # DNS-SD on a port of its own, so as not to meet the runner's own multicast DNS, if any.
           python3 -m server --library "$RUNNER_TEMP/library" --port 8080 --quiet --discovery --dns-sd --dns-sd-port 15353 \
+            --source http://127.0.0.1:8090/lantern \
             --cors-origin https://app.example.org --about "$RUNNER_TEMP/about/about.json" &
           for _ in $(seq 50); do
             curl -fsS http://127.0.0.1:8080/.well-known/lantern >/dev/null && break
