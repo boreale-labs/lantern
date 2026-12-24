@@ -111,7 +111,10 @@ The protocol's features, version by version, moved out of the README. [SPEC.md](
   fast its downloads go and what slows them (its link, its signal, its storage, the server), without a game, a
   network or a day, once its user agreed to it. **Maintenance**: a server says in its handshake that it is in
   maintenance, or soon will be, until when and in a few words, and answers `503` meanwhile; a client keeps the library
-  it has, waits as long as it is told and goes on by itself. Additions only: `schema` stays 1.
+  it has, waits as long as it is told and goes on by itself. **One file from several servers**: two servers that know nothing of each
+  other and list the same SHA-256 hold the same file, so a client can go on with one when the other stops, or read both
+  at once, each chunk checked by one index, each server getting its own credentials alone and never learning of the
+  other. Additions only: `schema` stays 1.
 - **What 0.11 adds**: TLS 1.2 at least on both sides, `Strict-Transport-Security` for a server that browsers
   reach, a `uid` that is a random UUID of version 4 or 7 in lower case, and `immutable` for what an address names
   by its SHA-256; the suite checks them. Annex E says that no name is registered with IANA.

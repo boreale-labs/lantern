@@ -58,6 +58,9 @@ decides.
   chunks and their indexes' bytes, a newer version put together from an
   older one, and the indexes a client refuses (§ 22.3); under `fixed`, the
   same for lantern-fixed-1 (§ 22.4), and a file read as it comes (§ 22.5);
+- several-servers.json: one file from several servers (§ 22.6): when their
+  bytes may be mixed, what each chunk comes from, what a request says of
+  another server, whose turn it is to wait, and how an installation ends;
 - static-layout.json: each read route's file in a static library, and the
   paths a document may point at (§ 21.1).
 
@@ -1220,6 +1223,137 @@ def chunk_vectors():
                cases=cases, update=update, refused=refused, fixed=fixed_vectors())
 
 
+def several_vectors():
+    """One file from several servers (SPEC.md § 22.6)."""
+    seed, size = "several servers vector", 200000
+    data = stream(seed, size)
+    other = stream("another file", size)
+    uids = [f"{c * 8}-{c * 4}-4{c * 3}-8{c * 3}-{c * 12}" for c in "abc"]
+    fixed, fixed_raw = client.chunk_index(data, 65536, client.FIXED_ALG)
+    _, wide_raw = client.chunk_index(data, 131072, client.FIXED_ALG)
+    _, cdc_raw = client.chunk_index(data, 65536)
+    wrong = json.loads(fixed_raw)
+    wrong["chunks"][1][1] = hashlib.sha256(b"other bytes").hexdigest()
+    wrong_raw = client.canonical(wrong)
+    sha, other_sha = hashlib.sha256(data).hexdigest(), hashlib.sha256(other).hexdigest()
+
+    def server(uid, raw=None, sha256=sha, length=size, given=None):
+        """`raw`: the index its document names; `given`: the bytes it serves there, when they are others."""
+        file = {"sha256": sha256, "size": length}
+        if raw is not None:
+            file["chunks"] = client.chunks_ref(f"/api/lantern/v1/chunks/sha256/{sha256}", raw)
+        served = given if given is not None else raw
+        return {"uid": uid, "file": file, "index": None if served is None else served.decode()}
+    a, b, c = uids
+    mixes = []
+    for name, servers, held, by in [
+            ("Two servers, the same index", [server(a, fixed_raw), server(b, fixed_raw)], [0, 1], 0),
+            ("Three servers", [server(a, fixed_raw), server(b, fixed_raw), server(c, fixed_raw)], [0, 1, 2], 0),
+            ("Another SHA-256: another file, whatever its version", [server(a, fixed_raw), server(b, sha256=other_sha)], [0], 0),
+            ("The same SHA-256 and another size", [server(a, fixed_raw), server(b, length=size + 1)], [0], 0),
+            ("The second gives no index: the first's checks its chunks", [server(a, fixed_raw), server(b)], [0, 1], 0),
+            ("The first gives none: the second's", [server(a), server(b, fixed_raw)], [0, 1], 1),
+            ("Neither gives one: one server at a time", [server(a), server(b)], [0, 1], None),
+            ("Two indexes of the same cut that differ: one is wrong, no mixing", [server(a, fixed_raw), server(b, wrong_raw)],
+             [0, 1], None),
+            ("Two sizes of chunks: both may be right", [server(a, fixed_raw), server(b, wide_raw)], [0, 1], 0),
+            ("Two chunkers: both may be right", [server(a, cdc_raw), server(b, fixed_raw)], [0, 1], 0),
+            ("The first's index is not the bytes its document names: unusable, the second's",
+             [server(a, fixed_raw, given=wrong_raw), server(b, fixed_raw)], [0, 1], 1),
+            ("The same server at two addresses: one", [server(a, fixed_raw), server(a, fixed_raw)], [0], 0),
+            ("The same server at two addresses, and another", [server(a, fixed_raw), server(a, fixed_raw), server(b)], [0, 2], 0)]:
+        read = [{**s, "index": None if s["index"] is None else s["index"].encode()} for s in servers]
+        assert client.shared_index(read) == (held, by), (name, client.shared_index(read))
+        mixes.append({"name": name, "servers": servers, "same_file": held, "index_of": by, "mix": by is not None and len(held) > 1})
+
+    def reader(changed=None, stops=None):
+        served = bytearray(data)
+        for at in changed or []:
+            served[at] ^= 1
+        return lambda x, y: None if stops is not None and x >= stops else bytes(served[x:y + 1])
+    reads = []
+    for name, servers, came, bad, away, holds in [
+            ("Both right: one chunk each in turn", [{}, {}], [0, 1, 0, 1], [], [], True),
+            ("The second sends a wrong chunk: thrown away, taken from the first, and nothing more asked of the second",
+             [{}, {"changed_bytes": [70000]}], [0, 0, 0, 0], [1], [], True),
+            ("The second stops before its second chunk", [{}, {"stops_at": 196608}], [0, 1, 0, 0], [], [1], True),
+            ("The first, whose index it is, goes away: the index still checks the second's",
+             [{"stops_at": 131072}, {}], [0, 1, 1, 1], [], [0], True),
+            ("Three servers, one wrong and one gone", [{"changed_bytes": [0]}, {"stops_at": 65536}, {}], [1, 2, 2, 2], [0], [1], True),
+            ("The same chunk fails from two: the index is given up", [{}, {"changed_bytes": [70000]}, {"changed_bytes": [70001]}],
+             [0], [1, 2], [], False),
+            ("One wrong, then the other gone: the file waits", [{"changed_bytes": [0]}, {"stops_at": 65536}], [1], [0], [1], True)]:
+        got = client.take_shared(fixed, [reader(s.get("changed_bytes"), s.get("stops_at")) for s in servers])
+        assert (got["from"], got["wrong"], got["away"], got["index"]) == (came, bad, away, holds), (name, got)
+        assert got["data"] in (None, data) and (got["data"] is not None) == (len(came) == len(fixed["chunks"])), name
+        reads.append({"name": name, "servers": servers, "chunks_from": came, "wrong": bad, "away": away, "index_holds": holds,
+                      "complete": got["data"] is not None})
+
+    north = {"token": "et_north-example-token", "uid": a, "host": "north.example.org", "etag": '"north-5f0e"',
+             "name": "North shelf", "file": "/api/lantern/v1/files/f_North7"}
+    south = {"token": "et_south-example-token", "uid": b, "host": "south.example.org", "etag": '"south-91c2"',
+             "name": "South shelf", "file": "/library/v1/files/f_South3"}
+    own = {"Host": south["host"], "Authorization": "Bearer " + south["token"], "Range": "bytes=65536-131071"}
+    requests = []
+    for name, target, headers, body, told in [
+            ("Its own token, its own ETag", south["file"], {**own, "If-Range": south["etag"]}, None, []),
+            ("The other's token", south["file"], {**own, "Authorization": "Bearer " + north["token"]}, None, ["token"]),
+            ("The other's ETag", south["file"], {**own, "If-Range": north["etag"]}, None, ["etag"]),
+            ("The other's address of the file", north["file"], own, None, ["file"]),
+            ("Where the user came from", south["file"], {**own, "Referer": "https://north.example.org/"}, None, ["host"]),
+            ("A note in a game asked for", "/library/v1/requests", own,
+             '{"schema":1,"platform":"switch","title_id":"0100ABCD00010000","note":"North shelf has it"}', ["name"]),
+            ("The same without it", "/library/v1/requests", own,
+             '{"schema":1,"platform":"switch","title_id":"0100ABCD00010000"}', [])]:
+        request = {"target": target, "headers": headers, **({"body": body} if body else {})}
+        assert client.tells_of_others(request, south, [north]) == told, name
+        requests.append({"name": name, "request": request, "tells": told, "allowed": not told})
+
+    limits = []
+    for name, count, answers, now, ask in [
+            ("The first asks to wait: the second goes on", 2, [{"server": 0, "at": 100, "status": 429, "retry_after": 30}], 110, [1]),
+            ("Its wait is over", 2, [{"server": 0, "at": 100, "status": 429, "retry_after": 30}], 130, [0, 1]),
+            ("A 503 with a wait", 2, [{"server": 1, "at": 100, "status": 503, "retry_after": 600}], 699, [0]),
+            ("One in maintenance, which says when to ask again: the other goes on", 2,
+             [{"server": 0, "at": 100, "status": 503, "code": "maintenance", "retry_after": 1800}], 1000, [1]),
+            ("Both ask to wait, each its own time", 2, [{"server": 0, "at": 100, "status": 429, "retry_after": 60},
+                                                       {"server": 1, "at": 105, "status": 503, "retry_after": 10}], 120, [1]),
+            ("Both wait: nobody is asked", 2, [{"server": 0, "at": 100, "status": 429, "retry_after": 60},
+                                              {"server": 1, "at": 105, "status": 503, "retry_after": 60}], 120, []),
+            ("One no longer has it: the other's word stands", 2, [{"server": 0, "at": 100, "status": 404}], 9999, [1]),
+            ("One refuses: that says nothing of the other", 2, [{"server": 1, "at": 100, "status": 403}], 9999, [0])]:
+        assert client.servers_to_ask(answers, count, now) == ask, name
+        limits.append({"name": name, "servers": count, "answers": answers, "now": now, "ask": ask})
+
+    ends = []
+    for name, digests, checked, whole, contents, final in [
+            ("The whole file matches", True, True, True, [], True),
+            ("The whole file does not, though each content does", True, True, False, [True, True], False),
+            ("Read out of order: each content matches", True, True, None, [True, True], True),
+            ("One content does not", True, True, None, [True, False], False),
+            ("One content was not checked", True, True, None, [True, None], False),
+            ("No content to check", True, True, None, [], False),
+            ("A platform whose profile gives no digest", False, True, None, [True, True], False),
+            ("The same, with the whole file", False, True, True, [None, None], True),
+            ("A chunk was used unchecked", True, False, None, [True, True], False)]:
+        assert client.may_finish(digests, checked, whole, contents) == final, name
+        ends.append({"name": name, "profile_gives_digests": digests, "every_chunk_checked": checked, "whole_file": whole,
+                     "contents": contents, "final": final})
+    return doc("several-servers", "One file from several servers (SPEC.md § 22.6). `mixes`: servers that list a file, the "
+               "one its user chose first, each with its `uid`, its document's fields and the bytes of its index (null: "
+               "none); the places of those that hold the chosen one's file, one per uid, the place of the one whose index "
+               "checks every chunk (null: none may), and whether their bytes may be mixed. `reads`: `file` (its bytes made as "
+               "vectors/chunks.json says) read by `index`, the n-th chunk (from 0) asked of the (n modulo how many are "
+               "left)-th server left, then of the next ones in turn; a server has the lowest bit of `changed_bytes` changed, or "
+               "gives no answer to a range that begins at `stops_at` or after; the server each chunk came from, those that sent "
+               "a wrong one, those that went away, whether the index still holds, and whether the file is complete. `requests`: "
+               "a request to the server `to`, and what it tells of the server `other`, which must be nothing. `limits`: answers "
+               "of the servers at a time in seconds, and those a client may ask for the file at `now`. `ends`: whether an "
+               "installation made as the file came is made final (§ 22.5; null: not checked).",
+               mixes=mixes, reads={"file": {"seed": seed, "size": size}, "index": fixed_raw.decode(), "cases": reads},
+               requests={"to": south, "other": north, "cases": requests}, limits=limits, ends=ends)
+
+
 def static_vectors():
     routes = [
         ("The handshake", "GET /.well-known/lantern", static.layout_path("handshake")),
@@ -1654,7 +1788,8 @@ def everything():
             "consoles": consoles_vectors(), "nup-placement": nup_vectors(), "rating-caps": cap_vectors(), "ed25519-refused": ed25519_vectors(), "encrypted-saves": e2e_vectors(), "app-backups": app_backup_vectors(),
             "messages": message_vectors(), "telemetry": telemetry_vectors(), "transfers": transfer_vectors(), "maintenance": maintenance_vectors(),
             "grants": grant_vectors(), "sources": source_vectors(), "sync-merge": sync_vectors(), "static-layout": static_vectors(),
-            "canonical-json": canonical_vectors(), "chunks": chunk_vectors()}
+            "canonical-json": canonical_vectors(), "chunks": chunk_vectors(),
+            "several-servers": several_vectors()}
 
 
 def text(doc):

@@ -3582,7 +3582,8 @@ server, at an address or in a folder; with `--peer`, a peer (§ 19.4), its
 slots of downloads included; with `--fetch-mirrors`, the bytes of every
 mirror the library names (§ 19.2), read without a token or any credential
 of the server, and of the sources of its grants (§ 19.7), read with the grant
-alone; with `--origin`, the answers to a page of that origin, its
+alone; with `--second`, that another server and this one agree on the files they
+both list, and that a client can read one from the two (§ 22.6); with `--origin`, the answers to a page of that origin, its
 preflights included (§ 2.5), of a server or of a static library over
 HTTP. Its rate limits of pairing and invitations come last: they
 leave the suite's address limited for a while. A
@@ -3631,8 +3632,8 @@ signed requests (§ 5.4), homebrew signatures (§ 8.4), a server's icon (§ 4.2)
 (§ 5.3), paths (§ 8.2), `version_code` per profile (Annex A),
 requirements (§ 8.7), an app's `requires` and `includes` (§ 6.1, § 6.3), the consoles a package is made for (§ 6.1, § 8.2), rating caps (§ 5.6), what a client shows of a message (§ 5.9), telemetry (§ 5.10), what slows a download (§ 5.10, § 6.7), a maintenance (§ 4.4), encrypted backups and recovery
 phrases (§ 9.4), an app's own backups (§ 9.5), grants (§ 19.3) and their sources (§ 19.7), sync's merge rule (§ 20.4), canonical
-JSON (§ 2.3), the static layout (§ 21.1) and chunks and their indexes
-(§ 22), each case with what a reader decides.
+JSON (§ 2.3), the static layout (§ 21.1), chunks and their indexes
+(§ 22) and one file from several servers (§ 22.6), each case with what a reader decides.
 
 ## 18. Events (feature `events`)
 
@@ -4379,7 +4380,8 @@ without this family. Save backups are not concerned.
 An index serves a second end: a client that reads a whole file from a mirror
 or a peer can check it as it goes, chunk by chunk, instead of at its end
 (§ 22.5). For that alone, a simpler rule will do, which costs a server no
-more than the file's own SHA-256 (§ 22.4).
+more than the file's own SHA-256 (§ 22.4). It is also what lets a client take
+one file from several of its servers at once (§ 22.6).
 
 ### 22.1 Chunk indexes
 
@@ -4498,12 +4500,17 @@ empty one none. The `max` of § 22.3 is `size`.
 
 - A client MUST refuse an index cut by `lantern-fixed-1` whose chunks are of
   other sizes than these. [L-22.4-1]
+- A server that writes an index by `lantern-fixed-1` SHOULD use a `size` of
+  4,194,304 (4 MiB) for every file. [L-22.4-2] Two servers that hold the same
+  file then give the same index, byte for byte, which a client can compare
+  (§ 22.6). A file of that size or less gains nothing from it: its one chunk is
+  the file.
 
 A server makes this index while it reads the file for its SHA-256, where
 `lantern-cdc-1` looks at each byte a second time. It is for checking a file
 as it comes (§ 22.5): two versions share only the chunks that did not move,
-so an update downloads nearly everything. A `size` of 4,194,304 (4 MiB) suits
-large files: 15 GB make about 3,600 chunks, in an index of about 280 KB.
+so an update downloads nearly everything. In chunks of 4 MiB, 15 GB make
+about 3,600 of them, in an index of about 280 KB.
 
 A file has one index, whichever chunker cut it. A server that already gives
 one by `lantern-cdc-1` does better to keep it: its clients update by
@@ -4527,13 +4534,104 @@ it whole, on these conditions:
 - It MUST hold each chunk whole and check its size and SHA-256 before any
   byte of it is handed over, decompressed or read for what it holds.
   [L-22.5-2]
-- It MUST check the whole file's size and SHA-256 at its end, before the
-  installation is made final, and undo it when they differ. [L-22.5-3] Then
-  the index and the document disagree, which is the server's fault and not a
-  mirror's.
+- Before the installation is made final, it MUST make one of the two checks
+  below, and undo the installation when it fails. [L-22.5-3]
 - When a chunk fails, it MUST hand over nothing of it, and take that chunk
   from another source. [L-22.5-4] What was handed over before it was checked,
   and stays.
+
+The two checks that end an installation:
+
+1. **The whole file**: its size and SHA-256 are those of its app or package.
+   When they differ though every chunk matched, the index and the document
+   disagree, which is the server's fault and not a mirror's.
+2. **What was installed**, for a client that reads the file out of order, or
+   leaves out what the device has already: every byte it used is of a chunk it
+   checked, and each content it installed, whole, has the digest that the
+   package itself gives of it. A platform's profile says which digest that is
+   (Annex A); where it says none, only the first check will do.
+
+The second does not show that the index is that of the file whose `sha256` the
+document gives: it takes the server's word for it, as for the document. A client
+that read the whole file in order has its SHA-256 at no cost, and makes the first.
+
+### 22.6 One file from several servers
+
+A client may know several servers, each with its own library, account and rules,
+which know nothing of each other. Two that list the same `sha256` hold the same
+file, so that a client can go on with one when the other stops, or read both at
+once. This section says on what conditions. It asks nothing new of a server: one
+that gives a file's `chunks` has done its part.
+
+**The same file, and its index.**
+
+- Two files are the same when their `sha256` and their `size` are. A client MUST
+  NOT put together bytes of files that differ in either, whatever else is equal:
+  the title, the `app_id`, the version, the name. [L-22.6-1]
+- It MUST use the bytes of a second server in one file only when it holds the
+  index of the file, given by one of its servers and checked against that
+  server's document as § 22.3 says, and it checks each chunk by it, whichever
+  server the chunk comes from. [L-22.6-2] It keeps that one index to the end of
+  the file, even when the server that gave it goes away.
+- Without an index, it takes the file from one server at a time. It MAY go on
+  with another from the last byte it has, as with a mirror; it MUST then check
+  the whole file before it uses any of it, and when that fails, throw it all away
+  and take the file from one server alone. [L-22.6-3] Nothing says which one was wrong.
+- Two indexes of one file with the same `alg` and `size` are the same bytes
+  (§ 22.1), and so have the same `sha256` in `chunks`. When two servers give
+  different ones, one of them is wrong: a client MUST NOT mix their bytes, and
+  takes the file from one of them, by its own index. [L-22.6-4] Indexes cut in
+  other ways may both be right, and say nothing of each other.
+
+An index is worth what the server that gave it is worth. A client SHOULD use the
+one of the server that its user chose the file from, when it gives one.
+[L-22.6-5]
+
+**When a chunk is wrong.**
+
+- A client MUST throw away a chunk that fails, take it from another server, and
+  read nothing more of that file from the server that sent it. [L-22.6-6] It
+  SHOULD NOT mix that server's bytes with another's again before an hour has
+  passed; [L-22.6-7] the server's own library stays, and can be read alone.
+- When the same chunk fails from two servers, the index is in doubt: the client
+  MUST stop using it, and take the file whole from one server, by its own index
+  or by none. [L-22.6-8]
+- It SHOULD let its user learn which server sent bytes that did not match, in the
+  details of the download. [L-22.6-9] It says that they did not match, not that
+  the server lied: a failing disk does the same, and so does an index that is wrong.
+
+**What each server is told.**
+
+- A request MUST carry the credentials of the server it goes to and of no other:
+  its token, its signature, its grants; and so for what else came from a server,
+  an `ETag`, an id, a cursor or the address of a file. [L-22.6-10] Each
+  connection is checked as that server's (§ 2, § 5.3).
+- A client MUST NOT tell a server that its user has another: not its name, its
+  address or its `uid`, nor that a file is there too, came from there or in what
+  part. [L-22.6-11] This holds for every request, a message, a game asked for and telemetry
+  included; what is shared of downloads counts the bytes of the server it goes
+  to (§ 5.10).
+- It MUST ask a server for a file, its index or its grant only when that server
+  lists the file to it. [L-22.6-12] Asking by a SHA-256 learnt elsewhere would tell
+  what the other one holds.
+
+A server can still guess: it sees that only a part of a file was asked for. So
+does a download that its user stopped. A server MUST NOT read it as a fault.
+[L-22.6-13]
+
+**To each its own rules.**
+
+- What a server asks or refuses holds for it alone, and in full: a `Retry-After`,
+  a `429`, a `503`, a maintenance (§ 4.4), a limit it says it applies (§ 6.7), a `401`, a `403` or a
+  `404`. A client MUST keep to it with that server, whatever the others allow.
+  [L-22.6-14] It may take from another, meanwhile, what that other one lists.
+- Two addresses whose handshakes give the same `uid` are one server: a client
+  MUST count them as one here. [L-22.6-15]
+- A client SHOULD read one file from two servers at once at most, mirrors
+  included, and open no more connections for two than it would for one.
+  [L-22.6-16]
+
+Advice in Annex B.5. Test vectors: `vectors/several-servers.json`.
 
 ## Annex A — Platform profiles
 
@@ -4610,6 +4708,11 @@ platforms are open: no profile yet (Annex A.8).
   `transfers`, `bars` is what the system gives, 0 to 3; `wired` is the dock's
   port or a network adapter; `internal` is the console's own memory, `card` the
   microSD card.
+- **Digests of the contents** (§ 22.5). A content (`.nca`) is checked by its
+  SHA-256, once decompressed when the package holds it as NCZ: the content
+  meta gives it for each content it lists, and the content meta's own begins with
+  the 32 hex digits of its file name. A `nup`, which is placed, is always checked
+  whole (`L-A.1-3`).
 - **`requires` tokens** (§ 6.1). A package may be stored in a way the
   console reads only with help; the tokens say what it takes:
 
@@ -4977,6 +5080,18 @@ that follows it is kinder to its users and to the servers it reads.
   waits for it.
 - Each server keeps its own token, key, pin and rating cap; a cap one
   server sets says nothing of another.
+- When a download stops, try the same server again for a short break, then
+  another that lists the same `sha256` (§ 22.6), then another package of the same
+  version, which is another file and begins again. Leave a server that gives
+  nothing for 10 seconds; one that asks to wait less than 30 seconds is worth the
+  wait. The user is told of a failure only when none is left.
+- Two servers at once are faster only when the server is the slowest link: a
+  console on Wi-Fi gains nothing from a second one at home. Begin with one; add the
+  second for a large file (100 MB or more) when the download waits for the network,
+  and keep it only if the whole goes at least a fifth faster. Give each chunks at
+  the rate it sends them, and ask the faster one again for a chunk that holds up the rest.
+- In the details of a download, name the servers and what each gave. That stays
+  on the device.
 
 ### B.6 Errors and fingerprints
 
@@ -5384,7 +5499,9 @@ A reading aid for § 15 and § 16, from the requirements that carry the weight. 
 - places a `nup` under `/Games/`, through a `.part` file, in parts under 4 GiB on FAT32, and replaces an older version only once the new one is checked (`L-A.1-2` to `L-A.1-5`);
 - treats a mirror or a peer as untrusted and sends it no credential (`L-19.1-1`, `L-19.1-2`);
 - sends a grant only to a source whose certificate it checked, follows no redirect from it, and leaves one that lied (`L-19.7-6` to `L-19.7-9`);
-- installs a file as it comes only by the server's index, each chunk checked first, then the whole (`L-22.5-1` to `L-22.5-4`);
+- installs a file as it comes only by the server's index, each chunk checked first, then the whole file or each content installed (`L-22.5-1` to `L-22.5-4`);
+- takes one file from several servers only when its SHA-256 and size are the same, each chunk checked by one index (`L-22.6-1`, `L-22.6-2`, `L-22.6-4`);
+- sends each server its own credentials alone, and never tells one of another (`L-22.6-10` to `L-22.6-12`);
 - checks a homebrew's signature and pins its author's key (`L-8.4-2`, `L-8.4-3`);
 - never sends the save key to a server or a peer, and refuses a mistyped phrase (`L-9.4-2`, `L-9.4-7`);
 - sends an app's backup only to the server its user chose, and shows the phrase before the first (`L-9.5-2`, `L-9.5-12`, `L-9.5-16`);
@@ -5999,3 +6116,15 @@ None. The well-known URI suffix `lantern` (§ 4.2) and the `Lantern-*` request a
   - Advice in Annex B.21, B.2 and B.5. Vectors: `vectors/maintenance.json`.
   - An older client ignores the field and the event, and reads the code by its status: a `503` with
     `Retry-After`. An older server says nothing before it stops, and a client reads its `503` as before.
+- Next (not numbered yet): one file from several servers. Additions only: `schema` stays 1, and nothing new is
+  asked of a server. One point widens what a client may do, marked **(wider)**.
+  - § 22.6 (`L-22.6-1` to `L-22.6-16`): when a client may take one file from two servers that know nothing of each
+    other, by the same SHA-256 and size and one index; what it does of a wrong chunk; that each server gets its own
+    credentials alone and never learns of another; that each one's limits hold for it alone.
+  - **(wider)** `L-22.5-3`: a client that installs a file as it reads it may end by checking each content it installed
+    against the digest the package gives, instead of the whole file, where the platform's profile says which
+    (Annex A.1 for the Switch): it can then read out of order, and leave out what the device has.
+  - `L-22.4-2`: chunks of 4 MiB for every file cut by `lantern-fixed-1`, so that two servers give the same index.
+  - The suite's `--second` compares two servers. Advice in Annex B.5. Vectors: `vectors/several-servers.json`.
+  - An older client takes each file from one server, as before. With an older server, which gives no `chunks`, a
+    client takes the file from one server at a time.
