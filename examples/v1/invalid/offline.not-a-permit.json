@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "permit": "not-a-permit",
+  "expires": "2026-11-05T09:30:00Z",
+  "files": {
+    "url": "/api/lantern/v1/offline/files/0115c391a6c1efb9feeb4e7df899b282a7687dcc4bd110b3a4a12de5ff8eb5e6",
+    "count": 5
+  },
+  "mirrors": [
+    {
+      "url": "https://north.example.org/lantern",
+      "spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0"
+    }
+  ]
+}

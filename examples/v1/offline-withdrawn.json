@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "purpose": "lantern-withdrawn-1",
+  "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+  "iat": 1793345340,
+  "keys": [
+    [
+      "If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk",
+      1793345300
+    ]
+  ],
+  "files": [],
+  "signature": "1eJxXhrsLLmATfF2PNs6rKEqePJatjfyDvDmMUH5QsOi1To/YhiMSwXzThDNvGMOQk+hbVrIfPwCfCVb2JCADw=="
+}

@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+  "expires": "2026-11-05T09:30:00Z",
+  "files": {
+    "url": "/api/lantern/v1/offline/files/0115c391a6c1efb9feeb4e7df899b282a7687dcc4bd110b3a4a12de5ff8eb5e6",
+    "count": 5
+  },
+  "mirrors": [
+    {
+      "url": "http://north.example.org/lantern"
+    }
+  ]
+}

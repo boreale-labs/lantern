@@ -124,6 +124,10 @@ The protocol's features, version by version, moved out of the README. [SPEC.md](
   **A server's companions**: the family `companions`, by which a server names to its paired devices the other servers that
   its owner chose, and hands each device an invitation there, for no more than it may do already; its user says yes once, and
   the console goes on with one when the other stops. No directory of servers, no token passed from one to the other.
+  **Going on while the server is away**: the family `offline`, by which a server signs in advance, for some days, what a device
+  may read. While the server does not answer, a mirror, or a console nearby that its owner lets share, gives a file on that
+  permit, to that device alone, and learns of the others only the one asked for. What is withdrawn meanwhile lasts, there, until
+  the permit ends: § 27.7 says so plainly.
   **One file from several servers**: two servers that know nothing of each
   other and list the same SHA-256 hold the same file, so a client can go on with one when the other stops, or read both
   at once, each chunk checked by one index, each server getting its own credentials alone and never learning of the

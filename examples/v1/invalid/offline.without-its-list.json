@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+  "expires": "2026-11-05T09:30:00Z",
+  "mirrors": [
+    {
+      "url": "https://north.example.org/lantern",
+      "spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0"
+    }
+  ]
+}

@@ -17,7 +17,7 @@ stale and replayed signatures refused), compression, languages, the cold
 start's budget, and LAN discovery; with `admin`, the administration API,
 invitations and their limits, rating caps, and deleting an account; event
 streams and long polling, grants, mirrors and the sources of a grant (their bytes with `--fetch-mirrors`), sync,
-encrypted backups, an app's own backups, DNS-SD (`--dns-sd`), a peer and its slots (`--peer`), requests
+encrypted backups, an app's own backups, DNS-SD (`--dns-sd`), a peer and its slots (`--peer`), a peer that takes permits (`--peer-offline`), requests
 declined and done, who runs the server and its icon, one's own account (its devices,
 its activity, signing out), messages with the administrators, the console a package says it is made
 for, the values and routes every server shares (I-JSON, times, `HEAD`,
@@ -62,8 +62,8 @@ packages and homebrew, for the platforms with a profile, with the families
 `events`, `peers`, `sync` and `deltas`, and
 `pairing`, `account`, `messages` and `admin` when it has accounts, and `app_backups` when
 its owner asks for it (`--app-backups open`), and `telemetry` when they name its uses (`--telemetry`), with `sections` when `rankings` is among them. An account
-with the scope `pickups` has that family, unless `--no-pickups` says otherwise; `queue` is there with `--queue`, and
-`companions` with `--companions`. Its
+with the scope `pickups` has that family, unless `--no-pickups` says otherwise; `queue` is there with `--queue`,
+`companions` with `--companions`, and `offline` for a device with a key, unless `--offline-days 0`. Its
 docstring says how it reads the folder. Standard library only; a
 reference, not a product:
 
@@ -109,6 +109,9 @@ python3 -m server.peer --folder ~/switch-sd --server https://shelf.example.org/ 
   invitation there, for the account of the same name: `{"schema": 1, "companions": [{"name", "uid", "urls", "spki"?,
   "accounts"?, "token", "key"}]}`, the token and the key being those of a device paired there with the scope `admin`. The
   suite asks for one invitation, uses none and shows none.
+- `--offline-days N` signs, for the devices whose token a key binds, permits good for N days (7; 0 for none) that a mirror takes
+  while the server is away (§ 27), and `--offline-peers` lets consoles take them too. What a device may no longer read is
+  withdrawn at the next request of that family.
 - `--rate-limit KIB` sends files at so many KiB per second at most, and `--rate-limit ACCOUNT=KIB` does so for one
   account. An answer that a limit slows says so in `Lantern-Pace` (§ 6.7), an account's to that account alone.
 - `--telemetry USES` takes the telemetry that users agree to send (§ 5.10), for the uses named, such as
@@ -134,7 +137,8 @@ python3 -m server.peer --folder ~/switch-sd --server https://shelf.example.org/ 
   that, so that a run need not wait for one.
 - [`server/peer.py`](../server/peer.py) is a reference peer: it shares the
   files of a folder that are its server's, by their SHA-256, with the
-  holders of a grant.
+  holders of a grant. `--offline own`, `all` or `mirror` has it take permits as well, over HTTPS (§ 27.4): from its own
+  account's devices, from all, or as a mirror; `--state FILE` lets it start again without its server.
 
 `python3 -m unittest discover -s tests` runs the suite against it on a tiny
 fictional library, over plain HTTP on loopback and over TLS, in a few
