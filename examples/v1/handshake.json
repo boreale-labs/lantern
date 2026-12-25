@@ -50,7 +50,8 @@
     "messages": 1,
     "app_backups": 0,
     "telemetry": 0,
-    "pickups": 0
+    "pickups": 0,
+    "queue": 1
   },
   "language": "en",
   "about": {

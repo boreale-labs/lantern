@@ -62,7 +62,7 @@ packages and homebrew, for the platforms with a profile, with the families
 `events`, `peers`, `sync` and `deltas`, and
 `pairing`, `account`, `messages` and `admin` when it has accounts, and `app_backups` when
 its owner asks for it (`--app-backups open`), and `telemetry` when they name its uses (`--telemetry`), with `sections` when `rankings` is among them. An account
-with the scope `pickups` has that family, unless `--no-pickups` says otherwise. Its
+with the scope `pickups` has that family, unless `--no-pickups` says otherwise; `queue` is there with `--queue`. Its
 docstring says how it reads the folder. Standard library only; a
 reference, not a product:
 
@@ -101,6 +101,9 @@ python3 -m server.peer --folder ~/switch-sd --server https://shelf.example.org/ 
 - `--maintenance TEXT` puts it in maintenance (§ 4.4), from `--maintenance-start TIME` (now) to `--maintenance-end TIME` (a day
   later): the handshake, the events and the scope `admin` go on, the rest answers `503`. The suite then checks that alone,
   and gives no level.
+- `--queue N` sends files to N devices at a time (§ 25): the others wait in a line that tells each its place, and a client that
+  does not say it can wait gets its bytes slowly. `--queue-passes N` lets each account go first so many times a week. The line
+  is kept in memory: it is lost with the server.
 - `--rate-limit KIB` sends files at so many KiB per second at most, and `--rate-limit ACCOUNT=KIB` does so for one
   account. An answer that a limit slows says so in `Lantern-Pace` (§ 6.7), an account's to that account alone.
 - `--telemetry USES` takes the telemetry that users agree to send (§ 5.10), for the uses named, such as

@@ -1,0 +1,522 @@
+{
+ "about": "The line for files (SPEC.md § 25). `cases`: the document of GET <base>/v1/queue or, with `retry_after`, the member `queue` of a 503 `queued` whose Retry-After that is (null: absent), and what a client reads of it (null: nothing). `ask`: whether a client may ask for a file's bytes `waited` seconds after it read `queue`, `told` whether the event `turn` came since.",
+ "cases": [
+  {
+   "name": "Absent",
+   "queue": null,
+   "reads": null
+  },
+  {
+   "name": "Waiting, with everything",
+   "queue": {
+    "state": "waiting",
+    "position": 4,
+    "wait": 360,
+    "retry": 30,
+    "keep": 900,
+    "priority": true,
+    "passes": 2
+   },
+   "reads": {
+    "state": "waiting",
+    "position": 4,
+    "wait": 360,
+    "retry": 30,
+    "keep": 900,
+    "passes": 2,
+    "priority": true
+   }
+  },
+  {
+   "name": "Waiting, and no more said",
+   "queue": {
+    "state": "waiting",
+    "retry": 60,
+    "keep": 900
+   },
+   "reads": {
+    "state": "waiting",
+    "retry": 60,
+    "keep": 900,
+    "priority": false
+   }
+  },
+  {
+   "name": "No place, and none to wait for",
+   "queue": {
+    "state": "free",
+    "passes": 1
+   },
+   "reads": {
+    "state": "free",
+    "passes": 1
+   }
+  },
+  {
+   "name": "No place, and the line is open",
+   "queue": {
+    "state": "full",
+    "position": 12,
+    "wait": 1500
+   },
+   "reads": {
+    "state": "full",
+    "position": 12,
+    "wait": 1500
+   }
+  },
+  {
+   "name": "Its turn",
+   "queue": {
+    "state": "turn"
+   },
+   "reads": {
+    "state": "turn"
+   }
+  },
+  {
+   "name": "A state to come: absent",
+   "queue": {
+    "state": "paused",
+    "retry": 30
+   },
+   "reads": null
+  },
+  {
+   "name": "Without a state: absent",
+   "queue": {
+    "position": 4
+   },
+   "reads": null
+  },
+  {
+   "name": "Not an object: absent",
+   "queue": 4,
+   "reads": null
+  },
+  {
+   "name": "A place of 0: left out",
+   "queue": {
+    "state": "waiting",
+    "position": 0,
+    "wait": 360,
+    "retry": 30,
+    "keep": 900
+   },
+   "reads": {
+    "state": "waiting",
+    "wait": 360,
+    "retry": 30,
+    "keep": 900,
+    "priority": false
+   }
+  },
+  {
+   "name": "A place that is a text: left out",
+   "queue": {
+    "state": "waiting",
+    "position": "4",
+    "wait": 360,
+    "retry": 30,
+    "keep": 900
+   },
+   "reads": {
+    "state": "waiting",
+    "wait": 360,
+    "retry": 30,
+    "keep": 900,
+    "priority": false
+   }
+  },
+  {
+   "name": "A place that is true: left out",
+   "queue": {
+    "state": "waiting",
+    "position": true,
+    "wait": 360,
+    "retry": 30,
+    "keep": 900
+   },
+   "reads": {
+    "state": "waiting",
+    "wait": 360,
+    "retry": 30,
+    "keep": 900,
+    "priority": false
+   }
+  },
+  {
+   "name": "A wait of 0",
+   "queue": {
+    "state": "waiting",
+    "position": 4,
+    "wait": 0,
+    "retry": 30,
+    "keep": 900
+   },
+   "reads": {
+    "state": "waiting",
+    "position": 4,
+    "wait": 0,
+    "retry": 30,
+    "keep": 900,
+    "priority": false
+   }
+  },
+  {
+   "name": "A wait of a week",
+   "queue": {
+    "state": "waiting",
+    "position": 4,
+    "wait": 604800,
+    "retry": 30,
+    "keep": 900
+   },
+   "reads": {
+    "state": "waiting",
+    "position": 4,
+    "wait": 604800,
+    "retry": 30,
+    "keep": 900,
+    "priority": false
+   }
+  },
+  {
+   "name": "A wait of more than a week: left out",
+   "queue": {
+    "state": "waiting",
+    "position": 4,
+    "wait": 604801,
+    "retry": 30,
+    "keep": 900
+   },
+   "reads": {
+    "state": "waiting",
+    "position": 4,
+    "retry": 30,
+    "keep": 900,
+    "priority": false
+   }
+  },
+  {
+   "name": "A wait that is no whole number: left out",
+   "queue": {
+    "state": "waiting",
+    "position": 4,
+    "wait": 359.5,
+    "retry": 30,
+    "keep": 900
+   },
+   "reads": {
+    "state": "waiting",
+    "position": 4,
+    "retry": 30,
+    "keep": 900,
+    "priority": false
+   }
+  },
+  {
+   "name": "A retry of 5 minutes",
+   "queue": {
+    "state": "waiting",
+    "position": 4,
+    "wait": 360,
+    "retry": 300,
+    "keep": 900
+   },
+   "reads": {
+    "state": "waiting",
+    "position": 4,
+    "wait": 360,
+    "retry": 300,
+    "keep": 900,
+    "priority": false
+   }
+  },
+  {
+   "name": "A retry of more: 60",
+   "queue": {
+    "state": "waiting",
+    "position": 4,
+    "wait": 360,
+    "retry": 301,
+    "keep": 900
+   },
+   "reads": {
+    "state": "waiting",
+    "position": 4,
+    "wait": 360,
+    "keep": 900,
+    "retry": 60,
+    "priority": false
+   }
+  },
+  {
+   "name": "A retry of 0: 60",
+   "queue": {
+    "state": "waiting",
+    "position": 4,
+    "wait": 360,
+    "retry": 0,
+    "keep": 900
+   },
+   "reads": {
+    "state": "waiting",
+    "position": 4,
+    "wait": 360,
+    "keep": 900,
+    "retry": 60,
+    "priority": false
+   }
+  },
+  {
+   "name": "Without keep: twice retry",
+   "queue": {
+    "state": "waiting",
+    "retry": 45
+   },
+   "reads": {
+    "state": "waiting",
+    "retry": 45,
+    "keep": 90,
+    "priority": false
+   }
+  },
+  {
+   "name": "A keep below a minute: twice retry",
+   "queue": {
+    "state": "waiting",
+    "position": 4,
+    "wait": 360,
+    "retry": 30,
+    "keep": 59
+   },
+   "reads": {
+    "state": "waiting",
+    "position": 4,
+    "wait": 360,
+    "retry": 30,
+    "keep": 60,
+    "priority": false
+   }
+  },
+  {
+   "name": "A priority that is 1: none",
+   "queue": {
+    "state": "waiting",
+    "position": 4,
+    "wait": 360,
+    "retry": 30,
+    "keep": 900,
+    "priority": 1
+   },
+   "reads": {
+    "state": "waiting",
+    "position": 4,
+    "wait": 360,
+    "retry": 30,
+    "keep": 900,
+    "priority": false
+   }
+  },
+  {
+   "name": "Passes below 0: left out",
+   "queue": {
+    "state": "waiting",
+    "position": 4,
+    "wait": 360,
+    "retry": 30,
+    "keep": 900,
+    "passes": -1
+   },
+   "reads": {
+    "state": "waiting",
+    "position": 4,
+    "wait": 360,
+    "retry": 30,
+    "keep": 900,
+    "priority": false
+   }
+  },
+  {
+   "name": "A place told with its turn: left out",
+   "queue": {
+    "state": "turn",
+    "position": 1,
+    "wait": 0,
+    "retry": 5
+   },
+   "reads": {
+    "state": "turn"
+   }
+  },
+  {
+   "name": "A field to come: left out",
+   "queue": {
+    "state": "waiting",
+    "position": 4,
+    "wait": 360,
+    "retry": 30,
+    "keep": 900,
+    "why": "evening"
+   },
+   "reads": {
+    "state": "waiting",
+    "position": 4,
+    "wait": 360,
+    "retry": 30,
+    "keep": 900,
+    "priority": false
+   }
+  },
+  {
+   "name": "In a 503 queued",
+   "queue": {
+    "state": "waiting",
+    "position": 4,
+    "wait": 360,
+    "retry": 30,
+    "keep": 900
+   },
+   "retry_after": 30,
+   "reads": {
+    "state": "waiting",
+    "position": 4,
+    "wait": 360,
+    "retry": 30,
+    "keep": 900,
+    "priority": false
+   }
+  },
+  {
+   "name": "In a 503 queued, without retry: its Retry-After",
+   "queue": {
+    "state": "waiting",
+    "position": 2,
+    "keep": 900
+   },
+   "retry_after": 45,
+   "reads": {
+    "state": "waiting",
+    "position": 2,
+    "keep": 900,
+    "retry": 45,
+    "priority": false
+   }
+  },
+  {
+   "name": "A 503 queued without its member: a wait of its Retry-After",
+   "queue": null,
+   "retry_after": 45,
+   "reads": {
+    "state": "waiting",
+    "retry": 45,
+    "keep": 90,
+    "priority": false
+   }
+  },
+  {
+   "name": "Neither said: a minute",
+   "queue": null,
+   "retry_after": "soon",
+   "reads": {
+    "state": "waiting",
+    "retry": 60,
+    "keep": 120,
+    "priority": false
+   }
+  },
+  {
+   "name": "A 503 queued whose member has a state to come: a wait of its Retry-After",
+   "queue": {
+    "state": "paused"
+   },
+   "retry_after": 45,
+   "reads": {
+    "state": "waiting",
+    "retry": 45,
+    "keep": 90,
+    "priority": false
+   }
+  },
+  {
+   "name": "A 503 queued whose member says that it is its turn: a wait of its Retry-After",
+   "queue": {
+    "state": "turn"
+   },
+   "retry_after": 45,
+   "reads": {
+    "state": "waiting",
+    "retry": 45,
+    "keep": 90,
+    "priority": false
+   }
+  }
+ ],
+ "ask": [
+  {
+   "name": "Nothing known of a line",
+   "queue": null,
+   "waited": 0,
+   "told": false,
+   "may": true
+  },
+  {
+   "name": "Too soon",
+   "queue": {
+    "state": "waiting",
+    "position": 4,
+    "wait": 360,
+    "retry": 30,
+    "keep": 900
+   },
+   "waited": 29,
+   "told": false,
+   "may": false
+  },
+  {
+   "name": "Once retry has passed",
+   "queue": {
+    "state": "waiting",
+    "position": 4,
+    "wait": 360,
+    "retry": 30,
+    "keep": 900
+   },
+   "waited": 30,
+   "told": false,
+   "may": true
+  },
+  {
+   "name": "Told by the event turn",
+   "queue": {
+    "state": "waiting",
+    "position": 4,
+    "wait": 360,
+    "retry": 30,
+    "keep": 900
+   },
+   "waited": 3,
+   "told": true,
+   "may": true
+  },
+  {
+   "name": "Its turn",
+   "queue": {
+    "state": "turn"
+   },
+   "waited": 0,
+   "told": false,
+   "may": true
+  },
+  {
+   "name": "The line is open, and it has no place: it takes one",
+   "queue": {
+    "state": "full"
+   },
+   "waited": 0,
+   "told": false,
+   "may": true
+  }
+ ]
+}

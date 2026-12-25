@@ -72,13 +72,13 @@ class Running:
 
     def __init__(self, users=None, handler=ls.Handler, discovery=False, tls=False, large=False, mirror=None,
                  folder=None, cors=(), about=None, activity_days=ls.ACTIVITY_DAYS,
-                 messages=None, app_backups=False, telemetry=None, pickups=None, share=()):
+                 messages=None, app_backups=False, telemetry=None, pickups=None, share=(), queue=None):
         """`large` and `mirror`: library.make()'s; `folder`: where to make the library, else in a folder of its
         own; `cors`: the origins whose pages may read it (SPEC.md § 2.5); `about`: what ls.read_about() gives of
         who runs it (§ 4.2), "library" for library.about()'s; `messages`: ls.Messages's own arguments;
         `app_backups`: whether they are on, or ls.AppBackups's own arguments (§ 9.5); `telemetry`:
         telemetry.Telemetry's own, its uses first (§ 5.10); `pickups`: pickups.Pickups's limits, or False for none
-        (§ 23); `share`: the sites the list may be shared with (§ 24.2). Files up to 1 MiB are cut into
+        (§ 23); `share`: the sites the list may be shared with (§ 24.2); `queue`: line.Line's own (§ 25). Files up to 1 MiB are cut into
         chunks (SPEC.md § 22): the large game is not, so that a run need not wait for it."""
         self.tmp = tempfile.TemporaryDirectory()
         self.root = library.make(folder or Path(self.tmp.name) / "library", large, mirror)
@@ -105,7 +105,7 @@ class Running:
                                            self.root / ".lantern-saves" / "app-backups",      # as the command line does
                                            **(app_backups if isinstance(app_backups, dict) else {})),
                                        telemetry_options=telemetry, pickups_offered=pickups is not False,
-                                       pickup_limits=pickups or None, share_origins=share,
+                                       pickup_limits=pickups or None, share_origins=share, queue=queue,
                                        about=ls.read_about(library.about(Path(self.tmp.name) / "about"))
                                        if about == "library" else about)
         self.port = self.server.server_address[1]
@@ -228,7 +228,8 @@ class SuiteAgainstReference(unittest.TestCase):
 
     def test_private_with_every_scope(self):
         """A token bound to its device key, holding every scope: every level (SPEC.md § 17)."""
-        srv = Running(USERS, app_backups={"kept": 3}, telemetry={"uses": USES}, share=["https://games.example.org"])
+        srv = Running(USERS, app_backups={"kept": 3}, telemetry={"uses": USES}, share=["https://games.example.org"],
+                      queue={"slots": 2, "passes": 1})
         self.addCleanup(srv.close)
         token, _, key = srv.pair_keyed("mila", EVERY_SCOPE)
         report = self.passes(srv, "--token", token, "--key", key, "--admin-writes",
@@ -256,7 +257,7 @@ class SuiteAgainstReference(unittest.TestCase):
                                      "telemetry.erase", "pickups.limits", "pickups.list", "pickups.consoles",
                                      "pickups.refused", "pickups.cycle", "pickups.none", "pickups.event",
                                      "pickups.cleanup", "links.said", "links.title", "links.title-bad", "links.form",
-                                     "links.share"])
+                                     "links.share", "queue.look", "queue.file", "queue.leave", "queue.older"])
         self.assertIn("Levels reached (SPEC.md § 17, draft 0.11): Lantern Core +titles +homebrew +saves +cheats "
                       "+requests +account +messages +admin +events +peers +sync +encrypted_saves +app_backups "
                       "+telemetry +pickups +deltas\n", report)

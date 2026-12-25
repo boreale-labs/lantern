@@ -156,6 +156,10 @@ With --rate-limit, files are sent more slowly, never refused, and what a limit
 slows says so (Lantern-Pace, SPEC.md § 6.7): the whole server's to everyone, an
 account's to that account alone.
 
+With --queue, so many devices are sent files at a time, and the others wait in
+a line that tells each its place (SPEC.md § 25, server/line.py); one that does
+not say it can wait gets its bytes slowly. The line is lost with the server.
+
 With --maintenance, the server says that it is in maintenance, or soon will be
 (SPEC.md § 4.4): its handshake and its events go on, a file that was under way
 does for a while, the scope admin keeps everything, and the rest answers 503.
@@ -213,7 +217,7 @@ not know are kept.
 
 Families offered: library, titles, changes, homebrew, cheats, saves,
 encrypted_saves, requests, admin, events, peers, sync, deltas and messages (to an account
-with the scope), app_backups (likewise, with --app-backups), pickups (likewise, unless --no-pickups), telemetry (with --telemetry), account (to every device paired), and pairing and signatures
+with the scope), app_backups (likewise, with --app-backups), pickups (likewise, unless --no-pickups), queue (with --queue), telemetry (with --telemetry), account (to every device paired), and pairing and signatures
 when there are accounts.
 Sections stay at 0 without the rankings of telemetry: their routes answer 404.
 
@@ -345,11 +349,12 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 try:
-    from server import cdc, ed25519, icon, links, mdns, ncz, nro, parts, pickups, signatures, telemetry, texts
+    from server import cdc, ed25519, icon, line, links, mdns, ncz, nro, parts, pickups, signatures, telemetry, texts
 except ImportError:     # run as server/lantern_server.py
     import cdc
     import ed25519
     import icon
+    import line
     import links
     import mdns
     import ncz
@@ -369,24 +374,24 @@ VERSION = "0.11.0"
 BASE = "/api/lantern"
 FAMILIES = ("library", "titles", "changes", "sections", "homebrew", "saves", "cheats", "requests", "pairing",
             "signatures", "admin", "events", "peers", "sync", "encrypted_saves", "deltas", "account", "messages",
-            "app_backups", "telemetry", "pickups")
+            "app_backups", "telemetry", "pickups", "queue")
 OFFERED = {"library": 1, "titles": 1, "changes": 1, "homebrew": 1, "saves": 1, "cheats": 1,
            "requests": 1, "admin": 1, "events": 1, "peers": 1, "sync": 1, "encrypted_saves": 1,
            "deltas": 1, "account": 1, "messages": 1, "app_backups": 1, "telemetry": 1,
-           "sections": 1, "pickups": 1}  # the schema written
+           "sections": 1, "pickups": 1, "queue": 1}  # the schema written
 SCOPE_OF = {"library": "library", "titles": "library", "changes": "library", "homebrew": "library",
             "deltas": "library",
             "saves": "saves", "cheats": "cheats", "cheats.write": "cheats.write", "requests": "requests",
             "admin": "admin", "peers": "library", "sync": "sync.read", "sync.write": "sync.write",
             "encrypted_saves": "saves", "account.read": "account", "messages": "messages",
             "app_backups": "app_backups", "telemetry": "account", "sections": "library",
-            "pickups": "pickups"}
+            "pickups": "pickups", "queue": "library"}
 # The family of features (SPEC.md § 4.2) whose routes a finer name stands for in ROUTES.
 FAMILY_OF = {"cheats.write": "cheats", "sync.write": "sync", "account.read": "account"}
 # Events (SPEC.md § 18): who may read each event, by the scope it needs; ready, maintenance and
 # shutdown go to every stream.
 EVENT_SCOPES = {"library": "library", "request": "requests", "save": "saves", "pairing": "admin", "sync": "sync.read",
-                "message": "messages", "pickup": "pickups"}
+                "message": "messages", "pickup": "pickups", "turn": "library"}
 HEARTBEAT = 15          # limits.heartbeat: seconds between two heartbeats at most (5 to 60)
 EVENT_STREAMS = 2       # limits.event_streams: streams a token (or an anonymous address) holds at once
 WAIT_LIMIT = 60         # limits.wait: the longest wait of a long poll (30 to 300)
@@ -422,13 +427,14 @@ CORS_METHODS = "GET, HEAD, POST, PUT, PATCH, DELETE"
 CORS_HEADERS = ("Authorization", "Content-Type", "Content-Digest", "Signature", "Signature-Input", "Accept-Schema",
                 "Lantern-Platform", "Lantern-Save-Kind", "Lantern-Save-Slot", "Lantern-Game-Version",
                 "Lantern-Profile", "Lantern-Note", "Lantern-Save-Encryption", "Upload-Offset", "If-Match",
-                "If-None-Match", "If-Range", "Range", "Last-Event-ID")
+                "If-None-Match", "If-Range", "Range", "Last-Event-ID", "Lantern-Queue")
 MAINTENANCE_LONGEST = 86400     # seconds of a maintenance without an end (SPEC.md § 4.4)
 MAINTENANCE_GRACE = 900         # seconds for which the files begun before it go on
 MAINTENANCE_FRESH = 600         # a file read that long before it was not under way any more
 MAINTENANCE_SPREAD = 60         # seconds over which the clients come back
 MAINTENANCE_TEXT = 512          # bytes of its text (SPEC.md § 13)
 MAINTENANCE_READS = 4096        # files under way that are remembered
+QUEUE_SLOW = 64 << 10    # bytes per second to a device that waits and cannot say it (L-25.1-5)
 PACE_FRESH = 10         # seconds for which a limit that held bytes back is said to (SPEC.md § 6.7)
 CORS_EXPOSED = ("Date", "ETag", "Content-Range", "Accept-Ranges", "Repr-Digest", "Retry-After", "WWW-Authenticate",
                 "Accept-Signature", "Upload-Offset", "Upload-Length", "Lantern-Chunk-Size", "Allow", "Deprecation", "Sunset", "Link",
@@ -3693,7 +3699,7 @@ class Handler(BaseHTTPRequestHandler):
             # The two pages read theirs by rules of their own, and answer with a page (server/links.py).
             query = {} if path in (links.TITLE, links.SHARE) else read_query(url.query)
             self.server.library.refresh(self.server.rescan)
-            self.server.maintenance.follow()
+            self.server.follow()
             self.route(method, path, query)
         except Problem as p:
             self.send_doc(p.status, p.document(self.language()), p.headers, problem=True)
@@ -3839,6 +3845,8 @@ class Handler(BaseHTTPRequestHandler):
         ("requests", ("POST",), "requests", "request_post"),
         ("requests/{}", ("DELETE",), "requests", "request_delete"),
         ("files/{}", ("GET", "HEAD"), "library", "file"),
+        ("queue", ("GET", "HEAD", "DELETE"), "queue", "queue"),
+        ("queue/pass", ("PUT",), "queue", "queue_pass"),
         ("server/icon/{}", ("GET", "HEAD"), None, "server_icon"),
         ("account", ("GET", "HEAD"), "account", "account_view"),
         ("account", ("PATCH",), "messages", "account_update"),       # `views`, which is the messages' (SPEC.md § 5.9)
@@ -3944,6 +3952,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if name == "changes" and "wait" in query:
             family = "events"
+        self.server.line.rest()
         doc, language = self.maintenance(self.prefs())
         if family is not None and FAMILY_OF.get(family, family) in doc.get("open", ()):
             return
@@ -4036,6 +4045,8 @@ class Handler(BaseHTTPRequestHandler):
             raise not_found("This server has no section.")
         if family == "pickups" and not self.server.pickups_offered:
             raise not_found("This server keeps no game for a console.")     # its owner turned it off (L-23-1)
+        if family == "queue" and self.server.line.slots is None:
+            raise not_found("This server has no line.")
         if family in ("account", "account.read", "messages", "app_backups", "telemetry", "sections", "pickups") and not self.server.accounts.pairing:
             raise not_found("This server has no accounts.")
         if account["state"] == "anonymous" and (not self.server.accounts.public or family in (
@@ -4273,7 +4284,7 @@ class Handler(BaseHTTPRequestHandler):
                         break
                     lib.changed.wait(min(left, 1.0))
                 lib.refresh(self.server.rescan)
-                self.server.maintenance.follow()
+                self.server.follow()
         finally:
             self.server.release_stream(key)
         self.send_doc(200, doc, {"Cache-Control": "no-store"})
@@ -4344,6 +4355,8 @@ class Handler(BaseHTTPRequestHandler):
             return {"schema": 1, "families": sorted(families), "platforms": sorted(platforms)}
         if "user" in audience and audience["user"] != self.account.get("name"):
             return None
+        if "device" in audience and audience["device"] != self.stream_key():     # a turn is one device's (§ 25.2)
+            return None
         if platform is not None and audience.get("platform") not in (None, platform):
             return None
         return e["data"]
@@ -4409,7 +4422,7 @@ class Handler(BaseHTTPRequestHandler):
                 if time.monotonic() >= ends:
                     return
                 lib.refresh(server.rescan)
-                server.maintenance.follow()
+                server.follow()
         except OSError:
             return              # the client went away
         finally:
@@ -6061,11 +6074,49 @@ code{{font-size:1.1em}}.error{{color:#b00020}}input{{font:inherit}}</style></hea
                 or (owner[:1] == ("homebrew",) and self.homebrew_hidden(
                     (lib.homebrew.get(owner[1:]) or {}).get("doc", {}))):
             raise not_found("No such file; read the app again.")
+        waits = not self.head and owner[:1] in (("app",), ("homebrew",)) and self.may("queue")
+        self.in_turn = False
+        slow = waits and not self.take_turn()
         if not self.head and owner[:1] in (("app",), ("homebrew",)):
             self.note_activity("download", owner[1], **{"title_id" if owner[0] == "app" else "homebrew": owner[2]})
-        self.send_file(entry["path"], entry["size"], entry["sha256"], "application/octet-stream")
+        try:
+            self.send_file(entry["path"], entry["size"], entry["sha256"], "application/octet-stream", slow=slow)
+        finally:
+            if self.in_turn:
+                self.server.line.sent(self.stream_key())
 
-    def send_file(self, path, size, sha256, ctype, extra=None):
+    # The line for files (SPEC.md § 25).
+
+    def take_turn(self):
+        """Raises `queued` when it is not this device's turn; False for one that did not say that it can wait, which gets
+        its bytes slowly meanwhile (L-25.1-5)."""
+        doc = self.server.line.ask(self.stream_key(), self.account.get("name"))
+        self.in_turn = doc is None
+        if self.in_turn or (self.headers.get("Lantern-Queue") or "").strip() != "?1":
+            return self.in_turn
+        raise Problem(503, "queued", "Waiting for its turn", "Others are served first; it begins by itself.",
+                      {"Retry-After": str(doc["retry"]), "Lantern-Pace": "busy", "Cache-Control": "no-store"}, {"queue": doc})
+
+    def slowly(self, size):
+        """Whether the bytes are still to be slowed, after the time that `size` of them take."""
+        time.sleep(size / QUEUE_SLOW)
+        self.in_turn = self.server.line.ask(self.stream_key(), self.account.get("name")) is None
+        return not self.in_turn
+
+    def queue(self, query):
+        key = self.stream_key()
+        if self.method == "DELETE":
+            self.server.line.leave(key)
+            return self.send_head(204, None, {"Cache-Control": "no-store"})
+        self.send_doc(200, {"schema": 1, **self.server.line.look(key, self.account.get("name"))}, {"Cache-Control": "no-store"})
+
+    def queue_pass(self, query):
+        key, name = self.stream_key(), self.account.get("name")
+        if not self.server.line.use_pass(key, name):
+            raise Problem(409, "conflict", "Conflict", "This device waits for nothing, or no pass is left.")
+        self.send_doc(200, {"schema": 1, **self.server.line.look(key, name)}, {"Cache-Control": "no-store"})
+
+    def send_file(self, path, size, sha256, ctype, extra=None, slow=False):
         etag = f'"{sha256[:32]}"'
         start, end = 0, size - 1
         status = 200
@@ -6082,7 +6133,7 @@ code{{font-size:1.1em}}.error{{color:#b00020}}input{{font:inherit}}</style></hea
         headers = {"Content-Type": ctype, "Accept-Ranges": "bytes", "ETag": etag,
                    "Repr-Digest": f"sha-256=:{base64.b64encode(bytes.fromhex(sha256)).decode()}:", **(extra or {})}
         account = self.account.get("name") if self.authenticated else None
-        pace = None if self.head else self.pace(account)
+        pace = None if self.head else "busy" if slow else self.pace(account)
         if pace:
             headers["Lantern-Pace"] = pace
         if status == 206:
@@ -6094,13 +6145,14 @@ code{{font-size:1.1em}}.error{{color:#b00020}}input{{font:inherit}}</style></hea
         with Path(path).open("rb") as f:
             f.seek(start)
             while length > 0:
-                chunk = f.read(min(CHUNK, length, self.server.rates.step(account)))
+                chunk = f.read(min(CHUNK, length, self.server.rates.step(account), QUEUE_SLOW // 4 if slow else CHUNK))
                 if not chunk:  # the file shrank under us: cut the connection rather than lie
                     self.close_connection = True
                     return
                 self.server.rates.take(len(chunk), account)
                 self.wfile.write(chunk)
                 length -= len(chunk)
+                slow = slow and length > 0 and self.slowly(len(chunk))
 
     def pace(self, account):
         """What this server says of itself when it is what slows the bytes (SPEC.md § 6.7), None for nothing."""
@@ -6437,7 +6489,7 @@ class LanternServer(ThreadingHTTPServer):
                  event_streams=EVENT_STREAMS, wait_limit=WAIT_LIMIT, stream_max=STREAM_MAX, beat=None,
                  cors_origins=(), about=None, activity_days=ACTIVITY_DAYS, messages=None, app_backups=None,
                  telemetry_options=None, sources=(), rates=None, pickups_offered=True, pickup_limits=None,
-                 share_origins=()):
+                 share_origins=(), queue=None):
         """`tls`: an ssl.SSLContext; without it, only a loopback address (SPEC.md § 2).
         `spki`: the SHA-256 of the certificate's key, for /pair (SPEC.md § 5.3).
         `saves`: a Saves, by default in the library's .lantern-saves/.
@@ -6456,7 +6508,8 @@ class LanternServer(ThreadingHTTPServer):
         for a grant (SPEC.md § 19.7), each {"url": its base, "spki"}; none by default. `rates`: the limits of its
         owner, in bytes per second, by account, None for the whole server; none by default. `pickups_offered`,
         `pickup_limits`: whether it takes games left for a console, and what pickups.Pickups takes beside its stores
-        (SPEC.md § 23). `share_origins`: the sites that its list of games may be shared with (SPEC.md § 24.2)."""
+        (SPEC.md § 23). `share_origins`: the sites that its list of games may be shared with (SPEC.md § 24.2).
+        `queue`: what line.Line takes, its `slots` first (SPEC.md § 25); no line by default."""
         if tls is None and not is_loopback(address[0]):
             raise ValueError(f"plain HTTP only on a loopback address, not {address[0] or 'every address'}: "
                              "give --tls-cert and --tls-key (SPEC.md § 2)")
@@ -6471,6 +6524,8 @@ class LanternServer(ThreadingHTTPServer):
         self.sources, self.rates = list(sources), Rates(rates)
         self.maintenance = Maintenance(lambda active: library.emit("maintenance", {
             "schema": 1, "active": active, "spread": MAINTENANCE_SPREAD}))
+        self.line = line.Line(tell=lambda device, hold: library.emit("turn", {"schema": 1, "hold": hold}, {"device": device}),
+                              **(queue or {}))
         self.saves = saves if saves is not None else Saves(library.root / ".lantern-saves")
         self.app_backups = app_backups
         self.rescan, self.quiet = rescan, quiet
@@ -6510,6 +6565,11 @@ class LanternServer(ThreadingHTTPServer):
         if isinstance(sys.exc_info()[1], (ConnectionResetError, BrokenPipeError, ssl.SSLError)):
             return
         super().handle_error(request, client_address)
+
+    def follow(self):
+        """Tells the maintenance that began or ended, and the turns that came, since the last call."""
+        self.maintenance.follow()
+        (self.line.rest if self.maintenance.active() else self.line.follow)()
 
     def announce_pairing(self, entry):
         """The event of a pairing waiting (SPEC.md § 18.2), as § 5.7 lists it."""
@@ -6597,6 +6657,7 @@ class LanternServer(ThreadingHTTPServer):
         self.activity.erase(name)
         self.messages.forget(name)
         self.pickups.forget(name)
+        self.line.forget(name)
         self.telemetry.forget(name)
         with lib.changed:
             lib.changed.notify_all()    # its streams end at once
@@ -6718,6 +6779,10 @@ def main(argv=None):
     p.add_argument("--share-origin", action="append", default=[], metavar="ORIGIN",
                    help="a web site that a person may send the list of their games to, from this server's page "
                         "(https://games.example.org); again for more (SPEC.md § 24.2). None by default")
+    p.add_argument("--queue", type=int, metavar="N",
+                   help="send files to N devices at a time, the others waiting in a line (SPEC.md § 25); no line by default")
+    p.add_argument("--queue-passes", type=int, default=0, metavar="N",
+                   help="with --queue, how many times a week each account may go first (default: 0)")
     p.add_argument("--maintenance", metavar="TEXT",
                    help="be in maintenance, with these words for people (SPEC.md § 4.4); the handshake, the events and "
                         "the scope admin go on, the rest answers 503")
@@ -6827,6 +6892,8 @@ def main(argv=None):
         if not (kib.isascii() and kib.isdigit() and 0 < int(kib) < 1 << 30):
             p.error("--rate-limit is a number of KiB per second, 1 or more, or ACCOUNT=KIB")
         rates[account or None] = int(kib) << 10
+    if args.queue is not None and args.queue < 1 or not 0 <= args.queue_passes <= 1000:
+        p.error("--queue is a number of devices, 1 or more, and --queue-passes a number up to 1000")
     if args.deltas_max < 0:
         p.error("--deltas-max is 0 or more")
     library = Library(args.library, args.state or Path(args.library) / ".lantern-state.json",
@@ -6865,6 +6932,7 @@ def main(argv=None):
                                about=read_about(Path(args.about)) if args.about else None,
                                activity_days=args.activity_days, messages={"days": args.message_days, "offered": message_parts},
                                app_backups=app_backups, pickups_offered=not args.no_pickups,
+                               queue={"slots": args.queue, "passes": args.queue_passes},
                                share_origins=args.share_origin,
                                telemetry_options={"uses": telemetry.in_effect(uses, uses), "days": args.telemetry_days,
                                                   "history_days": args.telemetry_history_days or None,

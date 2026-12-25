@@ -31,7 +31,8 @@ with the versions an app includes counted as installed; and who runs
 the server and one's own account (checks_account.py): `about` and its icon,
 the account's devices and activity, signing out; and messages
 (checks_messages.py); an app's own backups (checks_app_backups.py); the games left for a
-console and the pages a web site links to (checks_pickups.py);
+console and the pages a web site links to (checks_pickups.py); the line for files
+(checks_queue.py);
 and telemetry (checks_telemetry.py).
 With --static, it checks a static library instead
 (static_check.py). Each check prints PASS, FAIL, WARN (a SHOULD not met) or
@@ -105,6 +106,7 @@ import checks_app_backups
 import checks_maintenance
 import checks_messages
 import checks_pickups
+import checks_queue
 import checks_several
 import checks_telemetry
 import checks_v05
@@ -127,7 +129,7 @@ READABLE = "zstd, gzip" if zstd is not None else "gzip"
 VERSION = "0.11.0"
 FAMILIES = ("library", "titles", "changes", "sections", "homebrew", "saves", "cheats", "requests", "pairing",
             "signatures", "admin", "events", "peers", "sync", "encrypted_saves", "deltas", "account", "messages",
-            "app_backups", "telemetry", "pickups")
+            "app_backups", "telemetry", "pickups", "queue")
 LEVELS = ("core", "titles", "homebrew", "saves", "cheats", "requests", "account", "messages", "admin", "events", "peers",
           "sync", "encrypted_saves", "app_backups", "telemetry", "pickups", "deltas")    # SPEC.md § 17; and Lantern Static, for a static library
 LEVEL_NAMES = {"core": "Lantern Core", **{x: "+" + x for x in LEVELS[1:]}}
@@ -149,7 +151,7 @@ CODES = {400: {"bad_request", "key_required"},
          401: {"unauthorized", "signature_required", "signature_invalid", "signature_expired", "signature_replayed"}, 403: {"forbidden", "account_frozen"},
          404: {"not_found"}, 405: {"bad_request"}, 409: {"conflict"}, 410: {"gone"}, 412: {"precondition_failed"},
          413: {"too_large"}, 416: {"bad_request"}, 422: {"unsupported_schema", "digest_mismatch"},
-         429: {"slow_down"}, 500: {"internal"}, 503: {"unavailable", "maintenance"}}
+         429: {"slow_down"}, 500: {"internal"}, 503: {"unavailable", "maintenance", "queued"}}
 # A route per family, to see whether the server honours what it declares (SPEC.md § 4.2).
 PROBES = {
     "library": ("GET", "/v1/apps?page_size=1", None, "apps"),
@@ -167,6 +169,7 @@ PROBES = {
     "app_backups": ("GET", "/v1/app-backups?page_size=1", None, "app-backups"),
     "telemetry": ("GET", "/v1/telemetry?page_size=1", None, "telemetry-entries"),
     "pickups": ("GET", "/v1/pickups?page_size=1", None, "pickups"),
+    "queue": ("GET", "/v1/queue", None, "queue"),
     "peers": ("GET", "/v1/grants/sha256/{sha256}", None, "grant"),
     "sync": ("GET", "/v1/sync", None, "sync"),
 }
@@ -308,6 +311,9 @@ REQS = {
     # Maintenance (checks_maintenance.py).
     "maintenance.said": ["L-4.4-1", "L-4.4-6", "L-4.4-7", "L-4.4-8"], "maintenance.closed": ["L-4.4-2", "L-4.4-3"],
     "maintenance.refusals": ["L-4.4-4"],
+    # The line for files (checks_queue.py).
+    "queue.look": ["L-25.2-1", "L-25.2-2", "L-25.2-4"], "queue.file": ["L-25.1-2"],
+    "queue.older": ["L-25.1-1", "L-25.1-3", "L-25.1-5"], "queue.leave": ["L-25.2-3", "L-25.4-2"],
     # Telemetry (checks_telemetry.py).
     "telemetry.limits": ["L-5.10-1", "L-5.10-46"], "telemetry.list": ["L-5.10-25", "L-5.10-34", "L-5.10-43"], "telemetry.closed": ["L-5.10-23"],
     "telemetry.refused": ["L-5.10-15", "L-5.10-20", "L-5.10-48"], "telemetry.cycle": ["L-5.10-16", "L-5.10-21"],
@@ -388,6 +394,11 @@ CLIENT_RULES = [
     ("4.4", ["L-4.4-16", "L-4.4-17", "L-4.4-18"], "A client waits as long as it is told, asks once for all that waits, and goes on "
      "by itself"),
     ("18.2", ["L-18.2-4"], "A client told that a maintenance changed waits a time drawn at random before it reads the handshake"),
+    ("25.5", ["L-25.5-1", "L-25.5-4"], "A client told to wait its turn has not failed: it shows its place, and begins by itself"),
+    ("25.5", ["L-25.5-2", "L-25.5-3", "L-25.5-5"], "It asks once for all that waits, when it is told to, and reads as absent what "
+     "is not of its form"),
+    ("25.5", ["L-25.5-6", "L-25.5-7", "L-25.5-8"], "It gives back a place it no longer needs, takes no second one, and uses a pass "
+     "only when its user asks"),
     ("5.9", ["L-5.9-27"], "An admin app sends no part of a message that limits does not announce"),
     ("5.9", ["L-5.9-28", "L-5.9-35"], "A part of a message that a client cannot show is left out, its whole text is not"),
     ("5.9", ["L-5.9-29", "L-5.9-30", "L-5.9-31", "L-5.9-32"], "How much of the screen a message takes is its user's to say, server "
@@ -479,6 +490,16 @@ CLIENT_RULES = [
 ]
 # A server's rules the suite cannot see from outside, and why.
 UNSEEN = {
+    "L-25-1": "a mirror, a peer and a static library have no line to show",
+    "L-25.1-4": "the suite cannot tell whether a line is open when it is refused",
+    "L-25.1-6": "a line opens and a turn ends when others come, not the suite", "L-25.1-7": "what a server measures is seen inside it alone",
+    "L-25.1-8": "as is how it counts", "L-25.1-9": "what a server leaves out is known to it alone",
+    "L-25.2-5": "a turn comes when others leave", "L-25.3-1": "a place is counted inside the server",
+    "L-25.3-2": "an order needs other devices", "L-25.3-3": "an order needs other accounts",
+    "L-25.3-4": "a place is kept for longer than a run", "L-25.3-5": "an order needs other devices",
+    "L-25.3-6": "the suite restarts no server", "L-25.3-7": "who waits is known inside the server",
+    "L-25.4-1": "a pass is its user's to use, not the suite's", "L-25.4-3": "a pass is its user's to use, not the suite's",
+    "L-25.4-4": "an order needs other devices", "L-25.4-5": "who has priority is known inside the server",
     "L-5.9-24": "what its owner can turn off is known to them alone",
     "L-5.9-39": "what a server makes of a request for an image is seen inside it alone",
     "L-5.9-48": "choosing by telemetry is done on the server's own pages",
@@ -682,7 +703,7 @@ class Client:
 
 
 class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v09.Nine, checks_v11.Eleven, checks_account.Account,
-            checks_messages.Messages, checks_app_backups.AppBackups, checks_pickups.Pickups,
+            checks_messages.Messages, checks_app_backups.AppBackups, checks_pickups.Pickups, checks_queue.Queue,
             checks_telemetry.Telemetry, checks_several.Several, static_check.StaticChecks):
     version = VERSION
 
@@ -941,6 +962,16 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
                        self.c_ranges)
             self.check("files.pace", "6.7", "Lantern-Pace, where a file's answer has it: a word of the text, and an "
                        "account's limit to that account alone", self.c_pace)
+            if self.features(self.hello)["queue"]:
+                self.check("queue.look", "25.2", "Where the device stands: valid, never cached, and it takes no place",
+                           self.c_queue_look)
+                self.check("queue.file", "25.1", "A file asked by a client that can wait: sent, or 503 queued with its place",
+                           self.c_queue_file)
+                self.check("queue.leave", "25.2", "A place given back: 204, with or without one; no pass without a place",
+                           self.c_queue_leave)
+                self.check("queue.older", "25.1", "A client that does not say it can wait gets its bytes, and never queued; a "
+                           "HEAD does not wait", self.c_queue_older)
+                self.check("queue.cleanup", "25.2", "The suite's place is given back", self.c_queue_leave)
             self.check("files.unsatisfiable", "6.6", "A range outside the file gives 416 with Content-Range", self.c_416)
             self.check("files.unknown", "6.6", "An unknown file id gives 404 or 410", self.c_unknown_file)
             self.check("files.if-range", "6.6", "If-Range honoured; several ranges never multipart", self.c_if_range)
@@ -3299,6 +3330,7 @@ def bind_checks():
                             problem_detail=lambda r: problem_detail(r))
     checks_several.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_messages.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
+    checks_queue.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_pickups.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_app_backups.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_telemetry.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))

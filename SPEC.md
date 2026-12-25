@@ -235,7 +235,8 @@ body, `Lantern-Platform`, `Accept-Schema`, `If-None-Match`, `If-Match` or
   `Authorization`, `Content-Type`, `Content-Digest`, `Signature`,
   `Signature-Input`, `Accept-Schema`, `Lantern-Platform`, the headers of a
   backup (§ 9.2, § 9.4, § 9.5), `Upload-Offset`, `If-Match`, `If-None-Match`,
-  `If-Range`, `Range` and `Last-Event-ID`. [L-2.5-3] The Fetch standard's
+  `If-Range`, `Range` and `Last-Event-ID`, [L-2.5-3] and `Lantern-Queue`
+  with the family `queue` (§ 25). The Fetch standard's
   `*` does not cover `Authorization`, which is named. A server SHOULD give
   `Access-Control-Max-Age`, of 600 seconds or more, so that a page does
   not ask before each request. [L-2.5-4]
@@ -434,7 +435,7 @@ without a token. [L-4.2-1]
               "pairing": 1, "signatures": 1, "admin": 0, "events": 1,
               "peers": 1, "sync": 0, "encrypted_saves": 1, "deltas": 1,
               "account": 1, "messages": 1, "app_backups": 0,
-              "telemetry": 0, "pickups": 0},
+              "telemetry": 0, "pickups": 0, "queue": 1},
  "pages": ["title"],
  "auth": {"bearer_only": true, "skew": 300},
  "peers": {"key": "<base64 of 32 bytes>", "grant_lifetime": 600},
@@ -3221,7 +3222,7 @@ that status. [L-12-2] Its `type` is the code's page,
 | 403 | `forbidden`, `account_frozen` | A scope missing; an app's backup sent to a server that takes no new one (§ 9.5); telemetry none of whose uses the server makes (§ 5.10); a frozen account; a peer's grant missing or not valid (§ 19.4); another device's `installed` (§ 20.4); `auto` from a capped console, another console's pickup (§ 23) |
 | 404 | `not_found` | |
 | 405 | `bad_request` | A method the route does not take (with `Allow`) |
-| 409 | `conflict` | An upload's offset that is not the server's (with `Upload-Offset`); a cheat set or an account that exists already (§ 10, § 5.7); an account that cannot be deleted (§ 5.7); a sync write of another generation (§ 20.4); a decision on a request no longer open (§ 11); a `client_id` used for another message (§ 5.9) or for other pickups (§ 23.2); a step a pickup cannot take (§ 23.3) |
+| 409 | `conflict` | An upload's offset that is not the server's (with `Upload-Offset`); a cheat set or an account that exists already (§ 10, § 5.7); an account that cannot be deleted (§ 5.7); a sync write of another generation (§ 20.4); a decision on a request no longer open (§ 11); a `client_id` used for another message (§ 5.9) or for other pickups (§ 23.2); a step a pickup cannot take (§ 23.3); a pass without a place, or with none left (§ 25.4) |
 | 410 | `gone` | An expired cursor, `since` token, event id, sync revision, pairing, invitation or file id; telemetry its user stopped (§ 5.10) |
 | 412 | `precondition_failed` | A sync write whose `If-Match` is not the collection's (§ 20.4) |
 | 413 | `too_large` | A save or a chunk above the server's limit; a sync collection full (§ 20.5); a message above `limits.message_size` (§ 5.9); an app's backup above `limits.app_backup_size`, or an account full of them (§ 9.5); telemetry above `limits.telemetry_size` (§ 5.10) |
@@ -3229,7 +3230,7 @@ that status. [L-12-2] Its `type` is the code's page,
 | 422 | `unsupported_schema`, `digest_mismatch` | A request document of a schema the server cannot read; a body whose SHA-256 is not the one announced |
 | 429 | `slow_down` | Too many requests, messages, pairing attempts, polls, event streams or downloads from a peer (with `Retry-After`) |
 | 500 | `internal` | A failure of the server itself; the client may try again later |
-| 503 | `unavailable`, `maintenance` | Scanning, or a short stop (with `Retry-After`); a maintenance, with the member `maintenance` (§ 4.4) |
+| 503 | `unavailable`, `maintenance`, `queued` | Scanning, or a short stop (with `Retry-After`); a maintenance, with the member `maintenance` (§ 4.4); a file whose turn has not come, with the member `queue` (§ 25) |
 
 - An unknown route MUST give `404` `not_found`. [L-12-3]
 - The answer to a `HEAD` has no body, an error's included: its status and
@@ -3327,6 +3328,7 @@ What an address names by the SHA-256 of what it carries never changes: the serve
   who may read something of it (§ 4.4).
 - A server says that it slows a file in a word, and tells a limit placed on an
   account to that account alone (§ 6.7).
+- A line says how many wait before a device, never who, nor who goes first (§ 25).
 - What a server remembers of an account's activity is that account's to read
   and erase, for 90 days at most, without a network address (§ 5.8).
 - A message is read by its account and the server's administrators, never by
@@ -3616,7 +3618,7 @@ reference peer.
 
 | Level | What |
 |---|---|
-| `Lantern Core` | Transport, versions and the handshake (§ 2–4); tokens, pairing and signed requests when it issues tokens (§ 5.1–5.4); the library, what is missing, changes and sections when offered, and files (§ 6); errors, limits and caching (§ 12–14) |
+| `Lantern Core` | Transport, versions and the handshake (§ 2–4); tokens, pairing and signed requests when it issues tokens (§ 5.1–5.4); the library, what is missing, changes and sections when offered, and files (§ 6), with their line when offered (§ 25); errors, limits and caching (§ 12–14) |
 | `+titles` | Titles (§ 7) |
 | `+homebrew` | Homebrew, packages, manifests, signatures, ports and requirements (§ 8) |
 | `+saves` | Save backups (§ 9) |
@@ -3652,7 +3654,7 @@ registry by a pull request with its report.
 **Test vectors** (`vectors/`), for the libraries of clients and servers:
 signed requests (§ 5.4), homebrew signatures (§ 8.4), a server's icon (§ 4.2), SPKI fingerprints
 (§ 5.3), paths (§ 8.2), `version_code` per profile (Annex A),
-requirements (§ 8.7), an app's `requires` and `includes` (§ 6.1, § 6.3), the consoles a package is made for (§ 6.1, § 8.2), rating caps (§ 5.6), what a client shows of a message (§ 5.9), telemetry (§ 5.10), what slows a download (§ 5.10, § 6.7), a maintenance (§ 4.4), the games left for a console (§ 23), links from a site (§ 24), encrypted backups and recovery
+requirements (§ 8.7), an app's `requires` and `includes` (§ 6.1, § 6.3), the consoles a package is made for (§ 6.1, § 8.2), rating caps (§ 5.6), what a client shows of a message (§ 5.9), telemetry (§ 5.10), what slows a download (§ 5.10, § 6.7), a maintenance (§ 4.4), the games left for a console (§ 23), links from a site (§ 24), a line (§ 25), encrypted backups and recovery
 phrases (§ 9.4), an app's own backups (§ 9.5), grants (§ 19.3) and their sources (§ 19.7), sync's merge rule (§ 20.4), canonical
 JSON (§ 2.3), the static layout (§ 21.1), chunks and their indexes
 (§ 22) and one file from several servers (§ 22.6), each case with what a reader decides.
@@ -3736,6 +3738,7 @@ data: {"schema":1,"id":"r_7Qm2","platform":"switch","title_id":"0100ABCD00010000
 | `message` | Scope `messages`: the account's own conversation, announcements included; scope `admin`: every account's, with its `user` | A message was written: `{"schema":1, "id", "from", "level", "unread", "unread_quiet"}` (§ 5.9). When only what is read, removed or answered changed, `{"schema":1, "unread"}`, without `id`, to the account alone. |
 | `maintenance` | Every stream | `{"schema":1, "active":true, "spread":60}`: the handshake's `maintenance` changed (§ 4.4). The client reads the handshake again, after a wait it draws at random between 0 and `spread` seconds (0 to 3600). |
 | `pickup` | Scope `pickups`: the account's own | `{"schema":1, "id", "console", "platform", "title_id", "state"}` (§ 23.3): one was left or changed state; `"deleted": true` instead of `state` when it was withdrawn. |
+| `turn` | Scope `library`: the device whose turn it is, alone | `{"schema":1, "hold":60}`: its turn has come (§ 25), and is kept for `hold` seconds (10 to 600). The client asks for its file. |
 | `shutdown` | Every stream | `{"schema":1, "retry":30}`: the server is stopping; the client connects again after `retry` seconds at least. |
 
 - A server MUST send a caller only the events of what it could read with
@@ -4071,7 +4074,7 @@ file few ask for has none.
 - It MUST go on serving at its own address (the app's `file`, or the
   package's) every file it names sources for: `sources` is a hint, which a
   client may pass by. [L-19.7-3] When too many ask at once, it may have them
-  wait, with `429` or `503` and `Retry-After` (§ 12, Annex B.2).
+  wait, with `429` or `503` and `Retry-After` (§ 12, Annex B.2), or in a line (§ 25).
 - It SHOULD name an address of a private network only to a caller on that
   network: elsewhere the same address is another machine's. [L-19.7-4]
 - The order is its advice, and its first source the one a client uses unless
@@ -4917,6 +4920,189 @@ standard) to the window that opened it, then closes:
 
 Advice in Annex B.23. Test vectors: `vectors/links.json`.
 
+## 25. Waiting one's turn (feature `queue`, scope `library`)
+
+A server sends only so many bytes a second. Divided between too many devices,
+they are of use to nobody: a game that takes ten minutes takes the night, for
+all at once. A server MAY rather serve some at a good speed while the others
+wait in a **line**, and tell each of them its place and about how long. This
+section is how it says so, and how the wait costs nobody anything: a device
+that waits has not failed, and begins by itself.
+
+Three words. A **place** is where a device stands in the line. Its **turn** is
+when the server sends it files. The line is **open** while a device that asks
+for a file would have to wait; the rest of the time there is none, and nothing
+of this section shows.
+
+When the line opens, how many are served at once, how long a turn lasts and who
+goes first are the server's own business. A server without a line leaves
+`queue` out of its `features`, or at 0. A static library (§ 21), a mirror and a
+peer (§ 19) have none: they MUST NOT answer `queued`. [L-25-1]
+
+### 25.1 What waits, and how it is said
+
+Only the bytes of an app's file or of a homebrew's package wait, at the address
+its document gives. A server MUST NOT have anything else wait in the line: not a
+`HEAD`, a document, a grant (§ 19.3), a chunk index (§ 22.1), a backup or an
+image. [L-25.1-1]
+
+A client that can wait its turn says so on each request for such bytes:
+
+```
+Lantern-Queue: ?1
+```
+
+It is an Item of RFC 9651, a boolean. To a request that carries it, a server
+whose line is open answers, when it is not this device's turn:
+
+```
+HTTP/1.1 503 Service Unavailable
+Content-Type: application/problem+json
+Retry-After: 30
+Lantern-Pace: busy
+
+{"schema": 1, "type": "https://lantern.boreale.dev/errors/queued",
+ "title": "Waiting for its turn", "status": 503, "code": "queued",
+ "detail": "You are 4th in line, about 6 minutes.", "language": "en",
+ "queue": {"state": "waiting", "position": 4, "wait": 360,
+           "retry": 30, "keep": 900, "passes": 2}}
+```
+
+`queue` says where the device stands:
+
+- `state`: `waiting`, here always; § 25.2 has the others.
+- `position`, optional: its place, 1 for the next to be served.
+- `wait`, optional: in about how many seconds its turn comes, 0 to 604800.
+- `retry`: in how many seconds the client asks again, 1 to 300; the seconds of
+  `Retry-After`.
+- `keep`: for how many seconds the place is kept for a device that does not
+  ask, 60 to 86400, and at least twice `retry`.
+- `priority`, optional: `true` when the place goes before the others (§ 25.4).
+- `passes`, optional: how many times the account may still ask for that
+  (§ 25.4), 0 to 1000.
+
+The rules of the answer:
+
+- A server MUST answer `503` `queued` with `Retry-After` and the member
+  `queue`, [L-25.1-2] and only to a request with `Lantern-Queue: ?1`.
+  [L-25.1-3] What would be refused whatever the line (`401`, `403`, `404`, a
+  maintenance, § 4.4) MUST be refused as usual, and takes no place. [L-25.1-4]
+- To a client that does not send the header, which is older than this section
+  or cannot wait, a server SHOULD send the bytes, as slowly as it must while
+  the line is open, rather than refuse them. [L-25.1-5] Such a device takes its
+  place like another, is served at full speed when its turn comes, and thus
+  neither fails nor goes before anyone.
+- A server MUST NOT cut an answer that it began because the line opened or
+  because a turn ended. [L-25.1-6] It may slow it (§ 6.7).
+- `wait` MUST come from what the server measures, those with priority included,
+  and be left out when it cannot tell. [L-25.1-7] It SHOULD rather be too long
+  than too short. [L-25.1-8]
+- `position` says that others wait, though never who: where few people share a
+  server, its owner may prefer to leave it out, and `wait` with it. A server
+  MUST NOT say more of them, here or in § 25.2. [L-25.1-9]
+
+### 25.2 Where a device stands
+
+`GET <base>/v1/queue` → `{"schema": 1, "state": "waiting", …}`, the same members
+as above, for the calling device:
+
+| `state` | What it means | Members |
+|---|---|---|
+| `free` | It has no place, and a file asked now would be sent now | |
+| `full` | It has no place, and a file asked now would wait | `position` and `wait`, optional: those it would get |
+| `waiting` | It has a place, and waits | as § 25.1 says; `retry` and `keep` MUST be there [L-25.2-1] |
+| `turn` | Its turn has come: a file asked now is sent now | |
+
+`passes` may come with any of them.
+
+- The route MUST NOT take a place, [L-25.2-2] and asking for one's place keeps
+  it, as asking for the file does. A client thus learns, before it downloads,
+  how long it would wait here, and may compare with another server.
+- `DELETE <base>/v1/queue` gives the place or the turn back, and MUST answer
+  `204`, with or without one. [L-25.2-3]
+- The answers are of the moment: a server MUST send them with
+  `Cache-Control: no-store`. [L-25.2-4]
+- Without a token, on a public server, the device is the address it calls from.
+
+With `events`, a server SHOULD send the event `turn` (§ 18.2) to a device whose
+turn has come, [L-25.2-5] so that it need not ask often.
+
+### 25.3 A fair line
+
+- A device MUST have one place at most, whatever it opens: connections, files,
+  ranges, streams. [L-25.3-1] The place is the device's, not the file's: when
+  its turn comes, it takes what it wants.
+- Asking more often, for more files or over more connections MUST NOT bring a
+  turn sooner, nor lose a place. [L-25.3-2]
+- A server SHOULD serve the accounts in turn, rather than their devices: a
+  place taken by the third console of an account goes after the first of
+  another. [L-25.3-3]
+- A server MUST keep the place of a device that it no longer hears from for
+  `keep` seconds, by its last answer: it sleeps, it lost its network, its app
+  began again. [L-25.3-4] A turn that comes meanwhile goes to the next one, and
+  the device, once back, SHOULD be served next. [L-25.3-5]
+- The line SHOULD outlive a restart of the server and a maintenance (§ 4.4),
+  whose time does not count in `keep`. [L-25.3-6]
+- A server MAY end a turn that lasts, so that a very large file does not hold
+  the line. The device then takes a new place: its next request gets `queued`,
+  and it goes on later from the byte where it stopped. A server SHOULD NOT end
+  a turn while nobody waits. [L-25.3-7]
+- A server MAY send small files, such as updates, without a place in the line.
+- A server that fetches a file from another one, whose line it waits in, MAY
+  answer `queued` in turn, with the `position` and the `wait` that it was told:
+  neither names who else waits.
+
+### 25.4 Priority
+
+A server MAY let some places go before others: its owner decides for whom
+(an account, a console, once or always), and may let an account decide a few
+times by itself, which `passes` counts.
+
+It MAY likewise let some places go after the others, for an account that another
+server uses for example (§ 19). They are places without priority, and the line
+tells them nothing more than their `position`.
+
+`PUT <base>/v1/queue/pass`, without a body, uses one pass for the place of the
+calling device → `200` with the document of § 25.2, whose `priority` is `true`.
+
+- It MUST answer `200` and use nothing when the place has priority already,
+  [L-25.4-1] so that a request sent twice costs one pass; `409` `conflict` when
+  the device has no place or its turn has come, or when no pass is left.
+  [L-25.4-2]
+- A server SHOULD give a pass back when the device leaves before its turn.
+  [L-25.4-3]
+- Places with priority MUST NOT stop the others: while one without it waits, a
+  part of the turns, a quarter at least, goes to those without. [L-25.4-4]
+- A server MUST NOT tell a caller that another one has priority. [L-25.4-5] The
+  others see a `position` and a `wait` that may grow.
+
+### 25.5 What a client does
+
+- A client that sends `Lantern-Queue: ?1` MUST NOT take `queued` for a failure,
+  nor count it among its tries, nor give up by itself because the wait is long.
+  [L-25.5-1] It shows the download as waiting, with its place and the time when
+  it has them, and lets its user cancel it.
+- Until `retry` seconds have passed, or the event `turn` came, it MUST NOT ask
+  this server again for the bytes of a file, on any connection; [L-25.5-2] then
+  it asks once for all that waits. [L-25.5-3] A client that has to read
+  something else goes on: only files wait.
+- When its turn comes, the download SHOULD begin, or go on from where it
+  stopped, by itself. [L-25.5-4]
+- A client MUST read as absent a member that is not of its form, and a `queue`
+  without a `state` that it knows. [L-25.5-5] A `503` `queued` without a `queue`
+  it can read is a wait like another, of `Retry-After` seconds, 60 without it;
+  without `keep`, twice as long as `retry`.
+- It SHOULD give its place back when it no longer needs it: the download was
+  cancelled, or came from elsewhere. [L-25.5-6]
+- While it waits, a client MAY take the file elsewhere: from the sources of its
+  grant (§ 19.7), or from another server that lists the same `sha256` (§ 22.6),
+  where it may have a place too. It MUST NOT pair again, or use another account
+  or address, to have a second place in one line. [L-25.5-7]
+- It MUST NOT use a pass unless its user asked for it, for this wait.
+  [L-25.5-8]
+
+Advice in Annex B.24. Test vectors: `vectors/queue.json`.
+
 ## Annex A — Platform profiles
 
 A profile says, for one platform, what the core leaves open. It gives:
@@ -5320,7 +5506,8 @@ that follows it is kinder to its users and to the servers it reads.
   `Retry-After`, on a file does not count among the 5 tries. Show the download
   as waiting its turn, not as failed, let the user cancel it, and ask again
   when the time is up.
-- A maintenance (§ 4.4) is such a wait, for everything at once: see B.21.
+- A maintenance (§ 4.4) is such a wait, for everything at once: see B.21. A line
+  (§ 25) is another, for files: see B.24.
 - After `401` `signature_expired`, sign again once with the server's
   `Date` (§ 5.4); after any other `401`, ask the user to pair again
   rather than retry.
@@ -5689,6 +5876,30 @@ device's own zone.
 - A server at home may have a certificate that the browser warns about, or answer on the home network
   only: say so beside the link, and never tell the person to pass a warning.
 
+### B.24 Waiting one's turn
+
+- Say the place and the time together: "4th in line, about 6 minutes". Round the
+  time up, to the minute, then to five minutes above twenty. Without a `wait`, say
+  the place alone; without a `position`, "Waiting for its turn".
+- Between two answers, let the time go down, and stop at "less than a minute". When
+  an answer gives more than before, show it without a remark: it is an estimate.
+- Say once that nothing is to be done: the download begins by itself, and the
+  console may do something else meanwhile. No button to try again, which would
+  change nothing.
+- Ask with `GET <base>/v1/queue` rather than for the file while several minutes
+  remain. With a stream open (§ 18), the event `turn` tells sooner.
+- After sleep or a restart, ask at once: the place is kept for `keep` seconds. When
+  the place got worse, say that the console was away too long.
+- When a turn ended before the file did, say "Paused so that others get their turn",
+  with the new place and what is already there.
+- Several downloads for one server have one place: show it once, above them.
+- With several servers that list the file, ask each `GET <base>/v1/queue` first and
+  begin with the one that is `free`. When all are full, wait on the shortest `wait`,
+  and look at the others every few minutes. Give the place back once the file comes
+  from elsewhere.
+- Offer a pass where it helps: `passes` above 0, and more than a few minutes to
+  wait. Say how many are left, and ask before using one.
+
 ## Annex C — The road to 1.0
 
 Not normative: what this text needs before its version 1.0, when `/v1/`
@@ -5772,11 +5983,13 @@ Each word is the one the text uses; the section after it defines it.
 - **Homebrew**: a program or a game port with a manifest that says where each of its files goes (§ 8).
 - **Index** (of chunks): the document that lists a file's chunks, each by its size and SHA-256 (§ 22.1).
 - **Invitation**: a code or a link made by an admin, with which a device pairs without anyone signing in (§ 5.5).
+- **Line**: the devices that wait for a server to send them files, each with its place, until its turn (§ 25).
 - **Maintenance**: a time, planned or not, during which a server answers `503` and says until when (§ 4.4).
 - **Message**: a plain text between an account and the server's administrators, or from them to everyone (§ 5.9).
 - **View**: that the whole text of a message was on an account's screen, told to the server only by who agreed to it (§ 5.9).
 - **Mirror**: another address that serves the same bytes of a file (§ 19.2).
 - **Pace**: what a server says of itself when it is what slows a file: `limited`, `busy` or `cold` (§ 6.7).
+- **Pass**: what an account uses to have one place go before the others (§ 25.4).
 - **Peer**: a paired console that serves, on its network, the files of its server that it holds (§ 19.4).
 - **Pickup**: a game left for a console, which finds it at its next visit and decides (§ 23).
 - **Pinning**: keeping the whole SHA-256 of a server's key for its `uid` and refusing any other (§ 5.3).
@@ -6460,3 +6673,13 @@ None. The well-known URI suffixes `lantern` (§ 4.2), `lantern-title` and `lante
   - The suite's `--second` compares two servers. Advice in Annex B.5. Vectors: `vectors/several-servers.json`.
   - An older client takes each file from one server, as before. With an older server, which gives no `chunks`, a
     client takes the file from one server at a time.
+- Next (not numbered yet): waiting one's turn. Additions only: `schema` stays 1.
+  - The family `queue` (§ 25), within the scope `library`: a server that cannot serve everyone at a good speed has some
+    devices wait, tells each its place and about how long, and sends it its file when its turn comes (`L-25-1` to
+    `L-25.5-8`). The new code `queued`, a `503` with the member `queue` (§ 12); `GET` and `DELETE <base>/v1/queue`;
+    `PUT <base>/v1/queue/pass`, by which an account goes first a few times; the event `turn` (§ 18.2).
+  - Only a client that sends `Lantern-Queue: ?1` gets `queued`. A server that lets pages of other origins read it lets
+    them send the header (§ 2.5).
+  - Advice in Annex B.24 and B.2. Vectors: `vectors/queue.json`.
+  - An older client does not send the header, and gets its bytes, more slowly while the line is open. With an older
+    server, `features.queue` is absent, the header is ignored, and nobody waits.

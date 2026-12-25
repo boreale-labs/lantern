@@ -44,6 +44,7 @@ decides.
   server takes or refuses, and the rankings it counts;
 - maintenance.json: what a client reads of a server's maintenance, and when it asks
   again (§ 4.4);
+- queue.json: what a client reads of its place in the line for files, and when it asks again (§ 25);
 - pickups.json: games left for a console: the steps a server takes from one state to another (§ 23.3), and what a
   console does with one it reads (§ 23.4);
 - links.json: links from a web site (§ 24): what a server reads in the addresses of its two pages, the message it
@@ -1786,6 +1787,34 @@ def maintenance_vectors():
             "now": now, "cases": cases, "ask": ask}
 
 
+def queue_vectors():
+    place = {"state": "waiting", "position": 4, "wait": 360, "retry": 30, "keep": 900}
+    cases = [{"name": n, "queue": q, **({"retry_after": after[0]} if after else {}), "reads": client.read_queue(q, *after)} for n, q, *after in (
+        ("Absent", None), ("Waiting, with everything", {**place, "priority": True, "passes": 2}), ("Waiting, and no more said", {"state": "waiting", "retry": 60, "keep": 900}),
+        ("No place, and none to wait for", {"state": "free", "passes": 1}), ("No place, and the line is open", {"state": "full", "position": 12, "wait": 1500}),
+        ("Its turn", {"state": "turn"}), ("A state to come: absent", {"state": "paused", "retry": 30}), ("Without a state: absent", {"position": 4}),
+        ("Not an object: absent", 4), ("A place of 0: left out", {**place, "position": 0}), ("A place that is a text: left out", {**place, "position": "4"}),
+        ("A place that is true: left out", {**place, "position": True}), ("A wait of 0", {**place, "wait": 0}), ("A wait of a week", {**place, "wait": 604800}),
+        ("A wait of more than a week: left out", {**place, "wait": 604801}), ("A wait that is no whole number: left out", {**place, "wait": 359.5}),
+        ("A retry of 5 minutes", {**place, "retry": 300}), ("A retry of more: 60", {**place, "retry": 301}), ("A retry of 0: 60", {**place, "retry": 0}),
+        ("Without keep: twice retry", {"state": "waiting", "retry": 45}), ("A keep below a minute: twice retry", {**place, "keep": 59}),
+        ("A priority that is 1: none", {**place, "priority": 1}), ("Passes below 0: left out", {**place, "passes": -1}),
+        ("A place told with its turn: left out", {"state": "turn", "position": 1, "wait": 0, "retry": 5}),
+        ("A field to come: left out", {**place, "why": "evening"}),
+        ("In a 503 queued", place, 30), ("In a 503 queued, without retry: its Retry-After", {"state": "waiting", "position": 2, "keep": 900}, 45),
+        ("A 503 queued without its member: a wait of its Retry-After", None, 45), ("Neither said: a minute", None, "soon"),
+        ("A 503 queued whose member has a state to come: a wait of its Retry-After", {"state": "paused"}, 45),
+        ("A 503 queued whose member says that it is its turn: a wait of its Retry-After", {"state": "turn"}, 45))]
+    ask = [{"name": n, "queue": q, "waited": w, "told": told, "may": client.may_take(client.read_queue(q), w, told)} for n, q, w, told in (
+        ("Nothing known of a line", None, 0, False), ("Too soon", place, 29, False), ("Once retry has passed", place, 30, False),
+        ("Told by the event turn", place, 3, True), ("Its turn", {"state": "turn"}, 0, False), ("The line is open, and it has no place: it takes one", {"state": "full"}, 0, False))]
+    return {"about": "The line for files (SPEC.md § 25). `cases`: the document of GET <base>/v1/queue or, with `retry_after`, the member "
+                     "`queue` of a 503 `queued` whose Retry-After that is (null: absent), and what a client reads of it (null: nothing). "
+                     "`ask`: whether a client may ask for a file's bytes `waited` seconds after it read `queue`, `told` whether the event "
+                     "`turn` came since.",
+            "cases": cases, "ask": ask}
+
+
 def pickup_vectors():
     steps = [{"from": a, "to": b, **({"reason": why} if why else {}), "server": server_pickups.step(a, b, why)}
              for a, b, why in [(a, b, "space" if b == "failed" else None) for a in server_pickups.STATES
@@ -1890,6 +1919,7 @@ def everything():
             "app-requires": app_requires_vectors(), "min-system": min_system_vectors(),
             "consoles": consoles_vectors(), "nup-placement": nup_vectors(), "rating-caps": cap_vectors(), "ed25519-refused": ed25519_vectors(), "encrypted-saves": e2e_vectors(), "app-backups": app_backup_vectors(),
             "messages": message_vectors(), "telemetry": telemetry_vectors(), "transfers": transfer_vectors(), "maintenance": maintenance_vectors(),
+            "queue": queue_vectors(),
             "pickups": pickup_vectors(), "links": link_vectors(),
             "grants": grant_vectors(), "sources": source_vectors(), "sync-merge": sync_vectors(), "static-layout": static_vectors(),
             "canonical-json": canonical_vectors(), "chunks": chunk_vectors(),

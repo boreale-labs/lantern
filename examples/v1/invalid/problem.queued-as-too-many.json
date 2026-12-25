@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "type": "https://lantern.boreale.dev/errors/queued",
+  "title": "Waiting for its turn",
+  "status": 429,
+  "code": "queued",
+  "queue": {
+    "state": "waiting",
+    "retry": 30,
+    "keep": 900
+  }
+}

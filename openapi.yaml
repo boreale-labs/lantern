@@ -170,6 +170,11 @@ components:
       name: Range
       in: header
       schema: { type: string }
+    Queue:
+      name: Lantern-Queue
+      in: header
+      description: "?1: this client can wait its turn (§ 25), and may get 503 with the code queued."
+      schema: { type: string, enum: [ "?1" ] }
 paths:
   /.well-known/lantern:
     get:
@@ -359,7 +364,7 @@ paths:
   /v1/files/{id}:
     get:
       summary: A file, with ranges (§ 6.6)
-      parameters: [ { name: id, in: path, required: true, schema: { type: string } }, { $ref: "#/components/parameters/Range" } ]
+      parameters: [ { name: id, in: path, required: true, schema: { type: string } }, { $ref: "#/components/parameters/Range" }, { $ref: "#/components/parameters/Queue" } ]
       responses:
         "200": { $ref: "#/components/responses/File" }
         "206": { $ref: "#/components/responses/FileRange" }
@@ -744,6 +749,26 @@ paths:
       responses:
         "204": { description: "Removed from this view; the administrators keep it." }
         "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/queue:
+    get:
+      summary: Where the calling device stands in the line for files (§ 25.2, scope library)
+      description: "It takes no place, and keeps the one the device has. While the line is open, the bytes of a file asked with Lantern-Queue: ?1 give 503 with the code queued, Retry-After and the member queue."
+      responses:
+        "200": { description: "Its place, its turn, or neither.", content: { application/json: { schema: { $ref: "schemas/v1/queue.json" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      summary: Give the calling device's place or turn back (§ 25.2, scope library)
+      responses:
+        "204": { description: "It has none, or no longer has one." }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/queue/pass:
+    put:
+      summary: Use a pass, so that the calling device's place goes first (§ 25.4, scope library)
+      description: "Without a body. A place that has priority already uses none."
+      responses:
+        "200": { description: "The place, with its priority.", content: { application/json: { schema: { $ref: "schemas/v1/queue.json" } } } }
+        "409": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
   /v1/pickups/consoles:
     get:

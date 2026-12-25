@@ -57,6 +57,8 @@ for the conformance suite to apply to what a server serves.
   `transfers` of telemetry says of many (§ 5.10);
 - a server's maintenance (§ 4.4): read_maintenance(), what a client reads of it, and
   may_ask(), whether it may call a family for now;
+- the line for files (§ 25): read_queue(), what a client reads of its place, and
+  may_take(), whether it may ask for a file's bytes again;
 - static libraries (§ 21.3): find_library(), the server or the static
   library an address names;
 - version codes (Annex A): version_code() and version_name() per profile;
@@ -1731,6 +1733,40 @@ def may_ask(maintenance, family, waited):
     """Whether a client may call a route of `family`, `waited` seconds after it read `maintenance`, what
     read_maintenance() gave (L-4.4-16)."""
     return not (maintenance and maintenance["active"]) or family in maintenance["open"] or waited >= maintenance["retry"]
+
+
+QUEUE_STATES = ("free", "full", "waiting", "turn")
+QUEUE_RETRY = 60                # seconds a client waits when a queued answer does not say (SPEC.md § 25.5)
+QUEUE_BOUNDS = {"position": (1, 1000000), "wait": (0, 604800), "retry": (1, 300), "keep": (60, 86400), "passes": (0, 1000)}
+
+
+def read_queue(value, retry_after=None):
+    """What a client reads of its place in the line (SPEC.md § 25): the document of GET <base>/v1/queue, or the member
+    `queue` of a 503 `queued`, whose Retry-After is `retry_after`; None when it is absent or of no form (L-25.5-5)."""
+    waits = {"state": "waiting"} if retry_after is not None else None
+    if not isinstance(value, dict) or value.get("state") not in QUEUE_STATES or waits and value["state"] != "waiting":
+        if waits is None:
+            return None
+        value = waits
+    state = value["state"]
+    out = {"state": state}
+    for name, (least, most) in QUEUE_BOUNDS.items():
+        if name in ("position", "wait") and state not in ("full", "waiting") or name in ("retry", "keep") and state != "waiting":
+            continue
+        n = value.get(name)
+        if type(n) is int and least <= n <= most:
+            out[name] = n
+    if state == "waiting":
+        out.setdefault("retry", retry_after if type(retry_after) is int and retry_after >= 1 else QUEUE_RETRY)
+        out.setdefault("keep", 2 * out["retry"])
+        out["priority"] = value.get("priority") is True
+    return out
+
+
+def may_take(place, waited, told=False):
+    """Whether a client may ask for a file's bytes, `waited` seconds after it read `place`, what read_queue() gave; `told`:
+    the event `turn` came since (L-25.5-2)."""
+    return place is None or place["state"] != "waiting" or told or waited >= place["retry"]
 
 
 def slowed_by(download):
