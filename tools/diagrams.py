@@ -73,7 +73,7 @@ DIAGRAMS = {
         "per_row": 4,
         "cols": [
             ("library", [("library", "6"), ("titles", "7"), ("homebrew", "8"), ("changes", "6.4"),
-                         ("sections", "6.5"), ("deltas", "22")]),
+                         ("sections", "6.5"), ("deltas", "22"), ("queue", "25")]),
             ("saves", [("saves", "9"), ("encrypted_saves", "9.4")]),
             ("cheats · cheats.write", [("cheats", "10")]),
             ("app_backups", [("app_backups", "9.5")]),
@@ -206,7 +206,8 @@ DIAGRAMS = {
                          ("422 unsupported_schema", "3.2")]),
             ("@er_state", [("404 not_found", "12"), ("409 conflict", "9.3"), ("410 gone", "6.4"),
                            ("412 precondition_failed", "20.4")]),
-            ("@er_server", [("500 internal", "12"), ("503 unavailable", "12"), ("503 maintenance", "4.4")]),
+            ("@er_server", [("500 internal", "12"), ("503 unavailable", "12"), ("503 maintenance", "4.4"),
+                            ("503 queued", "25")]),
         ],
     },
     # ---- Updating a file from an older version, chunk by chunk (§ 22).

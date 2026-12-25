@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "type": "https://lantern.boreale.dev/errors/queued",
+  "title": "Waiting for its turn",
+  "status": 503,
+  "code": "queued"
+}

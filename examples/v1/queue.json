@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "state": "waiting",
+  "position": 4,
+  "wait": 360,
+  "retry": 30,
+  "keep": 900,
+  "passes": 2
+}

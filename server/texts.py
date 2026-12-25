@@ -38,6 +38,7 @@ FR = {
     "internal": ("Erreur interne", "Le serveur a échoué ; réessayez plus tard."),
     "unavailable": ("Indisponible", "Le serveur est occupé ou en maintenance ; réessayez plus tard."),
     "maintenance": ("Maintenance", "Le serveur est en maintenance ; il revient bientôt."),
+    "queued": ("File d’attente", "D’autres sont servis d’abord ; le vôtre démarrera tout seul."),
 }
 
 DE = {
@@ -63,6 +64,7 @@ DE = {
     "internal": ("Interner Fehler", "Der Server ist gescheitert; versuchen Sie es später erneut."),
     "unavailable": ("Nicht verfügbar", "Der Server ist beschäftigt oder in Wartung; versuchen Sie es später erneut."),
     "maintenance": ("Wartung", "Der Server wird gewartet; er ist bald wieder da."),
+    "queued": ("Warteschlange", "Andere sind zuerst an der Reihe; es beginnt von selbst."),
 }
 
 ES = {
@@ -88,6 +90,7 @@ ES = {
     "internal": ("Error interno", "El servidor ha fallado; vuelva a intentarlo más tarde."),
     "unavailable": ("No disponible", "El servidor está ocupado o en mantenimiento; vuelva a intentarlo más tarde."),
     "maintenance": ("Mantenimiento", "El servidor está en mantenimiento; volverá pronto."),
+    "queued": ("En cola", "Otros van primero; empezará por sí solo."),
 }
 
 ES_419 = {**ES,
@@ -128,6 +131,7 @@ IT = {
     "internal": ("Errore interno", "Il server ha avuto un errore; riprova più tardi."),
     "unavailable": ("Non disponibile", "Il server è occupato o in manutenzione; riprova più tardi."),
     "maintenance": ("Manutenzione", "Il server è in manutenzione; tornerà presto."),
+    "queued": ("In coda", "Altri vengono serviti prima; partirà da solo."),
 }
 
 NL = {
@@ -153,6 +157,7 @@ NL = {
     "internal": ("Interne fout", "De server faalde; probeer het later opnieuw."),
     "unavailable": ("Niet beschikbaar", "De server is bezet of in onderhoud; probeer het later opnieuw."),
     "maintenance": ("Onderhoud", "De server is in onderhoud; hij is snel terug."),
+    "queued": ("In de wachtrij", "Anderen zijn eerst aan de beurt; het begint vanzelf."),
 }
 
 PT = {
@@ -178,6 +183,7 @@ PT = {
     "internal": ("Erro interno", "O servidor falhou; tente de novo mais tarde."),
     "unavailable": ("Indisponível", "O servidor está ocupado ou em manutenção; tente de novo mais tarde."),
     "maintenance": ("Manutenção", "O servidor está em manutenção; volta em breve."),
+    "queued": ("Na fila", "Outros são servidos primeiro; começará sozinho."),
 }
 
 PT_BR = {
@@ -203,6 +209,7 @@ PT_BR = {
     "internal": ("Erro interno", "O servidor falhou; tente de novo mais tarde."),
     "unavailable": ("Indisponível", "O servidor está ocupado ou em manutenção; tente de novo mais tarde."),
     "maintenance": ("Manutenção", "O servidor está em manutenção; volta em breve."),
+    "queued": ("Na fila", "Outros são servidos primeiro; começará sozinho."),
 }
 
 RU = {
@@ -228,6 +235,7 @@ RU = {
     "internal": ("Внутренняя ошибка", "Сбой сервера; повторите позже."),
     "unavailable": ("Недоступно", "Сервер занят или на обслуживании; повторите позже."),
     "maintenance": ("Обслуживание", "Сервер на обслуживании; он скоро вернётся."),
+    "queued": ("В очереди", "Сначала обслуживаются другие; загрузка начнётся сама."),
 }
 
 JA = {
@@ -251,6 +259,7 @@ JA = {
     "internal": ("内部エラー", "サーバーでエラーが発生しました。後でもう一度お試しください。"),
     "unavailable": ("利用できません", "サーバーが混雑中またはメンテナンス中です。後でもう一度お試しください。"),
     "maintenance": ("メンテナンス中", "サーバーはメンテナンス中です。まもなく再開します。"),
+    "queued": ("順番待ち", "先に待っている人がいます。順番が来ると自動で始まります。"),
 }
 
 KO = {
@@ -274,6 +283,7 @@ KO = {
     "internal": ("내부 오류", "서버에 오류가 났습니다. 나중에 다시 시도하세요."),
     "unavailable": ("사용할 수 없음", "서버가 바쁘거나 점검 중입니다. 나중에 다시 시도하세요."),
     "maintenance": ("점검 중", "서버를 점검하고 있습니다. 곧 다시 열립니다."),
+    "queued": ("대기 중", "먼저 기다린 기기부터 처리합니다. 차례가 되면 저절로 시작됩니다."),
 }
 
 ZH_HANS = {
@@ -297,6 +307,7 @@ ZH_HANS = {
     "internal": ("内部错误", "服务器出错；请稍后重试。"),
     "unavailable": ("不可用", "服务器繁忙或正在维护；请稍后重试。"),
     "maintenance": ("维护中", "服务器正在维护，很快恢复。"),
+    "queued": ("排队中", "正在先为其他设备服务，轮到时会自动开始。"),
 }
 
 ZH_HANT = {
@@ -320,6 +331,7 @@ ZH_HANT = {
     "internal": ("內部錯誤", "伺服器出錯；請稍後重試。"),
     "unavailable": ("無法使用", "伺服器忙碌或正在維護；請稍後重試。"),
     "maintenance": ("維護中", "伺服器正在維護，很快恢復。"),
+    "queued": ("排隊中", "正在先為其他裝置服務，輪到時會自動開始。"),
 }
 
 ERRORS = {"fr": FR, "fr-CA": FR, "de": DE, "es": ES, "es-419": ES_419, "it": IT, "nl": NL, "pt": PT,

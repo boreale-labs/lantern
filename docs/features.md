@@ -117,6 +117,10 @@ The protocol's features, version by version, moved out of the README. [SPEC.md](
   skips no check. And **links from a web site**: two pages of a server, a game's (`/.well-known/lantern-title`) and the one
   that sends the list of one's games to a site its owner allows (`/.well-known/lantern-share`), which stays in the browser;
   the site gets neither an account nor a token.
+  **Waiting one's turn**: the family `queue`, by which a server that cannot serve everyone at a good speed has some devices
+  wait, tells each its place and about how long, and sends it its file when its turn comes; accounts are served in turn, a
+  place is kept while a console sleeps, and an account may go first a few times. A client that knows nothing of it gets its
+  bytes more slowly.
   **One file from several servers**: two servers that know nothing of each
   other and list the same SHA-256 hold the same file, so a client can go on with one when the other stops, or read both
   at once, each chunk checked by one index, each server getting its own credentials alone and never learning of the
