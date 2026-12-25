@@ -308,6 +308,8 @@
       const problems = window.LanternCheck.validator(Object.fromEntries(cache)).validate(name, value);
       const newer = value && typeof value === 'object' && typeof value.schema === 'number' && value.schema > 1;
       const nodes = [];
+      // Counted: the kind of document and the answer, never the document.
+      window.borealeCount?.('check', `${name} ${problems.length ? 'bad' : 'ok'}`);
       if (newer) nodes.push(text('p', T.newer, 'note'));
       if (!problems.length) {
         say('ok', text('p', fill(T.ok, { name })), ...nodes);
@@ -327,6 +329,7 @@
   const format = document.getElementById('check-format');
   if (format) {
     format.addEventListener('click', () => {
+      window.borealeCount?.('check-format');
       const parsed = parse();
       if (!parsed) return;
       doc.value = JSON.stringify(parsed.value, null, 2);
@@ -353,6 +356,7 @@
   if (sample) {
     sample.hidden = false;
     sample.addEventListener('click', async () => {
+      window.borealeCount?.('check-sample');
       try {
         const response = await fetch(root + 'demo/lantern.json', { credentials: 'omit' });
         doc.value = JSON.stringify(await response.json(), null, 2);

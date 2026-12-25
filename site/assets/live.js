@@ -107,6 +107,7 @@
   run.addEventListener('click', async () => {
     if (run.getAttribute('aria-disabled') === 'true') return;
     run.setAttribute('aria-disabled', 'true');
+    window.borealeCount?.('run', 'demo');
     run.textContent = T.busy;
     said.textContent = '';
     try { await read(); } catch (e) {

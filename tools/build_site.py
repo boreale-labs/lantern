@@ -400,7 +400,7 @@ def search_form(catalog: dict, root: str) -> str:
                                "kind_route", "kind_error"))
     return (f'<form class="spec-search" role="search" hidden data-index="{root}spec/search.json" {texts}>\n'
             f'<label for="spec-q">{catalog["spec_search"]}</label>\n'
-            f'<input id="spec-q" type="search" name="q" autocomplete="off" spellcheck="false" enterkeyhint="search" '
+            f'<input id="spec-q" type="search" name="q" data-audience="search" autocomplete="off" spellcheck="false" enterkeyhint="search" '
             f'aria-keyshortcuts="/" aria-describedby="spec-q-keys" placeholder="{html.escape(catalog["spec_search_hint"], quote=True)}">\n'
             f'<p id="spec-q-keys" class="spec-keys">{catalog["spec_search_keys"]}</p>\n'
             f'<p class="sr" role="status" aria-live="polite" id="spec-q-status"></p>\n'
