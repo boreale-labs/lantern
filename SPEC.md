@@ -435,7 +435,8 @@ without a token. [L-4.2-1]
               "pairing": 1, "signatures": 1, "admin": 0, "events": 1,
               "peers": 1, "sync": 0, "encrypted_saves": 1, "deltas": 1,
               "account": 1, "messages": 1, "app_backups": 0,
-              "telemetry": 0, "pickups": 0, "queue": 1},
+              "telemetry": 0, "pickups": 0, "queue": 1,
+              "companions": 0},
  "pages": ["title"],
  "auth": {"bearer_only": true, "skew": 300},
  "peers": {"key": "<base64 of 32 bytes>", "grant_lifetime": 600},
@@ -941,7 +942,8 @@ version adds one without changing a route or a document's `schema`. The register
 ### 5.5 Invitations
 
 An invitation lets a device pair without anyone signing in: an admin makes
-it (§ 5.7) and hands it over, as a link or a code.
+it (§ 5.7) and hands it over, as a link or a code. A server may also hand one
+of a companion, another server, to a device it has paired (§ 26).
 
 ```json
 {"schema": 1, "id": "i_3VxQ", "code": "MZ7Q-4KHP-XW2N-8TRD",
@@ -3228,9 +3230,9 @@ that status. [L-12-2] Its `type` is the code's page,
 | 413 | `too_large` | A save or a chunk above the server's limit; a sync collection full (§ 20.5); a message above `limits.message_size` (§ 5.9); an app's backup above `limits.app_backup_size`, or an account full of them (§ 9.5); telemetry above `limits.telemetry_size` (§ 5.10) |
 | 416 | `bad_request` | A range outside the file (with `Content-Range: bytes */<size>`) |
 | 422 | `unsupported_schema`, `digest_mismatch` | A request document of a schema the server cannot read; a body whose SHA-256 is not the one announced |
-| 429 | `slow_down` | Too many requests, messages, pairing attempts, polls, event streams or downloads from a peer (with `Retry-After`) |
+| 429 | `slow_down` | Too many requests, messages, invitations to a companion (§ 26.2), pairing attempts, polls, event streams or downloads from a peer (with `Retry-After`) |
 | 500 | `internal` | A failure of the server itself; the client may try again later |
-| 503 | `unavailable`, `maintenance`, `queued` | Scanning, or a short stop (with `Retry-After`); a maintenance, with the member `maintenance` (§ 4.4); a file whose turn has not come, with the member `queue` (§ 25) |
+| 503 | `unavailable`, `maintenance`, `queued` | Scanning, or a short stop (with `Retry-After`); a companion that gives no invitation for now (§ 26.2); a maintenance, with the member `maintenance` (§ 4.4); a file whose turn has not come, with the member `queue` (§ 25) |
 
 - An unknown route MUST give `404` `not_found`. [L-12-3]
 - The answer to a `HEAD` has no body, an error's included: its status and
@@ -3329,6 +3331,8 @@ What an address names by the SHA-256 of what it carries never changes: the serve
 - A server says that it slows a file in a word, and tells a limit placed on an
   account to that account alone (§ 6.7).
 - A line says how many wait before a device, never who, nor who goes first (§ 25).
+- A server names another one to its own devices alone, when both owners agreed to it. No
+  token passes from one to the other, and a console pairs there only once its user said yes (§ 26).
 - What a server remembers of an account's activity is that account's to read
   and erase, for 90 days at most, without a network address (§ 5.8).
 - A message is read by its account and the server's administrators, never by
@@ -3395,7 +3399,9 @@ DNS answer or discovery reply, someone recording the traffic).
   verification (§ 4.2); a message is shown as plain text and makes a client do
   nothing by itself: a button opens a screen that asks as ever, a link shows its
   whole host first, an image comes from the server and is checked, and the
-  client decides how much of the screen a message takes (§ 5.9).
+  client decides how much of the screen a message takes (§ 5.9); a companion it
+  names is added only by the user, who sees its host, and gets no credential of
+  another server (§ 26).
 - Not protected: what a message says: a server can write anything in it, an
   address to a false page included; games and unsigned homebrew are what the server says they
   are: install them only from a server you trust. A server sees what its
@@ -3419,6 +3425,8 @@ DNS answer or discovery reply, someone recording the traffic).
   message in 8, for requests and homebrew alike.
 - A game left with it for the account's other consoles (§ 23) waits for whoever holds
   them to accept, unless they chose `auto`; it installs nothing else than a game of that server.
+- It opens a companion with no more scopes than it has, and under the same rating cap (§ 26.2); it is
+  then to be revoked there too.
 - Not protected: a stolen device holds its key and its token until the user
   revokes it; a bearer-only token, which a server may refuse (§ 5.4),
   works for whoever copies it.
@@ -3618,7 +3626,7 @@ reference peer.
 
 | Level | What |
 |---|---|
-| `Lantern Core` | Transport, versions and the handshake (§ 2–4); tokens, pairing and signed requests when it issues tokens (§ 5.1–5.4); the library, what is missing, changes and sections when offered, and files (§ 6), with their line when offered (§ 25); errors, limits and caching (§ 12–14) |
+| `Lantern Core` | Transport, versions and the handshake (§ 2–4); tokens, pairing and signed requests when it issues tokens (§ 5.1–5.4); the library, what is missing, changes and sections when offered, and files (§ 6), with their line when offered (§ 25); companions when offered (§ 26); errors, limits and caching (§ 12–14) |
 | `+titles` | Titles (§ 7) |
 | `+homebrew` | Homebrew, packages, manifests, signatures, ports and requirements (§ 8) |
 | `+saves` | Save backups (§ 9) |
@@ -3654,7 +3662,7 @@ registry by a pull request with its report.
 **Test vectors** (`vectors/`), for the libraries of clients and servers:
 signed requests (§ 5.4), homebrew signatures (§ 8.4), a server's icon (§ 4.2), SPKI fingerprints
 (§ 5.3), paths (§ 8.2), `version_code` per profile (Annex A),
-requirements (§ 8.7), an app's `requires` and `includes` (§ 6.1, § 6.3), the consoles a package is made for (§ 6.1, § 8.2), rating caps (§ 5.6), what a client shows of a message (§ 5.9), telemetry (§ 5.10), what slows a download (§ 5.10, § 6.7), a maintenance (§ 4.4), the games left for a console (§ 23), links from a site (§ 24), a line (§ 25), encrypted backups and recovery
+requirements (§ 8.7), an app's `requires` and `includes` (§ 6.1, § 6.3), the consoles a package is made for (§ 6.1, § 8.2), rating caps (§ 5.6), what a client shows of a message (§ 5.9), telemetry (§ 5.10), what slows a download (§ 5.10, § 6.7), a maintenance (§ 4.4), the games left for a console (§ 23), links from a site (§ 24), a line (§ 25), a server's companions (§ 26), encrypted backups and recovery
 phrases (§ 9.4), an app's own backups (§ 9.5), grants (§ 19.3) and their sources (§ 19.7), sync's merge rule (§ 20.4), canonical
 JSON (§ 2.3), the static layout (§ 21.1), chunks and their indexes
 (§ 22) and one file from several servers (§ 22.6), each case with what a reader decides.
@@ -4634,7 +4642,8 @@ one of the server that its user chose the file from, when it gives one.
   connection is checked as that server's (§ 2, § 5.3).
 - A client MUST NOT tell a server that its user has another: not its name, its
   address or its `uid`, nor that a file is there too, came from there or in what
-  part. [L-22.6-11] This holds for every request, a message, a game asked for and telemetry
+  part. [L-22.6-11] Asking a server for an invitation to a companion that it named itself
+  (§ 26.2) tells it nothing more, and what came of it is not told. This holds for every request, a message, a game asked for and telemetry
   included; what is shared of downloads counts the bytes of the server it goes
   to (§ 5.10).
 - It MUST ask a server for a file, its index or its grant only when that server
@@ -5102,6 +5111,131 @@ calling device → `200` with the document of § 25.2, whose `priority` is `true
   [L-25.5-8]
 
 Advice in Annex B.24. Test vectors: `vectors/queue.json`.
+
+## 26. A server's companions (feature `companions`, scope `library`)
+
+A person may run several servers: one at home, one in a holiday house, one in a
+data centre. When the one a console knows stops, another can only take over if
+the console was paired with it before. A **companion** is another server that a
+server names to its devices, with an invitation for each device that asks: its
+user says yes once, types nothing, and the console knows both from then on.
+
+It is for the servers of one person, or of people who run theirs together: each
+is chosen, one by one. This text has no directory of servers and no way to look
+for one. A server MUST name a companion only when its own owner added it, and
+with the agreement of the companion's. [L-26-1] It MUST NOT name one that it only
+heard of, from another server, from discovery or from a device. [L-26-2]
+
+Nothing else passes from one to the other here. A companion has its own library,
+accounts, tokens and rules; how two servers agree on accounts, or copy files, is
+their own business. A server that reads the library of another one is its client,
+paired as any device is (§ 5.2), and needs nothing of this section.
+
+`features.companions` is above 0 for a token bound to a device key (§ 5.4), of
+an active account that holds the scope `library`, when the server has a companion
+to name to it. To an anonymous caller, a bearer-only token or a static library's
+reader (§ 21) it is 0, and a server MUST NOT tell them that it has any.
+[L-26-3]
+
+### 26.1 The list
+
+`GET <base>/v1/companions` → every companion of the calling account, 16 at most, in the order
+its server advises:
+
+```json
+{"schema": 1, "items": [
+  {"uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f", "name": "Holiday house",
+   "urls": ["https://holidays.example.org", "https://192.168.8.20:8443"],
+   "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"}]}
+```
+
+- `uid`: the companion's own (§ 4.2). `name`: what to call it, for people.
+- `urls`: 1 to 4 origins where it answers, in the order to try them: `https`, a host, a port
+  if need be, and nothing after. Its handshake is at `/.well-known/lantern` there.
+- `spki`, optional: the SHA-256 of its key (§ 5.3), always when no CA vouches for
+  its certificate.
+
+The rules of the list:
+
+- A server MUST list each `uid` once, never its own, [L-26.1-1] and only the companions
+  where the account has a place. [L-26.1-2]
+- It MUST give the `uid` and the key that the companion itself showed, over a connection
+  it checked. [L-26.1-3]
+- The list MUST hold no code, token or other secret, nor say whether the
+  device, or anyone, paired there. [L-26.1-4]
+- It SHOULD name an address of a private network only to a caller on a private
+  network: elsewhere the same address is another machine's. [L-26.1-5]
+- When a companion moves, a server SHOULD give its new address once it checked
+  that the same `uid` and the same key answer there. [L-26.1-6]
+
+### 26.2 The invitation
+
+`POST <base>/v1/companions/{uid}/invitation`, without a body, asks for an
+invitation (§ 5.5) of that companion, for the calling device → `201`:
+
+```json
+{"schema": 1, "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f", "code": "R7WK-3NXD-V9QH-5TMB",
+ "scopes": ["library", "saves"], "rating_cap": {"age": 12}, "expires": "2026-12-25T10:30:00Z"}
+```
+
+The companion makes it, and the server gets it by means of their own, such as
+§ 5.7. What it opens is no more than what the device has already:
+
+- It MUST be for one device, and expire within an hour. [L-26.2-1]
+- Its `scopes` MUST be some of those of the calling token, and never `admin`.
+  [L-26.2-2]
+- When the calling token carries a rating cap (§ 5.6), the invitation MUST carry the same one,
+  [L-26.2-3] so that a child's console finds no way around it on the other server.
+- A server MUST make one only when a device asks, for that device's own account,
+  [L-26.2-4] and give a device 10 in an hour at most: beyond, `429` `slow_down`.
+  [L-26.2-5]
+- It MUST send the answer with `Cache-Control: no-store`, and keep the code out of
+  its logs. [L-26.2-6]
+- A `uid` that is not in the caller's list MUST give `404` `not_found`; [L-26.2-7] a
+  companion that does not answer, or gives no invitation for now, `503`
+  `unavailable` with `Retry-After`. [L-26.2-8]
+
+A token of one server opens nothing on the other, so revoking a device here does not
+revoke it there. A server that revokes a device, freezes its account or changes its rating cap
+SHOULD have its companions do the same for what was paired through it, or tell
+whoever does it that it remains to be done there. [L-26.2-9]
+
+### 26.3 What a client does
+
+- It MUST read as absent an item without a `uid`, a `name` or an address of the form
+  above, or with an `spki` that is not one, and keep the others; an address of
+  another form is left out alone. [L-26.3-1]
+- It offers only a companion whose `uid` it does not know yet, and MUST NOT offer one named by a
+  server that it knows itself only as a companion: [L-26.3-2] friends of friends are
+  not the user's choice.
+- It MUST ask its user before it asks for an invitation, with the companion's name,
+  its host, and the name of the server that names it. [L-26.3-3] After a no, it SHOULD NOT
+  ask again by itself for that `uid`. [L-26.3-4]
+- Before it sends the code, it MUST check that the connection is to the key of `spki` or, without one,
+  that its CA store vouches for the certificate, and that the handshake there has the
+  `uid` named. [L-26.3-5] When one of them differs, it MUST stop there and say so, without a
+  way to go on anyway. [L-26.3-6]
+- It then pairs as § 5.5 says, with a new key (§ 5.4), and pins the key of `spki`
+  as it does that of an invitation's link (§ 5.3).
+
+From then on the companion is a server like the others that its user has, and
+§ 22.6 says how a client uses several: each gets its own credentials alone, and
+its files are the same when their `sha256` are. Two things more:
+
+- What a user agreed to on one server (telemetry, § 5.10; messages seen, § 5.9;
+  sync, § 20; what a console accepts, § 23) MUST NOT be taken as agreed on its companion.
+  [L-26.3-7]
+- A companion that leaves the list stays on the device: the client MUST NOT
+  remove a server, nor what came from it, because another one no longer names it.
+  [L-26.3-8]
+
+**A server that moved.** A client that no longer reaches a server may find in the list
+of its companions another address for the same `uid`. It MUST send nothing of that server's (a token,
+a signature, a grant) to the new address before it checked there the `uid` and the key that it pinned
+for it. [L-26.3-9] When it pinned none, it MUST ask its user first, showing the
+new host. [L-26.3-10]
+
+Advice in Annex B.25. Test vectors: `vectors/companions.json`.
 
 ## Annex A — Platform profiles
 
@@ -5900,6 +6034,22 @@ device's own zone.
 - Offer a pass where it helps: `passes` above 0, and more than a few minutes to
   wait. Say how many are left, and ask before using one.
 
+### B.25 A server's companions
+
+- Read the list when the app opens, once a day at most, with `If-None-Match`, and while all goes well: the day
+  the server stops is too late.
+- Ask in one sentence, with what it is for: "Also add Holiday house (holidays.example.org)? Living room shelf
+  names it. Your games go on from there when this one is down." Two buttons, and a place in the settings
+  where the companions refused can be found again.
+- Ask for the invitation once the user said yes, not before, and use it at once. When it has expired, ask for
+  another one, without a new question.
+- On the companion, choose the scopes that the client uses, as for any pairing. Telemetry, sync and the rest are
+  asked there when they are of use, not all at once.
+- When both servers list a game, show it once, and say in the details where it comes from.
+- When a server does not answer, try its other addresses, then ask its companions for a new one, once per
+  start and once per hour at most.
+- When a console is lost, tell its user that it is to be revoked on each server.
+
 ## Annex C — The road to 1.0
 
 Not normative: what this text needs before its version 1.0, when `/v1/`
@@ -5976,6 +6126,7 @@ Each word is the one the text uses; the section after it defines it.
 - **Base**: the path under which a server serves its routes, given as `base` in its handshake (§ 2).
 - **Bearer-only token**: a token that no device key binds, so that whoever holds it can use it (§ 5.4).
 - **Chunk**: a part of a file, cut by a rule that depends on the bytes alone, so that two versions of a file share the chunks that did not change (§ 22).
+- **Companion**: another server that a server names to its own devices, both owners agreeing, with an invitation for each device that asks (§ 26).
 - **Console**, in `consoles`: one of the machines that a profile names within a platform, such as `switch1` and `switch2` (§ 6.1, Annex A.1).
 - **Feature** (also **family**): a group of routes that a server declares in `features`, with the `schema` it writes, or `0` when it does not offer it to this caller (§ 4.2).
 - **Grant**: a short statement, signed by the server, that lets a peer or a source serve one file to a client without asking the server (§ 19.3).
@@ -6039,6 +6190,7 @@ A reading aid for § 15 and § 16, from the requirements that carry the weight. 
 - puts no name, identifier of the hardware, day or hour in it (`L-5.10-18`, `L-5.10-19`);
 - tells a server only of the downloads it made from it, in counts and rounded rates (`L-5.10-59` to `L-5.10-62`);
 - asks before it takes a game left for it, unless its user chose otherwise on that console, and holds it to every check (`L-23.1-1`, `L-23.1-2`, `L-23.4-2` to `L-23.4-4`);
+- adds a server's companion only once its user said yes, checks its key and `uid` before the invitation leaves, and keeps an address of a server that moved to the key it pinned (`L-26.3-3`, `L-26.3-5`, `L-26.3-9`);
 - bounds everything it reads (`L-13-1`).
 
 **A server:**
@@ -6058,7 +6210,8 @@ A reading aid for § 15 and § 16, from the requirements that carry the weight. 
 - keeps an encrypted backup's bytes as sent (`L-9.4-4`, `L-9.5-8`);
 - offers apps' backups only once its owner turned them on, and refuses one in clear (`L-9.5-1`, `L-9.5-5`);
 - leaves a game for the consoles of the caller's own account alone, and takes a state from that console only (`L-23-2`, `L-23.3-3`);
-- changes nothing when a link is opened, tells nothing before a sign-in, and shares its list only on a press, with an origin its owner allows, without a word on what is hidden (`L-24.1-2`, `L-24.1-5`, `L-24.2-1` to `L-24.2-5`).
+- changes nothing when a link is opened, tells nothing before a sign-in, and shares its list only on a press, with an origin its owner allows, without a word on what is hidden (`L-24.1-2`, `L-24.1-5`, `L-24.2-1` to `L-24.2-5`);
+- names a companion only when both owners agreed, to its paired devices alone, and gives no invitation that opens more than the device has (`L-26-1`, `L-26-3`, `L-26.2-1` to `L-26.2-3`).
 
 **A web site** takes a server's address from the person alone, reads the list only from the window and the origin it opened, and keeps both in the browser (`L-24.3-1`, `L-24.3-4`, `L-24.3-6`).
 
@@ -6683,3 +6836,12 @@ None. The well-known URI suffixes `lantern` (§ 4.2), `lantern-title` and `lante
   - Advice in Annex B.24 and B.2. Vectors: `vectors/queue.json`.
   - An older client does not send the header, and gets its bytes, more slowly while the line is open. With an older
     server, `features.queue` is absent, the header is ignored, and nobody waits.
+- Next (not numbered yet): a server's companions. Additions only: `schema` stays 1.
+  - The family `companions` (§ 26), within the scope `library`: a server names to its paired devices the
+    other servers that its owner chose, `GET <base>/v1/companions`, and hands each one that asks an invitation of theirs,
+    `POST <base>/v1/companions/{uid}/invitation`, for one device, an hour at most, with no more scopes than it has and the same
+    rating cap (`L-26-1` to `L-26.3-10`). Its user says yes once; the console then has both, as § 22.6 says.
+  - A server that moved is found again through its companions, by its `uid` and its pinned key (`L-26.3-9`).
+  - No directory of servers, and no list that anyone may read. Advice in Annex B.25. Vectors: `vectors/companions.json`.
+  - An older client ignores all of it. With an older server, `features.companions` is absent: a second server is added by
+    hand, as before. The companion itself needs nothing new: it gives an invitation of § 5.5.

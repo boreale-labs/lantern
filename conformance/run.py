@@ -32,7 +32,7 @@ the server and one's own account (checks_account.py): `about` and its icon,
 the account's devices and activity, signing out; and messages
 (checks_messages.py); an app's own backups (checks_app_backups.py); the games left for a
 console and the pages a web site links to (checks_pickups.py); the line for files
-(checks_queue.py);
+(checks_queue.py); a server's companions (checks_companions.py);
 and telemetry (checks_telemetry.py).
 With --static, it checks a static library instead
 (static_check.py). Each check prints PASS, FAIL, WARN (a SHOULD not met) or
@@ -55,7 +55,8 @@ request and by resumable upload, and deletes them before it ends. With
 `cheats.write`, it writes a cheat set for such a title, replaces it and
 deletes it. With `requests`, it asks for such a title twice (the second
 answer is the same request), then withdraws it. With `pickups`, it leaves a game for its own device,
-never for another, then withdraws it. With `admin`, it pairs two
+never for another, then withdraws it. With `companions`, it asks for one invitation to
+another server, which it neither uses nor shows, and which expires within the hour. With `admin`, it pairs two
 devices of its own through the administration API (one approved with a
 rating cap, one refused), makes an invitation and redeems it, and revokes
 what it paired and made; with --admin-writes, it also makes an account of
@@ -103,6 +104,7 @@ from urllib.parse import quote, unquote, urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import checks_account
 import checks_app_backups
+import checks_companions
 import checks_maintenance
 import checks_messages
 import checks_pickups
@@ -129,7 +131,7 @@ READABLE = "zstd, gzip" if zstd is not None else "gzip"
 VERSION = "0.11.0"
 FAMILIES = ("library", "titles", "changes", "sections", "homebrew", "saves", "cheats", "requests", "pairing",
             "signatures", "admin", "events", "peers", "sync", "encrypted_saves", "deltas", "account", "messages",
-            "app_backups", "telemetry", "pickups", "queue")
+            "app_backups", "telemetry", "pickups", "queue", "companions")
 LEVELS = ("core", "titles", "homebrew", "saves", "cheats", "requests", "account", "messages", "admin", "events", "peers",
           "sync", "encrypted_saves", "app_backups", "telemetry", "pickups", "deltas")    # SPEC.md § 17; and Lantern Static, for a static library
 LEVEL_NAMES = {"core": "Lantern Core", **{x: "+" + x for x in LEVELS[1:]}}
@@ -170,6 +172,7 @@ PROBES = {
     "telemetry": ("GET", "/v1/telemetry?page_size=1", None, "telemetry-entries"),
     "pickups": ("GET", "/v1/pickups?page_size=1", None, "pickups"),
     "queue": ("GET", "/v1/queue", None, "queue"),
+    "companions": ("GET", "/v1/companions", None, "companions"),
     "peers": ("GET", "/v1/grants/sha256/{sha256}", None, "grant"),
     "sync": ("GET", "/v1/sync", None, "sync"),
 }
@@ -314,6 +317,9 @@ REQS = {
     # The line for files (checks_queue.py).
     "queue.look": ["L-25.2-1", "L-25.2-2", "L-25.2-4"], "queue.file": ["L-25.1-2"],
     "queue.older": ["L-25.1-1", "L-25.1-3", "L-25.1-5"], "queue.leave": ["L-25.2-3", "L-25.4-2"],
+    # A server's companions (checks_companions.py).
+    "companions.list": ["L-26.1-1", "L-26.1-4"], "companions.closed": ["L-26-3"], "companions.unknown": ["L-26.2-7"],
+    "companions.invitation": ["L-26.2-1", "L-26.2-2", "L-26.2-3", "L-26.2-6", "L-26.2-8"],
     # Telemetry (checks_telemetry.py).
     "telemetry.limits": ["L-5.10-1", "L-5.10-46"], "telemetry.list": ["L-5.10-25", "L-5.10-34", "L-5.10-43"], "telemetry.closed": ["L-5.10-23"],
     "telemetry.refused": ["L-5.10-15", "L-5.10-20", "L-5.10-48"], "telemetry.cycle": ["L-5.10-16", "L-5.10-21"],
@@ -399,6 +405,11 @@ CLIENT_RULES = [
      "is not of its form"),
     ("25.5", ["L-25.5-6", "L-25.5-7", "L-25.5-8"], "It gives back a place it no longer needs, takes no second one, and uses a pass "
      "only when its user asks"),
+    ("26.3", ["L-26.3-1", "L-26.3-2", "L-26.3-3", "L-26.3-4"], "A client offers a companion it does not know, named by a server "
+     "of its user's, once, and adds it only after a yes"),
+    ("26.3", ["L-26.3-5", "L-26.3-6"], "The code of an invitation leaves only for the key and the uid named, with no way around"),
+    ("26.3", ["L-26.3-7", "L-26.3-8"], "What was agreed on one server is not on its companion, which stays when it is no longer named"),
+    ("26.3", ["L-26.3-9", "L-26.3-10"], "A server that moved is used only at the key pinned for it, or once its user said yes"),
     ("5.9", ["L-5.9-27"], "An admin app sends no part of a message that limits does not announce"),
     ("5.9", ["L-5.9-28", "L-5.9-35"], "A part of a message that a client cannot show is left out, its whole text is not"),
     ("5.9", ["L-5.9-29", "L-5.9-30", "L-5.9-31", "L-5.9-32"], "How much of the screen a message takes is its user's to say, server "
@@ -490,6 +501,11 @@ CLIENT_RULES = [
 ]
 # A server's rules the suite cannot see from outside, and why.
 UNSEEN = {
+    "L-26-1": "what two owners agreed on is known to them alone", "L-26-2": "as is where a server heard of another",
+    "L-26.1-2": "who has an account on another server is not the suite's to know",
+    "L-26.1-3": "how a server checked another is seen inside it", "L-26.1-5": "the suite asks from one network",
+    "L-26.1-6": "no server moves during a run", "L-26.2-4": "why an invitation was made is seen inside the server",
+    "L-26.2-5": "the suite asks for one invitation, not for eleven", "L-26.2-9": "what is revoked on another server is seen there",
     "L-25-1": "a mirror, a peer and a static library have no line to show",
     "L-25.1-4": "the suite cannot tell whether a line is open when it is refused",
     "L-25.1-6": "a line opens and a turn ends when others come, not the suite", "L-25.1-7": "what a server measures is seen inside it alone",
@@ -703,7 +719,7 @@ class Client:
 
 
 class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v09.Nine, checks_v11.Eleven, checks_account.Account,
-            checks_messages.Messages, checks_app_backups.AppBackups, checks_pickups.Pickups, checks_queue.Queue,
+            checks_messages.Messages, checks_app_backups.AppBackups, checks_pickups.Pickups, checks_queue.Queue, checks_companions.Companions,
             checks_telemetry.Telemetry, checks_several.Several, static_check.StaticChecks):
     version = VERSION
 
@@ -972,6 +988,14 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
                 self.check("queue.older", "25.1", "A client that does not say it can wait gets its bytes, and never queued; a "
                            "HEAD does not wait", self.c_queue_older)
                 self.check("queue.cleanup", "25.2", "The suite's place is given back", self.c_queue_leave)
+            if self.features(self.hello)["companions"]:
+                self.check("companions.list", "26.1", "The companions: valid, each once, never the server itself",
+                           self.c_companions_list)
+                self.check("companions.closed", "26", "Without a token, no word of them", self.c_companions_closed)
+                self.check("companions.unknown", "26.2", "An invitation to a server that is not in the list: 404",
+                           self.c_companions_unknown)
+                self.check("companions.invitation", "26.2", "An invitation: an hour at most, no scope the token lacks, "
+                           "never admin, the same rating cap, never cached", self.c_companions_invitation)
             self.check("files.unsatisfiable", "6.6", "A range outside the file gives 416 with Content-Range", self.c_416)
             self.check("files.unknown", "6.6", "An unknown file id gives 404 or 410", self.c_unknown_file)
             self.check("files.if-range", "6.6", "If-Range honoured; several ranges never multipart", self.c_if_range)
@@ -3330,6 +3354,7 @@ def bind_checks():
                             problem_detail=lambda r: problem_detail(r))
     checks_several.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_messages.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
+    checks_companions.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_queue.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_pickups.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_app_backups.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))

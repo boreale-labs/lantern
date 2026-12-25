@@ -106,7 +106,8 @@ DRAFTS = [
     ("0.11", "84f935ad4deaaf89bed166619d2794849f001294", 48),
 ]
 # In § 12's table, the case of a code whose row has more cases than codes, by words of it.
-ERROR_CASES = {"key_required": "without a device key", "account_frozen": "a frozen account"}
+ERROR_CASES = {"key_required": "without a device key", "account_frozen": "a frozen account",
+               "maintenance": "a maintenance", "queued": "whose turn has not come"}
 
 # The specification's informative translations (site/translations/), by
 # the catalogs whose spec/ page shows them; each says the English commit it

@@ -1,0 +1,1000 @@
+{
+ "about": "A server's companions (SPEC.md § 26). `lists`: the document of GET <base>/v1/companions, and the items a client reads of it. `offers`: of `items`, the uids that a client offers its user, by the servers it knows, the uids refused, and whether the server that names them is known only as a companion. `redeem`: whether the code of an invitation may go to a server whose handshake says `uid` and whose connection has the key `presented`, `vouched` whether the CA store takes its certificate. `opens`: what a server asks of a companion for a device, by its token. `moved`: what a client does at another address of a server that it has: use it, ask its user, or stop; `pinned` is the key it kept, null without one.",
+ "lists": [
+  {
+   "name": "Two companions",
+   "document": {
+    "schema": 1,
+    "items": [
+     {
+      "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+      "name": "Holiday house",
+      "urls": [
+       "https://holidays.example.org",
+       "https://192.168.8.20:8443"
+      ],
+      "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+     },
+     {
+      "uid": "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f",
+      "name": "Data centre shelf",
+      "urls": [
+       "https://shelf.example.net"
+      ]
+     }
+    ]
+   },
+   "reads": [
+    {
+     "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+     "name": "Holiday house",
+     "urls": [
+      "https://holidays.example.org",
+      "https://192.168.8.20:8443"
+     ],
+     "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+    },
+    {
+     "uid": "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f",
+     "name": "Data centre shelf",
+     "urls": [
+      "https://shelf.example.net"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "None",
+   "document": {
+    "schema": 1,
+    "items": []
+   },
+   "reads": []
+  },
+  {
+   "name": "No list",
+   "document": {
+    "schema": 1
+   },
+   "reads": []
+  },
+  {
+   "name": "Not an object",
+   "document": [
+    {
+     "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+     "name": "Holiday house",
+     "urls": [
+      "https://holidays.example.org",
+      "https://192.168.8.20:8443"
+     ],
+     "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+    }
+   ],
+   "reads": []
+  },
+  {
+   "name": "An item that is a text: left out",
+   "document": {
+    "schema": 1,
+    "items": [
+     "shelf",
+     {
+      "uid": "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f",
+      "name": "Data centre shelf",
+      "urls": [
+       "https://shelf.example.net"
+      ]
+     }
+    ]
+   },
+   "reads": [
+    {
+     "uid": "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f",
+     "name": "Data centre shelf",
+     "urls": [
+      "https://shelf.example.net"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Without uid: left out",
+   "document": {
+    "schema": 1,
+    "items": [
+     {
+      "name": "Holiday house",
+      "urls": [
+       "https://holidays.example.org",
+       "https://192.168.8.20:8443"
+      ],
+      "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+     },
+     {
+      "uid": "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f",
+      "name": "Data centre shelf",
+      "urls": [
+       "https://shelf.example.net"
+      ]
+     }
+    ]
+   },
+   "reads": [
+    {
+     "uid": "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f",
+     "name": "Data centre shelf",
+     "urls": [
+      "https://shelf.example.net"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Without name: left out",
+   "document": {
+    "schema": 1,
+    "items": [
+     {
+      "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+      "urls": [
+       "https://holidays.example.org",
+       "https://192.168.8.20:8443"
+      ],
+      "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+     },
+     {
+      "uid": "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f",
+      "name": "Data centre shelf",
+      "urls": [
+       "https://shelf.example.net"
+      ]
+     }
+    ]
+   },
+   "reads": [
+    {
+     "uid": "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f",
+     "name": "Data centre shelf",
+     "urls": [
+      "https://shelf.example.net"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Without urls: left out",
+   "document": {
+    "schema": 1,
+    "items": [
+     {
+      "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+      "name": "Holiday house",
+      "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+     },
+     {
+      "uid": "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f",
+      "name": "Data centre shelf",
+      "urls": [
+       "https://shelf.example.net"
+      ]
+     }
+    ]
+   },
+   "reads": [
+    {
+     "uid": "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f",
+     "name": "Data centre shelf",
+     "urls": [
+      "https://shelf.example.net"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Without spki: a CA vouches for it",
+   "document": {
+    "schema": 1,
+    "items": [
+     {
+      "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+      "name": "Holiday house",
+      "urls": [
+       "https://holidays.example.org",
+       "https://192.168.8.20:8443"
+      ]
+     }
+    ]
+   },
+   "reads": [
+    {
+     "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+     "name": "Holiday house",
+     "urls": [
+      "https://holidays.example.org",
+      "https://192.168.8.20:8443"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "An spki in upper case: left out, never read as one without",
+   "document": {
+    "schema": 1,
+    "items": [
+     {
+      "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+      "name": "Holiday house",
+      "urls": [
+       "https://holidays.example.org",
+       "https://192.168.8.20:8443"
+      ],
+      "spki": "4A5FD3E0C1B28796A5F4E3D2C1B0A9F8E7D6C5B4A39281706F5E4D3C2B1A0918"
+     },
+     {
+      "uid": "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f",
+      "name": "Data centre shelf",
+      "urls": [
+       "https://shelf.example.net"
+      ]
+     }
+    ]
+   },
+   "reads": [
+    {
+     "uid": "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f",
+     "name": "Data centre shelf",
+     "urls": [
+      "https://shelf.example.net"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "An spki too short: left out, never read as one without",
+   "document": {
+    "schema": 1,
+    "items": [
+     {
+      "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+      "name": "Holiday house",
+      "urls": [
+       "https://holidays.example.org",
+       "https://192.168.8.20:8443"
+      ],
+      "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8"
+     },
+     {
+      "uid": "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f",
+      "name": "Data centre shelf",
+      "urls": [
+       "https://shelf.example.net"
+      ]
+     }
+    ]
+   },
+   "reads": [
+    {
+     "uid": "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f",
+     "name": "Data centre shelf",
+     "urls": [
+      "https://shelf.example.net"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "An spki that is null: left out, never read as one without",
+   "document": {
+    "schema": 1,
+    "items": [
+     {
+      "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+      "name": "Holiday house",
+      "urls": [
+       "https://holidays.example.org",
+       "https://192.168.8.20:8443"
+      ],
+      "spki": null
+     },
+     {
+      "uid": "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f",
+      "name": "Data centre shelf",
+      "urls": [
+       "https://shelf.example.net"
+      ]
+     }
+    ]
+   },
+   "reads": [
+    {
+     "uid": "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f",
+     "name": "Data centre shelf",
+     "urls": [
+      "https://shelf.example.net"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Plain HTTP: that address is left out",
+   "document": {
+    "schema": 1,
+    "items": [
+     {
+      "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+      "name": "Holiday house",
+      "urls": [
+       "http://192.168.8.20:8080",
+       "https://holidays.example.org"
+      ],
+      "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+     }
+    ]
+   },
+   "reads": [
+    {
+     "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+     "name": "Holiday house",
+     "urls": [
+      "https://holidays.example.org"
+     ],
+     "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+    }
+   ]
+  },
+  {
+   "name": "A path: that address is left out",
+   "document": {
+    "schema": 1,
+    "items": [
+     {
+      "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+      "name": "Holiday house",
+      "urls": [
+       "https://holidays.example.org/lantern",
+       "https://holidays.example.org"
+      ],
+      "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+     }
+    ]
+   },
+   "reads": [
+    {
+     "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+     "name": "Holiday house",
+     "urls": [
+      "https://holidays.example.org"
+     ],
+     "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+    }
+   ]
+  },
+  {
+   "name": "A slash at the end: that address is left out",
+   "document": {
+    "schema": 1,
+    "items": [
+     {
+      "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+      "name": "Holiday house",
+      "urls": [
+       "https://holidays.example.org/",
+       "https://holidays.example.org"
+      ],
+      "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+     }
+    ]
+   },
+   "reads": [
+    {
+     "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+     "name": "Holiday house",
+     "urls": [
+      "https://holidays.example.org"
+     ],
+     "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+    }
+   ]
+  },
+  {
+   "name": "A user: that address is left out",
+   "document": {
+    "schema": 1,
+    "items": [
+     {
+      "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+      "name": "Holiday house",
+      "urls": [
+       "https://lea@holidays.example.org",
+       "https://holidays.example.org"
+      ],
+      "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+     }
+    ]
+   },
+   "reads": [
+    {
+     "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+     "name": "Holiday house",
+     "urls": [
+      "https://holidays.example.org"
+     ],
+     "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+    }
+   ]
+  },
+  {
+   "name": "A query: that address is left out",
+   "document": {
+    "schema": 1,
+    "items": [
+     {
+      "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+      "name": "Holiday house",
+      "urls": [
+       "https://holidays.example.org?a=1",
+       "https://holidays.example.org"
+      ],
+      "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+     }
+    ]
+   },
+   "reads": [
+    {
+     "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+     "name": "Holiday house",
+     "urls": [
+      "https://holidays.example.org"
+     ],
+     "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+    }
+   ]
+  },
+  {
+   "name": "Port 0: that address is left out",
+   "document": {
+    "schema": 1,
+    "items": [
+     {
+      "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+      "name": "Holiday house",
+      "urls": [
+       "https://holidays.example.org:0",
+       "https://holidays.example.org"
+      ],
+      "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+     }
+    ]
+   },
+   "reads": [
+    {
+     "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+     "name": "Holiday house",
+     "urls": [
+      "https://holidays.example.org"
+     ],
+     "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+    }
+   ]
+  },
+  {
+   "name": "A port above 65535: that address is left out",
+   "document": {
+    "schema": 1,
+    "items": [
+     {
+      "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+      "name": "Holiday house",
+      "urls": [
+       "https://holidays.example.org:65536",
+       "https://holidays.example.org"
+      ],
+      "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+     }
+    ]
+   },
+   "reads": [
+    {
+     "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+     "name": "Holiday house",
+     "urls": [
+      "https://holidays.example.org"
+     ],
+     "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+    }
+   ]
+  },
+  {
+   "name": "Upper case: that address is left out",
+   "document": {
+    "schema": 1,
+    "items": [
+     {
+      "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+      "name": "Holiday house",
+      "urls": [
+       "https://Holidays.example.org",
+       "https://holidays.example.org"
+      ],
+      "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+     }
+    ]
+   },
+   "reads": [
+    {
+     "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+     "name": "Holiday house",
+     "urls": [
+      "https://holidays.example.org"
+     ],
+     "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+    }
+   ]
+  },
+  {
+   "name": "Not a text: that address is left out",
+   "document": {
+    "schema": 1,
+    "items": [
+     {
+      "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+      "name": "Holiday house",
+      "urls": [
+       4,
+       "https://holidays.example.org"
+      ],
+      "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+     }
+    ]
+   },
+   "reads": [
+    {
+     "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+     "name": "Holiday house",
+     "urls": [
+      "https://holidays.example.org"
+     ],
+     "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+    }
+   ]
+  },
+  {
+   "name": "An IPv6 address",
+   "document": {
+    "schema": 1,
+    "items": [
+     {
+      "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+      "name": "Holiday house",
+      "urls": [
+       "https://[2001:db8::20]:8443"
+      ],
+      "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+     }
+    ]
+   },
+   "reads": [
+    {
+     "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+     "name": "Holiday house",
+     "urls": [
+      "https://[2001:db8::20]:8443"
+     ],
+     "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+    }
+   ]
+  },
+  {
+   "name": "No address of the form: left out",
+   "document": {
+    "schema": 1,
+    "items": [
+     {
+      "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+      "name": "Holiday house",
+      "urls": [
+       "http://192.168.8.20"
+      ],
+      "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+     }
+    ]
+   },
+   "reads": []
+  },
+  {
+   "name": "A uid of version 1: left out",
+   "document": {
+    "schema": 1,
+    "items": [
+     {
+      "uid": "0b8e4c12-7a3d-1f65-9e21-5c7d8a9b0e3f",
+      "name": "Holiday house",
+      "urls": [
+       "https://holidays.example.org",
+       "https://192.168.8.20:8443"
+      ],
+      "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+     }
+    ]
+   },
+   "reads": []
+  },
+  {
+   "name": "A uid twice: the first",
+   "document": {
+    "schema": 1,
+    "items": [
+     {
+      "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+      "name": "Holiday house",
+      "urls": [
+       "https://holidays.example.org",
+       "https://192.168.8.20:8443"
+      ],
+      "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+     },
+     {
+      "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+      "name": "Data centre shelf",
+      "urls": [
+       "https://shelf.example.net"
+      ]
+     }
+    ]
+   },
+   "reads": [
+    {
+     "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+     "name": "Holiday house",
+     "urls": [
+      "https://holidays.example.org",
+      "https://192.168.8.20:8443"
+     ],
+     "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+    }
+   ]
+  },
+  {
+   "name": "A field to come: left out",
+   "document": {
+    "schema": 1,
+    "items": [
+     {
+      "uid": "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f",
+      "name": "Data centre shelf",
+      "urls": [
+       "https://shelf.example.net"
+      ],
+      "country": "none"
+     }
+    ]
+   },
+   "reads": [
+    {
+     "uid": "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f",
+     "name": "Data centre shelf",
+     "urls": [
+      "https://shelf.example.net"
+     ]
+    }
+   ]
+  }
+ ],
+ "items": [
+  {
+   "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+   "name": "Holiday house",
+   "urls": [
+    "https://holidays.example.org",
+    "https://192.168.8.20:8443"
+   ],
+   "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+  },
+  {
+   "uid": "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f",
+   "name": "Data centre shelf",
+   "urls": [
+    "https://shelf.example.net"
+   ]
+  }
+ ],
+ "offers": [
+  {
+   "name": "Neither known",
+   "known": [
+    "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14"
+   ],
+   "refused": [],
+   "by_companion": false,
+   "offers": [
+    "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+    "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f"
+   ]
+  },
+  {
+   "name": "One known already, by any way",
+   "known": [
+    "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f"
+   ],
+   "refused": [],
+   "by_companion": false,
+   "offers": [
+    "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f"
+   ]
+  },
+  {
+   "name": "One refused before",
+   "known": [
+    "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14"
+   ],
+   "refused": [
+    "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f"
+   ],
+   "by_companion": false,
+   "offers": [
+    "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f"
+   ]
+  },
+  {
+   "name": "Both known",
+   "known": [
+    "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+    "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f"
+   ],
+   "refused": [],
+   "by_companion": false,
+   "offers": []
+  },
+  {
+   "name": "Named by a server known only as a companion",
+   "known": [
+    "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14"
+   ],
+   "refused": [],
+   "by_companion": true,
+   "offers": []
+  }
+ ],
+ "redeem": [
+  {
+   "name": "The key and the uid named",
+   "companion": {
+    "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+    "name": "Holiday house",
+    "urls": [
+     "https://holidays.example.org",
+     "https://192.168.8.20:8443"
+    ],
+    "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+   },
+   "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+   "presented": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918",
+   "vouched": false,
+   "may": true
+  },
+  {
+   "name": "Another key",
+   "companion": {
+    "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+    "name": "Holiday house",
+    "urls": [
+     "https://holidays.example.org",
+     "https://192.168.8.20:8443"
+    ],
+    "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+   },
+   "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+   "presented": "3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+   "vouched": false,
+   "may": false
+  },
+  {
+   "name": "Another key, that a CA vouches for",
+   "companion": {
+    "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+    "name": "Holiday house",
+    "urls": [
+     "https://holidays.example.org",
+     "https://192.168.8.20:8443"
+    ],
+    "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+   },
+   "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+   "presented": "3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+   "vouched": true,
+   "may": false
+  },
+  {
+   "name": "The key named, and another uid",
+   "companion": {
+    "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+    "name": "Holiday house",
+    "urls": [
+     "https://holidays.example.org",
+     "https://192.168.8.20:8443"
+    ],
+    "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+   },
+   "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+   "presented": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918",
+   "vouched": true,
+   "may": false
+  },
+  {
+   "name": "Without spki, and a CA vouches for it",
+   "companion": {
+    "uid": "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f",
+    "name": "Data centre shelf",
+    "urls": [
+     "https://shelf.example.net"
+    ]
+   },
+   "uid": "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f",
+   "presented": "3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+   "vouched": true,
+   "may": true
+  },
+  {
+   "name": "Without spki, and no CA does",
+   "companion": {
+    "uid": "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f",
+    "name": "Data centre shelf",
+    "urls": [
+     "https://shelf.example.net"
+    ]
+   },
+   "uid": "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f",
+   "presented": "3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+   "vouched": false,
+   "may": false
+  },
+  {
+   "name": "Without spki, and another uid",
+   "companion": {
+    "uid": "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f",
+    "name": "Data centre shelf",
+    "urls": [
+     "https://shelf.example.net"
+    ]
+   },
+   "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+   "presented": "3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+   "vouched": true,
+   "may": false
+  }
+ ],
+ "opens": [
+  {
+   "name": "The scopes of the token",
+   "token": {
+    "scopes": [
+     "library",
+     "saves"
+    ]
+   },
+   "opens": {
+    "scopes": [
+     "library",
+     "saves"
+    ]
+   }
+  },
+  {
+   "name": "Never admin",
+   "token": {
+    "scopes": [
+     "library",
+     "admin",
+     "messages"
+    ]
+   },
+   "opens": {
+    "scopes": [
+     "library",
+     "messages"
+    ]
+   }
+  },
+  {
+   "name": "Its rating cap",
+   "token": {
+    "scopes": [
+     "library"
+    ],
+    "rating_cap": {
+     "age": 12,
+     "unrated": "hide"
+    }
+   },
+   "opens": {
+    "scopes": [
+     "library"
+    ],
+    "rating_cap": {
+     "age": 12,
+     "unrated": "hide"
+    }
+   }
+  },
+  {
+   "name": "Its rating cap, of a system",
+   "token": {
+    "scopes": [
+     "library"
+    ],
+    "rating_cap": {
+     "system": "PEGI",
+     "rating": "12"
+    }
+   },
+   "opens": {
+    "scopes": [
+     "library"
+    ],
+    "rating_cap": {
+     "system": "PEGI",
+     "rating": "12"
+    }
+   }
+  }
+ ],
+ "moved": [
+  {
+   "name": "The key pinned",
+   "pinned": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918",
+   "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+   "said": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+   "presented": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918",
+   "vouched": false,
+   "does": "use"
+  },
+  {
+   "name": "Another key",
+   "pinned": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918",
+   "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+   "said": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+   "presented": "3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+   "vouched": false,
+   "does": "stop"
+  },
+  {
+   "name": "Another key, that a CA vouches for",
+   "pinned": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918",
+   "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+   "said": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+   "presented": "3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+   "vouched": true,
+   "does": "stop"
+  },
+  {
+   "name": "The key pinned, and another uid",
+   "pinned": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918",
+   "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+   "said": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f",
+   "presented": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918",
+   "vouched": false,
+   "does": "stop"
+  },
+  {
+   "name": "None pinned, and a CA vouches for it",
+   "pinned": null,
+   "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+   "said": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+   "presented": "3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+   "vouched": true,
+   "does": "ask"
+  },
+  {
+   "name": "None pinned, and no CA does",
+   "pinned": null,
+   "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+   "said": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+   "presented": "3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817",
+   "vouched": false,
+   "does": "stop"
+  }
+ ]
+}

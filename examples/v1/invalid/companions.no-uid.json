@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "items": [
+    {
+      "name": "Holiday house",
+      "urls": [
+        "https://holidays.example.org",
+        "https://192.168.8.20:8443"
+      ],
+      "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"
+    }
+  ]
+}

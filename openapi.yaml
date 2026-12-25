@@ -770,6 +770,24 @@ paths:
         "200": { description: "The place, with its priority.", content: { application/json: { schema: { $ref: "schemas/v1/queue.json" } } } }
         "409": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
+  /v1/companions:
+    get:
+      summary: The other servers that this one names to the calling device (§ 26.1, scope library)
+      description: "To a token bound to a device key alone. It holds no code, and does not say who paired there."
+      responses:
+        "200": { description: "The companions, in the order advised.", content: { application/json: { schema: { $ref: "schemas/v1/companions.json" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/companions/{uid}/invitation:
+    post:
+      summary: Ask for an invitation to a companion, for the calling device (§ 26.2, scope library)
+      description: "Without a body. For one device, an hour at most, with no more scopes than the calling token and its rating cap. Never cached."
+      parameters: [ { name: uid, in: path, required: true, schema: { type: string, format: uuid } } ]
+      responses:
+        "201": { description: "An invitation of the companion (§ 5.5).", content: { application/json: { schema: { $ref: "schemas/v1/companion-invitation.json" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
   /v1/pickups/consoles:
     get:
       summary: The account's consoles that said what they do with a game left for them (§ 23.1, scope pickups)
