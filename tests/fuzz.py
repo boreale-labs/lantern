@@ -38,7 +38,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
-from server import cdc, ed25519, mdns, nro, parts, peer, signatures, telemetry
+from server import cdc, ed25519, mdns, nro, offline, parts, peer, signatures, telemetry
 from server import lantern_server as ls
 
 ls.log = lambda msg: None
@@ -239,6 +239,7 @@ def t_datagram(rng):
 
 
 GRANT = {}
+PERMIT = {}
 
 
 def t_grant(rng):
@@ -247,6 +248,22 @@ def t_grant(rng):
         GRANT["grant"] = ls.make_grant(SEED, Server.uid, "0" * 64, 10, 4102444800)
     doc = ls.read_grant(text(rng, GRANT["grant"]), {Server.uid: GRANT["key"]}, now=0)
     assert doc is None or (doc["uid"] == Server.uid and isinstance(doc["sha256"], str))
+
+
+def t_permit(rng):
+    if not PERMIT:
+        PERMIT.update(key=ed25519.public_key(SEED), files=["0" * 64, "1" * 64, "2" * 64])
+        PERMIT["permit"] = offline.make(SEED, {"account": "a_7Qm2Zt9wK4", "count": 3, "exp": 4102444800, "iat": 0, "purpose": offline.PERMIT,
+                                               "key": base64.b64encode(PERMIT["key"]).decode(), "root": offline.root(PERMIT["files"]),
+                                               "uid": Server.uid})
+        PERMIT["withdrawn"] = offline.sign_withdrawn(SEED, Server.uid, 1, {"k": 1}, {"0" * 64: 1})
+    sent = text(rng, PERMIT["permit"])
+    doc = offline.read(sent, offline.PERMIT, Server.uid, PERMIT["key"], 0)
+    assert doc is None or doc["count"] == 3
+    place = offline.read_proof(text(rng, offline.proof_text(PERMIT["files"], "1" * 64)))
+    assert place is None or not offline.leads_to("3" * 64, place[0], 3, place[1], offline.root(PERMIT["files"]))
+    got = offline.read_withdrawn(json_mutant(rng, PERMIT["withdrawn"]), Server.uid, PERMIT["key"])
+    assert got is None or got["iat"] == 1
 
 
 def t_sync(rng):
@@ -392,7 +409,7 @@ def t_message_parts(rng):
 
 TARGETS = {"document": t_document, "manifest": t_manifest, "nro": t_nro, "homebrew-json": t_homebrew_json,
            "rating-cap": t_rating_cap, "signature": t_signature, "headers": t_headers, "datagram": t_datagram,
-           "grant": t_grant, "sync": t_sync, "encryption": t_encryption, "mdns": t_mdns, "peer-datagram": t_peer_datagram,
+           "grant": t_grant, "permit": t_permit, "sync": t_sync, "encryption": t_encryption, "mdns": t_mdns, "peer-datagram": t_peer_datagram,
            "canonical": t_canonical, "chunk-index": t_chunk_index, "cut": t_cut, "telemetry": t_telemetry,
            "message-parts": t_message_parts}
 

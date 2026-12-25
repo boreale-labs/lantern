@@ -435,11 +435,12 @@ without a token. [L-4.2-1]
               "pairing": 1, "signatures": 1, "admin": 0, "events": 1,
               "peers": 1, "sync": 0, "encrypted_saves": 1, "deltas": 1,
               "account": 1, "messages": 1, "app_backups": 0,
-              "telemetry": 0, "pickups": 0, "queue": 1,
+              "telemetry": 0, "pickups": 0, "queue": 1, "offline": 1,
               "companions": 0},
  "pages": ["title"],
  "auth": {"bearer_only": true, "skew": 300},
  "peers": {"key": "<base64 of 32 bytes>", "grant_lifetime": 600},
+ "offline": {"lifetime": 604800, "peers": true},
  "limits": {"page_size": 500, "save_body": 8388608,
             "save_size": 1073741824, "saves_kept_per_title": 10,
             "heartbeat": 15, "event_streams": 2, "wait": 60,
@@ -502,8 +503,9 @@ without a token. [L-4.2-1]
 - `telemetry`, with the family `telemetry`: the sections the server wants, and
   what it does with them (§ 5.10).
 - `peers`, with the family `peers`: the public key of the server's grants
-  and their lifetime (§ 19.3). `static`, in a static library's handshake
-  only (§ 21.2).
+  and their lifetime (§ 19.3). `offline`, with the family `offline`: how long a
+  permit is good, and whether consoles take them (§ 27). `static`, in a static
+  library's handshake only (§ 21.2).
 - A call without a token to a private server returns the document with
   `account.state` `anonymous` and every feature at 0 but `pairing` and
   `signatures`, so a client can show the server's name and pair. A frozen
@@ -3221,10 +3223,10 @@ that status. [L-12-2] Its `type` is the code's page,
 |---|---|---|
 | 400 | `bad_request`, `key_required` | A malformed query or body, a parameter given twice, a body that is not I-JSON (§ 2.3, § 2.4); a cursor or `since` token the server never gave; a platform missing where one is needed; a message that is blank, holds a control character or has no one recipient (§ 5.9); an app's backup in clear (§ 9.5); a pairing without a device key, on a server that issues only bound tokens (§ 5.4) |
 | 401 | `unauthorized`, `signature_required`, `signature_invalid`, `signature_expired`, `signature_replayed` | No token where one is needed, or an unknown, revoked or expired one (with `WWW-Authenticate: Bearer`); a bound token without a signature (§ 5.4); a signature that does not verify or is not of the form § 5.4 gives; a signature's `created` outside the server's window; a signature's `nonce` seen before |
-| 403 | `forbidden`, `account_frozen` | A scope missing; an app's backup sent to a server that takes no new one (§ 9.5); telemetry none of whose uses the server makes (§ 5.10); a frozen account; a peer's grant missing or not valid (§ 19.4); another device's `installed` (§ 20.4); `auto` from a capped console, another console's pickup (§ 23) |
+| 403 | `forbidden`, `account_frozen` | A scope missing; an app's backup sent to a server that takes no new one (§ 9.5); telemetry none of whose uses the server makes (§ 5.10); a frozen account; a peer's grant missing or not valid (§ 19.4); a permit that a holder does not take, a card its server does not give (§ 27); another device's `installed` (§ 20.4); `auto` from a capped console, another console's pickup (§ 23) |
 | 404 | `not_found` | |
 | 405 | `bad_request` | A method the route does not take (with `Allow`) |
-| 409 | `conflict` | An upload's offset that is not the server's (with `Upload-Offset`); a cheat set or an account that exists already (§ 10, § 5.7); an account that cannot be deleted (§ 5.7); a sync write of another generation (§ 20.4); a decision on a request no longer open (§ 11); a `client_id` used for another message (§ 5.9) or for other pickups (§ 23.2); a step a pickup cannot take (§ 23.3); a pass without a place, or with none left (§ 25.4) |
+| 409 | `conflict` | An upload's offset that is not the server's (with `Upload-Offset`); a cheat set or an account that exists already (§ 10, § 5.7); an account that cannot be deleted (§ 5.7); a sync write of another generation (§ 20.4); a decision on a request no longer open (§ 11); a `client_id` used for another message (§ 5.9) or for other pickups (§ 23.2); a step a pickup cannot take (§ 23.3); a pass without a place, or with none left (§ 25.4); a card for the `peer` of another device (§ 27.5) |
 | 410 | `gone` | An expired cursor, `since` token, event id, sync revision, pairing, invitation or file id; telemetry its user stopped (§ 5.10) |
 | 412 | `precondition_failed` | A sync write whose `If-Match` is not the collection's (§ 20.4) |
 | 413 | `too_large` | A save or a chunk above the server's limit; a sync collection full (§ 20.5); a message above `limits.message_size` (§ 5.9); an app's backup above `limits.app_backup_size`, or an account full of them (§ 9.5); telemetry above `limits.telemetry_size` (§ 5.10) |
@@ -3272,7 +3274,8 @@ A client MUST bound what it reads. [L-13-1] A server MUST stay within:
 | `Signature-Input`, `Signature` | 1 KiB each |
 | An event's `data` (§ 18) | 4 KiB |
 | A file's `mirrors` (§ 19.2), a grant's `sources` (§ 19.7) | 8 |
-| A grant (§ 19.3) | 1 KiB |
+| A grant (§ 19.3), a permit, a card, `Lantern-Proof` (§ 27) | 1 KiB |
+| A permit's list of files (§ 27.2); each list of what was withdrawn (§ 27.3) | 100,000; 50,000 |
 | `Lantern-Pace` (§ 6.7) | 256 bytes |
 | `title_ids`, `consoles` left at once (§ 23.2) | 8; 32 |
 | A shared list (§ 24.2) | 50,000 ids |
@@ -3300,7 +3303,7 @@ that depend on the platform or the language also vary on
 `Lantern-Platform` and `Accept-Language`, and compressed ones on
 `Accept-Encoding` (§ 2.1). [L-14-2]
 
-What an address names by the SHA-256 of what it carries never changes: the server's icon (§ 4.2), the images of § 7.1, the chunk indexes of § 22.1 and the files of a static library or a peer (§ 19.2, § 21). A server SHOULD answer these with a long `max-age` and `immutable` (RFC 8246), `private` as the others when the caller's grants decide who may read them, so that a client never revalidates them. [L-14-5]
+What an address names by the SHA-256 of what it carries never changes: the server's icon (§ 4.2), the images of § 7.1, the chunk indexes of § 22.1, a permit's list (§ 27.2) and the files of a static library or a peer (§ 19.2, § 21). A server SHOULD answer these with a long `max-age` and `immutable` (RFC 8246), `private` as the others when the caller's grants decide who may read them, so that a client never revalidates them. [L-14-5]
 
 ## 15. Security and privacy
 
@@ -3326,6 +3329,9 @@ What an address names by the SHA-256 of what it carries never changes: the serve
   a peer, or a mirror that asks for one, serves only files, by their hash,
   to the holders of a grant (§ 19). A mirror learns the address a file is
   read from, and which file, never whose account or device it is (§ 19.7).
+- When the server is away, a device reads what it could read already, for some days,
+  by a permit that only its own key uses. A right withdrawn meanwhile lasts until the
+  permit ends, at a holder that is cut off too (§ 27.7).
 - What a server says of its maintenance, and that one is planned, is for those
   who may read something of it (§ 4.4).
 - A server says that it slows a file in a word, and tells a limit placed on an
@@ -3486,10 +3492,33 @@ elsewhere, an impostor on the network).
 - Not protected: over plain HTTP on a private network, an impostor or whoever
   listens reads the grant, worth that one file until it expires.
 
+**A permit in the wrong hands** (§ 27: a permit copied, a console stolen or revoked
+while the server is away, a console that would read more than its share).
+
+- Protected: a permit is worth nothing without its device's key, and each request is
+  signed for one holder, one file and one moment (§ 27.4); it names only files its
+  device could read, and shows a holder the one it asks for (§ 27.2); it ends in
+  `offline.lifetime` seconds, 30 days at most; a holder that reaches its server refuses
+  what was withdrawn within a minute, and one that does not, what was withdrawn before
+  its last visit (§ 27.3); who may not read a file does not learn that a holder has it.
+- Not protected: while a holder is cut off from the server, a device that was revoked or
+  stolen since, or whose rating cap was lowered, still reads there what it could read,
+  until its permit ends (§ 27.7); a holder whose clock is late gives it that much
+  longer; a holder can tie together what one device or one account asks it for.
+
+**An impostor among the consoles nearby, while the server is away.**
+
+- Protected: a client sends a permit only to a peer whose certificate the server signed a
+  card for, over that very connection, and asks its user nothing (§ 27.5); what it
+  receives is checked by the hashes it had from its server.
+- Not protected: a member's own console has a card, and learns which file is asked of it,
+  from which address; a card stays good until it ends, for a console revoked since.
+
 **Someone on the LAN, against a peer** (a guest's laptop, a smart TV).
 
 - Protected: a peer serves nothing without a grant of a server it paired
-  with, for that very file, valid a few minutes (§ 19.3, § 19.4); it
+  with, for that very file, valid a few minutes (§ 19.3, § 19.4), or a permit
+  that its holder's key signs for (§ 27.4); it
   serves only apps and homebrew packages it holds whole, by their hash,
   never a save, a key, a token or a path (§ 19.4); it is off unless its
   user turns it on, answers its own networks only, and limits its
@@ -3637,6 +3666,7 @@ reference peer.
 | `+admin` | Administration, invitations, rating caps, deleting accounts (§ 5.5–5.7), and deciding requests when requests are offered (§ 11) |
 | `+events` | Events: the stream, long polling and their limits (§ 18) |
 | `+peers` | Grants, mirrors and sources (§ 19.2, § 19.3, § 19.7); with `--peer`, the peer's profile (§ 19.4) |
+| `+offline` | The permits of a server: their form, their list, what was withdrawn, cards (§ 27) |
 | `+sync` | Sync: collections, the merge rule, deletion (§ 20) |
 | `+encrypted_saves` | End-to-end encrypted backups kept as sent (§ 9.4) |
 | `+app_backups` | An app's own backups, always encrypted: kept as sent, refused in clear, limited, erased (§ 9.5) |
@@ -3662,7 +3692,7 @@ registry by a pull request with its report.
 **Test vectors** (`vectors/`), for the libraries of clients and servers:
 signed requests (§ 5.4), homebrew signatures (§ 8.4), a server's icon (§ 4.2), SPKI fingerprints
 (§ 5.3), paths (§ 8.2), `version_code` per profile (Annex A),
-requirements (§ 8.7), an app's `requires` and `includes` (§ 6.1, § 6.3), the consoles a package is made for (§ 6.1, § 8.2), rating caps (§ 5.6), what a client shows of a message (§ 5.9), telemetry (§ 5.10), what slows a download (§ 5.10, § 6.7), a maintenance (§ 4.4), the games left for a console (§ 23), links from a site (§ 24), a line (§ 25), a server's companions (§ 26), encrypted backups and recovery
+requirements (§ 8.7), an app's `requires` and `includes` (§ 6.1, § 6.3), the consoles a package is made for (§ 6.1, § 8.2), rating caps (§ 5.6), what a client shows of a message (§ 5.9), telemetry (§ 5.10), what slows a download (§ 5.10, § 6.7), a maintenance (§ 4.4), the games left for a console (§ 23), links from a site (§ 24), a line (§ 25), a server's companions (§ 26), permits, proofs, cards and what was withdrawn (§ 27), encrypted backups and recovery
 phrases (§ 9.4), an app's own backups (§ 9.5), grants (§ 19.3) and their sources (§ 19.7), sync's merge rule (§ 20.4), canonical
 JSON (§ 2.3), the static layout (§ 21.1), chunks and their indexes
 (§ 22) and one file from several servers (§ 22.6), each case with what a reader decides.
@@ -3818,7 +3848,8 @@ A client may thus take a file of its library from somewhere nearer than its
 server: a **mirror** the server names, or a **peer**, a paired console on
 the same network that holds it already. Only files go that way, by their
 hash: apps and homebrew packages, never a save backup, a document, or
-anything named by a path.
+anything named by a path. When the server is away, no grant is made: § 27 says
+how a client goes on.
 
 ### 19.1 What a client checks, whatever the source
 
@@ -3831,7 +3862,7 @@ anything named by a path.
 - A client MUST NOT send a mirror or a peer its token, its signatures, a
   cookie or any credential of its server (§ 2); a peer (§ 19.4), or a
   mirror named in a grant's `sources` (§ 19.7), gets a grant, and nothing
-  else. [L-19.1-2]
+  else, but for a permit and what goes with it (§ 27.4). [L-19.1-2]
 - A client SHOULD stop reading from a source once it gave more bytes than
   the size, and take the file from its server when what a source gave
   fails its check. [L-19.1-3]
@@ -3888,8 +3919,8 @@ this grant (§ 19.7).
   and `peers.grant_lifetime` at most 900. [L-19.3-2] A grant names one
   file of one server: whoever holds it may read that file from a peer, as
   its holder could from its server.
-- The grant key MUST serve grants alone and stay on the server, its public
-  key, `peers.key`, the same for every caller. [L-19.3-3] A server
+- The grant key MUST sign grants and the statements of § 27 alone, each with
+  its own `purpose`, and stay on the server, its public key, `peers.key`, the same for every caller. [L-19.3-3] A server
   changes it only when it leaks: a peer then refuses its grants until it
   reads the handshake again.
 
@@ -3903,15 +3934,15 @@ A peer has one route, under a base path of its own (the `base` of its
 discovery reply): `GET <peer base>/v1/blobs/sha256/{hex}`, with
 `Lantern-Grant: <grant>` → the file whose SHA-256 is `<hex>`, served as
 § 6.6 says: `Range`, a strong `ETag`, `Repr-Digest`, `Content-Length`,
-`Accept-Ranges`; `HEAD` alike.
+`Accept-Ranges`; `HEAD` alike. One that takes permits has more (§ 27.4, § 27.5).
 
 A peer MUST:
 
 - serve a file only with a grant that verifies with the `peers.key` of the
   server whose `uid` it names, a server it paired with and whose handshake
   it read over the pinned connection (§ 5.3), whose `exp` is not past by its
-  clock and whose `sha256` is the path's, and answer `403` `forbidden`
-  otherwise; [L-19.4-1]
+  clock and whose `sha256` is the path's, or with a permit it checked as § 27.4
+  says, and answer `403` `forbidden` otherwise; [L-19.4-1]
 - serve only files it holds whole, whose size and SHA-256 it checked against
   its server's document, and only apps and homebrew packages: never a save
   backup, a key, a token, a document or anything named by a path; a file it
@@ -3999,6 +4030,8 @@ certificate of the connection it will use, and puts the peer in one state:
 - A client MUST decide this before it sends a peer a grant or anything but
   the TLS handshake, over the very connection it then uses, and MUST NOT
   send the grant in the states that ask until its user chose. [L-19.6-1]
+  A peer that its server vouches for by a card is in none of these states: it
+  may read the card first, which tells the peer nothing (§ 27.5).
   It computes the fingerprint from the certificate that connection
   presents, in the way § 5.3 says; it ignores the certificate's dates,
   names and chain, which no one vouches for, and still offers no protocol
@@ -4150,8 +4183,8 @@ its server names, whatever network the client is on:
 - It MUST serve a file, as § 6.6 says, only with a grant that verifies with
   the `peers.key` of its server, read over a connection it authenticated,
   whose `exp` is not past by its clock when the request begins and whose
-  `sha256` is the file's, and answer `403` `forbidden` otherwise, without
-  `WWW-Authenticate`. [L-19.7-13]
+  `sha256` is the file's, or with a permit it checked as § 27.4 says, and answer
+  `403` `forbidden` otherwise, without `WWW-Authenticate`. [L-19.7-13]
 - It MUST serve only files it holds whole, whose size and SHA-256 it checked
   against its server's document, and answer `404` `not_found` for any other.
   [L-19.7-14] It may drop a file at any time, whatever grants are running for
@@ -4177,7 +4210,8 @@ the first chunk that fails, 4 MiB at most with § 22.4's chunker, or at the
 end of the file without an index; the client then goes on elsewhere. The
 worst a mirror can do is waste time, and the client's server is always the
 last source. A mirror that cannot reach its server still serves the holders
-of a grant until it expires; no new grant is made while the server is away.
+of a grant until it expires; no new grant is made while the server is away, which
+is what permits are for (§ 27).
 
 ## 20. Sync (feature `sync`)
 
@@ -4410,6 +4444,9 @@ file (§ 19). Each chunk is checked by its SHA-256, and the file put
 together by its app's or package's `sha256`, before anything of it is
 installed; a client that cannot use an index reads the whole file, as
 without this family. Save backups are not concerned.
+
+A client that kept an app's or a package's `chunks` can take the index itself from
+a mirror or a peer (§ 27.4): its `size` and `sha256` say whether it is the right one.
 
 An index serves a second end: a client that reads a whole file from a mirror
 or a peer can check it as it goes, chunk by chunk, instead of at its end
@@ -5237,6 +5274,360 @@ new host. [L-26.3-10]
 
 Advice in Annex B.25. Test vectors: `vectors/companions.json`.
 
+## 27. When the server is away (feature `offline`)
+
+A grant (§ 19.3) lives for minutes, and only the server makes one: when the
+server stops, or the internet does, a mirror in the next room holds the game
+and may not give it. With this family a server signs in advance, for a device
+that is paired with it, a **permit**: what this device may read, for some days.
+A mirror or a peer that holds a file, a **holder** here, serves it on that
+permit while the server does not answer.
+
+It is a fallback. While the server answers, a client goes by it and by its
+grants, as without this section. It opens nothing new: a permit names only
+files that its device could have read from its server the day before. What it
+costs is said in § 27.7: a right that is withdrawn while a holder is cut off
+from the server lasts, there, until the permit ends.
+
+A server offers `offline` only with the family `peers`, whose key signs all of
+this, and with accounts. `features.offline` MUST be 0 for a caller without a
+token, or whose token no key binds (§ 5.4). [L-27-1] A server's owner can turn
+the family off, and a static library (§ 21) has none. The handshake (§ 4.2)
+says, to a caller that has it:
+
+```json
+"offline": {"lifetime": 604800, "peers": true}
+```
+
+`lifetime`: for how many seconds a permit is good, 3600 to 2592000 (30 days);
+7 days is a good default. `peers`: whether the server's owner lets consoles
+give files on a permit (§ 27.5), `false` when it is absent; mirrors do in any
+case.
+
+### 27.1 A permit
+
+`GET <base>/v1/offline`, with the scope `library`, from a device whose token is
+bound to a key →
+
+```json
+{"schema": 1,
+ "permit": "eyJhY2NvdW50IjoiYV83UW0y…Iq9k",
+ "expires": "2026-11-06T09:30:00Z",
+ "files": {"url": "<base>/v1/offline/files/91c2e07a…", "count": 5120},
+ "mirrors": [{"url": "https://north.example.org/lantern", "spki": "4a5fd3e0…"}]}
+```
+
+- `permit`: `<payload>.<signature>`, as a grant is written (§ 19.3) and signed by
+  the same key, `peers.key`. The payload is the UTF-8 bytes of the JSON object
+  `{"account":"<id>","count":<files>,"exp":<Unix seconds>,"iat":<Unix seconds>,"key":"<base64 of 32 bytes>","purpose":"lantern-permit-1","root":"<hex>","uid":"<server's uid>"}`,
+  with these keys in this order and no space.
+- `iat` and `exp`: when it was made, and when it ends, which `expires` repeats
+  for people. `key`: the public key of the device (§ 5.4). `uid`: the server's
+  (§ 4.2). `count` and `root`: the list of files (§ 27.2).
+- `account`: 8 to 64 characters of base64url, the same for the devices of one
+  account, so that a console can give to its own account alone. It says
+  nothing else.
+- `mirrors`, optional: at most 8 mirrors that take permits, in the order to try
+  them. `url` is the mirror's base: a file is at
+  `<url>/v1/blobs/sha256/{hex}`. `spki` is that of § 19.7.
+
+The rules of the server:
+
+- It MUST list in a permit only the files that it would serve the device at that
+  moment: of its scopes and platform (§ 4.3), within its rating cap (§ 5.6).
+  [L-27.1-1]
+- It MUST bind the permit to the key of the calling device, [L-27.1-2] and answer
+  `403` `forbidden` to a device without one.
+- `exp` MUST be `offline.lifetime` seconds after `iat` at most. [L-27.1-3]
+- `account` MUST be drawn at random or made with a secret of the server, [L-27.1-4]
+  and MUST NOT be the account's name or an id that another document of this text
+  shows. [L-27.1-7]
+- It MUST name as a mirror only one that asks for a grant or a permit, by an
+  `https` address, with nothing in it that names the caller. [L-27.1-5] That
+  mirror may be another server of the same owner, such as a companion (§ 26), which takes these permits as
+  any mirror does (§ 27.4). § 19.7 says when to name a private address
+  (`L-19.7-4`).
+
+The answer is of the moment and of one device: a server MUST send it with
+`Cache-Control: no-store`. [L-27.1-6]
+
+### 27.2 The list of files
+
+`GET <base>/v1/offline/files/{root}`, with the same scope → the list that a permit
+stands for:
+
+```json
+{"schema": 1, "files": ["0a41…", "3a7bd3e2…", "f0c7…"]}
+```
+
+`files` holds the SHA-256 of each file, an app's (§ 6.1) or a homebrew's package
+(§ 8.2), each once, in ascending order; 100,000 at most. A permit does not carry
+it: it carries `root`, the root of a Merkle tree over the list, built as RFC 9162
+§ 2.1.1 builds its own, with SHA-256. The leaves are the files in their order.
+
+- The hash of a leaf is the SHA-256 of a byte `00` and the 32 bytes of the
+  file's SHA-256.
+- The hash of a node is the SHA-256 of a byte `01`, the hash on its left and the
+  hash on its right.
+- A tree of n leaves, n above 1, has on its left the tree of the first k, k the
+  largest power of two below n, and on its right the tree of the others.
+- The root of an empty list is the SHA-256 of nothing.
+
+`count` is the number of leaves. The device can then prove that a file is in the
+list by a few hashes, without showing the others: 13 of them, 416 bytes, for
+5,000 files.
+
+- A server MUST answer with the list whose root is `{root}` when it is the one a
+  permit made now for this device would have, and `404` otherwise. [L-27.2-1]
+  The list only changes with the library: a client that has the one of `root`
+  need not read it again.
+- A client MUST check that the list has the permit's `count` and `root` before
+  it keeps it, [L-27.2-2] and asks for a new permit, once, when the list answers
+  `404` or differs: the library changed between the two.
+
+### 27.3 What was withdrawn
+
+A permit cannot be called back. The server says instead which ones no longer
+count, in a list that each holder reads at each visit.
+
+`GET <base>/v1/offline/withdrawn`, with the scope `library` →
+
+```json
+{"schema": 1, "purpose": "lantern-withdrawn-1", "uid": "6f1c2a8e-…",
+ "iat": 1793345400,
+ "keys": [["Zp3pS0eHqf…", 1793345100]],
+ "files": [["5f0e9c1d…", 1793340000]],
+ "signature": "<base64 of 64 bytes>"}
+```
+
+- `keys`: devices, each by its key's thumbprint (the `keyid` of § 5.4) and a time.
+  A permit of that key whose `iat` is that time or before opens nothing.
+- `files`: files, each by its SHA-256 and a time. A permit whose `iat` is that
+  time or before does not open that file.
+- Each list is sorted by its first value, which it holds once, and has 50,000
+  entries at most. `iat`: when the list last changed, in Unix seconds.
+- `signature`: the Ed25519 signature, by the key `peers.key`, of the document
+  without `signature`, in canonical JSON (§ 2.3).
+
+The rules of the server:
+
+- It MUST add a device to `keys`, before it answers another request of this
+  section, when the device is revoked, its account is frozen or deleted, or a file
+  that one of its permits lists is now refused to it: hidden, above its cap, taken
+  out of the library. [L-27.3-1] It MAY use `files` instead for a file that it no
+  longer serves to anyone.
+- It MUST keep an entry until each permit that the entry ends has expired,
+  [L-27.3-2] through a restart too, and MAY then drop it.
+- A permit that it makes for a device after it withdrew others MUST have a later
+  `iat` than the times given there for that key and for the files it lists.
+  [L-27.3-3]
+- `iat` MUST grow each time the document changes. [L-27.3-4]
+
+A file that is away for a moment, on a disk that was unplugged, need not be
+withdrawn. `files` tells whoever reads it which files left a library, by their
+SHA-256 alone; `keys` tells nothing of whose device it was.
+
+### 27.4 Asking a holder
+
+A holder has the route of a peer (§ 19.4), `GET <holder base>/v1/blobs/sha256/{hex}`,
+and answers it for a permit as for a grant. The request carries four things and
+no `Lantern-Grant`:
+
+```http
+GET /lantern/v1/blobs/sha256/3a7bd3e2… HTTP/1.1
+Host: north.example.org
+Lantern-Permit: eyJhY2NvdW50IjoiYV83UW0y…Iq9k
+Lantern-Proof: 1203;path=:<base64 of the hashes>:
+Lantern-Holder: 4a5fd3e0…
+Signature-Input: lantern=("@method" "@target-uri" "lantern-permit" "lantern-proof" "lantern-holder");created=1793345400;nonce="tQ0Vb3Yt7sXx2c1mZ8kq4A";keyid="Zp3pS0eHqf…";alg="ed25519"
+Signature: lantern=:<base64 of the 64 bytes>:
+```
+
+- `Lantern-Permit`: the permit.
+- `Lantern-Proof`: an Item of RFC 9651, the place of the file in the list, from 0,
+  as an Integer. Its parameter `path`, a Byte Sequence, is the audit path of
+  RFC 9162 § 2.1.3: the hashes that lead from the leaf to the root, 32 bytes each,
+  the nearest to the leaf first. With one file in the list, it is empty.
+- `Lantern-Holder`: whom the request is for: the fingerprint of the certificate
+  that the holder shows on this connection (§ 5.3), 64 lower-case hex digits, or
+  `none` over plain HTTP on loopback.
+- The signature is that of § 5.4, by the device's key, with these five components
+  in this order, the same parameters and the same label.
+
+A holder checks a proof as RFC 9162 § 2.1.3.2 says. From the place `f`, the
+permit's `count` less one `s`, and the hash of the leaf `r`, it takes each hash
+`p` of the path:
+
+1. when `s` is 0, the proof is wrong;
+2. when `f` is odd or equal to `s`, `r` becomes the node of `p` and `r`, then,
+   while `f` is even and not 0, `f` and `s` are halved; otherwise `r` becomes the
+   node of `r` and `p`;
+3. `f` and `s` are halved, rounded down.
+
+At the end, `s` is 0 and `r` is the `root` of the permit. A place that is not
+below `count` is wrong at once.
+
+**What a holder does.** Before it serves a file on a permit, a holder:
+
+- MUST check that the permit is of the form above, 1 KiB at most, and verifies by
+  the `peers.key` of the server whose `uid` it names, its own server, whose
+  handshake it read over a connection it authenticated; [L-27.4-1]
+- MUST check that `exp` is not past, by the later of its own clock and the last
+  time that this server gave it: the `Date` of an answer, or the `iat` of a
+  statement that verified; [L-27.4-2]
+- MUST check the signature as § 5.4 says, its `keyid` that of the permit's `key`,
+  its `created` within 300 seconds of the time of the holder's own `Date`, its
+  nonce not seen for 600 seconds; [L-27.4-3]
+- MUST check that the proof leads from the file of the path to the `root` of the
+  permit; [L-27.4-4]
+- MUST check that `Lantern-Holder` is the fingerprint of its own certificate;
+  [L-27.4-11] a mirror whose certificate another program holds, or changes, MAY
+  check instead that the host of `@target-uri` is its own name. A holder that
+  takes a request thus cannot have a second one serve it, whatever `Host` it sends;
+- MUST have asked its server for what was withdrawn (§ 27.3) within the last 60
+  seconds, and go by the answer. [L-27.4-5] When the server does not answer within
+  10 seconds, or answers `5xx`, the holder goes by the last list it has, and asks
+  again a minute later at the earliest. When the server refuses it (`401`, `403`,
+  `404`), or when it never had a list, it serves nothing on a permit.
+
+So a permit withdrawn is worth nothing at a holder that reaches the server, within
+a minute; and one that a client uses because its own line is cut still works at a
+holder whose line is not.
+
+- A holder MUST check the signature of a list of what was withdrawn, and its `uid`,
+  and keep the one it has when the other's `iat` is older. [L-27.4-6]
+- It MUST keep the last list, the key of its server and the last time the server
+  gave through a restart. [L-27.4-7] A mirror that starts during a power cut would
+  otherwise serve nobody, or serve whom it should not.
+- It MUST answer `403` `forbidden` when one of these checks fails, whether it holds
+  the file or not, [L-27.4-8] without `WWW-Authenticate`; and `404` `not_found`,
+  once they all passed, for a file it does not hold. Who may not read a file thus
+  never learns that it is there.
+- It serves the file as § 6.6 says, over HTTPS only: it MUST NOT take a permit over
+  plain HTTP, but on loopback, for tests. [L-27.4-9] The other rules of a peer
+  (§ 19.4) and of a mirror (§ 19.7) hold: whole files, limits, no redirect.
+
+A holder that installed a package and kept what surrounds its contents can put the
+same bytes together again: it holds the file when each chunk of the file's index
+(§ 22.1) comes out with its SHA-256. It MUST check so each chunk it makes before it
+sends any of it. [L-27.4-10]
+
+**The index, from anyone.** A holder MAY also serve a file's chunk index, at
+`<holder base>/v1/chunks/sha256/{hex}`, `{hex}` the SHA-256 of the file, on the same
+permit and the same proof, or on the file's grant; `404` when it has none. The
+client has the size and the SHA-256 of the index in the app or the package that it
+kept, and checks it as § 22.3 asks (`L-22.3-1`): whoever gives it is not believed.
+
+### 27.5 Consoles nearby
+
+A peer (§ 19.4) is a holder too, when its server lets it (`offline.peers`) and its
+user does. § 19.6 has a client ask its user about a peer it does not know, which a
+download that goes on by itself cannot do. The server thus signs, in advance, a
+**card** for each console that shares: the word of the server that this certificate
+is one of its devices'.
+
+`PUT <base>/v1/offline/card`, with the scope `library`, from the console that shares:
+
+```json
+{"schema": 1, "peer": "0d9b7c52-…", "spki": "77ab01c4…"}
+```
+
+→ `200` with `{"schema": 1, "card": "<payload>.<signature>", "expires": "…"}`. `peer`
+is the peer's own `uid` (§ 19.5) and `spki` the fingerprint of its certificate
+(§ 5.3). The card is written and signed as a permit is, its payload being
+`{"exp":<Unix seconds>,"iat":<Unix seconds>,"peer":"<peer's uid>","purpose":"lantern-card-1","spki":"<hex>","uid":"<server's uid>"}`.
+
+- A server MUST answer `403` `forbidden` when `offline.peers` is not `true`,
+  [L-27.5-1] and `409` `conflict` when a card that is still good names this `peer`
+  for another device. [L-27.5-2] The `exp` of a card is bounded as a permit's.
+- `DELETE <base>/v1/offline/card` tells the server that the console shares no more,
+  and MUST answer `204`, with or without a card. [L-27.5-3]
+- A server MUST NOT tell another device who shares. [L-27.5-4]
+
+A peer gives its card itself, to whoever connects:
+`GET <peer base>/v1/offline/cards/{uid}`, `{uid}` that of the server →
+`{"schema": 1, "card": "…"}`, or `404`. It names nobody. Its discovery reply (§ 19.5)
+does not change, and says neither which files it holds nor that it has a card.
+
+- A peer MUST ask its user before it serves on permits, [L-27.5-5] and SHOULD let
+  them choose between the devices of their own account, by `account`, and all those
+  of the server; the former when they said nothing more. [L-27.5-6] It takes its own
+  account's value from its own permit, and answers `403` to the others.
+- It MUST stop serving on permits once its server says that `offline.peers` is not
+  `true`, or refuses it a card. [L-27.5-9]
+- A client that looks for a peer to send a permit MUST take only one that speaks
+  HTTPS and whose card, read over the connection it then uses, verifies by its
+  server's `peers.key`, names that server and the peer's `uid`, is not past its
+  `exp`, and has the `spki` of the certificate that this connection shows.
+  [L-27.5-7] It is then **vouched for**: the client asks its user nothing, keeps no
+  pin and changes none (§ 19.6).
+- Without such a card, a client MUST NOT send a permit to a peer, nor ask its user
+  to accept it. [L-27.5-8]
+
+### 27.6 What a client does
+
+**While the server answers**, a client that means to go on without it asks for a
+permit once a day at most, and when the `root` changed, reads the list. It keeps,
+for each server and each profile of the console:
+
+- the permit, its list, and the mirrors that came with it;
+- `peers.key` and the `uid` of the server, read over the connection it trusts;
+- the catalogue, with each file's `size`, `sha256` and `chunks` (§ 22.1).
+
+**When it does not**, the client goes to the mirrors in their order, then to the
+peers of its network that are vouched for.
+
+- A client MUST ask its server first, and use a permit only when the server cannot
+  be reached, gives nothing for 10 seconds, or answers `5xx` other than `queued`
+  (§ 25). [L-27.6-1] It goes back to the server as soon as it answers.
+- When the server answers `401`, or `403` `account_frozen`, a client MUST erase the
+  permit and its list. [L-27.6-2] It erases them too when its user signs out or
+  removes the server.
+- It MUST check the connection to a mirror before it sends the permit, as for a
+  grant (`L-19.7-6`), follow no redirect, and send nothing else of its user, its
+  device or its server than the headers of § 27.4 (`L-19.7-7`). [L-27.6-3]
+- It MUST check the size and the SHA-256 of what it is given, or each chunk of it,
+  against the document that its server gave it, as always (§ 19.1, § 22.5),
+  [L-27.6-4] and MUST NOT take a file, a version or a size from the word of a
+  holder. [L-27.6-7]
+- It MUST sign the fingerprint of the certificate that this very connection shows,
+  [L-27.6-8] never one that a document or a reply of discovery gave; a client that
+  cannot see the certificate, in a browser, signs the `spki` of the mirror (§ 27.1),
+  or `none`.
+- After a `403` whose `Date` is more than 300 seconds from the time it signed with,
+  it SHOULD sign once more with the holder's time, as § 5.4 does: without the
+  internet, a console's clock drifts, and nobody sets it right. [L-27.6-5] After
+  another `403` it goes on with the next holder.
+- It MUST NOT show a file as available because a permit lists it: it may be that
+  nobody nearby holds it. [L-27.6-6]
+
+What needs the server waits for it: pairing, a game added since, saves, messages,
+requests.
+
+### 27.7 What is lost while the server is away
+
+This is the price of the family, which a server SHOULD tell its owner where they set
+`lifetime`: [L-27.7-1]
+
+| Withdrawn | At a holder that reaches the server | At one that does not |
+|---|---|---|
+| Before the holder's last visit | refused | refused |
+| After it: a device revoked or stolen, an account frozen | refused within a minute | served what it could already read, until its permit ends |
+| After it: a lower rating cap, a game hidden or removed | refused within a minute | the same |
+
+- `lifetime` is the longest that a withdrawn right can last. A shorter one closes it
+  sooner, and covers shorter failures.
+- A holder whose clock is late takes a permit for as much longer, counted from the
+  last time that its server gave it; never for less than the permit says.
+- Whoever holds the device and its key reads what its permit lists. Copied without
+  the key, a permit opens nothing.
+- A holder may keep what it is asked, as a mirror may (§ 19.7). It learns more by a
+  permit than by a grant: that the same device, and the same account, asked for this
+  file and that one, though not whose they are, and never the rest of the list.
+- None of this takes a game back that was downloaded.
+
+Advice in Annex B.26. Test vectors: `vectors/offline.json`.
+
 ## Annex A — Platform profiles
 
 A profile says, for one platform, what the core leaves open. It gives:
@@ -6050,6 +6441,28 @@ device's own zone.
   start and once per hour at most.
 - When a console is lost, tell its user that it is to be revoked on each server.
 
+### B.26 Going on without the server
+
+- Ask for the permit in the background, at the first visit of the day, and say nothing
+  of it. Write the permit, its list and the catalogue together, so that a power cut
+  leaves the old three or the new three.
+- Say what happens, once and calmly: "Bridge not reachable. Still downloading, from the
+  mirror in the living room." Say when what is shown was last brought up to date.
+- When nobody nearby has the game, say so, and what would help: open the app on another
+  console that has it, and leave it on the screen. A download that waits for the server
+  is not a failure.
+- Once a minute at most, try the server again; when it answers, finish the chunk that is
+  being read, then go on there.
+- Take a file from a mirror rather than from a console: it is always on, and a console
+  on Wi-Fi sends each byte through the air twice.
+- Where sharing is turned on, say what it does: "The consoles of your account can take
+  games from this one when the server does not answer", and offer the wider choice under
+  it. Stop on a low battery, and while a game runs.
+- When the permit ends in less than a day and the server is still away, say until when
+  downloads go on.
+- On the server, show the owner how long a withdrawn right may last beside the setting,
+  and when each mirror last asked for what was withdrawn.
+
 ## Annex C — The road to 1.0
 
 Not normative: what this text needs before its version 1.0, when `/v1/`
@@ -6125,12 +6538,14 @@ Each word is the one the text uses; the section after it defines it.
 - **App**: a game, an update or an add-on of one platform that a library lists: its title id, app id, type, version, size, format, `sha256` and file (§ 6.1).
 - **Base**: the path under which a server serves its routes, given as `base` in its handshake (§ 2).
 - **Bearer-only token**: a token that no device key binds, so that whoever holds it can use it (§ 5.4).
+- **Card**: the word of a server, signed, that a certificate is that of a console that shares, with which a client uses it without asking (§ 27.5).
 - **Chunk**: a part of a file, cut by a rule that depends on the bytes alone, so that two versions of a file share the chunks that did not change (§ 22).
 - **Companion**: another server that a server names to its own devices, both owners agreeing, with an invitation for each device that asks (§ 26).
 - **Console**, in `consoles`: one of the machines that a profile names within a platform, such as `switch1` and `switch2` (§ 6.1, Annex A.1).
 - **Feature** (also **family**): a group of routes that a server declares in `features`, with the `schema` it writes, or `0` when it does not offer it to this caller (§ 4.2).
 - **Grant**: a short statement, signed by the server, that lets a peer or a source serve one file to a client without asking the server (§ 19.3).
 - **Handshake**: the document at `/.well-known/lantern` and at `<base>/v1/` that says what a server is, what it offers and its limits (§ 4.2).
+- **Holder**: a mirror or a peer that holds a file and serves it on a permit (§ 27).
 - **Homebrew**: a program or a game port with a manifest that says where each of its files goes (§ 8).
 - **Index** (of chunks): the document that lists a file's chunks, each by its size and SHA-256 (§ 22.1).
 - **Invitation**: a code or a link made by an admin, with which a device pairs without anyone signing in (§ 5.5).
@@ -6142,6 +6557,7 @@ Each word is the one the text uses; the section after it defines it.
 - **Pace**: what a server says of itself when it is what slows a file: `limited`, `busy` or `cold` (§ 6.7).
 - **Pass**: what an account uses to have one place go before the others (§ 25.4).
 - **Peer**: a paired console that serves, on its network, the files of its server that it holds (§ 19.4).
+- **Permit**: what a server signs in advance for one device, with which its key reads the files it may, for some days, while the server is away (§ 27.1).
 - **Pickup**: a game left for a console, which finds it at its next visit and decides (§ 23).
 - **Pinning**: keeping the whole SHA-256 of a server's key for its `uid` and refusing any other (§ 5.3).
 - **Platform** and **profile**: the platform an app runs on, and the part of Annex A that says what differs for it: ids, formats, paths and roots (§ 4.3).
@@ -6177,6 +6593,7 @@ A reading aid for § 15 and § 16, from the requirements that carry the weight. 
 - says when a message was chosen by telemetry and leads to stopping it, and tells which it showed only once its user agreed (`L-5.9-50`, `L-5.9-54` to `L-5.9-56`);
 - places a `nup` under `/Games/`, through a `.part` file, in parts under 4 GiB on FAT32, and replaces an older version only once the new one is checked (`L-A.1-2` to `L-A.1-5`);
 - treats a mirror or a peer as untrusted and sends it no credential (`L-19.1-1`, `L-19.1-2`);
+- uses a permit only when its server does not answer, sends it only over a connection it checked or to a peer that its server vouches for, and erases it when the server refuses it (`L-27.5-7`, `L-27.5-8`, `L-27.6-1` to `L-27.6-4`);
 - sends a grant only to a source whose certificate it checked, follows no redirect from it, and leaves one that lied (`L-19.7-6` to `L-19.7-9`);
 - installs a file as it comes only by the server's index, each chunk checked first, then the whole file or each content installed (`L-22.5-1` to `L-22.5-4`);
 - takes one file from several servers only when its SHA-256 and size are the same, each chunk checked by one index (`L-22.6-1`, `L-22.6-2`, `L-22.6-4`);
@@ -6205,6 +6622,7 @@ A reading aid for § 15 and § 16, from the requirements that carry the weight. 
 - uses telemetry only as its user accepted, erases what they stop at once, and never takes it back from a console asleep (`L-5.10-22`, `L-5.10-28` to `L-5.10-31`);
 - counts in a ranking only who agreed to that number of accounts, gives it to accounts alone, and never says who or how many (`L-5.10-49`, `L-5.10-52`, `L-5.10-53`, `L-5.10-55`);
 - gives a grant only for a file the caller may read, for fifteen minutes at most (`L-19.3-1`, `L-19.3-2`);
+- signs a permit only for files the device may read, bound to its key, for thirty days at most, and says at once what it withdraws (`L-27.1-1` to `L-27.1-3`, `L-27.3-1`, `L-27.3-2`);
 - tells a limit placed on an account to that account alone (`L-6.7-3`);
 - names as a source only a mirror that holds the file and asks for a grant, and goes on serving the file itself (`L-19.7-2`, `L-19.7-3`);
 - keeps an encrypted backup's bytes as sent (`L-9.4-4`, `L-9.5-8`);
@@ -6218,6 +6636,8 @@ A reading aid for § 15 and § 16, from the requirements that carry the weight. 
 **A peer** serves only with a grant that verifies, only files it holds whole, and only to the addresses of its own networks (`L-19.4-1`, `L-19.4-2`, `L-19.4-3`).
 
 **A mirror named in `sources`** serves only with a grant that verifies, only files it holds whole, redirects nowhere, and keeps little of who read what (`L-19.7-13`, `L-19.7-14`, `L-19.7-16`, `L-19.7-17`).
+
+**A holder**, a mirror or a peer that takes permits, checks the permit, its end, the signature, the proof and what its server withdrew before each answer, says the same to whoever may not read, and takes none over plain HTTP, nor one made for another holder (`L-27.4-1` to `L-27.4-5`, `L-27.4-8`, `L-27.4-9`, `L-27.4-11`).
 
 ## Annex E — References
 
@@ -6242,6 +6662,7 @@ Not normative: the documents this text relies on, and for what. The requirements
 | RFC 7932, RFC 8878 | The Brotli and Zstandard content codings (§ 2.1). |
 | RFC 9421, RFC 9530, RFC 9651 | HTTP Message Signatures, `Content-Digest` and `Repr-Digest`, and the Structured Field Values they are written in (§ 5.4, § 6.6). |
 | RFC 9457 | `application/problem+json` (§ 12). |
+| RFC 9162 | The Merkle tree over a permit's files, and its audit paths (§ 27.2, § 27.4): the construction alone, not Certificate Transparency. |
 | RFC 8032, RFC 5869, RFC 8439 | Ed25519, HKDF and ChaCha20-Poly1305 (§ 5.4, § 9.4). |
 | RFC 6762, RFC 6763 | Multicast DNS and DNS-SD (§ 4.1). |
 
@@ -6845,3 +7266,16 @@ None. The well-known URI suffixes `lantern` (§ 4.2), `lantern-title` and `lante
   - No directory of servers, and no list that anyone may read. Advice in Annex B.25. Vectors: `vectors/companions.json`.
   - An older client ignores all of it. With an older server, `features.companions` is absent: a second server is added by
     hand, as before. The companion itself needs nothing new: it gives an invitation of § 5.5.
+- Next (not numbered yet): going on while the server is away. Additions only: `schema` stays 1.
+  - The family `offline` (§ 27), within the scope `library` and beside `peers`: a server signs in advance, for a device
+    whose token a key binds, a permit for the files it may read, good for some days (`L-27-1` to `L-27.7-1`).
+    `GET <base>/v1/offline`, `/offline/files/{root}` and `/offline/withdrawn`; `PUT` and `DELETE <base>/v1/offline/card`;
+    the handshake's `offline`.
+  - A mirror or a peer serves a file on `Lantern-Permit`, `Lantern-Proof`, `Lantern-Holder` and a signature of the device's key, once it
+    checked them and what the server withdrew. A console that shares shows a card that its server signed, and a client
+    then uses it without asking its user (§ 27.5, § 19.6).
+  - A chunk index may come from a mirror or a peer, checked as before (§ 27.4).
+  - The key of the grants signs these too, each statement with its own `purpose` (`L-19.3-3` is wider by that).
+  - What a right withdrawn is worth while the server is away: § 27.7. Advice in Annex B.26. Vectors: `vectors/offline.json`.
+  - An older client asks for none of it. With an older server, `features.offline` is absent; an older mirror or peer
+    answers a permit with `403`, and has no card.

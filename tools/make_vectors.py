@@ -44,6 +44,8 @@ decides.
   server takes or refuses, and the rankings it counts;
 - maintenance.json: what a client reads of a server's maintenance, and when it asks
   again (§ 4.4);
+- offline.json: what a server signs for when it is away (§ 27): permits, the tree over their list and its proofs, what
+  a mirror or a peer decides of each request, what was withdrawn, cards, and what a client does;
 - queue.json: what a client reads of its place in the line for files, and when it asks again (§ 25);
 - companions.json: a server's companions (§ 26): the items of a list that a client reads and offers, when the code of
   an invitation may leave, what an invitation opens, and a server found again at another address;
@@ -89,6 +91,7 @@ import tempfile
 import threading
 import types
 import zlib
+from email.message import Message
 from datetime import date, datetime
 from pathlib import Path
 
@@ -104,7 +107,7 @@ from server import cdc, parts
 from server import companions as server_companions
 from server import ed25519 as server_ed25519
 from server import lantern_server as ls
-from server import links, static, telemetry
+from server import links, offline, static, telemetry
 from server import pickups as server_pickups
 
 OUT = ROOT / "vectors"
@@ -1872,6 +1875,161 @@ def companion_vectors():
             "lists": lists, "items": items, "offers": offers, "redeem": redeem, "opens": opens, "moved": moved}
 
 
+def as_headers(values):
+    """A request's headers as a server reads them: their names in any case."""
+    out = Message()
+    for name, value in values.items():
+        out[name] = value
+    return out
+
+
+def offline_vectors():
+    now, day, other_uid = CREATED, 86400, "00000000-0000-4000-8000-000000000000"
+    key, device, thief = server_ed25519.public_key(GRANT_SEED), client.ed25519_public(SEED), client.ed25519_public(AUTHOR)
+    lists = {n: sorted(hashlib.sha256(b"Lantern vectors' file %d" % i).hexdigest() for i in range(n)) for n in (0, 1, 2, 3, 5, 8)}
+    trees = [{"files": files, "root": client.files_root(files), "proofs": [client.file_proof(files, f) for f in files]}
+             for files in lists.values()]
+    files = lists[5]
+
+    def permit(seed=GRANT_SEED, **more):
+        return offline.make(seed, {"account": "a_7Qm2Zt9wK4", "count": len(files), "exp": now + 6 * day, "iat": now - day, "key": b64(device),
+                                   "purpose": offline.PERMIT, "root": client.files_root(files), "uid": GRANT_UID, **more})
+    good = permit()
+    payload, signature = good.split(".")
+    stretched = client.b64url(client.canonical({**json.loads(offline.unb64url(payload)), "exp": now + 60 * day})) + "." + signature
+
+    reads = []
+    for name, text, listed, bound, problem in (
+            ("Kept", good, files, device, None),
+            ("An exp put off, the signature kept", stretched, files, device, "the permit is not one that this server signed"),
+            ("Signed by another key", permit(AUTHOR), files, device, "the permit is not one that this server signed"),
+            ("Another server's", permit(uid=other_uid), files, device, "the permit is not one that this server signed"),
+            ("A card given as a permit", permit(purpose=offline.CARD), files, device, "the permit is not one that this server signed"),
+            ("Bound to another key", good, files, thief, "the permit is bound to another key"),
+            ("Past", permit(exp=now - 1), files, device, "the permit is past its end, or longer than offline.lifetime"),
+            ("Good for longer than offline.lifetime", permit(exp=now + 7 * day), files, device,
+             "the permit is past its end, or longer than offline.lifetime"),
+            ("A list out of order", good, files[::-1], device, "the list is not of SHA-256, each once, in order"),
+            ("A list with one file less", good, files[:-1], device, "the list is not the permit's"),
+            ("A list with another file", good, sorted([*files[1:], "f" * 64]), device, "the list is not the permit's")):
+        assert client.permit_problem({"permit": text}, listed, GRANT_UID, key, bound, 7 * day, now) == problem, name
+        reads.append({"name": name, "permit": text, "files": listed, "device_key": b64(bound), "problem": problem})
+
+    def withdrew(iat=now - 60, keys=None, gone=None, seed=GRANT_SEED, uid=GRANT_UID):
+        return offline.sign_withdrawn(seed, uid, iat, keys or {}, gone or {})
+    uri = "https://north.example.org/lantern/v1/blobs/sha256/"
+    mine, wanted = client.key_thumbprint(device), files[3]
+    holds, north = [], "4a5fd3e0" * 8
+
+    def request(name, why, sha=wanted, text=good, seed=SEED, created=now, named=None, withdrawn=None, time=None, nonce="tQ0Vb3Yt7sXx2c1mZ8kq4A",
+                proof=None, method="GET", asked=None, account=None, holder_spki=north, holder_names=(), signed_for=north):
+        """One request at a holder: `sha`, the file of its path; `asked`, that of the address it was signed for."""
+        headers = client.permit_headers(seed, text, files, sha if sha in files else wanted, method, uri + (asked or sha), signed_for, created, nonce)
+        if named:       # signed over less than § 27.4 says
+            headers.update(client.sign(seed, method, uri + sha, created=created, nonce=nonce, named=[(n, headers[h]) for n, h in named]))
+        if proof is not None:
+            headers.update(client.sign(seed, method, uri + sha, created=created, nonce=nonce,
+                                       named=[("lantern-permit", text), ("lantern-proof", proof), ("lantern-holder", north)]), **{"Lantern-Proof": proof})
+        list_ = withdrawn or withdrew()
+        holder = offline.Holder(GRANT_UID, key, lambda: (200, list_, time or now), account=account, spki=holder_spki, hosts=holder_names,
+                                clock=lambda: now, monotonic=lambda: 0)
+        got = holder.why_not(method, uri + sha, as_headers(headers), sha)
+        assert (got is None) == (why is None), f"{name}: {got}"
+        holds.append({"name": name, "method": method, "uri": uri + sha, "sha256": sha, "headers": headers, "withdrawn": list_,
+                      "server_time": time or now, "account": account, "holder_spki": holder_spki, "holder_names": list(holder_names), "serves": got is None, **({"why": why} if why else {})})
+    request("Serves", None)
+    request("A HEAD", None, method="HEAD")
+    request("The first of the list", None, files[0])
+    request("The last of the list", None, files[4])
+    request("For the devices of its own account", None, account="a_7Qm2Zt9wK4")
+    request("Of another account than the one it serves", "L-27.5-6", account="b_7Qm2Zt9wK4")
+    request("In its last second", None, text=permit(exp=now))
+    request("Past", "L-27.4-2", text=permit(exp=now - 1))
+    request("Past by the server's last time, not by the holder's late clock", "L-27.4-2", text=permit(exp=now + 100), time=now + 200, created=now + 200)
+    request("Signed by another key than its server's", "L-27.4-1", text=permit(AUTHOR))
+    request("An exp put off, the signature kept", "L-27.4-1", text=stretched)
+    request("Another server's", "L-27.4-1", text=permit(uid=other_uid))
+    request("A payload with a key too many", "L-27.4-1", text=permit(admin="yes"))
+    request("A statement of another purpose", "L-27.4-1", text=permit(purpose=offline.CARD))
+    request("Not a permit", "L-27.4-1", text="not-a-permit")
+    request("Copied: signed by a key that is not the permit's", "L-27.4-3", seed=AUTHOR)
+    request("Signed 301 seconds ago", "L-27.4-3", created=now - 301)
+    request("Signed 300 seconds ago", None, created=now - 300)
+    request("Signed for another address", "L-27.4-3", asked=files[2])
+    request("The permit left out of the signature", "L-27.4-3", named=[("lantern-proof", "Lantern-Proof"), ("lantern-holder", "Lantern-Holder")])
+    request("The proof left out of the signature", "L-27.4-3", named=[("lantern-permit", "Lantern-Permit"), ("lantern-holder", "Lantern-Holder")])
+    request("The holder left out of the signature", "L-27.4-3", named=[("lantern-permit", "Lantern-Permit"), ("lantern-proof", "Lantern-Proof")])
+    request("Made for another holder, which sent it on", "L-27.4-11", signed_for="77ab01c4" * 8)
+    request("Made over plain HTTP, sent on to a holder on HTTPS", "L-27.4-11", signed_for=None)
+    request("A mirror that goes by its name, its certificate changed", None, signed_for="77ab01c4" * 8, holder_names=["north.example.org"])
+    request("A mirror that goes by its name, asked by another", "L-27.4-11", signed_for="77ab01c4" * 8, holder_names=["south.example.org"])
+    request("A file that is not in the list, with another's proof", "L-27.4-4", "0" * 64)
+    request("Another place, the same path", "L-27.4-4", proof=client.file_proof(files, wanted).replace("3;", "2;"))
+    request("A place beyond the list", "L-27.4-4", proof=client.file_proof(files, wanted).replace("3;", "7;"))
+    request("A path cut short", "L-27.4-4", proof="3;path=::")
+    request("A path that is no whole number of hashes", "L-27.4-4", proof=f"3;path=:{b64(bytes(33))}:")
+    request("The device withdrawn since", "L-27.4-5", withdrawn=withdrew(keys={mine: now - 100}))
+    request("The device withdrawn in the second of iat", "L-27.4-5", withdrawn=withdrew(keys={mine: now - day}))
+    request("The device withdrawn before iat: paired again", None, withdrawn=withdrew(keys={mine: now - day - 1}))
+    request("Another device withdrawn", None, withdrawn=withdrew(keys={client.key_thumbprint(thief): now - 100}))
+    request("The file withdrawn since", "L-27.4-5", withdrawn=withdrew(gone={wanted: now - 100}))
+    request("Another file withdrawn", None, withdrawn=withdrew(gone={files[2]: now - 100}))
+    request("A list of what was withdrawn that another key signed", "L-27.4-6", withdrawn=withdrew(seed=AUTHOR))
+    request("Another server's list of what was withdrawn", "L-27.4-6", withdrawn=withdrew(uid=other_uid))
+
+    # Visits of a holder to its server, a request after each.
+    revoked, clean = withdrew(now - 50, {mine: now - 50}), withdrew(now - 60)
+    visits = []
+    for name, steps in (
+            ("The server stops: the last list holds", [(0, 200, clean, True), (61, None, None, True), (7200, None, None, True)]),
+            ("It fails with a 5xx: the same", [(0, 200, clean, True), (61, 503, None, True)]),
+            ("Never a list: nothing on a permit", [(0, None, None, False), (30, 200, clean, False), (60, 200, clean, True)]),
+            ("Withdrawn: seen at the next visit, a minute later", [(0, 200, clean, True), (59, 200, revoked, True), (60, 200, revoked, False)]),
+            ("An older list does not replace the one it has", [(0, 200, revoked, False), (60, 200, clean, False)]),
+            ("Refused by the server: nothing on a permit, until it takes it again", [(0, 200, clean, True), (60, 401, None, False), (120, None, None, False), (180, 200, clean, True)])):
+        at, answer = [0], [None]
+        holder = offline.Holder(GRANT_UID, key, lambda answer=answer: answer[0], spki=north,
+                                clock=lambda at=at: now + at[0], monotonic=lambda at=at: at[0])
+        rows = []
+        for i, (t, status, doc_, serves) in enumerate(steps):
+            at[0], answer[0] = t, (status, doc_, now + t if status == 200 else None)
+            headers = client.permit_headers(SEED, good, files, wanted, "GET", uri + wanted, north, now + t, f"the-visit-nonce-{i:06d}")
+            got = holder.why_not("GET", uri + wanted, as_headers(headers), wanted)
+            assert (got is None) == serves, f"{name}, {t}: {got}"
+            rows.append({"after": t, "status": status, "withdrawn": doc_, "headers": headers, "serves": serves})
+        visits.append({"name": name, "holder_spki": north, "uri": uri + wanted, "sha256": wanted, "steps": rows})
+
+    peer, spki = "0d9b7c52-3e18-4f6a-8b21-5c7d9e0f1a23", "77ab01c4" * 8
+
+    def card(seed=GRANT_SEED, **more):
+        return offline.make(seed, {"exp": now + 6 * day, "iat": now - day, "peer": peer, "purpose": offline.CARD, "spki": spki,
+                                   "uid": GRANT_UID, **more})
+    cards = []
+    for name, text, shown, ok in (
+            ("Vouched for", card(), spki, True), ("Another certificate on the connection", card(), "0" * 64, False), ("Over plain HTTP", card(), None, False),
+            ("Past", card(exp=now - 1), spki, False), ("Another peer's", card(peer=other_uid), spki, False), ("Another server's", card(uid=other_uid), spki, False),
+            ("Signed by another key", card(AUTHOR), spki, False), ("A permit given as a card", good, spki, False), ("None", None, spki, False)):
+        assert client.vouched_for(text, GRANT_UID, key, peer, shown, now) == ok, name
+        cards.append({"name": name, "card": text, "peer": peer, "presented_spki": shown, "vouched_for": ok})
+    server = [{"status": s, "code": c, "does": client.without_server(s, c)} for s, c in (
+        (200, None), (None, None), (500, "internal"), (502, None), (503, "unavailable"), (503, "maintenance"), (503, "queued"), (401, "unauthorized"),
+        (403, "account_frozen"), (403, "forbidden"), (404, "not_found"), (429, "slow_down"))]
+    holders = [{"status": s, "signed_at": now, "date": d, "again": again, "does": client.after_holder(s, now, d, again)} for s, d, again in (
+        (200, now, False), (206, now + 900, False), (403, now + 10, False), (403, now + 300, False), (403, now + 301, False), (403, now - 301, False),
+        (403, now + 900, True), (403, None, False), (404, now + 900, False), (429, now, False), (503, now, False))]
+    return doc("offline", "What a server signs for when it is away (SPEC.md § 27), at `time`. `trees`: lists of files, the root of each and "
+               "Lantern-Proof for each file (§ 27.2, § 27.4). `permits`: what a client finds wrong with a permit and its list, null when it keeps "
+               "them. `requests`: what a holder decides, its clock at `time`, its server having just answered with `withdrawn` at `server_time`; "
+               "`account`: the only one that it serves, null for all; `holder_spki`: the fingerprint of its certificate; `holder_names`: the names that a mirror goes by instead, if any; `why`: the rule that a refusal follows, never told to the client. `visits`: a "
+               "holder's questions to its server, `after` seconds after `time`: the answer that the server would give then, whether asked or not "
+               "(status null: none), and whether it serves the request. `cards`: whether a client sends its permit to a peer (§ 27.5). `server` "
+               "and `holders`: what a client does of an answer of its server, of a holder (§ 27.6).",
+               time=now, uid=GRANT_UID, lifetime=7 * day, key={"seed": GRANT_SEED.hex(), "public_key": b64(key)},
+               device={"seed": SEED.hex(), "public_key": b64(device), "keyid": mine},
+               payload=offline.unb64url(payload).decode(), permit=good, trees=trees, permits=reads, requests=holds, visits=visits, cards=cards,
+               server=server, holders=holders)
+
+
 def pickup_vectors():
     steps = [{"from": a, "to": b, **({"reason": why} if why else {}), "server": server_pickups.step(a, b, why)}
              for a, b, why in [(a, b, "space" if b == "failed" else None) for a in server_pickups.STATES
@@ -1976,7 +2134,7 @@ def everything():
             "app-requires": app_requires_vectors(), "min-system": min_system_vectors(),
             "consoles": consoles_vectors(), "nup-placement": nup_vectors(), "rating-caps": cap_vectors(), "ed25519-refused": ed25519_vectors(), "encrypted-saves": e2e_vectors(), "app-backups": app_backup_vectors(),
             "messages": message_vectors(), "telemetry": telemetry_vectors(), "transfers": transfer_vectors(), "maintenance": maintenance_vectors(),
-            "queue": queue_vectors(), "companions": companion_vectors(),
+            "queue": queue_vectors(), "companions": companion_vectors(), "offline": offline_vectors(),
             "pickups": pickup_vectors(), "links": link_vectors(),
             "grants": grant_vectors(), "sources": source_vectors(), "sync-merge": sync_vectors(), "static-layout": static_vectors(),
             "canonical-json": canonical_vectors(), "chunks": chunk_vectors(),

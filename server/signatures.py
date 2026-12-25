@@ -49,15 +49,16 @@ def short_fingerprint(public):
     return " ".join(digest[i:i + 4].upper() for i in range(0, 16, 4))
 
 
-def components(with_token, with_body):
-    """The components a request covers, in their order."""
-    return ["@method", "@target-uri"] + (["authorization"] if with_token else []) \
+def components(with_token, with_body, named=()):
+    """The components a request covers, in their order; `named`: the other headers it covers, in lower case (a permit's
+    own, SPEC.md § 27.4)."""
+    return ["@method", "@target-uri", *named] + (["authorization"] if with_token else []) \
         + (["content-digest"] if with_body else [])
 
 
-def base(method, uri, authorization, digest, params):
-    """The signature base (RFC 9421 § 2.5) of SPEC.md § 5.4's components."""
-    lines = [f'"@method": {method}', f'"@target-uri": {uri}']
+def base(method, uri, authorization, digest, params, named=()):
+    """The signature base (RFC 9421 § 2.5) of SPEC.md § 5.4's components; `named`: other headers, (name, value)."""
+    lines = [f'"@method": {method}', f'"@target-uri": {uri}', *(f'"{k}": {v}' for k, v in named)]
     if authorization is not None:
         lines.append(f'"authorization": {authorization}')
     if digest is not None:
@@ -88,7 +89,7 @@ class Nonces:
             return True
 
 
-def check(method, uri, headers, public, with_token, body_length, nonces, skew=SKEW, now=None):
+def check(method, uri, headers, public, with_token, body_length, nonces, skew=SKEW, now=None, named=()):
     """Checks a request's signature by the key `public` (32 bytes), in SPEC.md § 5.4's order; raises
     Refused. `headers` gives the request's headers (a get(name) that returns None when absent)."""
     sig_input, value = headers.get("Signature-Input"), headers.get("Signature")
@@ -103,16 +104,17 @@ def check(method, uri, headers, public, with_token, body_length, nonces, skew=SK
                                            "(the label lantern alone, its parameters in their order).")
     covered = [c.strip('"') for c in m.group(1).split(" ")]
     digest = headers.get("Content-Digest")
-    if covered != components(with_token, body_length > 0):
+    wanted = components(with_token, body_length > 0, named)
+    if covered != wanted:
         raise Refused("signature_invalid", "The signature covers " + " ".join(covered) + ", not "
-                      + " ".join(components(with_token, body_length > 0)) + ".")
+                      + " ".join(wanted) + ".")
     if body_length > 0 and not digest:
         raise Refused("signature_invalid", "A signed request with a body carries its Content-Digest.")
     if m.group(4) != thumbprint(public):
         raise Refused("signature_invalid", "keyid is not this token's key.")
     params = sig_input.strip()[len("lantern="):]
     message = base(method, uri, headers.get("Authorization") if with_token else None,
-                   digest if body_length > 0 else None, params).encode()
+                   digest if body_length > 0 else None, params, [(n, headers.get(n)) for n in named]).encode()
     if not ed25519.verify(public, message, base64.b64decode(v.group(1))):
         raise Refused("signature_invalid", "The signature does not verify over the signature base of SPEC.md § 5.4.")
     created = int(m.group(2))
@@ -124,13 +126,13 @@ def check(method, uri, headers, public, with_token, body_length, nonces, skew=SK
         raise Refused("signature_replayed", "This nonce was taken already: a new one for each request.")
 
 
-def sign(seed, public, method, uri, authorization=None, digest=None, created=None, nonce=None):
+def sign(seed, public, method, uri, authorization=None, digest=None, created=None, nonce=None, named=()):
     """The headers that sign a request by the key of `seed` (SPEC.md § 5.4): Signature-Input and Signature; the
-    caller adds Authorization and Content-Digest themselves."""
-    covered = components(authorization is not None, digest is not None)
+    caller adds Authorization, Content-Digest and `named`, [(name, value)], themselves."""
+    covered = components(authorization is not None, digest is not None, [n for n, _ in named])
     params = ("(" + " ".join(f'"{c}"' for c in covered) + f");created={int(time.time()) if created is None else created}"
               f';nonce="{nonce or base64.urlsafe_b64encode(secrets.token_bytes(16)).rstrip(b"=").decode()}"'
               f';keyid="{thumbprint(public)}";alg="ed25519"')
-    message = base(method, uri, authorization, digest, params).encode()
+    message = base(method, uri, authorization, digest, params, named).encode()
     return {"Signature-Input": "lantern=" + params,
             "Signature": "lantern=:" + base64.b64encode(ed25519.sign(seed, message)).decode() + ":"}

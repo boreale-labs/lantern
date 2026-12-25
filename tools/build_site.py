@@ -119,7 +119,7 @@ DRAFT = "0.11"   # the draft the badges name (SPEC.md § 17)
 LEVELS = [("core", "Core"), ("titles", "+titles"), ("homebrew", "+homebrew"), ("saves", "+saves"),
           ("cheats", "+cheats"), ("requests", "+requests"), ("account", "+account"), ("messages", "+messages"),
           ("admin", "+admin"),
-          ("events", "+events"), ("peers", "+peers"), ("sync", "+sync"), ("encrypted_saves", "+encrypted_saves"),
+          ("events", "+events"), ("peers", "+peers"), ("offline", "+offline"), ("sync", "+sync"), ("encrypted_saves", "+encrypted_saves"),
           ("app_backups", "+app_backups"), ("telemetry", "+telemetry"), ("pickups", "+pickups"), ("deltas", "+deltas"),
           ("static", "Static")]
 # SPEC.md's section of errors, whatever its number: "## 12. Errors".

@@ -59,6 +59,8 @@ for the conformance suite to apply to what a server serves.
   may_ask(), whether it may call a family for now;
 - the line for files (§ 25): read_queue(), what a client reads of its place, and
   may_take(), whether it may ask for a file's bytes again;
+- going on while the server is away (§ 27): files_root(), file_proof(), permit_problem(),
+  permit_headers(), withdrawn_ok(), vouched_for(), without_server() and after_holder();
 - static libraries (§ 21.3): find_library(), the server or the static
   library an address names;
 - version codes (Annex A): version_code() and version_name() per profile;
@@ -815,11 +817,14 @@ def signature_params(components, created, nonce, keyid):
     return f'({inner});created={created};nonce="{nonce}";keyid="{keyid}";alg="ed25519"'
 
 
-def signature_base(method, uri, authorization, digest, created, nonce, keyid):
+def signature_base(method, uri, authorization, digest, created, nonce, keyid, named=()):
     """(the signature base, the Signature-Input's lantern member) of a request
     (SPEC.md § 5.4). `authorization` None for a pairing's poll; `digest` the
-    request's Content-Digest, None without a body."""
+    request's Content-Digest, None without a body; `named`: other headers it covers, [(name, value)] (§ 27.4)."""
     components, lines = ["@method", "@target-uri"], [f'"@method": {method.upper()}', f'"@target-uri": {uri}']
+    for name, value in named:
+        components.append(name)
+        lines.append(f'"{name}": {value}')
     if authorization is not None:
         components.append("authorization")
         lines.append(f'"authorization": {authorization}')
@@ -836,7 +841,7 @@ def new_nonce():
     return b64url(secrets.token_bytes(16))
 
 
-def sign(seed, method, uri, authorization=None, body=b"", created=None, nonce=None):
+def sign(seed, method, uri, authorization=None, body=b"", created=None, nonce=None, named=()):
     """The headers a signed request adds (SPEC.md § 5.4): Content-Digest when
     it has a body, Signature-Input and Signature."""
     import time
@@ -844,7 +849,7 @@ def sign(seed, method, uri, authorization=None, body=b"", created=None, nonce=No
     nonce = new_nonce() if nonce is None else nonce
     digest = content_digest(body) if body else None
     base, params = signature_base(method, uri, authorization, digest, created, nonce,
-                                  key_thumbprint(ed25519_public(seed)))
+                                  key_thumbprint(ed25519_public(seed)), named)
     value = base64.b64encode(ed25519_sign(seed, base.encode())).decode()
     headers = {"Signature-Input": f"{LABEL}={params}", "Signature": f"{LABEL}=:{value}:"}
     if digest:
@@ -1131,6 +1136,115 @@ def after_source(status, intact=None):
     if status in (200, 206):
         return "keep" if intact else "drop"
     return "grant" if status == 403 else "next"
+
+
+# Going on while the server is away (SPEC.md § 27).
+
+_PERMIT_KEYS = {"account", "count", "exp", "iat", "key", "purpose", "root", "uid"}
+_CARD_KEYS = {"exp", "iat", "peer", "purpose", "spki", "uid"}
+
+
+def files_root(files):
+    """The root of the tree over a permit's list (SPEC.md § 27.2), as RFC 9162 § 2.1.1 defines it."""
+    if not files:
+        return hashlib.sha256(b"").hexdigest()
+
+    def tree(part):
+        if len(part) == 1:
+            return hashlib.sha256(b"\0" + bytes.fromhex(part[0])).digest()
+        k = 1 << ((len(part) - 1).bit_length() - 1)
+        return hashlib.sha256(b"\1" + tree(part[:k]) + tree(part[k:])).digest()
+    return tree(files).hex()
+
+
+def file_proof(files, sha256):
+    """Lantern-Proof for a file of the list (SPEC.md § 27.4): its place, and the audit path of RFC 9162 § 2.1.3.1."""
+    def path(place, part):
+        if len(part) == 1:
+            return b""
+        k = 1 << ((len(part) - 1).bit_length() - 1)
+        near, far, place = (part[:k], part[k:], place) if place < k else (part[k:], part[:k], place - k)
+        return path(place, near) + bytes.fromhex(files_root(far))
+    place = files.index(sha256)
+    return f"{place};path=:{base64.b64encode(path(place, files)).decode()}:"
+
+
+def _statement(text, purpose, names, uid, key):
+    """The payload of a permit or a card that verifies, None otherwise."""
+    if not (isinstance(text, str) and len(text) <= 1024 and re.fullmatch(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{86}", text)):
+        return None
+    try:
+        payload, signature = (_unb64url(part) for part in text.split("."))
+        doc = json.loads(payload.decode("ascii"))
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(doc, dict) or doc.keys() != names or doc["purpose"] != purpose or doc["uid"] != uid \
+            or any(type(doc[n]) is not int for n in ("exp", "iat")) or payload != canonical(doc) \
+            or not ed25519_verify(key, payload, signature):
+        return None
+    return doc
+
+
+def permit_payload(text):
+    """What a permit says, unchecked: for the device whose own it is."""
+    return json.loads(_unb64url(text.split(".")[0]))
+
+
+def withdrawn_ok(doc, uid, key):
+    """Whether the document of GET <base>/v1/offline/withdrawn is one that the server `uid` signed (SPEC.md § 27.3)."""
+    try:
+        return doc["purpose"] == "lantern-withdrawn-1" and doc["uid"] == uid and ed25519_verify(
+            key, canonical({k: v for k, v in doc.items() if k != "signature"}), base64.b64decode(doc["signature"], validate=True))
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def permit_problem(answer, files, uid, key, device_key, lifetime, now):
+    """What is wrong with the answer of GET <base>/v1/offline and its list `files` (SPEC.md § 27.1, § 27.2), for the device
+    whose public key is `device_key`; None when a client keeps them."""
+    doc = _statement(answer.get("permit"), "lantern-permit-1", _PERMIT_KEYS, uid, key)
+    if doc is None:
+        return "the permit is not one that this server signed"
+    if doc["key"] != base64.b64encode(device_key).decode():
+        return "the permit is bound to another key"
+    if not now < doc["exp"] <= doc["iat"] + lifetime:
+        return "the permit is past its end, or longer than offline.lifetime"
+    if not isinstance(files, list) or any(not (isinstance(f, str) and re.fullmatch(r"[0-9a-f]{64}", f)) for f in files) \
+            or files != sorted(set(files)):
+        return "the list is not of SHA-256, each once, in order"
+    if len(files) != doc["count"] or files_root(files) != doc["root"]:
+        return "the list is not the permit's"
+    return None
+
+
+def permit_headers(seed, permit, files, sha256, method, uri, presented=None, created=None, nonce=None):
+    """The headers that ask a holder for a file on a permit (SPEC.md § 27.4); `presented`: the fingerprint of the
+    certificate of the connection, None over plain HTTP."""
+    named = {"Lantern-Permit": permit, "Lantern-Proof": file_proof(files, sha256), "Lantern-Holder": presented or "none"}
+    return {**named, **sign(seed, method, uri, created=created, nonce=nonce, named=[(k.lower(), v) for k, v in named.items()])}
+
+
+def vouched_for(card, uid, key, peer, presented, now):
+    """Whether a client sends its permit to the peer `peer` (SPEC.md § 27.5): `card`, what it gave for the server `uid`
+    whose grant key is `key`; `presented`, the fingerprint of the certificate of the connection, None over plain HTTP."""
+    doc = _statement(card, "lantern-card-1", _CARD_KEYS, uid, key)
+    return bool(doc and peer and presented and doc["exp"] >= now and doc["peer"] == peer and doc["spki"] == presented)
+
+
+def without_server(status, code=None):
+    """What a client does of its server's answer (SPEC.md § 27.6), `status` None when none came for 10 seconds: go on with
+    the "server", use the "permit", or "erase" it."""
+    if status == 401 or status == 403 and code == "account_frozen":
+        return "erase"
+    return "permit" if status is None or status >= 500 and code != "queued" else "server"
+
+
+def after_holder(status, signed_at, date, again=False):
+    """What a client does of a holder's answer (SPEC.md § 27.6): "keep" what it checks, "sign" once more with the holder's
+    time, or go on with the "next". `signed_at`: the `created` it signed with; `date`: the answer's Date; in seconds."""
+    if status in (200, 206):
+        return "keep"
+    return "sign" if status == 403 and not again and date is not None and abs(date - signed_at) > 300 else "next"
 
 
 # Sync (SPEC.md § 20.4).

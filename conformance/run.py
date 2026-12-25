@@ -32,7 +32,8 @@ the server and one's own account (checks_account.py): `about` and its icon,
 the account's devices and activity, signing out; and messages
 (checks_messages.py); an app's own backups (checks_app_backups.py); the games left for a
 console and the pages a web site links to (checks_pickups.py); the line for files
-(checks_queue.py); a server's companions (checks_companions.py);
+(checks_queue.py); a server's companions (checks_companions.py); what a server signs for when it is away
+(checks_offline.py);
 and telemetry (checks_telemetry.py).
 With --static, it checks a static library instead
 (static_check.py). Each check prints PASS, FAIL, WARN (a SHOULD not met) or
@@ -107,6 +108,7 @@ import checks_app_backups
 import checks_companions
 import checks_maintenance
 import checks_messages
+import checks_offline
 import checks_pickups
 import checks_queue
 import checks_several
@@ -131,9 +133,9 @@ READABLE = "zstd, gzip" if zstd is not None else "gzip"
 VERSION = "0.11.0"
 FAMILIES = ("library", "titles", "changes", "sections", "homebrew", "saves", "cheats", "requests", "pairing",
             "signatures", "admin", "events", "peers", "sync", "encrypted_saves", "deltas", "account", "messages",
-            "app_backups", "telemetry", "pickups", "queue", "companions")
+            "app_backups", "telemetry", "pickups", "queue", "companions", "offline")
 LEVELS = ("core", "titles", "homebrew", "saves", "cheats", "requests", "account", "messages", "admin", "events", "peers",
-          "sync", "encrypted_saves", "app_backups", "telemetry", "pickups", "deltas")    # SPEC.md § 17; and Lantern Static, for a static library
+          "sync", "encrypted_saves", "app_backups", "telemetry", "pickups", "deltas", "offline")    # SPEC.md § 17; and Lantern Static, for a static library
 LEVEL_NAMES = {"core": "Lantern Core", **{x: "+" + x for x in LEVELS[1:]}}
 BUDGET = 256 << 10      # a cold start's JSON, as it travels (SPEC.md Annex B.8)
 JSON_LIMIT = 32 << 20
@@ -173,6 +175,7 @@ PROBES = {
     "pickups": ("GET", "/v1/pickups?page_size=1", None, "pickups"),
     "queue": ("GET", "/v1/queue", None, "queue"),
     "companions": ("GET", "/v1/companions", None, "companions"),
+    "offline": ("GET", "/v1/offline", None, "offline"),
     "peers": ("GET", "/v1/grants/sha256/{sha256}", None, "grant"),
     "sync": ("GET", "/v1/sync", None, "sync"),
 }
@@ -320,6 +323,10 @@ REQS = {
     # A server's companions (checks_companions.py).
     "companions.list": ["L-26.1-1", "L-26.1-4"], "companions.closed": ["L-26-3"], "companions.unknown": ["L-26.2-7"],
     "companions.invitation": ["L-26.2-1", "L-26.2-2", "L-26.2-3", "L-26.2-6", "L-26.2-8"],
+    # When the server is away (checks_offline.py).
+    "offline.handshake": ["L-27-1"], "offline.permit": ["L-27.1-2", "L-27.1-3", "L-27.1-5", "L-27.1-6", "L-27.1-7"],
+    "offline.files": ["L-27.2-1"], "offline.withdrawn": ["L-27.3-3"], "offline.card": ["L-27.5-1", "L-27.5-3"],
+    "offline.holder": ["L-27.4-1", "L-27.4-3", "L-27.4-4", "L-27.4-8", "L-27.4-11"],
     # Telemetry (checks_telemetry.py).
     "telemetry.limits": ["L-5.10-1", "L-5.10-46"], "telemetry.list": ["L-5.10-25", "L-5.10-34", "L-5.10-43"], "telemetry.closed": ["L-5.10-23"],
     "telemetry.refused": ["L-5.10-15", "L-5.10-20", "L-5.10-48"], "telemetry.cycle": ["L-5.10-16", "L-5.10-21"],
@@ -410,6 +417,12 @@ CLIENT_RULES = [
     ("26.3", ["L-26.3-5", "L-26.3-6"], "The code of an invitation leaves only for the key and the uid named, with no way around"),
     ("26.3", ["L-26.3-7", "L-26.3-8"], "What was agreed on one server is not on its companion, which stays when it is no longer named"),
     ("26.3", ["L-26.3-9", "L-26.3-10"], "A server that moved is used only at the key pinned for it, or once its user said yes"),
+    ("27.2", ["L-27.2-2"], "A client keeps a permit once its list has its count and its root"),
+    ("27.5", ["L-27.5-7", "L-27.5-8"], "It sends a permit only to a peer whose card names the certificate that it shows"),
+    ("27.6", ["L-27.6-1", "L-27.6-2"], "It uses a permit only while its server does not answer, and erases it when it is refused"),
+    ("27.6", ["L-27.6-3", "L-27.6-5", "L-27.6-8"], "It sends a holder nothing of its user, signs for that holder alone, and once more by "
+     "its time"),
+    ("27.6", ["L-27.6-4", "L-27.6-6", "L-27.6-7"], "It checks what a holder gives by what its server said, and promises no file"),
     ("5.9", ["L-5.9-27"], "An admin app sends no part of a message that limits does not announce"),
     ("5.9", ["L-5.9-28", "L-5.9-35"], "A part of a message that a client cannot show is left out, its whole text is not"),
     ("5.9", ["L-5.9-29", "L-5.9-30", "L-5.9-31", "L-5.9-32"], "How much of the screen a message takes is its user's to say, server "
@@ -506,6 +519,15 @@ UNSEEN = {
     "L-26.1-3": "how a server checked another is seen inside it", "L-26.1-5": "the suite asks from one network",
     "L-26.1-6": "no server moves during a run", "L-26.2-4": "why an invitation was made is seen inside the server",
     "L-26.2-5": "the suite asks for one invitation, not for eleven", "L-26.2-9": "what is revoked on another server is seen there",
+    "L-27.1-1": "the suite does not know what a server hides from its device", "L-27.1-4": "how a value was made is seen inside a server alone",
+    "L-27.3-1": "the suite revokes no device that holds a permit", "L-27.3-2": "an entry is kept for longer than a run",
+    "L-27.3-4": "the suite withdraws nothing", "L-27.4-2": "the suite does not wait until a permit ends",
+    "L-27.4-5": "the suite stops no server, nor sees what a holder asks it", "L-27.4-6": "the suite cannot stand for a holder's server",
+    "L-27.4-7": "the suite restarts no holder", "L-27.4-9": "a holder on HTTPS has no plain HTTP to ask",
+    "L-27.4-10": "whether a holder kept a file whole is known to it alone", "L-27.5-2": "a second card needs another device",
+    "L-27.5-4": "what a server does not say is known to it alone", "L-27.5-5": "whether a peer's user allowed it is the device's",
+    "L-27.5-6": "as is whom they allowed", "L-27.5-9": "the suite does not change what a server's owner set",
+    "L-27.7-1": "what a server tells its owner is on its own pages",
     "L-25-1": "a mirror, a peer and a static library have no line to show",
     "L-25.1-4": "the suite cannot tell whether a line is open when it is refused",
     "L-25.1-6": "a line opens and a turn ends when others come, not the suite", "L-25.1-7": "what a server measures is seen inside it alone",
@@ -719,7 +741,7 @@ class Client:
 
 
 class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v09.Nine, checks_v11.Eleven, checks_account.Account,
-            checks_messages.Messages, checks_app_backups.AppBackups, checks_pickups.Pickups, checks_queue.Queue, checks_companions.Companions,
+            checks_messages.Messages, checks_app_backups.AppBackups, checks_pickups.Pickups, checks_queue.Queue, checks_companions.Companions, checks_offline.Offline,
             checks_telemetry.Telemetry, checks_several.Several, static_check.StaticChecks):
     version = VERSION
 
@@ -1268,6 +1290,19 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
                        self.c_peer_discovery)
             self.check("peer.slots", "19.4", "The peer's slots: its downloads at once, then 429", self.c_peer_slots)
             self.check("peer.rate", "19.4", "The peer limits requests: 429 with Retry-After", self.c_peer_rate)
+        self.level = "offline"
+        if mine["offline"]:
+            self.check("offline.handshake", "27", "offline: how long a permit is good; not for a caller without a token",
+                       self.c_offline_handshake)
+            self.check("offline.permit", "27.1", "A permit: signed by the grant key, bound to the device's, and its list, whose "
+                       "root it names", self.c_offline_permit)
+            self.check("offline.files", "27.2", "The list of another root: 404", self.c_offline_files)
+            self.check("offline.withdrawn", "27.3", "What was withdrawn: signed, in order, without the permit just given",
+                       self.c_offline_withdrawn)
+            self.check("offline.card", "27.5", "A card for a console that shares, where the server lets it; given back twice, 204",
+                       self.c_offline_card)
+            self.check("offline.holder", "27.4", "The peer serves a file on a permit, and gives 403 to one that is not in order",
+                       self.c_offline_holder)
         self.level = "deltas"
         if mine["deltas"]:
             self.check("deltas.index", "22.1", "Chunk indexes: their bytes as chunks gives, of their file, in "
@@ -3355,6 +3390,7 @@ def bind_checks():
     checks_several.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_messages.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_companions.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
+    checks_offline.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_queue.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_pickups.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_app_backups.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
@@ -3524,6 +3560,8 @@ def main(argv=None, out=None):
                    "client does (SPEC.md § 5.3), instead of a CA")
     p.add_argument("--peer", metavar="URL", help="also check a peer (SPEC.md § 19.4): its address and base, e.g. "
                    "http://192.168.1.20:47116/lantern")
+    p.add_argument("--peer-offline", action="store_true", help="the peer of --peer takes permits (SPEC.md § 27.4): ask it for a "
+                   "file on one")
     p.add_argument("--fetch-mirrors", action="store_true", help="also read the bytes of every mirror the library "
                    "names, without any credential of the server, and check their size and SHA-256 (SPEC.md § 19.2)")
     p.add_argument("--second", metavar="URL", help="also read this other server, and check that the two agree on the "

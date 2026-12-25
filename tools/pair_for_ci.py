@@ -69,7 +69,7 @@ def start(library, workdir, port, cors=(), about=None):
         [sys.executable, "-m", "server", "--library", str(library), "--port", str(port), "--quiet",
          "--users", str(workdir / "users.json"), "--state", str(workdir / "state.json"),
          "--saves", str(workdir / "saves"), "--app-backups", "open", "--share-origin", "https://games.example.org",
-         "--queue", "2", "--queue-passes", "1",
+         "--queue", "2", "--queue-passes", "1", "--offline-peers",
          "--telemetry", "view,statistics,messages,rankings,downloads,history", *(x for o in cors for x in ("--cors-origin", o)),
          *(("--about", str(about)) if about else ())],
         cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,

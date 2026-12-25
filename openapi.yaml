@@ -309,7 +309,10 @@ paths:
       security: []
       parameters:
         - { name: hex, in: path, required: true, schema: { $ref: "schemas/v1/common.json#/$defs/sha256" } }
-        - { name: Lantern-Grant, in: header, required: true, description: "A grant of the peer's server, for this file (§ 19.3).", schema: { type: string, maxLength: 1024 } }
+        - { name: Lantern-Grant, in: header, description: "A grant of the peer's server, for this file (§ 19.3); required without a permit.", schema: { type: string, maxLength: 1024 } }
+        - { name: Lantern-Permit, in: header, description: "Instead of a grant, a permit of the holder's server (§ 27.4), with Lantern-Proof and a signature over both.", schema: { type: string, maxLength: 1024 } }
+        - { name: Lantern-Proof, in: header, description: "The place of this file in the permit's list, and the audit path to its root (§ 27.4).", schema: { type: string, maxLength: 1024 } }
+        - { name: Lantern-Holder, in: header, description: "With a permit, the fingerprint of the certificate that the holder shows, or none over plain HTTP on loopback (§ 27.4).", schema: { type: string, maxLength: 64 } }
         - { $ref: "#/components/parameters/Range" }
       responses:
         "200": { $ref: "#/components/responses/File" }
@@ -787,6 +790,50 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
+  /v1/offline:
+    get:
+      summary: A permit, for when the server is away (§ 27.1; feature offline, scope library)
+      description: "Only to a device whose token is bound to a key: the permit is bound to that key."
+      parameters: [ { $ref: "#/components/parameters/Platform" } ]
+      responses:
+        "200": { description: "The permit, signed by the server's grant key, its list and the mirrors that take it.", content: { application/json: { schema: { $ref: "schemas/v1/offline.json" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/offline/files/{root}:
+    get:
+      summary: The files that a permit stands for (§ 27.2, scope library)
+      parameters: [ { name: root, in: path, required: true, schema: { $ref: "schemas/v1/common.json#/$defs/sha256" } }, { $ref: "#/components/parameters/Platform" } ]
+      responses:
+        "200": { description: "The list whose Merkle root is this one.", content: { application/json: { schema: { $ref: "schemas/v1/offline-files.json" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/offline/withdrawn:
+    get:
+      summary: The permits that no longer count, for the mirrors and the consoles that take them (§ 27.3, scope library)
+      responses:
+        "200": { description: "What was withdrawn, signed.", content: { application/json: { schema: { $ref: "schemas/v1/offline-withdrawn.json" } } } }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/offline/card:
+    put:
+      summary: A card for a console that shares, by which a client knows it without the server (§ 27.5, scope library)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "schemas/v1/offline-card-request.json" } } } }
+      responses:
+        "200": { description: "The card, signed.", content: { application/json: { schema: { $ref: "schemas/v1/offline-card.json" } } } }
+        "409": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      summary: The console shares no more (§ 27.5, scope library)
+      responses:
+        "204": { description: "It has no card, or no longer has one." }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/offline/cards/{uid}:
+    get:
+      tags: [ peer ]
+      summary: A console's card, given by itself, under its own base, to whoever asks (§ 27.5)
+      security: []
+      parameters: [ { name: uid, in: path, required: true, description: "The uid of the server that signed it.", schema: { type: string, format: uuid } } ]
+      responses:
+        "200": { description: "The card.", content: { application/json: { schema: { $ref: "schemas/v1/offline-card.json" } } } }
+        "404": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
   /v1/pickups/consoles:
     get:

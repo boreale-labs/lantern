@@ -4,8 +4,8 @@ Seul le texte anglais fait foi. Pour la mettre à jour : traduire ce qui a
 changé dans SPEC.md depuis `commit`, puis donner ici le nouveau commit et la
 somme SHA-256 de SPEC.md à ce commit (sha256sum SPEC.md).
 language: fr
-commit: cd819f4fa0682468d04e7580eb814481d9684cdb
-sha256: 51ca69542fa45432757e53ac829b9d3cb207af88df11701bb4f6366ceb04e2de
+commit: 632015f62ec1db04a7e23df5ca1ad97b8c7df1c6
+sha256: adee581e56d3c5650bd65c37c95d335fe995a92d474858433c45a3389e9d1437
 banner: Traduction informative ; seul le texte anglais fait foi.
 english: Lire le texte anglais, qui fait référence
 source: SPEC.fr.md sur GitHub
@@ -522,11 +522,12 @@ sans jeton. [L-4.2-1]
               "pairing": 1, "signatures": 1, "admin": 0, "events": 1,
               "peers": 1, "sync": 0, "encrypted_saves": 1, "deltas": 1,
               "account": 1, "messages": 1, "app_backups": 0,
-              "telemetry": 0, "pickups": 0, "queue": 1,
+              "telemetry": 0, "pickups": 0, "queue": 1, "offline": 1,
               "companions": 0},
  "pages": ["title"],
  "auth": {"bearer_only": true, "skew": 300},
  "peers": {"key": "<base64 of 32 bytes>", "grant_lifetime": 600},
+ "offline": {"lifetime": 604800, "peers": true},
  "limits": {"page_size": 500, "save_body": 8388608,
             "save_size": 1073741824, "saves_kept_per_title": 10,
             "heartbeat": 15, "event_streams": 2, "wait": 60,
@@ -597,7 +598,9 @@ sans jeton. [L-4.2-1]
 - `telemetry`, avec la famille `telemetry` : les sections que veut le serveur,
   et ce qu'il en fait (§ 5.10).
 - `peers`, avec la famille `peers` : la clé publique des autorisations
-  (grants) du serveur et leur durée de vie (§ 19.3). `static`, dans la
+  (grants) du serveur et leur durée de vie (§ 19.3). `offline`, avec la famille
+  `offline` : combien de temps vaut un laissez-passer, et si les consoles les
+  acceptent (§ 27). `static`, dans la
   poignée de main d'une bibliothèque statique uniquement (§ 21.2).
 - Un appel sans jeton à un serveur privé renvoie le document avec
   `account.state` `anonymous` et toutes les fonctionnalités à 0 sauf
@@ -3593,10 +3596,10 @@ le tableau donne pour ce statut. [L-12-2] Son `type` est la page du code,
 |---|---|---|
 | 400 | `bad_request`, `key_required` | Une requête ou un corps mal formés, un paramètre donné deux fois, un corps qui n'est pas en I-JSON (§ 2.3, § 2.4) ; un curseur ou un jeton `since` que le serveur n'a jamais donné ; une plateforme manquante là où il en faut une ; un message vide, qui contient un caractère de contrôle ou n'a pas de destinataire unique (§ 5.9) ; la sauvegarde d'une app en clair (§ 9.5) ; un appairage sans clé d'appareil, sur un serveur qui ne délivre que des jetons liés (§ 5.4) |
 | 401 | `unauthorized`, `signature_required`, `signature_invalid`, `signature_expired`, `signature_replayed` | Pas de jeton là où il en faut un, ou un jeton inconnu, révoqué ou expiré (avec `WWW-Authenticate: Bearer`) ; un jeton lié sans signature (§ 5.4) ; une signature qui ne se vérifie pas ou n'a pas la forme que donne le § 5.4 ; le `created` d'une signature hors de la fenêtre du serveur ; le `nonce` d'une signature déjà vu |
-| 403 | `forbidden`, `account_frozen` | Une portée manquante ; la sauvegarde d'une app envoyée à un serveur qui n'en accepte plus de nouvelle (§ 9.5) ; une télémétrie dont le serveur ne fait aucun des usages (§ 5.10) ; un compte gelé ; l'autorisation d'un pair absente ou non valide (§ 19.4) ; l'`installed` d'un autre appareil (§ 20.4) ; `auto` d'une console plafonnée, le retrait d'une autre console (§ 23) |
+| 403 | `forbidden`, `account_frozen` | Une portée manquante ; la sauvegarde d'une app envoyée à un serveur qui n'en accepte plus de nouvelle (§ 9.5) ; une télémétrie dont le serveur ne fait aucun des usages (§ 5.10) ; un compte gelé ; l'autorisation d'un pair absente ou non valide (§ 19.4) ; un laissez-passer qu'un dépositaire n'accepte pas, une carte que son serveur ne donne pas (§ 27) ; l'`installed` d'un autre appareil (§ 20.4) ; `auto` d'une console plafonnée, le retrait d'une autre console (§ 23) |
 | 404 | `not_found` | |
 | 405 | `bad_request` | Une méthode que la route n'accepte pas (avec `Allow`) |
-| 409 | `conflict` | Le décalage d'un envoi qui n'est pas celui du serveur (avec `Upload-Offset`) ; un lot de codes de triche ou un compte qui existe déjà (§ 10, § 5.7) ; un compte qui ne peut pas être supprimé (§ 5.7) ; une écriture de synchronisation d'une autre génération (§ 20.4) ; une décision sur une demande qui n'est plus ouverte (§ 11) ; un `client_id` utilisé pour un autre message (§ 5.9) ou pour d'autres retraits (§ 23.2) ; un passage qu'un retrait ne peut pas faire (§ 23.3) ; un passe sans place, ou quand il n'en reste aucun (§ 25.4) |
+| 409 | `conflict` | Le décalage d'un envoi qui n'est pas celui du serveur (avec `Upload-Offset`) ; un lot de codes de triche ou un compte qui existe déjà (§ 10, § 5.7) ; un compte qui ne peut pas être supprimé (§ 5.7) ; une écriture de synchronisation d'une autre génération (§ 20.4) ; une décision sur une demande qui n'est plus ouverte (§ 11) ; un `client_id` utilisé pour un autre message (§ 5.9) ou pour d'autres retraits (§ 23.2) ; un passage qu'un retrait ne peut pas faire (§ 23.3) ; un passe sans place, ou quand il n'en reste aucun (§ 25.4) ; une carte pour le `peer` d'un autre appareil (§ 27.5) |
 | 410 | `gone` | Un curseur, un jeton `since`, un identifiant d'événement, une révision de synchronisation, un appairage, une invitation ou un identifiant de fichier expirés ; une télémétrie que son utilisateur a arrêtée (§ 5.10) |
 | 412 | `precondition_failed` | Une écriture de synchronisation dont le `If-Match` n'est pas celui de la collection (§ 20.4) |
 | 413 | `too_large` | Une sauvegarde ou un morceau au-delà de la limite du serveur ; une collection de synchronisation pleine (§ 20.5) ; un message au-delà de `limits.message_size` (§ 5.9) ; la sauvegarde d'une app au-delà de `limits.app_backup_size`, ou un compte qui en est plein (§ 9.5) ; une télémétrie au-delà de `limits.telemetry_size` (§ 5.10) |
@@ -3645,7 +3648,8 @@ ces limites : [L-13-2]
 | `Signature-Input`, `Signature` | 1 Kio chacun |
 | Les `data` d'un événement (§ 18) | 4 Kio |
 | Les `mirrors` d'un fichier (§ 19.2), les `sources` d'une autorisation (§ 19.7) | 8 |
-| Une autorisation (§ 19.3) | 1 Kio |
+| Une autorisation (§ 19.3), un laissez-passer, une carte, `Lantern-Proof` (§ 27) | 1 Kio |
+| La liste des fichiers d'un laissez-passer (§ 27.2) ; chaque liste de ce qui a été retiré (§ 27.3) | 100 000 ; 50 000 |
 | `Lantern-Pace` (§ 6.7) | 256 octets |
 | Les `title_ids`, `consoles` laissés à la fois (§ 23.2) | 8 ; 32 |
 | Une liste partagée (§ 24.2) | 50 000 identifiants |
@@ -3676,7 +3680,7 @@ réponses qui dépendent de la plateforme ou de la langue varient aussi selon
 `Accept-Encoding` (§ 2.1). [L-14-2]
 
 Ce qu'une adresse nomme par le SHA-256 de ce qu'elle porte ne change jamais :
-l'icône du serveur (§ 4.2), les images du § 7.1, les index de morceaux du § 22.1 et les fichiers d'une
+l'icône du serveur (§ 4.2), les images du § 7.1, les index de morceaux du § 22.1, la liste d'un laissez-passer (§ 27.2) et les fichiers d'une
 bibliothèque statique ou d'un pair (§ 19.2, § 21). Un serveur SHOULD y
 répondre avec un `max-age` long et `immutable` (RFC 8246), `private` comme
 les autres quand les autorisations de l'appelant décident de qui peut les
@@ -3711,6 +3715,10 @@ lire, pour qu'un client ne les revalide jamais. [L-14-5]
   fichiers, par leur empreinte, aux détenteurs d'une autorisation (§ 19). Un
   miroir apprend l'adresse d'où un fichier est lu, et quel fichier, jamais de
   quel compte ni de quel appareil il s'agit (§ 19.7).
+- Quand le serveur est absent, un appareil lit ce qu'il pouvait déjà lire, pendant
+  quelques jours, par un laissez-passer dont seule sa propre clé se sert. Un droit
+  retiré entre-temps dure jusqu'à la fin du laissez-passer, chez un dépositaire
+  coupé lui aussi (§ 27.7).
 - Ce qu'un serveur dit de sa maintenance, et qu'une est prévue, est pour ceux qui peuvent
   y lire quelque chose (§ 4.4).
 - Un serveur dit d'un mot qu'il ralentit un fichier, et ne dit une limite posée sur
@@ -3895,12 +3903,41 @@ mène ailleurs, un imposteur sur le réseau).
   quiconque écoute lit l'autorisation, qui vaut ce seul fichier jusqu'à ce
   qu'elle expire.
 
+**Un laissez-passer en de mauvaises mains** (§ 27 : un laissez-passer copié, une
+console volée ou révoquée pendant l'absence du serveur, une console qui voudrait
+lire plus que sa part).
+
+- Protégé : un laissez-passer ne vaut rien sans la clé de son appareil, et chaque
+  requête est signée pour un dépositaire, un fichier et un instant (§ 27.4) ; il ne
+  nomme que des fichiers que son appareil pouvait lire, et ne montre à un
+  dépositaire que celui qu'il demande (§ 27.2) ; il finit en `offline.lifetime`
+  secondes, 30 jours au plus ; un dépositaire qui joint son serveur refuse en une
+  minute ce qui a été retiré, et celui qui ne le joint pas, ce qui l'a été avant
+  son dernier passage (§ 27.3) ; qui n'a pas le droit de lire un fichier n'apprend
+  pas qu'un dépositaire l'a.
+- Non protégé : tant qu'un dépositaire est coupé du serveur, un appareil révoqué ou
+  volé depuis, ou dont le plafond de classification a été abaissé, y lit encore ce
+  qu'il pouvait lire, jusqu'à la fin de son laissez-passer (§ 27.7) ; un dépositaire
+  dont l'horloge retarde le lui donne d'autant plus longtemps ; un dépositaire peut
+  relier entre elles les demandes d'un même appareil ou d'un même compte.
+
+**Un imposteur parmi les consoles proches, pendant l'absence du serveur.**
+
+- Protégé : un client n'envoie un laissez-passer qu'à un pair pour le certificat
+  duquel le serveur a signé une carte, sur cette connexion même, et ne demande rien à
+  son utilisateur (§ 27.5) ; ce qu'il reçoit est vérifié par les empreintes qu'il
+  tenait de son serveur.
+- Non protégé : la propre console d'un membre a une carte, et apprend quel fichier on
+  lui demande, et de quelle adresse ; une carte reste valable jusqu'à sa fin, pour une
+  console révoquée depuis.
+
 **Quelqu'un sur le réseau local, contre un pair** (l'ordinateur portable
 d'un invité, une télévision connectée).
 
 - Protégé : un pair ne sert rien sans une autorisation d'un serveur auquel
   il s'est appairé, pour ce fichier précis, valable quelques minutes
-  (§ 19.3, § 19.4) ; il ne sert que des apps et des paquets de homebrews
+  (§ 19.3, § 19.4), ou un laissez-passer que signe la clé de son détenteur
+  (§ 27.4) ; il ne sert que des apps et des paquets de homebrews
   qu'il détient en entier, par leur empreinte, jamais une sauvegarde, une
   clé, un jeton ni un chemin (§ 19.4) ; il est désactivé tant que son
   utilisateur ne l'active pas, ne répond qu'à ses propres réseaux, et
@@ -4075,6 +4112,7 @@ suite ; `server/peer.py` est un pair de référence.
 | `+admin` | Administration, invitations, plafonds de classification, suppression de comptes (§ 5.5–5.7), et décisions sur les demandes quand les demandes sont proposées (§ 11) |
 | `+events` | Événements : le flux, l'interrogation longue et leurs limites (§ 18) |
 | `+peers` | Autorisations, miroirs et sources (§ 19.2, § 19.3, § 19.7) ; avec `--peer`, le profil du pair (§ 19.4) |
+| `+offline` | Les laissez-passer d'un serveur : leur forme, leur liste, ce qui a été retiré, les cartes (§ 27) |
 | `+sync` | Synchronisation : collections, règle de fusion, suppression (§ 20) |
 | `+encrypted_saves` | Sauvegardes chiffrées de bout en bout conservées telles qu'envoyées (§ 9.4) |
 | `+app_backups` | Les sauvegardes propres d'une app, toujours chiffrées : conservées telles qu'envoyées, refusées en clair, limitées, effacées (§ 9.5) |
@@ -4102,7 +4140,7 @@ rapport.
 **Vecteurs de test** (`vectors/`), pour les bibliothèques de clients et de
 serveurs : requêtes signées (§ 5.4), signatures de homebrews (§ 8.4),
 l'icône d'un serveur (§ 4.2), empreintes SPKI (§ 5.3), chemins (§ 8.2), `version_code` par profil
-(annexe A), exigences (§ 8.7), `requires` et `includes` d'une app (§ 6.1, § 6.3), les consoles pour lesquelles un paquet est fait (§ 6.1, § 8.2), plafonds de classification (§ 5.6), ce qu'un client montre d'un message (§ 5.9), la télémétrie (§ 5.10), ce qui ralentit un téléchargement (§ 5.10, § 6.7), une maintenance (§ 4.4), les jeux laissés à une console (§ 23), les liens depuis un site (§ 24), une file (§ 25), les compagnons d'un serveur (§ 26),
+(annexe A), exigences (§ 8.7), `requires` et `includes` d'une app (§ 6.1, § 6.3), les consoles pour lesquelles un paquet est fait (§ 6.1, § 8.2), plafonds de classification (§ 5.6), ce qu'un client montre d'un message (§ 5.9), la télémétrie (§ 5.10), ce qui ralentit un téléchargement (§ 5.10, § 6.7), une maintenance (§ 4.4), les jeux laissés à une console (§ 23), les liens depuis un site (§ 24), une file (§ 25), les compagnons d'un serveur (§ 26), les laissez-passer, les preuves, les cartes et ce qui a été retiré (§ 27),
 sauvegardes chiffrées et phrases de récupération (§ 9.4), les sauvegardes propres d'une app (§ 9.5), autorisations
 (§ 19.3) et leurs sources (§ 19.7), règle de fusion de la synchronisation (§ 20.4), JSON canonique
 (§ 2.3), organisation statique (§ 21.1), morceaux et leurs index (§ 22)
@@ -4273,7 +4311,8 @@ quelque part de plus proche que son serveur : un **miroir** que nomme le
 serveur, ou un **pair**, une console appairée sur le même réseau qui le
 détient déjà. Seuls des fichiers passent par là, par leur empreinte : des
 apps et des paquets de homebrews, jamais une sauvegarde, un document, ni
-rien qui soit désigné par un chemin.
+rien qui soit désigné par un chemin. Quand le serveur est absent, aucune
+autorisation n'est faite : le § 27 dit comment un client continue.
 
 ### 19.1 Ce que vérifie un client, quelle que soit la source
 
@@ -4287,7 +4326,8 @@ rien qui soit désigné par un chemin.
 - Un client MUST NOT envoyer à un miroir ou à un pair son jeton, ses
   signatures, un cookie ni aucun identifiant de connexion de son serveur
   (§ 2) ; un pair (§ 19.4), ou un miroir nommé dans les `sources` d'une
-  autorisation (§ 19.7), reçoit une autorisation, et rien d'autre.
+  autorisation (§ 19.7), reçoit une autorisation, et rien d'autre,
+  hormis un laissez-passer et ce qui va avec lui (§ 27.4).
   [L-19.1-2]
 - Un client SHOULD cesser de lire une source dès qu'elle a donné plus
   d'octets que la taille, et prendre le fichier sur son serveur quand ce
@@ -4351,7 +4391,8 @@ cette autorisation (§ 19.7).
   valoir au plus 900. [L-19.3-2] Une autorisation désigne un fichier d'un
   serveur : quiconque la détient peut lire ce fichier sur un pair, comme
   son détenteur le pourrait sur son serveur.
-- La clé d'autorisation MUST ne servir qu'aux autorisations et rester sur
+- La clé d'autorisation MUST ne signer que les autorisations et les déclarations
+  du § 27, chacune avec son propre `purpose`, et rester sur
   le serveur, sa clé publique, `peers.key`, étant la même pour chaque
   appelant. [L-19.3-3] Un serveur ne la change que si elle fuit : un pair
   refuse alors ses autorisations jusqu'à ce qu'il relise la poignée de
@@ -4367,7 +4408,8 @@ Un pair a une seule route, sous un chemin de base qui lui est propre (la
 `base` de sa réponse de découverte) : `GET <peer base>/v1/blobs/sha256/{hex}`,
 avec `Lantern-Grant: <grant>` → le fichier dont le SHA-256 est `<hex>`,
 servi comme le dit le § 6.6 : `Range`, un `ETag` fort, `Repr-Digest`,
-`Content-Length`, `Accept-Ranges` ; de même pour `HEAD`.
+`Content-Length`, `Accept-Ranges` ; de même pour `HEAD`. Un pair qui accepte les
+laissez-passer en a d'autres (§ 27.4, § 27.5).
 
 Un pair MUST :
 
@@ -4375,8 +4417,9 @@ Un pair MUST :
   `peers.key` du serveur dont elle nomme l'`uid`, un serveur auquel il
   s'est appairé et dont il a lu la poignée de main sur la connexion
   épinglée (§ 5.3), dont l'`exp` n'est pas dépassé selon son horloge et
-  dont le `sha256` est celui du chemin, et répondre `403` `forbidden`
-  sinon ; [L-19.4-1]
+  dont le `sha256` est celui du chemin, ou avec un laissez-passer qu'il a
+  vérifié comme le dit le § 27.4, et répondre `403` `forbidden` sinon ;
+  [L-19.4-1]
 - ne servir que des fichiers qu'il détient en entier, dont il a vérifié la
   taille et le SHA-256 d'après le document de son serveur, et seulement des
   apps et des paquets de homebrews : jamais une sauvegarde, une clé, un
@@ -4470,7 +4513,9 @@ le pair dans un état :
 - Un client MUST en décider avant d'envoyer à un pair une autorisation ou quoi
   que ce soit hors la poignée de main TLS, sur la connexion même qu'il utilise
   ensuite, et MUST NOT envoyer l'autorisation dans les états qui demandent tant
-  que son utilisateur n'a pas choisi. [L-19.6-1] Il calcule l'empreinte à partir
+  que son utilisateur n'a pas choisi. [L-19.6-1] Un pair dont son serveur se porte
+  garant par une carte n'est dans aucun de ces états : le client peut lire d'abord la
+  carte, ce qui n'apprend rien au pair (§ 27.5). Il calcule l'empreinte à partir
   du certificat que présente cette connexion, comme le dit le § 5.3 ; il ignore
   les dates, les noms et la chaîne du certificat, dont personne ne se porte
   garant, et ne propose toujours aucun protocole plus ancien que TLS 1.2 (§ 2).
@@ -4634,8 +4679,8 @@ son serveur, quel que soit le réseau du client :
 - Il MUST ne servir un fichier, comme le dit le § 6.6, qu'avec une autorisation qui
   se vérifie avec la `peers.key` de son serveur, lue sur une connexion qu'il a
   authentifiée, dont l'`exp` n'est pas passé à son horloge quand la requête
-  commence et dont le `sha256` est celui du fichier, et répondre `403` `forbidden`
-  sinon, sans `WWW-Authenticate`. [L-19.7-13]
+  commence et dont le `sha256` est celui du fichier, ou avec un laissez-passer qu'il a
+  vérifié comme le dit le § 27.4, et répondre `403` `forbidden` sinon, sans `WWW-Authenticate`. [L-19.7-13]
 - Il MUST ne servir que des fichiers qu'il détient en entier, dont il a vérifié la
   taille et le SHA-256 d'après le document de son serveur, et répondre `404`
   `not_found` pour tout autre. [L-19.7-14] Il peut se défaire d'un fichier à tout
@@ -4663,7 +4708,8 @@ du fichier sans index ; le client continue alors ailleurs. Le pire que puisse fa
 un miroir est de faire perdre du temps, et le serveur du client est toujours la
 dernière source. Un miroir qui ne peut pas joindre son serveur sert encore les
 détenteurs d'une autorisation jusqu'à ce qu'elle expire ; aucune autorisation
-nouvelle n'est faite tant que le serveur est absent.
+nouvelle n'est faite tant que le serveur est absent, ce à quoi servent les
+laissez-passer (§ 27).
 
 ## 20. Synchronisation (fonctionnalité `sync`)
 
@@ -4929,6 +4975,9 @@ morceau est vérifié par son SHA-256, et le fichier reconstitué par le
 `sha256` de son app ou de son paquet, avant que quoi que ce soit en soit
 installé ; un client qui ne peut pas se servir d'un index lit le fichier
 entier, comme sans cette famille. Les sauvegardes ne sont pas concernées.
+
+Un client qui a gardé les `chunks` d'une app ou d'un paquet peut prendre l'index lui-même
+d'un miroir ou d'un pair (§ 27.4) : sa `size` et son `sha256` disent si c'est le bon.
 
 Un index sert une seconde fin : un client qui lit un fichier entier sur un miroir
 ou un pair peut le vérifier au fur et à mesure, morceau par morceau, plutôt qu'à la
@@ -5825,6 +5874,374 @@ qu'il a épinglée pour lui. [L-26.3-9] Quand il n'en a épinglé aucune, il MUS
 d'abord demander à son utilisateur, en montrant le nouvel hôte. [L-26.3-10]
 
 Conseils en annexe B.25. Vecteurs de test : `vectors/companions.json`.
+
+## 27. Quand le serveur est absent (fonctionnalité `offline`)
+
+Une autorisation (§ 19.3) vit quelques minutes, et seul le serveur en fait :
+quand il s'arrête, ou qu'internet s'arrête, un miroir dans la pièce d'à côté
+détient le jeu et ne peut pas le donner. Avec cette famille, un serveur signe
+d'avance, pour un appareil qui lui est appairé, un **laissez-passer** (*permit*) :
+ce que cet appareil peut lire, pour quelques jours. Un miroir ou un pair qui
+détient un fichier, un **dépositaire** (*holder*) ici, le sert sur ce
+laissez-passer tant que le serveur ne répond pas.
+
+C'est un repli. Tant que le serveur répond, un client s'en tient à lui et à ses
+autorisations, comme sans cette section. Rien de nouveau ne s'ouvre : un
+laissez-passer ne nomme que des fichiers que son appareil aurait pu lire sur son
+serveur la veille. Ce que cela coûte est dit au § 27.7 : un droit retiré pendant
+qu'un dépositaire est coupé du serveur dure, chez lui, jusqu'à la fin du
+laissez-passer.
+
+Un serveur n'offre `offline` qu'avec la famille `peers`, dont la clé signe tout
+ceci, et avec des comptes. `features.offline` MUST valoir 0 pour un appelant sans
+jeton, ou dont aucune clé ne lie le jeton (§ 5.4). [L-27-1] Le propriétaire d'un
+serveur peut désactiver la famille, et une bibliothèque statique (§ 21) n'en a
+pas. La poignée de main (§ 4.2) dit, à un appelant qui l'a :
+
+```json
+"offline": {"lifetime": 604800, "peers": true}
+```
+
+`lifetime` : pendant combien de secondes vaut un laissez-passer, de 3600 à 2592000
+(30 jours) ; 7 jours sont une bonne valeur par défaut. `peers` : si le propriétaire
+du serveur laisse les consoles donner des fichiers sur un laissez-passer (§ 27.5),
+`false` quand il est absent ; les miroirs le font dans tous les cas.
+
+### 27.1 Un laissez-passer
+
+`GET <base>/v1/offline`, avec la portée `library`, d'un appareil dont le jeton est
+lié à une clé →
+
+```json
+{"schema": 1,
+ "permit": "eyJhY2NvdW50IjoiYV83UW0y…Iq9k",
+ "expires": "2026-11-06T09:30:00Z",
+ "files": {"url": "<base>/v1/offline/files/91c2e07a…", "count": 5120},
+ "mirrors": [{"url": "https://north.example.org/lantern", "spki": "4a5fd3e0…"}]}
+```
+
+- `permit` : `<payload>.<signature>`, écrit comme une autorisation (§ 19.3) et signé
+  par la même clé, `peers.key`. La charge utile est faite des octets UTF-8 de l'objet JSON
+  `{"account":"<id>","count":<files>,"exp":<Unix seconds>,"iat":<Unix seconds>,"key":"<base64 of 32 bytes>","purpose":"lantern-permit-1","root":"<hex>","uid":"<server's uid>"}`,
+  avec ces clés dans cet ordre et sans espace.
+- `iat` et `exp` : quand il a été fait, et quand il finit, ce que `expires` répète
+  pour les personnes. `key` : la clé publique de l'appareil (§ 5.4). `uid` : celui du
+  serveur (§ 4.2). `count` et `root` : la liste des fichiers (§ 27.2).
+- `account` : 8 à 64 caractères de base64url, les mêmes pour les appareils d'un
+  compte, pour qu'une console puisse ne donner qu'à son propre compte. Il ne dit
+  rien d'autre.
+- `mirrors`, facultatif : au plus 8 miroirs qui acceptent les laissez-passer, dans
+  l'ordre où les essayer. `url` est la base du miroir : un fichier est à
+  `<url>/v1/blobs/sha256/{hex}`. `spki` est celui du § 19.7.
+
+Les règles du serveur :
+
+- Il MUST ne lister dans un laissez-passer que les fichiers qu'il servirait à
+  l'appareil à cet instant : de ses portées et de sa plateforme (§ 4.3), dans son
+  plafond de classification (§ 5.6). [L-27.1-1]
+- Il MUST lier le laissez-passer à la clé de l'appareil appelant, [L-27.1-2] et
+  répondre `403` `forbidden` à un appareil qui n'en a pas.
+- `exp` MUST être au plus `offline.lifetime` secondes après `iat`. [L-27.1-3]
+- `account` MUST être tiré au hasard ou fait avec un secret du serveur, [L-27.1-4]
+  et MUST NOT être le nom du compte ni un identifiant que montre un autre document
+  de ce texte. [L-27.1-7]
+- Il MUST ne nommer comme miroir qu'un miroir qui demande une autorisation ou un
+  laissez-passer, par une adresse `https`, sans rien qui y nomme l'appelant.
+  [L-27.1-5] Ce miroir peut être un autre serveur du même propriétaire, comme un
+  compagnon (§ 26), qui accepte ces laissez-passer comme tout miroir (§ 27.4). Le
+  § 19.7 dit quand nommer une adresse privée (`L-19.7-4`).
+
+La réponse est celle d'un instant et d'un appareil : un serveur MUST l'envoyer avec
+`Cache-Control: no-store`. [L-27.1-6]
+
+### 27.2 La liste des fichiers
+
+`GET <base>/v1/offline/files/{root}`, avec la même portée → la liste que représente
+un laissez-passer :
+
+```json
+{"schema": 1, "files": ["0a41…", "3a7bd3e2…", "f0c7…"]}
+```
+
+`files` contient le SHA-256 de chaque fichier, celui d'une app (§ 6.1) ou du paquet
+d'un homebrew (§ 8.2), chacun une fois, dans l'ordre croissant ; 100 000 au plus. Un
+laissez-passer ne la porte pas : il porte `root`, la racine d'un arbre de Merkle sur
+la liste, construit comme la RFC 9162 § 2.1.1 construit le sien, avec SHA-256. Les
+feuilles sont les fichiers dans leur ordre.
+
+- L'empreinte d'une feuille est le SHA-256 d'un octet `00` et des 32 octets du
+  SHA-256 du fichier.
+- L'empreinte d'un nœud est le SHA-256 d'un octet `01`, de l'empreinte à sa gauche
+  et de l'empreinte à sa droite.
+- Un arbre de n feuilles, n au-dessus de 1, a à sa gauche l'arbre des k premières, k
+  étant la plus grande puissance de deux inférieure à n, et à sa droite l'arbre des
+  autres.
+- La racine d'une liste vide est le SHA-256 de rien.
+
+`count` est le nombre de feuilles. L'appareil peut alors prouver par quelques
+empreintes qu'un fichier est dans la liste, sans montrer les autres : 13 empreintes,
+416 octets, pour 5 000 fichiers.
+
+- Un serveur MUST répondre avec la liste dont la racine est `{root}` quand c'est celle
+  qu'aurait un laissez-passer fait maintenant pour cet appareil, et `404` sinon.
+  [L-27.2-1] La liste ne change qu'avec la bibliothèque : un client qui a celle de
+  `root` n'a pas à la relire.
+- Un client MUST vérifier que la liste a le `count` et la `root` du laissez-passer
+  avant de la garder, [L-27.2-2] et demande un nouveau laissez-passer, une fois, quand
+  la liste répond `404` ou diffère : la bibliothèque a changé entre les deux.
+
+### 27.3 Ce qui a été retiré
+
+Un laissez-passer ne peut pas être rappelé. Le serveur dit à la place lesquels ne
+comptent plus, dans une liste que chaque dépositaire lit à chaque passage.
+
+`GET <base>/v1/offline/withdrawn`, avec la portée `library` →
+
+```json
+{"schema": 1, "purpose": "lantern-withdrawn-1", "uid": "6f1c2a8e-…",
+ "iat": 1793345400,
+ "keys": [["Zp3pS0eHqf…", 1793345100]],
+ "files": [["5f0e9c1d…", 1793340000]],
+ "signature": "<base64 of 64 bytes>"}
+```
+
+- `keys` : des appareils, chacun par l'empreinte de sa clé (le `keyid` du § 5.4) et
+  un instant. Un laissez-passer de cette clé dont l'`iat` est cet instant ou avant
+  n'ouvre rien.
+- `files` : des fichiers, chacun par son SHA-256 et un instant. Un laissez-passer dont
+  l'`iat` est cet instant ou avant n'ouvre pas ce fichier.
+- Chaque liste est triée par sa première valeur, qu'elle ne contient qu'une fois, et a
+  50 000 entrées au plus. `iat` : quand la liste a changé pour la dernière fois, en
+  secondes Unix.
+- `signature` : la signature Ed25519, par la clé `peers.key`, du document sans
+  `signature`, en JSON canonique (§ 2.3).
+
+Les règles du serveur :
+
+- Il MUST ajouter un appareil à `keys`, avant de répondre à une autre requête de cette
+  section, quand l'appareil est révoqué, que son compte est gelé ou supprimé, ou qu'un
+  fichier que liste un de ses laissez-passer lui est désormais refusé : masqué,
+  au-dessus de son plafond, sorti de la bibliothèque. [L-27.3-1] Il MAY se servir à la
+  place de `files` pour un fichier qu'il ne sert plus à personne.
+- Il MUST garder une entrée jusqu'à ce qu'ait expiré chaque laissez-passer auquel elle
+  met fin, [L-27.3-2] y compris à travers un redémarrage, et MAY alors la retirer.
+- Un laissez-passer qu'il fait pour un appareil après en avoir retiré d'autres MUST
+  avoir un `iat` postérieur aux instants qui y sont donnés pour cette clé et pour les
+  fichiers qu'il liste. [L-27.3-3]
+- `iat` MUST croître chaque fois que le document change. [L-27.3-4]
+
+Un fichier absent un moment, sur un disque débranché, n'a pas à être retiré. `files`
+dit à qui la lit quels fichiers ont quitté une bibliothèque, par leur seul SHA-256 ;
+`keys` ne dit rien de qui avait l'appareil.
+
+### 27.4 Demander à un dépositaire
+
+Un dépositaire a la route d'un pair (§ 19.4), `GET <holder base>/v1/blobs/sha256/{hex}`,
+et y répond pour un laissez-passer comme pour une autorisation. La requête porte quatre
+choses et pas de `Lantern-Grant` :
+
+```http
+GET /lantern/v1/blobs/sha256/3a7bd3e2… HTTP/1.1
+Host: north.example.org
+Lantern-Permit: eyJhY2NvdW50IjoiYV83UW0y…Iq9k
+Lantern-Proof: 1203;path=:<base64 of the hashes>:
+Lantern-Holder: 4a5fd3e0…
+Signature-Input: lantern=("@method" "@target-uri" "lantern-permit" "lantern-proof" "lantern-holder");created=1793345400;nonce="tQ0Vb3Yt7sXx2c1mZ8kq4A";keyid="Zp3pS0eHqf…";alg="ed25519"
+Signature: lantern=:<base64 of the 64 bytes>:
+```
+
+- `Lantern-Permit` : le laissez-passer.
+- `Lantern-Proof` : un Item de la RFC 9651, la place du fichier dans la liste, à partir
+  de 0, en Integer. Son paramètre `path`, une Byte Sequence, est le chemin d'audit de la
+  RFC 9162 § 2.1.3 : les empreintes qui mènent de la feuille à la racine, 32 octets
+  chacune, la plus proche de la feuille d'abord. Avec un seul fichier dans la liste, il
+  est vide.
+- `Lantern-Holder` : pour qui est la requête : l'empreinte du certificat que montre le
+  dépositaire sur cette connexion (§ 5.3), 64 chiffres hexadécimaux en minuscules, ou
+  `none` en HTTP en clair sur loopback.
+- La signature est celle du § 5.4, par la clé de l'appareil, avec ces cinq composants
+  dans cet ordre, les mêmes paramètres et la même étiquette.
+
+Un dépositaire vérifie une preuve comme le dit la RFC 9162 § 2.1.3.2. À partir de la
+place `f`, du `count` du laissez-passer moins un `s`, et de l'empreinte de la feuille
+`r`, il prend chaque empreinte `p` du chemin :
+
+1. quand `s` vaut 0, la preuve est fausse ;
+2. quand `f` est impair ou égal à `s`, `r` devient le nœud de `p` et `r`, puis, tant que
+   `f` est pair et différent de 0, `f` et `s` sont divisés par deux ; sinon `r` devient
+   le nœud de `r` et `p` ;
+3. `f` et `s` sont divisés par deux, arrondis vers le bas.
+
+À la fin, `s` vaut 0 et `r` est la `root` du laissez-passer. Une place qui n'est pas
+inférieure à `count` est fausse d'emblée.
+
+**Ce que fait un dépositaire.** Avant de servir un fichier sur un laissez-passer, un
+dépositaire :
+
+- MUST vérifier que le laissez-passer est de la forme ci-dessus, de 1 Kio au plus, et se
+  vérifie avec la `peers.key` du serveur dont il nomme l'`uid`, son propre serveur, dont
+  il a lu la poignée de main sur une connexion qu'il a authentifiée ; [L-27.4-1]
+- MUST vérifier que l'`exp` n'est pas passé, selon le plus tardif de sa propre horloge et
+  du dernier instant que ce serveur lui a donné : la `Date` d'une réponse, ou l'`iat`
+  d'une déclaration vérifiée ; [L-27.4-2]
+- MUST vérifier la signature comme le dit le § 5.4, son `keyid` étant celui de la `key`
+  du laissez-passer, son `created` à 300 secondes au plus de l'instant de la `Date` du
+  dépositaire, son nonce n'ayant pas été vu depuis 600 secondes ; [L-27.4-3]
+- MUST vérifier que la preuve mène du fichier du chemin à la `root` du laissez-passer ;
+  [L-27.4-4]
+- MUST vérifier que `Lantern-Holder` est l'empreinte de son propre certificat ;
+  [L-27.4-11] un miroir dont un autre programme détient le certificat, ou le change, MAY
+  vérifier à la place que l'hôte de `@target-uri` est son propre nom. Un dépositaire qui
+  reçoit une requête ne peut donc pas se la faire servir par un second, quel que soit le
+  `Host` qu'il envoie ;
+- MUST avoir demandé à son serveur ce qui a été retiré (§ 27.3) dans les 60 dernières
+  secondes, et s'en tenir à la réponse. [L-27.4-5] Quand le serveur ne répond pas en 10
+  secondes, ou répond `5xx`, le dépositaire s'en tient à la dernière liste qu'il a, et
+  redemande une minute plus tard au plus tôt. Quand le serveur le refuse (`401`, `403`,
+  `404`), ou quand il n'a jamais eu de liste, il ne sert rien sur un laissez-passer.
+
+Un laissez-passer retiré ne vaut donc plus rien, en une minute, chez un dépositaire qui
+joint le serveur ; et celui dont se sert un client parce que sa propre ligne est coupée
+vaut encore chez un dépositaire dont la ligne ne l'est pas.
+
+- Un dépositaire MUST vérifier la signature d'une liste de ce qui a été retiré, et son
+  `uid`, et garder celle qu'il a quand l'`iat` de l'autre est plus ancien. [L-27.4-6]
+- Il MUST garder à travers un redémarrage la dernière liste, la clé de son serveur et le
+  dernier instant que le serveur a donné. [L-27.4-7] Un miroir qui démarre pendant une
+  panne de courant ne servirait sinon personne, ou servirait qui il ne doit pas.
+- Il MUST répondre `403` `forbidden` quand une de ces vérifications échoue, qu'il détienne
+  le fichier ou non, [L-27.4-8] sans `WWW-Authenticate` ; et `404` `not_found`, une fois
+  toutes passées, pour un fichier qu'il ne détient pas. Qui n'a pas le droit de lire un
+  fichier n'apprend donc jamais qu'il est là.
+- Il sert le fichier comme le dit le § 6.6, en HTTPS seulement : il MUST NOT accepter un
+  laissez-passer en HTTP en clair, sauf sur loopback, pour des essais. [L-27.4-9] Les
+  autres règles d'un pair (§ 19.4) et d'un miroir (§ 19.7) valent : fichiers entiers,
+  limites, aucune redirection.
+
+Un dépositaire qui a installé un paquet et gardé ce qui entoure ses contenus peut remettre
+ensemble les mêmes octets : il détient le fichier quand chaque morceau de l'index du
+fichier (§ 22.1) ressort avec son SHA-256. Il MUST vérifier ainsi chaque morceau qu'il
+refait avant d'en envoyer quoi que ce soit. [L-27.4-10]
+
+**L'index, de n'importe qui.** Un dépositaire MAY aussi servir l'index de morceaux d'un
+fichier, à `<holder base>/v1/chunks/sha256/{hex}`, `{hex}` étant le SHA-256 du fichier, sur
+le même laissez-passer et la même preuve, ou sur l'autorisation du fichier ; `404` quand il
+n'en a pas. Le client a la taille et le SHA-256 de l'index dans l'app ou le paquet qu'il a
+gardé, et le vérifie comme le demande le § 22.3 (`L-22.3-1`) : qui le donne n'est pas cru
+sur parole.
+
+### 27.5 Les consoles proches
+
+Un pair (§ 19.4) est aussi un dépositaire, quand son serveur le permet (`offline.peers`) et
+que son utilisateur le veut. Le § 19.6 fait demander par un client à son utilisateur ce
+qu'il en est d'un pair inconnu, ce que ne peut pas faire un téléchargement qui continue
+seul. Le serveur signe donc, d'avance, une **carte** (*card*) pour chaque console qui
+partage : la parole du serveur que ce certificat est celui d'un de ses appareils.
+
+`PUT <base>/v1/offline/card`, avec la portée `library`, de la console qui partage :
+
+```json
+{"schema": 1, "peer": "0d9b7c52-…", "spki": "77ab01c4…"}
+```
+
+→ `200` avec `{"schema": 1, "card": "<payload>.<signature>", "expires": "…"}`. `peer` est
+l'`uid` du pair lui-même (§ 19.5) et `spki` l'empreinte de son certificat (§ 5.3). La carte
+est écrite et signée comme un laissez-passer, sa charge utile étant
+`{"exp":<Unix seconds>,"iat":<Unix seconds>,"peer":"<peer's uid>","purpose":"lantern-card-1","spki":"<hex>","uid":"<server's uid>"}`.
+
+- Un serveur MUST répondre `403` `forbidden` quand `offline.peers` n'est pas `true`,
+  [L-27.5-1] et `409` `conflict` quand une carte encore valable nomme ce `peer` pour un
+  autre appareil. [L-27.5-2] L'`exp` d'une carte est borné comme celui d'un laissez-passer.
+- `DELETE <base>/v1/offline/card` dit au serveur que la console ne partage plus, et MUST
+  répondre `204`, avec ou sans carte. [L-27.5-3]
+- Un serveur MUST NOT dire à un autre appareil qui partage. [L-27.5-4]
+
+Un pair donne sa carte lui-même, à qui se connecte :
+`GET <peer base>/v1/offline/cards/{uid}`, `{uid}` étant celui du serveur →
+`{"schema": 1, "card": "…"}`, ou `404`. Elle ne nomme personne. Sa réponse de découverte
+(§ 19.5) ne change pas, et ne dit ni quels fichiers il détient ni qu'il a une carte.
+
+- Un pair MUST demander à son utilisateur avant de servir sur des laissez-passer,
+  [L-27.5-5] et SHOULD le laisser choisir entre les appareils de son propre compte, par
+  `account`, et tous ceux du serveur ; les premiers quand il n'a rien dit de plus.
+  [L-27.5-6] Il prend la valeur de son propre compte dans son propre laissez-passer, et
+  répond `403` aux autres.
+- Il MUST cesser de servir sur des laissez-passer dès que son serveur dit
+  qu'`offline.peers` n'est pas `true`, ou lui refuse une carte. [L-27.5-9]
+- Un client qui cherche un pair à qui envoyer un laissez-passer MUST n'en prendre qu'un qui
+  parle HTTPS et dont la carte, lue sur la connexion qu'il utilise ensuite, se vérifie avec
+  la `peers.key` de son serveur, nomme ce serveur et l'`uid` du pair, n'a pas passé son
+  `exp`, et a le `spki` du certificat que montre cette connexion. [L-27.5-7] Le serveur
+  **s'en porte garant** : le client ne demande rien à son utilisateur, ne garde aucune
+  épingle et n'en change aucune (§ 19.6).
+- Sans une telle carte, un client MUST NOT envoyer de laissez-passer à un pair, ni demander
+  à son utilisateur de l'accepter. [L-27.5-8]
+
+### 27.6 Ce que fait un client
+
+**Tant que le serveur répond**, un client qui veut pouvoir continuer sans lui demande un
+laissez-passer une fois par jour au plus et, quand la `root` a changé, lit la liste. Il
+garde, pour chaque serveur et chaque profil de la console :
+
+- le laissez-passer, sa liste, et les miroirs venus avec ;
+- `peers.key` et l'`uid` du serveur, lus sur la connexion à laquelle il se fie ;
+- le catalogue, avec les `size`, `sha256` et `chunks` de chaque fichier (§ 22.1).
+
+**Quand il ne répond plus**, le client va aux miroirs dans leur ordre, puis aux pairs de son
+réseau dont le serveur se porte garant.
+
+- Un client MUST demander d'abord à son serveur, et n'utiliser un laissez-passer que quand
+  le serveur est injoignable, ne donne rien pendant 10 secondes, ou répond un `5xx` autre
+  que `queued` (§ 25). [L-27.6-1] Il revient au serveur dès que celui-ci répond.
+- Quand le serveur répond `401`, ou `403` `account_frozen`, un client MUST effacer le
+  laissez-passer et sa liste. [L-27.6-2] Il les efface aussi quand son utilisateur se
+  déconnecte ou retire le serveur.
+- Il MUST vérifier la connexion à un miroir avant d'envoyer le laissez-passer, comme pour
+  une autorisation (`L-19.7-6`), ne suivre aucune redirection, et n'envoyer de son
+  utilisateur, de son appareil ou de son serveur rien d'autre que les en-têtes du § 27.4
+  (`L-19.7-7`). [L-27.6-3]
+- Il MUST vérifier la taille et le SHA-256 de ce qu'on lui donne, ou chacun de ses
+  morceaux, d'après le document que lui a donné son serveur, comme toujours (§ 19.1,
+  § 22.5), [L-27.6-4] et MUST NOT croire un dépositaire sur un fichier, une version ou une
+  taille. [L-27.6-7]
+- Il MUST signer l'empreinte du certificat que montre cette connexion même, [L-27.6-8]
+  jamais celle qu'a donnée un document ou une réponse de découverte ; un client qui ne peut
+  pas voir le certificat, dans un navigateur, signe le `spki` du miroir (§ 27.1), ou `none`.
+- Après un `403` dont la `Date` est à plus de 300 secondes de l'instant de sa signature, il
+  SHOULD signer une fois de plus avec l'heure du dépositaire, comme au § 5.4 : sans
+  internet, l'horloge d'une console dérive, et personne ne la remet à l'heure. [L-27.6-5]
+  Après un autre `403`, il passe au dépositaire suivant.
+- Il MUST NOT montrer un fichier comme disponible parce qu'un laissez-passer le liste : il
+  se peut que personne à proximité ne le détienne. [L-27.6-6]
+
+Ce qui a besoin du serveur l'attend : l'appairage, un jeu ajouté depuis, les sauvegardes, les
+messages, les demandes.
+
+### 27.7 Ce qu'on perd tant que le serveur est absent
+
+C'est le prix de la famille, qu'un serveur SHOULD dire à son propriétaire là où il règle
+`lifetime` : [L-27.7-1]
+
+| Retiré | Chez un dépositaire qui joint le serveur | Chez un autre |
+|---|---|---|
+| Avant le dernier passage du dépositaire | refusé | refusé |
+| Après : un appareil révoqué ou volé, un compte gelé | refusé en une minute | servi de ce qu'il pouvait déjà lire, jusqu'à la fin de son laissez-passer |
+| Après : un plafond de classification abaissé, un jeu masqué ou retiré | refusé en une minute | de même |
+
+- `lifetime` est le plus longtemps que puisse durer un droit retiré. Plus court, il le ferme
+  plus tôt, et couvre des pannes plus courtes.
+- Un dépositaire dont l'horloge retarde accepte un laissez-passer d'autant plus longtemps, à
+  compter du dernier instant que lui a donné son serveur ; jamais moins longtemps que ne le
+  dit le laissez-passer.
+- Qui détient l'appareil et sa clé lit ce que liste son laissez-passer. Copié sans la clé, un
+  laissez-passer n'ouvre rien.
+- Un dépositaire peut garder ce qu'on lui demande, comme un miroir (§ 19.7). Un
+  laissez-passer lui en apprend plus qu'une autorisation : que le même appareil, et le même
+  compte, ont demandé ce fichier-ci et celui-là, mais pas de qui il s'agit, et jamais le
+  reste de la liste.
+- Rien de tout cela ne reprend un jeu déjà téléchargé.
+
+Conseils en annexe B.26. Vecteurs de test : `vectors/offline.json`.
 
 ## Annexe A — Profils de plateforme
 
@@ -6744,6 +7161,29 @@ de l'appareil.
 - Quand une console est perdue, dire à son utilisateur qu'elle est à révoquer sur chaque
   serveur.
 
+### B.26 Continuer sans le serveur
+
+- Demander le laissez-passer en arrière-plan, à la première visite du jour, et n'en rien
+  dire. Écrire ensemble le laissez-passer, sa liste et le catalogue, pour qu'une coupure de
+  courant laisse les trois anciens ou les trois nouveaux.
+- Dire ce qui se passe, une fois et calmement : « Bridge injoignable. Le téléchargement
+  continue, depuis le miroir du salon. » Dire quand ce qui est montré a été mis à jour pour la
+  dernière fois.
+- Quand personne à proximité n'a le jeu, le dire, et dire ce qui aiderait : ouvrir l'app sur
+  une autre console qui l'a, et l'y laisser à l'écran. Un téléchargement qui attend le serveur
+  n'est pas un échec.
+- Une fois par minute au plus, réessayer le serveur ; quand il répond, finir le morceau en
+  cours, puis continuer là.
+- Prendre un fichier sur un miroir plutôt que sur une console : il est toujours allumé, et une
+  console en Wi-Fi fait passer chaque octet deux fois dans l'air.
+- Là où s'active le partage, dire ce qu'il fait : « Les consoles de votre compte peuvent
+  prendre des jeux sur celle-ci quand le serveur ne répond pas », et proposer dessous le choix
+  plus large. S'arrêter quand la batterie est faible, et pendant qu'un jeu tourne.
+- Quand le laissez-passer finit dans moins d'un jour et que le serveur est toujours absent,
+  dire jusqu'à quand les téléchargements continuent.
+- Sur le serveur, montrer au propriétaire, à côté du réglage, combien de temps peut durer un
+  droit retiré, et quand chaque miroir a demandé pour la dernière fois ce qui a été retiré.
+
 ## Annexe C — La route vers la 1.0
 
 Non normatif : ce dont ce texte a besoin avant sa version 1.0, quand
@@ -6821,12 +7261,14 @@ Chaque mot est celui du texte ; la section qui le suit le définit.
 - **Appli** (*app*) : un jeu, une mise à jour ou un contenu additionnel d'une plateforme qu'une bibliothèque liste : son identifiant de titre, son identifiant d'appli, son type, sa version, sa taille, son format, son `sha256` et son fichier (§ 6.1).
 - **Base** : le chemin sous lequel un serveur sert ses routes, donné en `base` dans son handshake (§ 2).
 - **Jeton porteur seul** (*bearer-only*) : un jeton qu'aucune clé d'appareil ne lie, si bien que quiconque le détient peut s'en servir (§ 5.4).
+- **Carte** (*card*) : la parole signée d'un serveur, qu'un certificat est celui d'une console qui partage, avec laquelle un client s'en sert sans demander (§ 27.5).
 - **Bloc** (*chunk*) : une partie d'un fichier, découpée par une règle qui ne dépend que des octets, si bien que deux versions d'un fichier partagent les blocs qui n'ont pas changé (§ 22).
 - **Compagnon** (*companion*) : un autre serveur qu'un serveur nomme à ses propres appareils, les deux propriétaires en étant d'accord, avec une invitation pour chaque appareil qui la demande (§ 26).
 - **Console**, dans `consoles` : l'une des machines que nomme un profil au sein d'une plateforme, comme `switch1` et `switch2` (§ 6.1, annexe A.1).
 - **Fonction** (*feature*, aussi **famille**) : un groupe de routes qu'un serveur déclare dans `features`, avec le `schema` qu'il écrit, ou `0` quand il ne l'offre pas à cet appelant (§ 4.2).
 - **Autorisation** (*grant*) : une courte déclaration, signée par le serveur, qui permet à un pair ou à une source de servir un fichier à un client sans interroger le serveur (§ 19.3).
 - **Handshake** : le document à `/.well-known/lantern` et à `<base>/v1/` qui dit ce qu'est un serveur, ce qu'il offre et ses limites (§ 4.2).
+- **Dépositaire** (*holder*) : un miroir ou un pair qui détient un fichier et le sert sur un laissez-passer (§ 27).
 - **Homebrew** : un programme ou un portage de jeu avec un manifeste qui dit où va chacun de ses fichiers (§ 8).
 - **Index** (de blocs) : le document qui liste les blocs d'un fichier, chacun par sa taille et son SHA-256 (§ 22.1).
 - **Invitation** : un code ou un lien fait par un admin, avec lequel un appareil s'apparie sans que personne se connecte (§ 5.5).
@@ -6838,6 +7280,7 @@ Chaque mot est celui du texte ; la section qui le suit le définit.
 - **Allure** (*pace*) : ce qu'un serveur dit de lui-même quand c'est lui qui ralentit un fichier : `limited`, `busy` ou `cold` (§ 6.7).
 - **Passe** (*pass*) : ce qu'utilise un compte pour qu'une place passe avant les autres (§ 25.4).
 - **Pair** (*peer*) : une console appariée qui sert, sur son réseau, les fichiers de son serveur qu'elle détient (§ 19.4).
+- **Laissez-passer** (*permit*) : ce qu'un serveur signe d'avance pour un appareil, avec quoi sa clé lit les fichiers auxquels il a droit, pendant quelques jours, quand le serveur est absent (§ 27.1).
 - **Épinglage** (*pinning*) : garder le SHA-256 entier de la clé d'un serveur pour son `uid` et refuser toute autre (§ 5.3).
 - **Plateforme** et **profil** : la plateforme sur laquelle tourne une appli, et la partie de l'annexe A qui dit ce qui change pour elle : identifiants, formats, chemins et racines (§ 4.3).
 - **Retrait** (*pickup*) : un jeu laissé à une console, qui le trouve à son prochain passage et décide (§ 23).
@@ -6873,6 +7316,7 @@ Une aide à la lecture du § 15 et du § 16, tirée des exigences qui portent le
 - dit quand un message a été choisi par la télémétrie et mène à son arrêt, et ne dit lesquels il a montrés qu'une fois que son utilisateur a accepté (`L-5.9-50`, `L-5.9-54` à `L-5.9-56`) ;
 - dépose un `nup` sous `/Games/`, par un fichier `.part`, en parties de moins de 4 Gio sur FAT32, et ne remplace une version plus ancienne qu'une fois la nouvelle vérifiée (`L-A.1-2` à `L-A.1-5`) ;
 - traite un miroir ou un pair comme non fiable et ne lui envoie aucun identifiant (`L-19.1-1`, `L-19.1-2`) ;
+- n'utilise un laissez-passer que quand son serveur ne répond pas, ne l'envoie que sur une connexion qu'il a vérifiée ou à un pair dont son serveur se porte garant, et l'efface quand le serveur le refuse (`L-27.5-7`, `L-27.5-8`, `L-27.6-1` à `L-27.6-4`) ;
 - n'envoie une autorisation qu'à une source dont il a vérifié le certificat, n'en suit aucune redirection, et quitte celle qui a menti (`L-19.7-6` à `L-19.7-9`) ;
 - n'installe un fichier à mesure qu'il arrive que d'après l'index du serveur, chaque bloc vérifié d'abord, puis le fichier entier ou chaque contenu installé (`L-22.5-1` à `L-22.5-4`) ;
 - ne prend un fichier à plusieurs serveurs que quand son SHA-256 et sa taille sont les mêmes, chaque morceau vérifié par un seul index (`L-22.6-1`, `L-22.6-2`, `L-22.6-4`) ;
@@ -6901,6 +7345,7 @@ Une aide à la lecture du § 15 et du § 16, tirée des exigences qui portent le
 - n'utilise la télémétrie que comme son utilisateur l'a acceptée, efface immédiatement ce qu'il arrête, et ne le reprend jamais d'une console endormie (`L-5.10-22`, `L-5.10-28` à `L-5.10-31`) ;
 - ne compte dans un classement que ceux qui ont accepté ce nombre de comptes, ne le donne qu'à des comptes, et ne dit jamais qui ni combien (`L-5.10-49`, `L-5.10-52`, `L-5.10-53`, `L-5.10-55`) ;
 - ne donne une autorisation que pour un fichier que l'appelant peut lire, pour quinze minutes au plus (`L-19.3-1`, `L-19.3-2`) ;
+- ne signe un laissez-passer que pour des fichiers que l'appareil peut lire, lié à sa clé, pour trente jours au plus, et dit aussitôt ce qu'il retire (`L-27.1-1` à `L-27.1-3`, `L-27.3-1`, `L-27.3-2`) ;
 - ne dit une limite posée sur un compte qu'à ce compte (`L-6.7-3`) ;
 - ne nomme comme source qu'un miroir qui détient le fichier et demande une autorisation, et continue de servir lui-même le fichier (`L-19.7-2`, `L-19.7-3`) ;
 - garde les octets d'une sauvegarde chiffrée tels qu'envoyés (`L-9.4-4`, `L-9.5-8`) ;
@@ -6914,6 +7359,8 @@ Une aide à la lecture du § 15 et du § 16, tirée des exigences qui portent le
 **Un pair** ne sert qu'avec une autorisation qui se vérifie, que des fichiers qu'il détient en entier, et qu'aux adresses de ses propres réseaux (`L-19.4-1`, `L-19.4-2`, `L-19.4-3`).
 
 **Un miroir nommé dans `sources`** ne sert qu'avec une autorisation qui se vérifie, que des fichiers qu'il détient en entier, ne redirige nulle part, et garde peu de chose de qui a lu quoi (`L-19.7-13`, `L-19.7-14`, `L-19.7-16`, `L-19.7-17`).
+
+**Un dépositaire**, miroir ou pair qui accepte les laissez-passer, vérifie le laissez-passer, sa fin, la signature, la preuve et ce qu'a retiré son serveur avant chaque réponse, dit la même chose à qui n'a pas le droit de lire, et n'en accepte aucun en HTTP en clair, ni aucune requête faite pour un autre dépositaire (`L-27.4-1` à `L-27.4-5`, `L-27.4-8`, `L-27.4-9`, `L-27.4-11`).
 
 ## Annexe E — Références
 
@@ -6938,6 +7385,7 @@ Non normatif : les documents sur lesquels ce texte s'appuie, et pour quoi. Les e
 | RFC 7932, RFC 8878 | Les codages de contenu Brotli et Zstandard (§ 2.1). |
 | RFC 9421, RFC 9530, RFC 9651 | Les signatures de messages HTTP, `Content-Digest` et `Repr-Digest`, et les Structured Field Values dans lesquelles elles sont écrites (§ 5.4, § 6.6). |
 | RFC 9457 | `application/problem+json` (§ 12). |
+| RFC 9162 | L'arbre de Merkle sur les fichiers d'un laissez-passer, et ses chemins d'audit (§ 27.2, § 27.4) : la construction seule, pas Certificate Transparency. |
 | RFC 8032, RFC 5869, RFC 8439 | Ed25519, HKDF et ChaCha20-Poly1305 (§ 5.4, § 9.4). |
 | RFC 6762, RFC 6763 | Le DNS multicast et DNS-SD (§ 4.1). |
 
@@ -7708,3 +8156,20 @@ Aucun. Les suffixes d'URI bien connue `lantern` (§ 4.2), `lantern-title` et `la
   - Un client plus ancien ignore tout cela. Avec un serveur plus ancien, `features.companions` est
     absent : un second serveur s'ajoute à la main, comme avant. Le compagnon lui-même n'a besoin de
     rien de nouveau : il donne une invitation du § 5.5.
+- Suivant (pas encore numéroté) : continuer quand le serveur est absent. Des ajouts seulement : `schema`
+  reste à 1.
+  - La famille `offline` (§ 27), dans la portée `library` et à côté de `peers` : un serveur signe d'avance,
+    pour un appareil dont une clé lie le jeton, un laissez-passer pour les fichiers qu'il peut lire, valable
+    quelques jours (`L-27-1` à `L-27.7-1`). `GET <base>/v1/offline`, `/offline/files/{root}` et
+    `/offline/withdrawn` ; `PUT` et `DELETE <base>/v1/offline/card` ; l'`offline` de la poignée de main.
+  - Un miroir ou un pair sert un fichier sur `Lantern-Permit`, `Lantern-Proof`, `Lantern-Holder` et une
+    signature de la clé de l'appareil, une fois qu'il les a vérifiés, ainsi que ce qu'a retiré le serveur. Une
+    console qui partage montre une carte qu'a signée son serveur, et un client s'en sert alors sans demander à
+    son utilisateur (§ 27.5, § 19.6).
+  - Un index de morceaux peut venir d'un miroir ou d'un pair, vérifié comme avant (§ 27.4).
+  - La clé des autorisations signe aussi tout ceci, chaque déclaration avec son propre `purpose` (`L-19.3-3`
+    s'en trouve élargie).
+  - Ce que vaut un droit retiré tant que le serveur est absent : § 27.7. Conseils en annexe B.26. Vecteurs :
+    `vectors/offline.json`.
+  - Un client plus ancien ne demande rien de tout cela. Avec un serveur plus ancien, `features.offline` est
+    absent ; un miroir ou un pair plus ancien répond `403` à un laissez-passer, et n'a pas de carte.

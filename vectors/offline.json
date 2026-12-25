@@ -1,0 +1,1941 @@
+{
+ "schema": 1,
+ "about": "Lantern test vectors (https://lantern.boreale.dev/spec/). Fictional keys, tokens and names; MIT.",
+ "vectors": "offline",
+ "description": "What a server signs for when it is away (SPEC.md § 27), at `time`. `trees`: lists of files, the root of each and Lantern-Proof for each file (§ 27.2, § 27.4). `permits`: what a client finds wrong with a permit and its list, null when it keeps them. `requests`: what a holder decides, its clock at `time`, its server having just answered with `withdrawn` at `server_time`; `account`: the only one that it serves, null for all; `holder_spki`: the fingerprint of its certificate; `holder_names`: the names that a mirror goes by instead, if any; `why`: the rule that a refusal follows, never told to the client. `visits`: a holder's questions to its server, `after` seconds after `time`: the answer that the server would give then, whether asked or not (status null: none), and whether it serves the request. `cards`: whether a client sends its permit to a peer (§ 27.5). `server` and `holders`: what a client does of an answer of its server, of a holder (§ 27.6).",
+ "time": 1793345400,
+ "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+ "lifetime": 604800,
+ "key": {
+  "seed": "475ff5a83f62d09d8c79c84a09e6a36ad8c8de356dbb33a893acd66cc32b5b82",
+  "public_key": "FkDVKwFG57y5KAWiHAahZeQ1pO2FxI5AehF/nZjLXq8="
+ },
+ "device": {
+  "seed": "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
+  "public_key": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+  "keyid": "If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk"
+ },
+ "payload": "{\"account\":\"a_7Qm2Zt9wK4\",\"count\":5,\"exp\":1793863800,\"iat\":1793259000,\"key\":\"11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\",\"purpose\":\"lantern-permit-1\",\"root\":\"0115c391a6c1efb9feeb4e7df899b282a7687dcc4bd110b3a4a12de5ff8eb5e6\",\"uid\":\"6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14\"}",
+ "permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+ "trees": [
+  {
+   "files": [],
+   "root": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "proofs": []
+  },
+  {
+   "files": [
+    "da922a0bb1433b725b2614642cdf651105ba57c82093e9edd19a8cccd346a235"
+   ],
+   "root": "a1c27ba984b593b9202a633f296df544fe35f539e0707a3c29ab08919894c140",
+   "proofs": [
+    "0;path=::"
+   ]
+  },
+  {
+   "files": [
+    "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+    "da922a0bb1433b725b2614642cdf651105ba57c82093e9edd19a8cccd346a235"
+   ],
+   "root": "7d42614798f277ccdcd23bedf3e7b2639e0d0dbef733b86b64c88194b0d9dd62",
+   "proofs": [
+    "0;path=:ocJ7qYS1k7kgKmM/KW31RP419TngcHo8KasIkZiUwUA=:",
+    "1;path=:w/WQRcMLAjoZW2hzaqH8Jstaz8t90/RqTrwum/mOC2E=:"
+   ]
+  },
+  {
+   "files": [
+    "7fd8c33f2f1240c33b52c6d340e61265ed20af312390d65355cdfd2054db345a",
+    "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+    "da922a0bb1433b725b2614642cdf651105ba57c82093e9edd19a8cccd346a235"
+   ],
+   "root": "34cc6762bd5e62d2bb58d129420be0eea968e3ca56fd4ff93d3b03331f6260d7",
+   "proofs": [
+    "0;path=:w/WQRcMLAjoZW2hzaqH8Jstaz8t90/RqTrwum/mOC2GhwnuphLWTuSAqYz8pbfVE/jX1OeBwejwpqwiRmJTBQA==:",
+    "1;path=:wizl2L8ZFTrmrUqou3Tap4x/sHjwX64fbPsWUR7cqe6hwnuphLWTuSAqYz8pbfVE/jX1OeBwejwpqwiRmJTBQA==:",
+    "2;path=:yMWEwjmL0U2qENkHAdZ6k3yH1kulv0XZgovQO4A4WSw=:"
+   ]
+  },
+  {
+   "files": [
+    "3f56a9ba4233fc55e9b8f99845a3f3c191fee46ee3debf80ba26133fb2cdbb4d",
+    "7fd8c33f2f1240c33b52c6d340e61265ed20af312390d65355cdfd2054db345a",
+    "8e73003103db62c0de11bd1b99c9a322f3b796bb47672fe95184e60a07bc4437",
+    "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+    "da922a0bb1433b725b2614642cdf651105ba57c82093e9edd19a8cccd346a235"
+   ],
+   "root": "0115c391a6c1efb9feeb4e7df899b282a7687dcc4bd110b3a4a12de5ff8eb5e6",
+   "proofs": [
+    "0;path=:wizl2L8ZFTrmrUqou3Tap4x/sHjwX64fbPsWUR7cqe6oNe7hVLLFyFYLVOy9kNZUCmDMA8u9D0TMhJINJtRAWaHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "1;path=:us8rYTB3aSNpeX7B71Yo41ZiH+OzRiYTN55WtSCOSXqoNe7hVLLFyFYLVOy9kNZUCmDMA8u9D0TMhJINJtRAWaHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "2;path=:w/WQRcMLAjoZW2hzaqH8Jstaz8t90/RqTrwum/mOC2FmTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "4;path=:8loL0ez9HIf3Xxl6yl4wwTLLgwpqwRNLbX5lxhy4gNg=:"
+   ]
+  },
+  {
+   "files": [
+    "078165bfe792526a38f60706fde912267be146ba20b6e0ccdc92c68593df967c",
+    "3f56a9ba4233fc55e9b8f99845a3f3c191fee46ee3debf80ba26133fb2cdbb4d",
+    "59db98ea50fda67eab667ecc945fe42d78c2301c29d9f2892f9b7abb2cfbdf0e",
+    "7fd8c33f2f1240c33b52c6d340e61265ed20af312390d65355cdfd2054db345a",
+    "8e73003103db62c0de11bd1b99c9a322f3b796bb47672fe95184e60a07bc4437",
+    "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+    "ab9e86a24c295f808c080264d249b82fb77b9c3db901aced8a8cadc88363560d",
+    "da922a0bb1433b725b2614642cdf651105ba57c82093e9edd19a8cccd346a235"
+   ],
+   "root": "b554043d1eef3ace6c301b60b89b13594b20415b03a67ed0a35472ecb153d318",
+   "proofs": [
+    "0;path=:us8rYTB3aSNpeX7B71Yo41ZiH+OzRiYTN55WtSCOSXq5gU0fn1k0kQPwEuhEY3oUZbI8vpBQA4frOEP5p2OAayA0mexywosd3pe3BXJUWnR/AQJbNt1aWjS2MN7doso9:",
+    "1;path=:kbyyxWRML+MudbmITr3NqK29Xws4+jiKmJP26950aIa5gU0fn1k0kQPwEuhEY3oUZbI8vpBQA4frOEP5p2OAayA0mexywosd3pe3BXJUWnR/AQJbNt1aWjS2MN7doso9:",
+    "2;path=:wizl2L8ZFTrmrUqou3Tap4x/sHjwX64fbPsWUR7cqe736cmfUx+vqlbRegy5Z7kz0662GwZHZUS4STB4/rvsYSA0mexywosd3pe3BXJUWnR/AQJbNt1aWjS2MN7doso9:",
+    "3;path=:J17ugcNQQDdHhjL/jdzkCKwgm7hjQmOHtJt5DzetdSH36cmfUx+vqlbRegy5Z7kz0662GwZHZUS4STB4/rvsYSA0mexywosd3pe3BXJUWnR/AQJbNt1aWjS2MN7doso9:",
+    "4;path=:w/WQRcMLAjoZW2hzaqH8Jstaz8t90/RqTrwum/mOC2HQk+BILZ0DvSXTu3KPqtCZH2VLYBCzJoLf15sIwPTG7ZnBedvt2RwH5Y5plhgBLkUamhS1sq7uClnyvkiDfLHr:",
+    "5;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg3Qk+BILZ0DvSXTu3KPqtCZH2VLYBCzJoLf15sIwPTG7ZnBedvt2RwH5Y5plhgBLkUamhS1sq7uClnyvkiDfLHr:",
+    "6;path=:ocJ7qYS1k7kgKmM/KW31RP419TngcHo8KasIkZiUwUCoNe7hVLLFyFYLVOy9kNZUCmDMA8u9D0TMhJINJtRAWZnBedvt2RwH5Y5plhgBLkUamhS1sq7uClnyvkiDfLHr:",
+    "7;path=:OkPonlgq3mdsBMV2d3Hq70liKa7gfF57+JuxwknJ1WioNe7hVLLFyFYLVOy9kNZUCmDMA8u9D0TMhJINJtRAWZnBedvt2RwH5Y5plhgBLkUamhS1sq7uClnyvkiDfLHr:"
+   ]
+  }
+ ],
+ "permits": [
+  {
+   "name": "Kept",
+   "permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+   "files": [
+    "3f56a9ba4233fc55e9b8f99845a3f3c191fee46ee3debf80ba26133fb2cdbb4d",
+    "7fd8c33f2f1240c33b52c6d340e61265ed20af312390d65355cdfd2054db345a",
+    "8e73003103db62c0de11bd1b99c9a322f3b796bb47672fe95184e60a07bc4437",
+    "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+    "da922a0bb1433b725b2614642cdf651105ba57c82093e9edd19a8cccd346a235"
+   ],
+   "device_key": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+   "problem": null
+  },
+  {
+   "name": "An exp put off, the signature kept",
+   "permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5ODUyOTQwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+   "files": [
+    "3f56a9ba4233fc55e9b8f99845a3f3c191fee46ee3debf80ba26133fb2cdbb4d",
+    "7fd8c33f2f1240c33b52c6d340e61265ed20af312390d65355cdfd2054db345a",
+    "8e73003103db62c0de11bd1b99c9a322f3b796bb47672fe95184e60a07bc4437",
+    "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+    "da922a0bb1433b725b2614642cdf651105ba57c82093e9edd19a8cccd346a235"
+   ],
+   "device_key": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+   "problem": "the permit is not one that this server signed"
+  },
+  {
+   "name": "Signed by another key",
+   "permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.fPYzzlbPU4GP3CC06xxggJG5OUW3Uae6B2ixUu-eM0FT2-gwbTNxWRGzKx-uQvnfUGR3gB-eu0VHZWAsC0QaCg",
+   "files": [
+    "3f56a9ba4233fc55e9b8f99845a3f3c191fee46ee3debf80ba26133fb2cdbb4d",
+    "7fd8c33f2f1240c33b52c6d340e61265ed20af312390d65355cdfd2054db345a",
+    "8e73003103db62c0de11bd1b99c9a322f3b796bb47672fe95184e60a07bc4437",
+    "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+    "da922a0bb1433b725b2614642cdf651105ba57c82093e9edd19a8cccd346a235"
+   ],
+   "device_key": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+   "problem": "the permit is not one that this server signed"
+  },
+  {
+   "name": "Another server's",
+   "permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDAifQ.Dhudw8Cez4lFhqP5UZwiaNpih6Td0w7Tp11bYdE7J7cTsUF6nHxdv8w_B67IYkzuygL31F24CMz5jijeJRMLAg",
+   "files": [
+    "3f56a9ba4233fc55e9b8f99845a3f3c191fee46ee3debf80ba26133fb2cdbb4d",
+    "7fd8c33f2f1240c33b52c6d340e61265ed20af312390d65355cdfd2054db345a",
+    "8e73003103db62c0de11bd1b99c9a322f3b796bb47672fe95184e60a07bc4437",
+    "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+    "da922a0bb1433b725b2614642cdf651105ba57c82093e9edd19a8cccd346a235"
+   ],
+   "device_key": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+   "problem": "the permit is not one that this server signed"
+  },
+  {
+   "name": "A card given as a permit",
+   "permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLWNhcmQtMSIsInJvb3QiOiIwMTE1YzM5MWE2YzFlZmI5ZmVlYjRlN2RmODk5YjI4MmE3Njg3ZGNjNGJkMTEwYjNhNGExMmRlNWZmOGViNWU2IiwidWlkIjoiNmYxYzJhOGUtNGI3ZC00ZTJhLTljMzEtOGQ1ZTJmMGE3YjE0In0.EQgUl7kk8MPwv5z-GYKsIW9gea2nyZsirU03ihWYlVpiUmx66Alf9TcKZabpDjk9mDFXXsL9NosVxGXRfTeoCw",
+   "files": [
+    "3f56a9ba4233fc55e9b8f99845a3f3c191fee46ee3debf80ba26133fb2cdbb4d",
+    "7fd8c33f2f1240c33b52c6d340e61265ed20af312390d65355cdfd2054db345a",
+    "8e73003103db62c0de11bd1b99c9a322f3b796bb47672fe95184e60a07bc4437",
+    "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+    "da922a0bb1433b725b2614642cdf651105ba57c82093e9edd19a8cccd346a235"
+   ],
+   "device_key": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+   "problem": "the permit is not one that this server signed"
+  },
+  {
+   "name": "Bound to another key",
+   "permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+   "files": [
+    "3f56a9ba4233fc55e9b8f99845a3f3c191fee46ee3debf80ba26133fb2cdbb4d",
+    "7fd8c33f2f1240c33b52c6d340e61265ed20af312390d65355cdfd2054db345a",
+    "8e73003103db62c0de11bd1b99c9a322f3b796bb47672fe95184e60a07bc4437",
+    "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+    "da922a0bb1433b725b2614642cdf651105ba57c82093e9edd19a8cccd346a235"
+   ],
+   "device_key": "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg=",
+   "problem": "the permit is bound to another key"
+  },
+  {
+   "name": "Past",
+   "permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5MzM0NTM5OSwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.03y15hphYxBHQXQHbGmb6GC4eZe9N2aLLyzCPEtqoTgeyPM4s3Uz3mjfiPLKxwuXW8bI2V0XZFle1UnWwX7XCA",
+   "files": [
+    "3f56a9ba4233fc55e9b8f99845a3f3c191fee46ee3debf80ba26133fb2cdbb4d",
+    "7fd8c33f2f1240c33b52c6d340e61265ed20af312390d65355cdfd2054db345a",
+    "8e73003103db62c0de11bd1b99c9a322f3b796bb47672fe95184e60a07bc4437",
+    "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+    "da922a0bb1433b725b2614642cdf651105ba57c82093e9edd19a8cccd346a235"
+   ],
+   "device_key": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+   "problem": "the permit is past its end, or longer than offline.lifetime"
+  },
+  {
+   "name": "Good for longer than offline.lifetime",
+   "permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzk1MDIwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.ST_pknrdsBrmdN9xn24bf6SunnOgx6XqoKCNqw_HpCFCZsM4eU9ch67FzT3nPq_WLKqaF811mUcbJJvw059EBQ",
+   "files": [
+    "3f56a9ba4233fc55e9b8f99845a3f3c191fee46ee3debf80ba26133fb2cdbb4d",
+    "7fd8c33f2f1240c33b52c6d340e61265ed20af312390d65355cdfd2054db345a",
+    "8e73003103db62c0de11bd1b99c9a322f3b796bb47672fe95184e60a07bc4437",
+    "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+    "da922a0bb1433b725b2614642cdf651105ba57c82093e9edd19a8cccd346a235"
+   ],
+   "device_key": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+   "problem": "the permit is past its end, or longer than offline.lifetime"
+  },
+  {
+   "name": "A list out of order",
+   "permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+   "files": [
+    "da922a0bb1433b725b2614642cdf651105ba57c82093e9edd19a8cccd346a235",
+    "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+    "8e73003103db62c0de11bd1b99c9a322f3b796bb47672fe95184e60a07bc4437",
+    "7fd8c33f2f1240c33b52c6d340e61265ed20af312390d65355cdfd2054db345a",
+    "3f56a9ba4233fc55e9b8f99845a3f3c191fee46ee3debf80ba26133fb2cdbb4d"
+   ],
+   "device_key": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+   "problem": "the list is not of SHA-256, each once, in order"
+  },
+  {
+   "name": "A list with one file less",
+   "permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+   "files": [
+    "3f56a9ba4233fc55e9b8f99845a3f3c191fee46ee3debf80ba26133fb2cdbb4d",
+    "7fd8c33f2f1240c33b52c6d340e61265ed20af312390d65355cdfd2054db345a",
+    "8e73003103db62c0de11bd1b99c9a322f3b796bb47672fe95184e60a07bc4437",
+    "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036"
+   ],
+   "device_key": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+   "problem": "the list is not the permit's"
+  },
+  {
+   "name": "A list with another file",
+   "permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+   "files": [
+    "7fd8c33f2f1240c33b52c6d340e61265ed20af312390d65355cdfd2054db345a",
+    "8e73003103db62c0de11bd1b99c9a322f3b796bb47672fe95184e60a07bc4437",
+    "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+    "da922a0bb1433b725b2614642cdf651105ba57c82093e9edd19a8cccd346a235",
+    "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+   ],
+   "device_key": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+   "problem": "the list is not the permit's"
+  }
+ ],
+ "requests": [
+  {
+   "name": "Serves",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:4WAKvCO1bmA8l61Q+/I9w2JcStS2T5EG3gOGK6kTXnG3wLPof6WGShGvlBg3XVFXWh1WZUGckkilSgL/d3skCA==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": true
+  },
+  {
+   "name": "A HEAD",
+   "method": "HEAD",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:yjh6vMTYH4ENTuKbEb2meA0dpERZ7cz5F9+MMKIJrE5rFioaYzQqFkoYINlUWZJjrrGSqMlfHjfQ5OpDpk27Dg==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": true
+  },
+  {
+   "name": "The first of the list",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/3f56a9ba4233fc55e9b8f99845a3f3c191fee46ee3debf80ba26133fb2cdbb4d",
+   "sha256": "3f56a9ba4233fc55e9b8f99845a3f3c191fee46ee3debf80ba26133fb2cdbb4d",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "0;path=:wizl2L8ZFTrmrUqou3Tap4x/sHjwX64fbPsWUR7cqe6oNe7hVLLFyFYLVOy9kNZUCmDMA8u9D0TMhJINJtRAWaHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:vDD4FybboKLDXHeMfbOeNa5og4ueQeNWh3q5odXahoeEe1TmrHAatDXmOsmqt6EatnoBtejM1cl4j9+mwML2Bw==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": true
+  },
+  {
+   "name": "The last of the list",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/da922a0bb1433b725b2614642cdf651105ba57c82093e9edd19a8cccd346a235",
+   "sha256": "da922a0bb1433b725b2614642cdf651105ba57c82093e9edd19a8cccd346a235",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "4;path=:8loL0ez9HIf3Xxl6yl4wwTLLgwpqwRNLbX5lxhy4gNg=:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:98B63Pz5lM5DbbDtlCxjekSvk/wJHF+HfiITP3pLUbHbvRixicJqpLIWBlkv1fzLiQ4sI7qhVrTXFCU7CZNhDA==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": true
+  },
+  {
+   "name": "For the devices of its own account",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:4WAKvCO1bmA8l61Q+/I9w2JcStS2T5EG3gOGK6kTXnG3wLPof6WGShGvlBg3XVFXWh1WZUGckkilSgL/d3skCA==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": "a_7Qm2Zt9wK4",
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": true
+  },
+  {
+   "name": "Of another account than the one it serves",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:4WAKvCO1bmA8l61Q+/I9w2JcStS2T5EG3gOGK6kTXnG3wLPof6WGShGvlBg3XVFXWh1WZUGckkilSgL/d3skCA==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": "b_7Qm2Zt9wK4",
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": false,
+   "why": "L-27.5-6"
+  },
+  {
+   "name": "In its last second",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5MzM0NTQwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.BxAgMgNoWNpCDitJXWbfyp7AJSZiI0Db00REjxYXQ49FwYQbymdpjVXVHe8gpshf7ZRywEGstofQVH7m4nI1Ag",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:4s5H+7qO9HwNT5KtdW/W9bzL/Hhr/FaIUDid2jSrKzvbHYsrh1uT6A9NlGinXK8oqWzMXDxwQTllZMCS+ahQCA==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": true
+  },
+  {
+   "name": "Past",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5MzM0NTM5OSwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.03y15hphYxBHQXQHbGmb6GC4eZe9N2aLLyzCPEtqoTgeyPM4s3Uz3mjfiPLKxwuXW8bI2V0XZFle1UnWwX7XCA",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:299skC/Sm3sleZ4xidSElWV5RIYbBIsF07mOWBqhNV+4rY/kMvv6KA+nxS8pvJbUtnt8nFb0moGvEfKH1qYtDQ==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": false,
+   "why": "L-27.4-2"
+  },
+  {
+   "name": "Past by the server's last time, not by the holder's late clock",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5MzM0NTUwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.rOCmkh1Skt0Zpf6oGLZH9kXFaT_BsRB2VD1VvJ-hqHg6RF5LcmWp-k8ylIfsjmEJeiX0IDlhsufNvrd1EMGtCA",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345600;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:4e+BbBOFfJus+qGDNoFrzXESfmuWO4DOeKNqshudYoZAQaB2Ft/YcdFgfS6wCTjRJd606k1vz6tAcIqPdxpzCA==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345600,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": false,
+   "why": "L-27.4-2"
+  },
+  {
+   "name": "Signed by another key than its server's",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.fPYzzlbPU4GP3CC06xxggJG5OUW3Uae6B2ixUu-eM0FT2-gwbTNxWRGzKx-uQvnfUGR3gB-eu0VHZWAsC0QaCg",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:CHwGPSMRzy2ShazZH1pFqc2D8mcxGX9o20N432fktxeb886PV61D2XAaiGOtHDzaPXRERlDpoyjWJhwZ5PQaDg==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": false,
+   "why": "L-27.4-1"
+  },
+  {
+   "name": "An exp put off, the signature kept",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5ODUyOTQwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:j/D/wAClquhP04nxWVX091DU5TguzJ37I7Q+yzq7ek0ZenhdNzQ2h4uKkAUHu/IxGBGy/+YterbbTY6iVjBiAg==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": false,
+   "why": "L-27.4-1"
+  },
+  {
+   "name": "Another server's",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDAifQ.Dhudw8Cez4lFhqP5UZwiaNpih6Td0w7Tp11bYdE7J7cTsUF6nHxdv8w_B67IYkzuygL31F24CMz5jijeJRMLAg",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:0BoBWMfckz6TjydFMBPvoEoJ9CWfA95Y9u/Xs0x0mNCEFom7kmPnyhhNQv+eqlSo4cUISI2h3bh5JszBytWsAA==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": false,
+   "why": "L-27.4-1"
+  },
+  {
+   "name": "A payload with a key too many",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiYWRtaW4iOiJ5ZXMiLCJjb3VudCI6NSwiZXhwIjoxNzkzODYzODAwLCJpYXQiOjE3OTMyNTkwMDAsImtleSI6IjExcVlBWUt4Q3JmVlMvN1R5V1FIT2c3aGN2UGFwaU1scndJYWFQY0hVUm89IiwicHVycG9zZSI6ImxhbnRlcm4tcGVybWl0LTEiLCJyb290IjoiMDExNWMzOTFhNmMxZWZiOWZlZWI0ZTdkZjg5OWIyODJhNzY4N2RjYzRiZDExMGIzYTRhMTJkZTVmZjhlYjVlNiIsInVpZCI6IjZmMWMyYThlLTRiN2QtNGUyYS05YzMxLThkNWUyZjBhN2IxNCJ9.XxveMgcY28yvpYrBbGnQ3h4eKQsG8wiITGTShig_cVziCJA34FurwOHFOs7uMl-EfuPfR1Cn7fWlfFgi5txhBQ",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:kXE+iev77aG6c82E7tguGY55nEvcnb726nhfh2Bpap+H21E7HhcmOlsjkNVO0OGSQEvyhXQ2OsCVELiLyxGDAA==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": false,
+   "why": "L-27.4-1"
+  },
+  {
+   "name": "A statement of another purpose",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLWNhcmQtMSIsInJvb3QiOiIwMTE1YzM5MWE2YzFlZmI5ZmVlYjRlN2RmODk5YjI4MmE3Njg3ZGNjNGJkMTEwYjNhNGExMmRlNWZmOGViNWU2IiwidWlkIjoiNmYxYzJhOGUtNGI3ZC00ZTJhLTljMzEtOGQ1ZTJmMGE3YjE0In0.EQgUl7kk8MPwv5z-GYKsIW9gea2nyZsirU03ihWYlVpiUmx66Alf9TcKZabpDjk9mDFXXsL9NosVxGXRfTeoCw",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:WFie7ufYOj6TdpfAU3GkKzH9uAYWjSCjiW5ANL50eWIcN+S+ZYGzdLwi/8XJezeO6TI+JFoAdI07FeDQ+NOMBg==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": false,
+   "why": "L-27.4-1"
+  },
+  {
+   "name": "Not a permit",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "not-a-permit",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:WFdHwVChmMrN83+lNytI6x/ugShZh3e/J29EJXUDO4z+BnqCMUqSq99aqmn+ybHUHYWN9KalL97P0EoOR6ALDA==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": false,
+   "why": "L-27.4-1"
+  },
+  {
+   "name": "Copied: signed by a key that is not the permit's",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"Vkdap1RjR0wChd9dvyvKtz2mUTWIOem3dIGy6rEHcIw\";alg=\"ed25519\"",
+    "Signature": "lantern=:G1t5q93BfanIoiG+N/JWEkSRQjr0bmSU2Kcu+GQnDV9WbirXDWvC4+C7165Wfrz+Envx0Tv1HPXJ9bWyDjLdBw==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": false,
+   "why": "L-27.4-3"
+  },
+  {
+   "name": "Signed 301 seconds ago",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345099;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:zzJ4Ey7HkQ0YsTWfdFh4L8MRSKoaPDrfKAJhQFTYi5qstRmSqihZEPHoiZ4+owgTUpq6PlapS0GURJPKi8/gBQ==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": false,
+   "why": "L-27.4-3"
+  },
+  {
+   "name": "Signed 300 seconds ago",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345100;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:g7H+B9jISnifWXQQBNrVYhB/E7R09cMdIg/Prp2I4GzZMeVZGAofaWRSRFt6hm1Czr4YsuTVHOKjwDyEj/FmBA==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": true
+  },
+  {
+   "name": "Signed for another address",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:L6GtNstAk9teu8rvVtRqYmUUdaA6k8vxFiy4rsazo6261NZtozBPwZEgq1ihobj/u6Ybtcv+ogLnftGk1JT8Bw==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": false,
+   "why": "L-27.4-3"
+  },
+  {
+   "name": "The permit left out of the signature",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:DZUTqgSXeTfkbvXP7Hz/Jj1zEsl/J1lErxP32VVwhoiZfSMO3CaBIeSnJbqlNcJW98FLWxgLILr6xWMwN3hZBg==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": false,
+   "why": "L-27.4-3"
+  },
+  {
+   "name": "The proof left out of the signature",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:OIaVikn90Ycf+Y5Cc7JmQlE1aIhKDHSmapy2RdCn6HO308D2HhvruJSBwThLvy91Qd2JEVO3IF7L+wAR+JHpDw==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": false,
+   "why": "L-27.4-3"
+  },
+  {
+   "name": "The holder left out of the signature",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:aeEEmfrGc7geTauZ0udscEwShvgpw3If8AOZlnukONpGcuuGdsRpEJXHdtZeFctfyoq3CD0/hBLFIgg/BQ3wCQ==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": false,
+   "why": "L-27.4-3"
+  },
+  {
+   "name": "Made for another holder, which sent it on",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "77ab01c477ab01c477ab01c477ab01c477ab01c477ab01c477ab01c477ab01c4",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:Q5SljlJTOn5/VRTar0lRpEScb4bsUvAprhDwpxyoeTo+HWVDvwk5c3XdASStpj8JiqamNfqWEhHSpn4Da5xdBQ==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": false,
+   "why": "L-27.4-11"
+  },
+  {
+   "name": "Made over plain HTTP, sent on to a holder on HTTPS",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "none",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:tOQ54S0e6HDoKQUDKBtMe7n4eagi7QZMYikNa/Hp3CUnFSG12Ox4jJILPgEoA/XjC6dzTouD09ftXWmHKYY+BA==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": false,
+   "why": "L-27.4-11"
+  },
+  {
+   "name": "A mirror that goes by its name, its certificate changed",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "77ab01c477ab01c477ab01c477ab01c477ab01c477ab01c477ab01c477ab01c4",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:Q5SljlJTOn5/VRTar0lRpEScb4bsUvAprhDwpxyoeTo+HWVDvwk5c3XdASStpj8JiqamNfqWEhHSpn4Da5xdBQ==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [
+    "north.example.org"
+   ],
+   "serves": true
+  },
+  {
+   "name": "A mirror that goes by its name, asked by another",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "77ab01c477ab01c477ab01c477ab01c477ab01c477ab01c477ab01c477ab01c4",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:Q5SljlJTOn5/VRTar0lRpEScb4bsUvAprhDwpxyoeTo+HWVDvwk5c3XdASStpj8JiqamNfqWEhHSpn4Da5xdBQ==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [
+    "south.example.org"
+   ],
+   "serves": false,
+   "why": "L-27.4-11"
+  },
+  {
+   "name": "A file that is not in the list, with another's proof",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/0000000000000000000000000000000000000000000000000000000000000000",
+   "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:ixa96XXzGOE9eejqN4BwzUA1Ql06dH1pwEx+5QqhBjmjQqnHONxsItHrcHPzadmEbwkTCGklBT10P3j4iK8WBw==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": false,
+   "why": "L-27.4-4"
+  },
+  {
+   "name": "Another place, the same path",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "2;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:D8H4Kd299BipKxCwE+GSK/bUNYj1LnAWN6glvMAfkbuoPRKHGwZlylqzfLaNhUH5It2YPh8VnBlNU6eETOlzDQ==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": false,
+   "why": "L-27.4-4"
+  },
+  {
+   "name": "A place beyond the list",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "7;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:/FmhLdISvL9AUbFERMj3pEmnlfmbdm1oirOVcw9JN/hWE++ckHHxpBYILI76prjH2DXYLyWpM9yqdbJREVFnAw==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": false,
+   "why": "L-27.4-4"
+  },
+  {
+   "name": "A path cut short",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "3;path=::",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:m2X8yfzgWnbQ9/qaSawY5P5fpAA6zXQRgHVn+Xo01rA4vIlNtssFfwWiSi33ot98+nXi5RPDcgJmBEaCit4kAw==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": false,
+   "why": "L-27.4-4"
+  },
+  {
+   "name": "A path that is no whole number of hashes",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "3;path=:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:pUqYQqOzjSZgJXEI/RCf+0bnjcUkrYNfH1H05taTdDxnP4SCpadx9OHsKHq+tSt3fZqwXRNXj1cqy/ZTPLw7Bg==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": false,
+   "why": "L-27.4-4"
+  },
+  {
+   "name": "The device withdrawn since",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:4WAKvCO1bmA8l61Q+/I9w2JcStS2T5EG3gOGK6kTXnG3wLPof6WGShGvlBg3XVFXWh1WZUGckkilSgL/d3skCA==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [
+     [
+      "If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk",
+      1793345300
+     ]
+    ],
+    "files": [],
+    "signature": "1eJxXhrsLLmATfF2PNs6rKEqePJatjfyDvDmMUH5QsOi1To/YhiMSwXzThDNvGMOQk+hbVrIfPwCfCVb2JCADw=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": false,
+   "why": "L-27.4-5"
+  },
+  {
+   "name": "The device withdrawn in the second of iat",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:4WAKvCO1bmA8l61Q+/I9w2JcStS2T5EG3gOGK6kTXnG3wLPof6WGShGvlBg3XVFXWh1WZUGckkilSgL/d3skCA==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [
+     [
+      "If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk",
+      1793259000
+     ]
+    ],
+    "files": [],
+    "signature": "K1iwktr8jgJvqjSA2CTYSAr06FHSGhbpTXM48fQNu10/anILmhtqHurQvpx64AwRn6XArnc3MhfcdDaDxy3uBw=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": false,
+   "why": "L-27.4-5"
+  },
+  {
+   "name": "The device withdrawn before iat: paired again",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:4WAKvCO1bmA8l61Q+/I9w2JcStS2T5EG3gOGK6kTXnG3wLPof6WGShGvlBg3XVFXWh1WZUGckkilSgL/d3skCA==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [
+     [
+      "If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk",
+      1793258999
+     ]
+    ],
+    "files": [],
+    "signature": "yqVIHRIMFlS1q/Jmk8ma2jIay1IpK+pS3FF+OwVUlHSr5M/Evg+G5HY7T4QHdVk6a/lx5E0FLmkIEyvhm/1JCA=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": true
+  },
+  {
+   "name": "Another device withdrawn",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:4WAKvCO1bmA8l61Q+/I9w2JcStS2T5EG3gOGK6kTXnG3wLPof6WGShGvlBg3XVFXWh1WZUGckkilSgL/d3skCA==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [
+     [
+      "Vkdap1RjR0wChd9dvyvKtz2mUTWIOem3dIGy6rEHcIw",
+      1793345300
+     ]
+    ],
+    "files": [],
+    "signature": "OegNC+f9ZfL87vw8QxIN39fnq3OVWsfcfATP+56HbYB1XiDPbzZKn0JB388r3sDGwbIwY/5fT1wZB7AC3bsRCQ=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": true
+  },
+  {
+   "name": "The file withdrawn since",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:4WAKvCO1bmA8l61Q+/I9w2JcStS2T5EG3gOGK6kTXnG3wLPof6WGShGvlBg3XVFXWh1WZUGckkilSgL/d3skCA==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [
+     [
+      "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+      1793345300
+     ]
+    ],
+    "signature": "2/kTn0mFAVc2y0w7fA1OZ6svEyouKWd1mhlKKMeP1qMud6MDyumCZxkkgAhnEEkNulsj3QSAzS3vf9FZxtA2DQ=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": false,
+   "why": "L-27.4-5"
+  },
+  {
+   "name": "Another file withdrawn",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:4WAKvCO1bmA8l61Q+/I9w2JcStS2T5EG3gOGK6kTXnG3wLPof6WGShGvlBg3XVFXWh1WZUGckkilSgL/d3skCA==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [
+     [
+      "8e73003103db62c0de11bd1b99c9a322f3b796bb47672fe95184e60a07bc4437",
+      1793345300
+     ]
+    ],
+    "signature": "6EEzSbaUg3FtUIxTFlH9TYgG3D5uedKLvwI7DY7b2diiUjigQ413jmsmCqMIb/8uCct1r0hM604JZZElNyw9BA=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": true
+  },
+  {
+   "name": "A list of what was withdrawn that another key signed",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:4WAKvCO1bmA8l61Q+/I9w2JcStS2T5EG3gOGK6kTXnG3wLPof6WGShGvlBg3XVFXWh1WZUGckkilSgL/d3skCA==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "HoHqI/evBS/d5QDWdGJAE5u1xwDqJcIh5R/5uw8zwcZ/YzxkAjHiFgT25kl4/G2lnRQ1Tl6PijlMKMCscXCRCQ=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": false,
+   "why": "L-27.4-6"
+  },
+  {
+   "name": "Another server's list of what was withdrawn",
+   "method": "GET",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "headers": {
+    "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+    "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+    "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+    "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"tQ0Vb3Yt7sXx2c1mZ8kq4A\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+    "Signature": "lantern=:4WAKvCO1bmA8l61Q+/I9w2JcStS2T5EG3gOGK6kTXnG3wLPof6WGShGvlBg3XVFXWh1WZUGckkilSgL/d3skCA==:"
+   },
+   "withdrawn": {
+    "schema": 1,
+    "purpose": "lantern-withdrawn-1",
+    "uid": "00000000-0000-4000-8000-000000000000",
+    "iat": 1793345340,
+    "keys": [],
+    "files": [],
+    "signature": "lDqodCAon9Ik7zMc6iWa0CW/4T8t9UUCZdu0WuTm2bbTs0zI5S7os+1haJc3qRF0SFDhM/tpYBHqHHMykCZ/DQ=="
+   },
+   "server_time": 1793345400,
+   "account": null,
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "holder_names": [],
+   "serves": false,
+   "why": "L-27.4-6"
+  }
+ ],
+ "visits": [
+  {
+   "name": "The server stops: the last list holds",
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "steps": [
+    {
+     "after": 0,
+     "status": 200,
+     "withdrawn": {
+      "schema": 1,
+      "purpose": "lantern-withdrawn-1",
+      "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+      "iat": 1793345340,
+      "keys": [],
+      "files": [],
+      "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+     },
+     "headers": {
+      "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+      "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+      "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+      "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"the-visit-nonce-000000\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+      "Signature": "lantern=:mH8wiNX8nPOJQqAReahd3BYRGEDMaj+6ZsIUJLDZKBGsFkNCSLZ4OMJ2wgVhHlb48x/7+SDB1lRKFRcoamunCQ==:"
+     },
+     "serves": true
+    },
+    {
+     "after": 61,
+     "status": null,
+     "withdrawn": null,
+     "headers": {
+      "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+      "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+      "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+      "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345461;nonce=\"the-visit-nonce-000001\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+      "Signature": "lantern=:Uk2Tta5BXSLPaIAl0CBaUPeHVE8Nmpbo1AmiLL77IyeODSl+KQgC/P9v9gkQGbPaA2Qw1ouwsgOe6LrVNFoEBw==:"
+     },
+     "serves": true
+    },
+    {
+     "after": 7200,
+     "status": null,
+     "withdrawn": null,
+     "headers": {
+      "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+      "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+      "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+      "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793352600;nonce=\"the-visit-nonce-000002\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+      "Signature": "lantern=:+CHKHgH/Md8k0yduYK0TCL50ydZBL88dXVtmz8ijfyyRuR0uRRCm5WI1dNqLzWo6FIQhEJmXB6D1m12STr+lBQ==:"
+     },
+     "serves": true
+    }
+   ]
+  },
+  {
+   "name": "It fails with a 5xx: the same",
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "steps": [
+    {
+     "after": 0,
+     "status": 200,
+     "withdrawn": {
+      "schema": 1,
+      "purpose": "lantern-withdrawn-1",
+      "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+      "iat": 1793345340,
+      "keys": [],
+      "files": [],
+      "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+     },
+     "headers": {
+      "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+      "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+      "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+      "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"the-visit-nonce-000000\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+      "Signature": "lantern=:mH8wiNX8nPOJQqAReahd3BYRGEDMaj+6ZsIUJLDZKBGsFkNCSLZ4OMJ2wgVhHlb48x/7+SDB1lRKFRcoamunCQ==:"
+     },
+     "serves": true
+    },
+    {
+     "after": 61,
+     "status": 503,
+     "withdrawn": null,
+     "headers": {
+      "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+      "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+      "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+      "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345461;nonce=\"the-visit-nonce-000001\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+      "Signature": "lantern=:Uk2Tta5BXSLPaIAl0CBaUPeHVE8Nmpbo1AmiLL77IyeODSl+KQgC/P9v9gkQGbPaA2Qw1ouwsgOe6LrVNFoEBw==:"
+     },
+     "serves": true
+    }
+   ]
+  },
+  {
+   "name": "Never a list: nothing on a permit",
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "steps": [
+    {
+     "after": 0,
+     "status": null,
+     "withdrawn": null,
+     "headers": {
+      "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+      "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+      "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+      "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"the-visit-nonce-000000\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+      "Signature": "lantern=:mH8wiNX8nPOJQqAReahd3BYRGEDMaj+6ZsIUJLDZKBGsFkNCSLZ4OMJ2wgVhHlb48x/7+SDB1lRKFRcoamunCQ==:"
+     },
+     "serves": false
+    },
+    {
+     "after": 30,
+     "status": 200,
+     "withdrawn": {
+      "schema": 1,
+      "purpose": "lantern-withdrawn-1",
+      "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+      "iat": 1793345340,
+      "keys": [],
+      "files": [],
+      "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+     },
+     "headers": {
+      "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+      "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+      "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+      "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345430;nonce=\"the-visit-nonce-000001\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+      "Signature": "lantern=:o4IcyP8rXgsycX48LwsCdnfLy6t4qTBGpYjeeoeDFwoI26qBTTcNwXMUPae6Re9eyOIgoizy9JgsPtaDOimhBg==:"
+     },
+     "serves": false
+    },
+    {
+     "after": 60,
+     "status": 200,
+     "withdrawn": {
+      "schema": 1,
+      "purpose": "lantern-withdrawn-1",
+      "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+      "iat": 1793345340,
+      "keys": [],
+      "files": [],
+      "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+     },
+     "headers": {
+      "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+      "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+      "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+      "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345460;nonce=\"the-visit-nonce-000002\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+      "Signature": "lantern=:5j67/K6UvJDk3mRbMqwzTEjYexSudelMrhOm4Ct1SeW248od+/m4wXMmxTu3nehYMNaqYZ1wgVM/IVYkxgiqBA==:"
+     },
+     "serves": true
+    }
+   ]
+  },
+  {
+   "name": "Withdrawn: seen at the next visit, a minute later",
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "steps": [
+    {
+     "after": 0,
+     "status": 200,
+     "withdrawn": {
+      "schema": 1,
+      "purpose": "lantern-withdrawn-1",
+      "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+      "iat": 1793345340,
+      "keys": [],
+      "files": [],
+      "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+     },
+     "headers": {
+      "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+      "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+      "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+      "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"the-visit-nonce-000000\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+      "Signature": "lantern=:mH8wiNX8nPOJQqAReahd3BYRGEDMaj+6ZsIUJLDZKBGsFkNCSLZ4OMJ2wgVhHlb48x/7+SDB1lRKFRcoamunCQ==:"
+     },
+     "serves": true
+    },
+    {
+     "after": 59,
+     "status": 200,
+     "withdrawn": {
+      "schema": 1,
+      "purpose": "lantern-withdrawn-1",
+      "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+      "iat": 1793345350,
+      "keys": [
+       [
+        "If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk",
+        1793345350
+       ]
+      ],
+      "files": [],
+      "signature": "m+2nlPi9rEyyYWerPTMlY+igjpordvH9Q+h5V6EaK0NmrhcpjkUT/uaFk7HV0UsknzEmWHxgERrwgoEOCubeCQ=="
+     },
+     "headers": {
+      "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+      "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+      "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+      "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345459;nonce=\"the-visit-nonce-000001\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+      "Signature": "lantern=:s48aHBuEtC73e3VQfF3SOb+xU3ytm1f8EGV+QtU2phZvWe2pjPPdnFx3pEhLg4ljA5u07YOAFM+itVxbexBgBg==:"
+     },
+     "serves": true
+    },
+    {
+     "after": 60,
+     "status": 200,
+     "withdrawn": {
+      "schema": 1,
+      "purpose": "lantern-withdrawn-1",
+      "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+      "iat": 1793345350,
+      "keys": [
+       [
+        "If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk",
+        1793345350
+       ]
+      ],
+      "files": [],
+      "signature": "m+2nlPi9rEyyYWerPTMlY+igjpordvH9Q+h5V6EaK0NmrhcpjkUT/uaFk7HV0UsknzEmWHxgERrwgoEOCubeCQ=="
+     },
+     "headers": {
+      "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+      "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+      "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+      "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345460;nonce=\"the-visit-nonce-000002\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+      "Signature": "lantern=:5j67/K6UvJDk3mRbMqwzTEjYexSudelMrhOm4Ct1SeW248od+/m4wXMmxTu3nehYMNaqYZ1wgVM/IVYkxgiqBA==:"
+     },
+     "serves": false
+    }
+   ]
+  },
+  {
+   "name": "An older list does not replace the one it has",
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "steps": [
+    {
+     "after": 0,
+     "status": 200,
+     "withdrawn": {
+      "schema": 1,
+      "purpose": "lantern-withdrawn-1",
+      "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+      "iat": 1793345350,
+      "keys": [
+       [
+        "If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk",
+        1793345350
+       ]
+      ],
+      "files": [],
+      "signature": "m+2nlPi9rEyyYWerPTMlY+igjpordvH9Q+h5V6EaK0NmrhcpjkUT/uaFk7HV0UsknzEmWHxgERrwgoEOCubeCQ=="
+     },
+     "headers": {
+      "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+      "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+      "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+      "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"the-visit-nonce-000000\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+      "Signature": "lantern=:mH8wiNX8nPOJQqAReahd3BYRGEDMaj+6ZsIUJLDZKBGsFkNCSLZ4OMJ2wgVhHlb48x/7+SDB1lRKFRcoamunCQ==:"
+     },
+     "serves": false
+    },
+    {
+     "after": 60,
+     "status": 200,
+     "withdrawn": {
+      "schema": 1,
+      "purpose": "lantern-withdrawn-1",
+      "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+      "iat": 1793345340,
+      "keys": [],
+      "files": [],
+      "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+     },
+     "headers": {
+      "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+      "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+      "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+      "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345460;nonce=\"the-visit-nonce-000001\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+      "Signature": "lantern=:KHTebY0V5R2+NESkPNXuBmbL7Mmob+ldJV37hxu62vxtjZT1UFo3a4MfWU5gebAwqwjVBHozmWk/W+Y7w/rjBw==:"
+     },
+     "serves": false
+    }
+   ]
+  },
+  {
+   "name": "Refused by the server: nothing on a permit, until it takes it again",
+   "holder_spki": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+   "uri": "https://north.example.org/lantern/v1/blobs/sha256/a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "sha256": "a936798831520ee6665a8d8248a7f940da351366d79f91f9531a89f9a9e59036",
+   "steps": [
+    {
+     "after": 0,
+     "status": 200,
+     "withdrawn": {
+      "schema": 1,
+      "purpose": "lantern-withdrawn-1",
+      "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+      "iat": 1793345340,
+      "keys": [],
+      "files": [],
+      "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+     },
+     "headers": {
+      "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+      "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+      "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+      "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345400;nonce=\"the-visit-nonce-000000\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+      "Signature": "lantern=:mH8wiNX8nPOJQqAReahd3BYRGEDMaj+6ZsIUJLDZKBGsFkNCSLZ4OMJ2wgVhHlb48x/7+SDB1lRKFRcoamunCQ==:"
+     },
+     "serves": true
+    },
+    {
+     "after": 60,
+     "status": 401,
+     "withdrawn": null,
+     "headers": {
+      "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+      "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+      "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+      "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345460;nonce=\"the-visit-nonce-000001\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+      "Signature": "lantern=:KHTebY0V5R2+NESkPNXuBmbL7Mmob+ldJV37hxu62vxtjZT1UFo3a4MfWU5gebAwqwjVBHozmWk/W+Y7w/rjBw==:"
+     },
+     "serves": false
+    },
+    {
+     "after": 120,
+     "status": null,
+     "withdrawn": null,
+     "headers": {
+      "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+      "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+      "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+      "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345520;nonce=\"the-visit-nonce-000002\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+      "Signature": "lantern=:/NucOfZscueZGGURof4LImzwGhG6s/g33F+Z+8tRMw1SsBRr6picE8v75tMQULzwk9yHX2o1HH9TUtfSBDwmAA==:"
+     },
+     "serves": false
+    },
+    {
+     "after": 180,
+     "status": 200,
+     "withdrawn": {
+      "schema": 1,
+      "purpose": "lantern-withdrawn-1",
+      "uid": "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14",
+      "iat": 1793345340,
+      "keys": [],
+      "files": [],
+      "signature": "y/QWu0N741p/q5q7WoXC4JuRVWehFLtMoCFu4quXkuHaJhgPEm68owwWmruK9/QknQz2M8/d7H/keAdII9i5Ag=="
+     },
+     "headers": {
+      "Lantern-Permit": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+      "Lantern-Proof": "3;path=:wYK4xVizVgScj0+tyYohOeuM4Ah5pnu4v6vYQK4gpg1mTuALVWixKX4VNwjr2bjSfxmD/43yZ/ICrB3RhPkQfqHCe6mEtZO5ICpjPylt9UT+NfU54HB6PCmrCJGYlMFA:",
+      "Lantern-Holder": "4a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e04a5fd3e0",
+      "Signature-Input": "lantern=(\"@method\" \"@target-uri\" \"lantern-permit\" \"lantern-proof\" \"lantern-holder\");created=1793345580;nonce=\"the-visit-nonce-000003\";keyid=\"If4x36FUomFia_hUBG_SJxt77UtqvkWqWId-9H-XIbk\";alg=\"ed25519\"",
+      "Signature": "lantern=:0cvw0d4C6F9kx7QFFfMpn2zDtUL+Xe4CUzR1MKm82WxzNP5WZ6OEgrYkgbIjckqpq0iyUxYAk/er4kcD29GyBA==:"
+     },
+     "serves": true
+    }
+   ]
+  }
+ ],
+ "cards": [
+  {
+   "name": "Vouched for",
+   "card": "eyJleHAiOjE3OTM4NjM4MDAsImlhdCI6MTc5MzI1OTAwMCwicGVlciI6IjBkOWI3YzUyLTNlMTgtNGY2YS04YjIxLTVjN2Q5ZTBmMWEyMyIsInB1cnBvc2UiOiJsYW50ZXJuLWNhcmQtMSIsInNwa2kiOiI3N2FiMDFjNDc3YWIwMWM0NzdhYjAxYzQ3N2FiMDFjNDc3YWIwMWM0NzdhYjAxYzQ3N2FiMDFjNDc3YWIwMWM0IiwidWlkIjoiNmYxYzJhOGUtNGI3ZC00ZTJhLTljMzEtOGQ1ZTJmMGE3YjE0In0.sTVhhUyg5KMjaeNc1ha00lJNL_t8LcSETFeXKkbctePoiSUcbvZRkxawv1laRWyeJnCm_bh9v0co7RTX3dBAAQ",
+   "peer": "0d9b7c52-3e18-4f6a-8b21-5c7d9e0f1a23",
+   "presented_spki": "77ab01c477ab01c477ab01c477ab01c477ab01c477ab01c477ab01c477ab01c4",
+   "vouched_for": true
+  },
+  {
+   "name": "Another certificate on the connection",
+   "card": "eyJleHAiOjE3OTM4NjM4MDAsImlhdCI6MTc5MzI1OTAwMCwicGVlciI6IjBkOWI3YzUyLTNlMTgtNGY2YS04YjIxLTVjN2Q5ZTBmMWEyMyIsInB1cnBvc2UiOiJsYW50ZXJuLWNhcmQtMSIsInNwa2kiOiI3N2FiMDFjNDc3YWIwMWM0NzdhYjAxYzQ3N2FiMDFjNDc3YWIwMWM0NzdhYjAxYzQ3N2FiMDFjNDc3YWIwMWM0IiwidWlkIjoiNmYxYzJhOGUtNGI3ZC00ZTJhLTljMzEtOGQ1ZTJmMGE3YjE0In0.sTVhhUyg5KMjaeNc1ha00lJNL_t8LcSETFeXKkbctePoiSUcbvZRkxawv1laRWyeJnCm_bh9v0co7RTX3dBAAQ",
+   "peer": "0d9b7c52-3e18-4f6a-8b21-5c7d9e0f1a23",
+   "presented_spki": "0000000000000000000000000000000000000000000000000000000000000000",
+   "vouched_for": false
+  },
+  {
+   "name": "Over plain HTTP",
+   "card": "eyJleHAiOjE3OTM4NjM4MDAsImlhdCI6MTc5MzI1OTAwMCwicGVlciI6IjBkOWI3YzUyLTNlMTgtNGY2YS04YjIxLTVjN2Q5ZTBmMWEyMyIsInB1cnBvc2UiOiJsYW50ZXJuLWNhcmQtMSIsInNwa2kiOiI3N2FiMDFjNDc3YWIwMWM0NzdhYjAxYzQ3N2FiMDFjNDc3YWIwMWM0NzdhYjAxYzQ3N2FiMDFjNDc3YWIwMWM0IiwidWlkIjoiNmYxYzJhOGUtNGI3ZC00ZTJhLTljMzEtOGQ1ZTJmMGE3YjE0In0.sTVhhUyg5KMjaeNc1ha00lJNL_t8LcSETFeXKkbctePoiSUcbvZRkxawv1laRWyeJnCm_bh9v0co7RTX3dBAAQ",
+   "peer": "0d9b7c52-3e18-4f6a-8b21-5c7d9e0f1a23",
+   "presented_spki": null,
+   "vouched_for": false
+  },
+  {
+   "name": "Past",
+   "card": "eyJleHAiOjE3OTMzNDUzOTksImlhdCI6MTc5MzI1OTAwMCwicGVlciI6IjBkOWI3YzUyLTNlMTgtNGY2YS04YjIxLTVjN2Q5ZTBmMWEyMyIsInB1cnBvc2UiOiJsYW50ZXJuLWNhcmQtMSIsInNwa2kiOiI3N2FiMDFjNDc3YWIwMWM0NzdhYjAxYzQ3N2FiMDFjNDc3YWIwMWM0NzdhYjAxYzQ3N2FiMDFjNDc3YWIwMWM0IiwidWlkIjoiNmYxYzJhOGUtNGI3ZC00ZTJhLTljMzEtOGQ1ZTJmMGE3YjE0In0.peOw27f6Ezl4SOTQniE4tW7ANk5zVmUamPcR4HcCiy7eOjAZA0VxW-hom4vbyEvm1cAmrsCzRsxLMgIVEkgoCQ",
+   "peer": "0d9b7c52-3e18-4f6a-8b21-5c7d9e0f1a23",
+   "presented_spki": "77ab01c477ab01c477ab01c477ab01c477ab01c477ab01c477ab01c477ab01c4",
+   "vouched_for": false
+  },
+  {
+   "name": "Another peer's",
+   "card": "eyJleHAiOjE3OTM4NjM4MDAsImlhdCI6MTc5MzI1OTAwMCwicGVlciI6IjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwMCIsInB1cnBvc2UiOiJsYW50ZXJuLWNhcmQtMSIsInNwa2kiOiI3N2FiMDFjNDc3YWIwMWM0NzdhYjAxYzQ3N2FiMDFjNDc3YWIwMWM0NzdhYjAxYzQ3N2FiMDFjNDc3YWIwMWM0IiwidWlkIjoiNmYxYzJhOGUtNGI3ZC00ZTJhLTljMzEtOGQ1ZTJmMGE3YjE0In0.b7pEIAlaC-vPACw1QZjHSlMScucTVTGB4ovjnOrDG47vK4htu6N1cnmqqvyRaDg1sShYitxo72ZyCvVTP4JzBQ",
+   "peer": "0d9b7c52-3e18-4f6a-8b21-5c7d9e0f1a23",
+   "presented_spki": "77ab01c477ab01c477ab01c477ab01c477ab01c477ab01c477ab01c477ab01c4",
+   "vouched_for": false
+  },
+  {
+   "name": "Another server's",
+   "card": "eyJleHAiOjE3OTM4NjM4MDAsImlhdCI6MTc5MzI1OTAwMCwicGVlciI6IjBkOWI3YzUyLTNlMTgtNGY2YS04YjIxLTVjN2Q5ZTBmMWEyMyIsInB1cnBvc2UiOiJsYW50ZXJuLWNhcmQtMSIsInNwa2kiOiI3N2FiMDFjNDc3YWIwMWM0NzdhYjAxYzQ3N2FiMDFjNDc3YWIwMWM0NzdhYjAxYzQ3N2FiMDFjNDc3YWIwMWM0IiwidWlkIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAwIn0.1DzK0yRVVS-flg6AQiyggs6aT1Hd9SHpcaZ5jUzUkWMMWuaEXZguj-MykBITfixFO2KX-cv1QC0eCWaBZ2JYDg",
+   "peer": "0d9b7c52-3e18-4f6a-8b21-5c7d9e0f1a23",
+   "presented_spki": "77ab01c477ab01c477ab01c477ab01c477ab01c477ab01c477ab01c477ab01c4",
+   "vouched_for": false
+  },
+  {
+   "name": "Signed by another key",
+   "card": "eyJleHAiOjE3OTM4NjM4MDAsImlhdCI6MTc5MzI1OTAwMCwicGVlciI6IjBkOWI3YzUyLTNlMTgtNGY2YS04YjIxLTVjN2Q5ZTBmMWEyMyIsInB1cnBvc2UiOiJsYW50ZXJuLWNhcmQtMSIsInNwa2kiOiI3N2FiMDFjNDc3YWIwMWM0NzdhYjAxYzQ3N2FiMDFjNDc3YWIwMWM0NzdhYjAxYzQ3N2FiMDFjNDc3YWIwMWM0IiwidWlkIjoiNmYxYzJhOGUtNGI3ZC00ZTJhLTljMzEtOGQ1ZTJmMGE3YjE0In0.JhtKe5O6NIWaIUNTTQVw12o-uWTYVDuO5dcuOEAIobbVD3e0NstxYnU_4DAZspbvgMDYEoyre5jfS-Vgzw-VBg",
+   "peer": "0d9b7c52-3e18-4f6a-8b21-5c7d9e0f1a23",
+   "presented_spki": "77ab01c477ab01c477ab01c477ab01c477ab01c477ab01c477ab01c477ab01c4",
+   "vouched_for": false
+  },
+  {
+   "name": "A permit given as a card",
+   "card": "eyJhY2NvdW50IjoiYV83UW0yWnQ5d0s0IiwiY291bnQiOjUsImV4cCI6MTc5Mzg2MzgwMCwiaWF0IjoxNzkzMjU5MDAwLCJrZXkiOiIxMXFZQVlLeENyZlZTLzdUeVdRSE9nN2hjdlBhcGlNbHJ3SWFhUGNIVVJvPSIsInB1cnBvc2UiOiJsYW50ZXJuLXBlcm1pdC0xIiwicm9vdCI6IjAxMTVjMzkxYTZjMWVmYjlmZWViNGU3ZGY4OTliMjgyYTc2ODdkY2M0YmQxMTBiM2E0YTEyZGU1ZmY4ZWI1ZTYiLCJ1aWQiOiI2ZjFjMmE4ZS00YjdkLTRlMmEtOWMzMS04ZDVlMmYwYTdiMTQifQ.QVinIFHFZ4DoJ-K56uob-5lcZ-y1CYH-XizIjdd3VIqSZbUVpo6tQ7Qq_1aaY4QwFV-kwsolwI-4xZDKz1c-Cw",
+   "peer": "0d9b7c52-3e18-4f6a-8b21-5c7d9e0f1a23",
+   "presented_spki": "77ab01c477ab01c477ab01c477ab01c477ab01c477ab01c477ab01c477ab01c4",
+   "vouched_for": false
+  },
+  {
+   "name": "None",
+   "card": null,
+   "peer": "0d9b7c52-3e18-4f6a-8b21-5c7d9e0f1a23",
+   "presented_spki": "77ab01c477ab01c477ab01c477ab01c477ab01c477ab01c477ab01c477ab01c4",
+   "vouched_for": false
+  }
+ ],
+ "server": [
+  {
+   "status": 200,
+   "code": null,
+   "does": "server"
+  },
+  {
+   "status": null,
+   "code": null,
+   "does": "permit"
+  },
+  {
+   "status": 500,
+   "code": "internal",
+   "does": "permit"
+  },
+  {
+   "status": 502,
+   "code": null,
+   "does": "permit"
+  },
+  {
+   "status": 503,
+   "code": "unavailable",
+   "does": "permit"
+  },
+  {
+   "status": 503,
+   "code": "maintenance",
+   "does": "permit"
+  },
+  {
+   "status": 503,
+   "code": "queued",
+   "does": "server"
+  },
+  {
+   "status": 401,
+   "code": "unauthorized",
+   "does": "erase"
+  },
+  {
+   "status": 403,
+   "code": "account_frozen",
+   "does": "erase"
+  },
+  {
+   "status": 403,
+   "code": "forbidden",
+   "does": "server"
+  },
+  {
+   "status": 404,
+   "code": "not_found",
+   "does": "server"
+  },
+  {
+   "status": 429,
+   "code": "slow_down",
+   "does": "server"
+  }
+ ],
+ "holders": [
+  {
+   "status": 200,
+   "signed_at": 1793345400,
+   "date": 1793345400,
+   "again": false,
+   "does": "keep"
+  },
+  {
+   "status": 206,
+   "signed_at": 1793345400,
+   "date": 1793346300,
+   "again": false,
+   "does": "keep"
+  },
+  {
+   "status": 403,
+   "signed_at": 1793345400,
+   "date": 1793345410,
+   "again": false,
+   "does": "next"
+  },
+  {
+   "status": 403,
+   "signed_at": 1793345400,
+   "date": 1793345700,
+   "again": false,
+   "does": "next"
+  },
+  {
+   "status": 403,
+   "signed_at": 1793345400,
+   "date": 1793345701,
+   "again": false,
+   "does": "sign"
+  },
+  {
+   "status": 403,
+   "signed_at": 1793345400,
+   "date": 1793345099,
+   "again": false,
+   "does": "sign"
+  },
+  {
+   "status": 403,
+   "signed_at": 1793345400,
+   "date": 1793346300,
+   "again": true,
+   "does": "next"
+  },
+  {
+   "status": 403,
+   "signed_at": 1793345400,
+   "date": null,
+   "again": false,
+   "does": "next"
+  },
+  {
+   "status": 404,
+   "signed_at": 1793345400,
+   "date": 1793346300,
+   "again": false,
+   "does": "next"
+  },
+  {
+   "status": 429,
+   "signed_at": 1793345400,
+   "date": 1793345400,
+   "again": false,
+   "does": "next"
+  },
+  {
+   "status": 503,
+   "signed_at": 1793345400,
+   "date": 1793345400,
+   "again": false,
+   "does": "next"
+  }
+ ]
+}

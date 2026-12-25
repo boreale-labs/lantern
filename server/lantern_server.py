@@ -165,6 +165,10 @@ owner names, and get an invitation there when they ask (SPEC.md § 26,
 server/companions.py): the account of the same name must exist there. Revoking a
 device here says in the log that it is to be revoked there too.
 
+For when it is away, the server signs permits in advance (SPEC.md § 27, server/offline.py), good for --offline-days days,
+which mirrors take, and with --offline-peers the consoles that share. What a device may no longer read is withdrawn at
+the next request of that family, whoever makes it.
+
 With --maintenance, the server says that it is in maintenance, or soon will be
 (SPEC.md § 4.4): its handshake and its events go on, a file that was under way
 does for a while, the scope admin keeps everything, and the rest answers 503.
@@ -222,7 +226,7 @@ not know are kept.
 
 Families offered: library, titles, changes, homebrew, cheats, saves,
 encrypted_saves, requests, admin, events, peers, sync, deltas and messages (to an account
-with the scope), app_backups (likewise, with --app-backups), pickups (likewise, unless --no-pickups), queue (with --queue), companions (with --companions, to a token bound to a device key), telemetry (with --telemetry), account (to every device paired), and pairing and signatures
+with the scope), app_backups (likewise, with --app-backups), pickups (likewise, unless --no-pickups), queue (with --queue), companions (with --companions, to a token bound to a device key), offline (likewise, unless --offline-days 0), telemetry (with --telemetry), account (to every device paired), and pairing and signatures
 when there are accounts.
 Sections stay at 0 without the rankings of telemetry: their routes answer 404.
 
@@ -354,7 +358,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 try:
-    from server import cdc, companions, ed25519, icon, line, links, mdns, ncz, nro, parts, pickups, signatures, telemetry, texts
+    from server import cdc, companions, ed25519, icon, line, links, mdns, ncz, nro, offline, parts, pickups, signatures, telemetry, texts
 except ImportError:     # run as server/lantern_server.py
     import cdc
     import companions
@@ -365,6 +369,7 @@ except ImportError:     # run as server/lantern_server.py
     import mdns
     import ncz
     import nro
+    import offline
     import parts
     import pickups
     import signatures
@@ -380,18 +385,18 @@ VERSION = "0.11.0"
 BASE = "/api/lantern"
 FAMILIES = ("library", "titles", "changes", "sections", "homebrew", "saves", "cheats", "requests", "pairing",
             "signatures", "admin", "events", "peers", "sync", "encrypted_saves", "deltas", "account", "messages",
-            "app_backups", "telemetry", "pickups", "queue", "companions")
+            "app_backups", "telemetry", "pickups", "queue", "companions", "offline")
 OFFERED = {"library": 1, "titles": 1, "changes": 1, "homebrew": 1, "saves": 1, "cheats": 1,
            "requests": 1, "admin": 1, "events": 1, "peers": 1, "sync": 1, "encrypted_saves": 1,
            "deltas": 1, "account": 1, "messages": 1, "app_backups": 1, "telemetry": 1,
-           "sections": 1, "pickups": 1, "queue": 1, "companions": 1}  # the schema written
+           "sections": 1, "pickups": 1, "queue": 1, "companions": 1, "offline": 1}  # the schema written
 SCOPE_OF = {"library": "library", "titles": "library", "changes": "library", "homebrew": "library",
             "deltas": "library",
             "saves": "saves", "cheats": "cheats", "cheats.write": "cheats.write", "requests": "requests",
             "admin": "admin", "peers": "library", "sync": "sync.read", "sync.write": "sync.write",
             "encrypted_saves": "saves", "account.read": "account", "messages": "messages",
             "app_backups": "app_backups", "telemetry": "account", "sections": "library",
-            "pickups": "pickups", "queue": "library", "companions": "library"}
+            "pickups": "pickups", "queue": "library", "companions": "library", "offline": "library"}
 # The family of features (SPEC.md § 4.2) whose routes a finer name stands for in ROUTES.
 FAMILY_OF = {"cheats.write": "cheats", "sync.write": "sync", "account.read": "account"}
 # Events (SPEC.md § 18): who may read each event, by the scope it needs; ready, maintenance and
@@ -1186,7 +1191,13 @@ def source_of(text):
 
 def sources_for(sources, sha256, caller):
     """The `sources` of a grant for the caller at the address `caller` (SPEC.md § 19.7): each mirror's address of
-    the file; one of a private network only for a caller of one, one of loopback only for a caller on it."""
+    the file."""
+    return [{**s, "url": f"{s['url']}/v1/blobs/sha256/{sha256}"} for s in mirrors_near(sources, caller)]
+
+
+def mirrors_near(sources, caller):
+    """The mirrors to name to the caller at the address `caller`: one of a private network only for a caller of one, one
+    of loopback only for a caller on it (L-19.7-4)."""
     def network(address):
         try:
             ip = ipaddress.ip_address((address or "").split("%")[0])
@@ -1194,8 +1205,7 @@ def sources_for(sources, sha256, caller):
             return "elsewhere"      # a name
         return "loopback" if ip.is_loopback else "private" if any(ip in net for net in PRIVATE_NETS) else "elsewhere"
     near = {"loopback": ("loopback", "private", "elsewhere"), "private": ("private", "elsewhere")}
-    return [{**s, "url": f"{s['url']}/v1/blobs/sha256/{sha256}"} for s in sources
-            if network(urlsplit(s["url"]).hostname) in near.get(network(caller), ("elsewhere",))][:MIRRORS_LIMIT]
+    return [dict(s) for s in sources if network(urlsplit(s["url"]).hostname) in near.get(network(caller), ("elsewhere",))][:MIRRORS_LIMIT]
 
 
 def ratings_of(items):
@@ -1306,7 +1316,7 @@ class Library:
         self.state.setdefault("hashes", {})
         if not isinstance(self.state.get("titles"), dict):
             self.state["titles"] = {}
-        # The grant key (SPEC.md § 19.3): the server's own, for grants alone; its seed stays in the state file.
+        # The grant key (SPEC.md § 19.3): the server's own, for grants and what § 27 signs; its seed stays in the state file.
         if not (isinstance(self.state.get("grant_seed"), str) and re.fullmatch(r"[0-9a-f]{64}", self.state["grant_seed"])):
             self.state["grant_seed"] = secrets.token_hex(32)
         self.grant_seed = bytes.fromhex(self.state["grant_seed"])
@@ -1337,6 +1347,23 @@ class Library:
     @property
     def uid(self):
         return self.state["uid"]
+
+    def readable(self, platform=None, cap=None):
+        """The SHA-256 of every app's file and homebrew's package of `platform` (every one without) within the rating cap
+        `cap` (SPEC.md § 5.6), as visible_file() gives them."""
+        out = set()
+        with self.lock:
+            for entry in self.files.values():
+                kind, p, ref = entry.get("owner", (None, None, None))
+                if kind not in ("app", "homebrew") or (platform and p != platform):
+                    continue
+                if cap:
+                    ratings = (self.titles.get(f"{p}/{ref}") or {}).get("meta", {}).get("ratings", []) if kind == "app" else \
+                        (self.homebrew.get((p, ref)) or {}).get("doc", {}).get("ratings", [])
+                    if above_cap(ratings, cap):
+                        continue
+                out.add(entry["sha256"])
+        return out
 
     def mtime(self):
         try:
@@ -3057,6 +3084,18 @@ class Tokens:
                 self.store.save_state()
             return record
 
+    def reading(self, accounts, library, did, thumbprint, platform):
+        """The files that device `did` may read now (SPEC.md § 27.1); None when it is revoked, has another key, or its account
+        may read nothing."""
+        with self.store.lock:
+            record = next((r for k, r in self.table().items() if device_id(k) == did), None)
+        user = accounts.get(record["user"]) if self.live(record) else None
+        if not user or user.get("state", "active") != "active" or "library" not in accounts.scopes(user) \
+                or "library" not in record["scopes"] \
+                or not record.get("key") or signatures.thumbprint(base64.b64decode(record["key"])) != thumbprint:
+            return None
+        return library.readable(platform, record.get("rating_cap"))
+
     def used(self, did):
         """Notes that a request came with device `did`'s token: to the minute, so written once a minute at most
         (SPEC.md § 5.8)."""
@@ -3855,6 +3894,10 @@ class Handler(BaseHTTPRequestHandler):
         ("queue/pass", ("PUT",), "queue", "queue_pass"),
         ("companions", ("GET", "HEAD"), "companions", "companions_list"),
         ("companions/{}/invitation", ("POST",), "companions", "companion_invitation"),
+        ("offline", ("GET", "HEAD"), "offline", "offline_permit"),
+        ("offline/files/{}", ("GET", "HEAD"), "offline", "offline_files"),
+        ("offline/withdrawn", ("GET", "HEAD"), "offline", "offline_withdrawn"),
+        ("offline/card", ("PUT", "DELETE"), "offline", "offline_card"),
         ("server/icon/{}", ("GET", "HEAD"), None, "server_icon"),
         ("account", ("GET", "HEAD"), "account", "account_view"),
         ("account", ("PATCH",), "messages", "account_update"),       # `views`, which is the messages' (SPEC.md § 5.9)
@@ -4058,11 +4101,13 @@ class Handler(BaseHTTPRequestHandler):
         if family == "companions" and account["state"] != "frozen" and not (
                 account.get("bound") and self.server.companions.listed(account["name"], self.client_address[0])):
             raise not_found("This server names no companion to this device.")       # whether it has any or not (L-26-3)
+        if family == "offline" and not (self.server.permits.lifetime and self.server.accounts.pairing):
+            raise not_found("This server signs no permit.")
         if family in ("account", "account.read", "messages", "app_backups", "telemetry", "sections", "pickups") and not self.server.accounts.pairing:
             raise not_found("This server has no accounts.")
         if account["state"] == "anonymous" and (not self.server.accounts.public or family in (
                 "admin", "sync", "sync.write", "account", "account.read", "messages", "app_backups", "telemetry",
-                "sections", "pickups")):       # its rankings are the accounts' (L-5.10-55)
+                "sections", "pickups", "offline")):       # its rankings are the accounts' (L-5.10-55)
             raise unauthorized(CHALLENGE, "This server asks for a token: pair this device first.")
         if account["state"] == "frozen":
             raise Problem(403, "account_frozen", "Account frozen", "This account may do nothing for now.")
@@ -4076,6 +4121,8 @@ class Handler(BaseHTTPRequestHandler):
             raise Problem(403, "forbidden", "Forbidden", "This account lacks the scope library.")
         if SCOPE_OF[family] not in account["scopes"]:
             raise Problem(403, "forbidden", "Forbidden", f"This account lacks the scope {SCOPE_OF[family]}.")
+        if family == "offline" and not (self.record or {}).get("key"):      # a permit is bound to a key (L-27-1)
+            raise Problem(403, "forbidden", "Forbidden", "Only a device whose token is bound to a key has permits.")
 
     def features(self, account):
         def offered(family):
@@ -4155,6 +4202,8 @@ class Handler(BaseHTTPRequestHandler):
             doc["telemetry"] = self.server.telemetry.announce()
         if self.may("pickups"):
             doc["limits"].update(self.server.pickups.limits())
+        if self.may("offline"):
+            doc["offline"] = {"lifetime": self.server.permits.lifetime, "peers": self.server.permits.peers}
         if self.server.pages:       # the same for every caller (SPEC.md § 24)
             doc["pages"] = list(self.server.pages)
         self.send_doc(200, doc)
@@ -4496,6 +4545,50 @@ class Handler(BaseHTTPRequestHandler):
         if sources:
             doc["sources"] = sources
         self.send_doc(200, doc, {"Cache-Control": "no-store"})
+
+    # Permits, for when the server is away (SPEC.md § 27).
+
+    def permits(self):
+        """The server's permits, once what changed since the last request was withdrawn (L-27.3-1)."""
+        lib, tokens, accounts = self.server.library, self.server.tokens, self.server.accounts
+        self.server.permits.sweep(lambda did, key, platform: tokens.reading(accounts, lib, did, key, platform), lib.readable())
+        return self.server.permits
+
+    def offline_permit(self, query):
+        permits, platform = self.permits(), self.platform(query)
+        files = self.server.library.readable(platform, self.cap())
+        permit, doc = permits.issue(self.device(), base64.b64decode(self.record["key"]), self.record["user"], platform, files)
+        out = {"schema": 1, "permit": permit, "expires": utc(doc["exp"] * 10 ** 9),
+               "files": {"url": f"{BASE}/v1/offline/files/{doc['root']}", "count": doc["count"]}}
+        mirrors = [m for m in mirrors_near(self.server.sources, self.client_address[0])
+                   if m["url"].startswith("https:")]
+        if mirrors:
+            out["mirrors"] = mirrors
+        self.send_doc(200, out, {"Cache-Control": "no-store"})
+
+    def offline_files(self, query, root):
+        files = sorted(self.server.library.readable(self.platform(query), self.cap()))[:offline.FILES_MAX]
+        if root != offline.root(files):
+            raise not_found("Not the list that a permit of this device would have now: ask for a new one.")
+        self.send_doc(200, {"schema": 1, "files": files}, {"Cache-Control": "private, " + IMAGE_CACHE})
+
+    def offline_withdrawn(self, query):
+        self.send_doc(200, self.permits().withdrawn())
+
+    def offline_card(self, query):
+        if self.method == "DELETE":
+            self.server.permits.drop_card(self.device())
+            return self.send_head(204, None, {})
+        if not self.server.permits.peers:
+            raise Problem(403, "forbidden", "Forbidden", "This server does not let consoles give files.")
+        doc = self.request_document(self.body())
+        peer, spki = doc.get("peer"), doc.get("spki")
+        if not (isinstance(peer, str) and offline.UID.fullmatch(peer) and isinstance(spki, str) and SHA256.match(spki)):
+            raise bad_request("peer is a UUID in lower case, version 4 or 7, and spki 64 lower-case hex digits.")
+        found = self.permits().card(self.device(), peer, spki)
+        if found is None:
+            raise Problem(409, "conflict", "Conflict", "Another device has a card with that uid.")
+        self.send_doc(200, {"schema": 1, "card": found[0], "expires": utc(found[1] * 10 ** 9)}, {"Cache-Control": "no-store"})
 
     # Differential updates (SPEC.md § 22).
 
@@ -6525,7 +6618,7 @@ class LanternServer(ThreadingHTTPServer):
                  event_streams=EVENT_STREAMS, wait_limit=WAIT_LIMIT, stream_max=STREAM_MAX, beat=None,
                  cors_origins=(), about=None, activity_days=ACTIVITY_DAYS, messages=None, app_backups=None,
                  telemetry_options=None, sources=(), rates=None, pickups_offered=True, pickup_limits=None,
-                 share_origins=(), queue=None, companion_servers=()):
+                 share_origins=(), queue=None, companion_servers=(), offline_options=None):
         """`tls`: an ssl.SSLContext; without it, only a loopback address (SPEC.md § 2).
         `spki`: the SHA-256 of the certificate's key, for /pair (SPEC.md § 5.3).
         `saves`: a Saves, by default in the library's .lantern-saves/.
@@ -6546,7 +6639,8 @@ class LanternServer(ThreadingHTTPServer):
         `pickup_limits`: whether it takes games left for a console, and what pickups.Pickups takes beside its stores
         (SPEC.md § 23). `share_origins`: the sites that its list of games may be shared with (SPEC.md § 24.2).
         `queue`: what line.Line takes, its `slots` first (SPEC.md § 25); no line by default. `companion_servers`: the
-        servers it names to its devices, as companions.read() gives them (SPEC.md § 26); none by default."""
+        servers it names to its devices, as companions.read() gives them (SPEC.md § 26); none by default. `offline_options`: what offline.Permits
+        takes beside the library, its `lifetime` and its `peers` (SPEC.md § 27)."""
         if tls is None and not is_loopback(address[0]):
             raise ValueError(f"plain HTTP only on a loopback address, not {address[0] or 'every address'}: "
                              "give --tls-cert and --tls-key (SPEC.md § 2)")
@@ -6575,6 +6669,7 @@ class LanternServer(ThreadingHTTPServer):
         self.telemetry.devices = self.tokens.known
         accounts.attach(library)
         self.invitations = Invitations(library)
+        self.permits = offline.Permits(library, **(offline_options or {}))
         self.about, self.activity = about, Activity(library, activity_days)
         self.messages = Messages(library, **(messages or {}))
         self.messages.sharing = lambda user: {e["console"] for e in self.telemetry.of(user) if "messages" in e["uses"]}
@@ -6826,6 +6921,11 @@ def main(argv=None):
                    help="name other servers to the paired devices, with an invitation for each that asks (SPEC.md § 26): "
                         '{"schema": 1, "companions": [{"name": "…", "uid": "…", "urls": ["https://…"], "spki": "…", '
                         '"accounts": ["lea"], "token": "et_…", "key": "device.key"}]}; the token is one of the scope admin there')
+    p.add_argument("--offline-days", type=float, default=offline.LIFETIME / 86400, metavar="N",
+                   help="for how many days a permit is good while this server is away, 30 at most, 0 for no permit "
+                        "(SPEC.md § 27; default: %(default)g)")
+    p.add_argument("--offline-peers", action="store_true",
+                   help="let consoles give files to each other on such a permit (SPEC.md § 27.5)")
     p.add_argument("--maintenance", metavar="TEXT",
                    help="be in maintenance, with these words for people (SPEC.md § 4.4); the handshake, the events and "
                         "the scope admin go on, the rest answers 503")
@@ -6941,6 +7041,9 @@ def main(argv=None):
         companion_servers = companions.read(args.companions) if args.companions else ()
     except (OSError, ValueError) as e:
         p.error(f"--companions {args.companions}: {e}")
+    offline_lifetime = int(args.offline_days * 86400)
+    if offline_lifetime and not offline.LEAST <= offline_lifetime <= offline.LONGEST:
+        p.error("--offline-days is 0, or an hour (0.042) to 30 days")
     if args.deltas_max < 0:
         p.error("--deltas-max is 0 or more")
     library = Library(args.library, args.state or Path(args.library) / ".lantern-state.json",
@@ -6981,6 +7084,7 @@ def main(argv=None):
                                app_backups=app_backups, pickups_offered=not args.no_pickups,
                                queue={"slots": args.queue, "passes": args.queue_passes},
                                share_origins=args.share_origin, companion_servers=companion_servers,
+                               offline_options={"lifetime": offline_lifetime or None, "peers": args.offline_peers},
                                telemetry_options={"uses": telemetry.in_effect(uses, uses), "days": args.telemetry_days,
                                                   "history_days": args.telemetry_history_days or None,
                                                   "rankings_accounts": args.rankings_accounts},
