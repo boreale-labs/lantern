@@ -11,7 +11,7 @@
   const live = document.getElementById('spec-live');
   const article = layout.querySelector('article');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  const wide = matchMedia('(min-width: 1024px)');
+  const wide = matchMedia('(min-width: 64em)');
   const fill = (text, values) => (text || '').replace(/\{(\w+)\}/g, (_, k) => values[k]);
 
   // ---- The contents: one sticky bar on a phone, a column beside the text on a large screen.
