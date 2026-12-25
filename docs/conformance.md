@@ -17,7 +17,8 @@ stale and replayed signatures refused), compression, languages, the cold
 start's budget, and LAN discovery; with `admin`, the administration API,
 invitations and their limits, rating caps, and deleting an account; event
 streams and long polling, grants, mirrors and the sources of a grant (their bytes with `--fetch-mirrors`), sync,
-encrypted backups, an app's own backups, DNS-SD (`--dns-sd`), a peer and its slots (`--peer`), a peer that takes permits (`--peer-offline`), requests
+encrypted backups, an app's own backups, DNS-SD (`--dns-sd`), a peer and its slots (`--peer`), a peer that takes permits (`--peer-offline`) and
+still does once started again without its server (`--peer-restart`), requests
 declined and done, who runs the server and its icon, one's own account (its devices,
 its activity, signing out), messages with the administrators, the console a package says it is made
 for, the values and routes every server shares (I-JSON, times, `HEAD`,
@@ -50,6 +51,11 @@ The token is one a device got by pairing, and `--key` the file of the
 device's private key (its 32-byte seed, base64) when the token is bound to
 it; without them, the suite calls anonymously. A server at home with a self-signed certificate: `--cafile`
 its certificate.
+
+`--peer-restart URL` has the suite start the peer of `--peer-offline` again (§ 27.4, § 27.5): it sends `POST URL/up`, then
+`POST URL/down`, to a small program of yours, which stops the peer, starts it from what it kept, at the same address, its
+server within its reach or not, and answers `204` once the peer is back. The peer then serves on a permit as before, still
+gives its card, and still refuses a device that the suite, with `admin`, paired and revoked.
 
 `--second` compares two servers that hold some of the same files (§ 22.6): the same size and the same chunk index for
 a file both list, and that file read from the two at once, a chunk from each in turn. The second is only read, with

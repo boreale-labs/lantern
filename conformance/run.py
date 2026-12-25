@@ -327,6 +327,7 @@ REQS = {
     "offline.handshake": ["L-27-1"], "offline.permit": ["L-27.1-2", "L-27.1-3", "L-27.1-5", "L-27.1-6", "L-27.1-7"],
     "offline.files": ["L-27.2-1"], "offline.withdrawn": ["L-27.3-3"], "offline.card": ["L-27.5-1", "L-27.5-3"],
     "offline.holder": ["L-27.4-1", "L-27.4-3", "L-27.4-4", "L-27.4-8", "L-27.4-11"],
+    "offline.restart": ["L-27.4-7"], "offline.restart-withdrawn": ["L-27.3-1", "L-27.4-7"], "offline.restart-card": ["L-27.5-10"],
     # Telemetry (checks_telemetry.py).
     "telemetry.limits": ["L-5.10-1", "L-5.10-46"], "telemetry.list": ["L-5.10-25", "L-5.10-34", "L-5.10-43"], "telemetry.closed": ["L-5.10-23"],
     "telemetry.refused": ["L-5.10-15", "L-5.10-20", "L-5.10-48"], "telemetry.cycle": ["L-5.10-16", "L-5.10-21"],
@@ -520,10 +521,10 @@ UNSEEN = {
     "L-26.1-6": "no server moves during a run", "L-26.2-4": "why an invitation was made is seen inside the server",
     "L-26.2-5": "the suite asks for one invitation, not for eleven", "L-26.2-9": "what is revoked on another server is seen there",
     "L-27.1-1": "the suite does not know what a server hides from its device", "L-27.1-4": "how a value was made is seen inside a server alone",
-    "L-27.3-1": "the suite revokes no device that holds a permit", "L-27.3-2": "an entry is kept for longer than a run",
+    "L-27.3-2": "an entry is kept for longer than a run",
     "L-27.3-4": "the suite withdraws nothing", "L-27.4-2": "the suite does not wait until a permit ends",
     "L-27.4-5": "the suite stops no server, nor sees what a holder asks it", "L-27.4-6": "the suite cannot stand for a holder's server",
-    "L-27.4-7": "the suite restarts no holder", "L-27.4-9": "a holder on HTTPS has no plain HTTP to ask",
+    "L-27.4-9": "a holder on HTTPS has no plain HTTP to ask",
     "L-27.4-10": "whether a holder kept a file whole is known to it alone", "L-27.5-2": "a second card needs another device",
     "L-27.5-4": "what a server does not say is known to it alone", "L-27.5-5": "whether a peer's user allowed it is the device's",
     "L-27.5-6": "as is whom they allowed", "L-27.5-9": "the suite does not change what a server's owner set",
@@ -1303,6 +1304,11 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
                        self.c_offline_card)
             self.check("offline.holder", "27.4", "The peer serves a file on a permit, and gives 403 to one that is not in order",
                        self.c_offline_holder)
+            self.check("offline.restart", "27.4", "The peer, started again while its server is away, serves on a permit as before",
+                       self.c_offline_restart)
+            self.check("offline.restart-withdrawn", "27.4", "It still refuses a device that was revoked before", self.c_offline_restart_withdrawn)
+            self.check("offline.restart-card", "27.5", "It still gives its card, by which a client knows it", self.c_offline_restart_card,
+                       level="should")
         self.level = "deltas"
         if mine["deltas"]:
             self.check("deltas.index", "22.1", "Chunk indexes: their bytes as chunks gives, of their file, in "
@@ -3562,6 +3568,8 @@ def main(argv=None, out=None):
                    "http://192.168.1.20:47116/lantern")
     p.add_argument("--peer-offline", action="store_true", help="the peer of --peer takes permits (SPEC.md § 27.4): ask it for a "
                    "file on one")
+    p.add_argument("--peer-restart", metavar="URL", help="what starts the peer of --peer-offline again, from what it kept and at the "
+                   "same address: POST URL/up with its server within reach, POST URL/down without; 2xx once it is back (SPEC.md § 27.4)")
     p.add_argument("--fetch-mirrors", action="store_true", help="also read the bytes of every mirror the library "
                    "names, without any credential of the server, and check their size and SHA-256 (SPEC.md § 19.2)")
     p.add_argument("--second", metavar="URL", help="also read this other server, and check that the two agree on the "

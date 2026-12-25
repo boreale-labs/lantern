@@ -6168,6 +6168,11 @@ Un pair donne sa carte lui-même, à qui se connecte :
   répond `403` aux autres.
 - Il MUST cesser de servir sur des laissez-passer dès que son serveur dit
   qu'`offline.peers` n'est pas `true`, ou lui refuse une carte. [L-27.5-9]
+- Il SHOULD garder à travers un redémarrage sa carte, son `uid` et son certificat, avec ce
+  que tout dépositaire garde (§ 27.4). [L-27.5-10] La carte nomme les deux autres : une
+  console qui perd l'un d'eux pendant une panne de courant n'a plus personne pour s'en
+  porter garant, et aucun client ne lui envoie de laissez-passer avant le retour de son
+  serveur.
 - Un client qui cherche un pair à qui envoyer un laissez-passer MUST n'en prendre qu'un qui
   parle HTTPS et dont la carte, lue sur la connexion qu'il utilise ensuite, se vérifie avec
   la `peers.key` de son serveur, nomme ce serveur et l'`uid` du pair, n'a pas passé son
