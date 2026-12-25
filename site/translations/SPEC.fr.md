@@ -4,8 +4,8 @@ Seul le texte anglais fait foi. Pour la mettre à jour : traduire ce qui a
 changé dans SPEC.md depuis `commit`, puis donner ici le nouveau commit et la
 somme SHA-256 de SPEC.md à ce commit (sha256sum SPEC.md).
 language: fr
-commit: 632015f62ec1db04a7e23df5ca1ad97b8c7df1c6
-sha256: adee581e56d3c5650bd65c37c95d335fe995a92d474858433c45a3389e9d1437
+commit: f112fe2e2a3e66c5af026520793c6d88cb9a26cb
+sha256: 8eebd9b2ed1457637554669a8744bbb7a34281212dc1b242a164a72f7b3335eb
 banner: Traduction informative ; seul le texte anglais fait foi.
 english: Lire le texte anglais, qui fait référence
 source: SPEC.fr.md sur GitHub
@@ -6168,6 +6168,11 @@ Un pair donne sa carte lui-même, à qui se connecte :
   répond `403` aux autres.
 - Il MUST cesser de servir sur des laissez-passer dès que son serveur dit
   qu'`offline.peers` n'est pas `true`, ou lui refuse une carte. [L-27.5-9]
+- Il SHOULD garder à travers un redémarrage sa carte, son `uid` et son certificat, avec ce
+  que tout dépositaire garde (§ 27.4). [L-27.5-10] La carte nomme les deux autres : une
+  console qui perd l'un d'eux pendant une panne de courant n'a plus personne pour s'en
+  porter garant, et aucun client ne lui envoie de laissez-passer avant le retour de son
+  serveur.
 - Un client qui cherche un pair à qui envoyer un laissez-passer MUST n'en prendre qu'un qui
   parle HTTPS et dont la carte, lue sur la connexion qu'il utilise ensuite, se vérifie avec
   la `peers.key` de son serveur, nomme ce serveur et l'`uid` du pair, n'a pas passé son

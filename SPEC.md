@@ -5555,6 +5555,10 @@ does not change, and says neither which files it holds nor that it has a card.
   account's value from its own permit, and answers `403` to the others.
 - It MUST stop serving on permits once its server says that `offline.peers` is not
   `true`, or refuses it a card. [L-27.5-9]
+- It SHOULD keep its card, its `uid` and its certificate through a restart, with what
+  every holder keeps (§ 27.4). [L-27.5-10] The card names the other two: a console
+  that loses one of them during a power cut is vouched for by nobody, and no client
+  sends it a permit until its server is back.
 - A client that looks for a peer to send a permit MUST take only one that speaks
   HTTPS and whose card, read over the connection it then uses, verifies by its
   server's `peers.key`, names that server and the peer's `uid`, is not past its

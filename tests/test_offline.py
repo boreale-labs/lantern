@@ -17,6 +17,7 @@ import unittest
 import urllib.error
 import urllib.request
 from email.message import Message
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest import mock
 
@@ -230,9 +231,9 @@ class Server(Case):
 class Holder(Server):
     """A peer whose server stops, as a process of its own."""
 
-    def start(self, srv, who, *more):
-        process = subprocess.Popen([sys.executable, "-m", "server.peer", "--folder", str(srv.root), "--server", srv.url, "--token", who[0],
-                                    "--key", who[2], "--port", "0", "--state", str(Path(srv.tmp.name) / "peer.json"), *more],
+    def start(self, srv, who, *more, port="0", url=None):
+        process = subprocess.Popen([sys.executable, "-m", "server.peer", "--folder", str(srv.root), "--server", url or srv.url, "--token", who[0],
+                                    "--key", who[2], "--port", port, "--state", str(Path(srv.tmp.name) / "peer.json"), *more],
                                    cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
         self.addCleanup(process.stderr.close)
         self.addCleanup(process.wait)
@@ -327,12 +328,50 @@ class Holder(Server):
         self.assertEqual(self.ask(base, text, files, lea[1], sha, "chunks"), (200, library.indexes[sha]))
         self.assertEqual(self.ask(base, text, files, lea[1], sha), (404, "not_found"))
 
-    def test_suite_with_a_holder(self):
+    def suite(self, forgets=()):
+        """The suite's report on a console over HTTPS that it starts again, and that then lost what `forgets` names of its state."""
+        secure = self.running(tls=True)
+        cert = ("--tls-cert", secure.cafile, "--tls-key", str(Path(secure.cafile).with_name("key.pem")))
         srv = self.running(offline={"peers": True})
-        shares, (token, _, key) = srv.pair_keyed("lea", LIBRARY), srv.pair_keyed("lea", LIBRARY)
-        _, base = self.start(srv, shares, "--offline", "own")
-        code, report = run_suite(srv.url, "--token", token, "--key", key, "--peer", base, "--peer-offline")
+        shares, (token, _, key) = srv.pair_keyed("mila", LIBRARY), srv.pair_keyed("mila", device("Mila's Lite", "library", "admin"))
+        running = [*self.start(srv, shares, "--offline", "own", *cert)]
+        port, state = running[1].split(":")[2].split("/")[0], Path(srv.tmp.name) / "peer.json"
+
+        class Restart(BaseHTTPRequestHandler):
+            def do_POST(handler):
+                running[0].kill()
+                running[0].wait()
+                away = handler.path == "/down"
+                if away:
+                    kept = json.loads(state.read_text(encoding="utf-8"))
+                    state.write_text(json.dumps({k: v for k, v in kept.items() if k not in forgets}), encoding="utf-8")
+                running[0] = self.start(srv, shares, "--offline", "own", *cert, port=port, url="http://127.0.0.1:9/" if away else None)[0]
+                handler.send_response(204)
+                handler.end_headers()
+
+            def log_message(self, *args):
+                pass
+        again = HTTPServer(("127.0.0.1", 0), Restart)
+        threading.Thread(target=again.serve_forever, args=(0.05,), daemon=True).start()
+        self.addCleanup(again.server_close)
+        self.addCleanup(again.shutdown)
+        return run_suite(srv.url, "--token", token, "--key", key, "--peer", running[1], "--peer-offline",
+                         "--peer-restart", f"http://127.0.0.1:{again.server_port}")
+
+    def test_suite_with_a_holder(self):
+        """L-27.3-1, L-27.4-7, L-27.5-10: it goes on once started again without its server, and so does what it refuses."""
+        code, report = self.suite()
         self.assertEqual(code, 0, report)
+        for check in ("holder", "restart", "restart-withdrawn", "restart-card"):
+            self.assertRegex(report, rf"(?m)^PASS\s+§ \S+\s+offline\.{check}\s")
+
+    def test_suite_with_a_holder_that_forgets(self):
+        code, report = self.suite({"card"})
+        self.assertEqual(code, 0, report)
+        self.assertRegex(report, r"(?m)^WARN\s+§ \S+\s+offline\.restart-card\s")
+        code, report = self.suite({"withdrawn"})
+        self.assertEqual(code, 1, report)
+        self.assertRegex(report, r"(?m)^FAIL\s+§ \S+\s+offline\.restart\s")
         self.assertRegex(report, r"PASS  § 27.4\s+offline.holder ")
 
 
