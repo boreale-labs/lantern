@@ -172,6 +172,10 @@
         "queue": {
           "type": "integer",
           "minimum": 0
+        },
+        "companions": {
+          "type": "integer",
+          "minimum": 0
         }
       },
       "additionalProperties": {

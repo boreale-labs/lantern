@@ -73,7 +73,8 @@ DIAGRAMS = {
         "per_row": 4,
         "cols": [
             ("library", [("library", "6"), ("titles", "7"), ("homebrew", "8"), ("changes", "6.4"),
-                         ("sections", "6.5"), ("deltas", "22"), ("queue", "25")]),
+                         ("sections", "6.5"), ("deltas", "22"), ("queue", "25"),
+                         ("companions", "26")]),
             ("saves", [("saves", "9"), ("encrypted_saves", "9.4")]),
             ("cheats · cheats.write", [("cheats", "10")]),
             ("app_backups", [("app_backups", "9.5")]),

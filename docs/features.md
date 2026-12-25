@@ -121,6 +121,9 @@ The protocol's features, version by version, moved out of the README. [SPEC.md](
   wait, tells each its place and about how long, and sends it its file when its turn comes; accounts are served in turn, a
   place is kept while a console sleeps, and an account may go first a few times. A client that knows nothing of it gets its
   bytes more slowly.
+  **A server's companions**: the family `companions`, by which a server names to its paired devices the other servers that
+  its owner chose, and hands each device an invitation there, for no more than it may do already; its user says yes once, and
+  the console goes on with one when the other stops. No directory of servers, no token passed from one to the other.
   **One file from several servers**: two servers that know nothing of each
   other and list the same SHA-256 hold the same file, so a client can go on with one when the other stops, or read both
   at once, each chunk checked by one index, each server getting its own credentials alone and never learning of the

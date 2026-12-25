@@ -62,7 +62,8 @@ packages and homebrew, for the platforms with a profile, with the families
 `events`, `peers`, `sync` and `deltas`, and
 `pairing`, `account`, `messages` and `admin` when it has accounts, and `app_backups` when
 its owner asks for it (`--app-backups open`), and `telemetry` when they name its uses (`--telemetry`), with `sections` when `rankings` is among them. An account
-with the scope `pickups` has that family, unless `--no-pickups` says otherwise; `queue` is there with `--queue`. Its
+with the scope `pickups` has that family, unless `--no-pickups` says otherwise; `queue` is there with `--queue`, and
+`companions` with `--companions`. Its
 docstring says how it reads the folder. Standard library only; a
 reference, not a product:
 
@@ -104,6 +105,10 @@ python3 -m server.peer --folder ~/switch-sd --server https://shelf.example.org/ 
 - `--queue N` sends files to N devices at a time (§ 25): the others wait in a line that tells each its place, and a client that
   does not say it can wait gets its bytes slowly. `--queue-passes N` lets each account go first so many times a week. The line
   is kept in memory: it is lost with the server.
+- `--companions FILE` names other servers to the devices paired with a key (§ 26), and gets each one that asks an
+  invitation there, for the account of the same name: `{"schema": 1, "companions": [{"name", "uid", "urls", "spki"?,
+  "accounts"?, "token", "key"}]}`, the token and the key being those of a device paired there with the scope `admin`. The
+  suite asks for one invitation, uses none and shows none.
 - `--rate-limit KIB` sends files at so many KiB per second at most, and `--rate-limit ACCOUNT=KIB` does so for one
   account. An answer that a limit slows says so in `Lantern-Pace` (§ 6.7), an account's to that account alone.
 - `--telemetry USES` takes the telemetry that users agree to send (§ 5.10), for the uses named, such as

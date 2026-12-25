@@ -4,8 +4,8 @@ Seul le texte anglais fait foi. Pour la mettre à jour : traduire ce qui a
 changé dans SPEC.md depuis `commit`, puis donner ici le nouveau commit et la
 somme SHA-256 de SPEC.md à ce commit (sha256sum SPEC.md).
 language: fr
-commit: 09bb78bbdf1cd05a9c98f0796c29854a451c9f20
-sha256: 56a8836a6b77e3b79355d220f20519456f83c1ba2adb6c4570732bdb55edeef4
+commit: cd819f4fa0682468d04e7580eb814481d9684cdb
+sha256: 51ca69542fa45432757e53ac829b9d3cb207af88df11701bb4f6366ceb04e2de
 banner: Traduction informative ; seul le texte anglais fait foi.
 english: Lire le texte anglais, qui fait référence
 source: SPEC.fr.md sur GitHub
@@ -305,7 +305,8 @@ jeton, une signature, un corps JSON, `Lantern-Platform`, `Accept-Schema`,
   client : `Authorization`, `Content-Type`, `Content-Digest`, `Signature`,
   `Signature-Input`, `Accept-Schema`, `Lantern-Platform`, les en-têtes
   d'une sauvegarde (§ 9.2, § 9.4, § 9.5), `Upload-Offset`, `If-Match`,
-  `If-None-Match`, `If-Range`, `Range` et `Last-Event-ID`. [L-2.5-3] Le
+  `If-None-Match`, `If-Range`, `Range` et `Last-Event-ID`, [L-2.5-3] et
+  `Lantern-Queue` avec la famille `queue` (§ 25). Le
   `*` de la norme Fetch ne couvre pas `Authorization`, qui est donc nommé.
   Un serveur SHOULD donner `Access-Control-Max-Age`, de 600 secondes ou
   plus, pour qu'une page ne redemande pas avant chaque requête. [L-2.5-4]
@@ -521,7 +522,8 @@ sans jeton. [L-4.2-1]
               "pairing": 1, "signatures": 1, "admin": 0, "events": 1,
               "peers": 1, "sync": 0, "encrypted_saves": 1, "deltas": 1,
               "account": 1, "messages": 1, "app_backups": 0,
-              "telemetry": 0, "pickups": 0},
+              "telemetry": 0, "pickups": 0, "queue": 1,
+              "companions": 0},
  "pages": ["title"],
  "auth": {"bearer_only": true, "skew": 300},
  "peers": {"key": "<base64 of 32 bytes>", "grant_lifetime": 600},
@@ -1079,7 +1081,8 @@ RFC 9106, ou scrypt), jamais avec cette empreinte.
 
 Une invitation permet à un appareil de s'appairer sans que personne ne se
 connecte : un administrateur la crée (§ 5.7) et la transmet, sous forme de
-lien ou de code.
+lien ou de code. Un serveur peut aussi en transmettre une d'un compagnon, un
+autre serveur, à un appareil qu'il a appairé (§ 26).
 
 ```json
 {"schema": 1, "id": "i_3VxQ", "code": "MZ7Q-4KHP-XW2N-8TRD",
@@ -3593,15 +3596,15 @@ le tableau donne pour ce statut. [L-12-2] Son `type` est la page du code,
 | 403 | `forbidden`, `account_frozen` | Une portée manquante ; la sauvegarde d'une app envoyée à un serveur qui n'en accepte plus de nouvelle (§ 9.5) ; une télémétrie dont le serveur ne fait aucun des usages (§ 5.10) ; un compte gelé ; l'autorisation d'un pair absente ou non valide (§ 19.4) ; l'`installed` d'un autre appareil (§ 20.4) ; `auto` d'une console plafonnée, le retrait d'une autre console (§ 23) |
 | 404 | `not_found` | |
 | 405 | `bad_request` | Une méthode que la route n'accepte pas (avec `Allow`) |
-| 409 | `conflict` | Le décalage d'un envoi qui n'est pas celui du serveur (avec `Upload-Offset`) ; un lot de codes de triche ou un compte qui existe déjà (§ 10, § 5.7) ; un compte qui ne peut pas être supprimé (§ 5.7) ; une écriture de synchronisation d'une autre génération (§ 20.4) ; une décision sur une demande qui n'est plus ouverte (§ 11) ; un `client_id` utilisé pour un autre message (§ 5.9) ou pour d'autres retraits (§ 23.2) ; un passage qu'un retrait ne peut pas faire (§ 23.3) |
+| 409 | `conflict` | Le décalage d'un envoi qui n'est pas celui du serveur (avec `Upload-Offset`) ; un lot de codes de triche ou un compte qui existe déjà (§ 10, § 5.7) ; un compte qui ne peut pas être supprimé (§ 5.7) ; une écriture de synchronisation d'une autre génération (§ 20.4) ; une décision sur une demande qui n'est plus ouverte (§ 11) ; un `client_id` utilisé pour un autre message (§ 5.9) ou pour d'autres retraits (§ 23.2) ; un passage qu'un retrait ne peut pas faire (§ 23.3) ; un passe sans place, ou quand il n'en reste aucun (§ 25.4) |
 | 410 | `gone` | Un curseur, un jeton `since`, un identifiant d'événement, une révision de synchronisation, un appairage, une invitation ou un identifiant de fichier expirés ; une télémétrie que son utilisateur a arrêtée (§ 5.10) |
 | 412 | `precondition_failed` | Une écriture de synchronisation dont le `If-Match` n'est pas celui de la collection (§ 20.4) |
 | 413 | `too_large` | Une sauvegarde ou un morceau au-delà de la limite du serveur ; une collection de synchronisation pleine (§ 20.5) ; un message au-delà de `limits.message_size` (§ 5.9) ; la sauvegarde d'une app au-delà de `limits.app_backup_size`, ou un compte qui en est plein (§ 9.5) ; une télémétrie au-delà de `limits.telemetry_size` (§ 5.10) |
 | 416 | `bad_request` | Une plage hors du fichier (avec `Content-Range: bytes */<size>`) |
 | 422 | `unsupported_schema`, `digest_mismatch` | Un document de requête d'un schéma que le serveur ne sait pas lire ; un corps dont le SHA-256 n'est pas celui annoncé |
-| 429 | `slow_down` | Trop de requêtes, de messages, de tentatives d'appairage, d'interrogations, de flux d'événements ou de téléchargements depuis un pair (avec `Retry-After`) |
+| 429 | `slow_down` | Trop de requêtes, de messages, d'invitations à un compagnon (§ 26.2), de tentatives d'appairage, d'interrogations, de flux d'événements ou de téléchargements depuis un pair (avec `Retry-After`) |
 | 500 | `internal` | Une défaillance du serveur lui-même ; le client peut réessayer plus tard |
-| 503 | `unavailable`, `maintenance` | Analyse en cours, ou un court arrêt (avec `Retry-After`) ; une maintenance, avec le membre `maintenance` (§ 4.4) |
+| 503 | `unavailable`, `maintenance`, `queued` | Analyse en cours, ou un court arrêt (avec `Retry-After`) ; un compagnon qui ne donne pas d'invitation pour l'instant (§ 26.2) ; une maintenance, avec le membre `maintenance` (§ 4.4) ; un fichier dont le tour n'est pas venu, avec le membre `queue` (§ 25) |
 
 - Une route inconnue MUST donner `404` `not_found`. [L-12-3]
 - La réponse à un `HEAD` n'a pas de corps, celle d'une erreur comprise :
@@ -3712,6 +3715,10 @@ lire, pour qu'un client ne les revalide jamais. [L-14-5]
   y lire quelque chose (§ 4.4).
 - Un serveur dit d'un mot qu'il ralentit un fichier, et ne dit une limite posée sur
   un compte qu'à ce compte (§ 6.7).
+- Une file dit combien attendent devant un appareil, jamais qui, ni qui passe en premier (§ 25).
+- Un serveur n'en nomme un autre qu'à ses propres appareils, quand les deux propriétaires en
+  sont d'accord. Aucun jeton ne passe de l'un à l'autre, et une console ne s'y appaire qu'une
+  fois que son utilisateur a dit oui (§ 26).
 - Ce qu'un serveur retient de l'activité d'un compte, c'est à ce compte de le
   lire et de l'effacer, 90 jours au plus, sans adresse réseau (§ 5.8).
 - Un message est lu par son compte et les administrateurs du serveur, jamais
@@ -3787,7 +3794,9 @@ trafic).
   brut et ne fait rien faire de lui-même à un client : un bouton ouvre un écran
   qui demande comme toujours, un lien montre d'abord son hôte entier, une image
   vient du serveur et est vérifiée, et le client décide de la part de l'écran
-  qu'un message occupe (§ 5.9).
+  qu'un message occupe (§ 5.9) ; un compagnon qu'il nomme n'est ajouté que par
+  l'utilisateur, qui en voit l'hôte, et ne reçoit aucun identifiant d'un autre
+  serveur (§ 26).
 - Non protégé : ce que dit un message : un serveur peut y écrire n'importe
   quoi, une adresse vers une fausse page comprise ; les jeux et les homebrews non signés sont ce que le serveur
   dit qu'ils sont : ne les installez que depuis un serveur auquel vous faites
@@ -3816,6 +3825,8 @@ trafic).
 - Un jeu laissé avec lui aux autres consoles du compte (§ 23) attend que la personne qui les
   tient accepte, sauf si elle a choisi `auto` ; il n'installe rien d'autre qu'un jeu de ce
   serveur.
+- Il ouvre un compagnon sans plus de portées qu'il n'en a, et sous le même plafond de
+  classification (§ 26.2) ; il est alors à révoquer là-bas aussi.
 - Non protégé : un appareil volé détient sa clé et son jeton jusqu'à ce que
   l'utilisateur le révoque ; un jeton porteur seul, qu'un serveur peut
   refuser (§ 5.4), fonctionne pour quiconque le copie.
@@ -4052,7 +4063,7 @@ suite ; `server/peer.py` est un pair de référence.
 
 | Niveau | Contenu |
 |---|---|
-| `Lantern Core` | Transport, versions et poignée de main (§ 2–4) ; jetons, appairage et requêtes signées quand elle délivre des jetons (§ 5.1–5.4) ; la bibliothèque, ce qui manque, les changements et les sections quand ils sont proposés, et les fichiers (§ 6) ; erreurs, limites et mise en cache (§ 12–14) |
+| `Lantern Core` | Transport, versions et poignée de main (§ 2–4) ; jetons, appairage et requêtes signées quand elle délivre des jetons (§ 5.1–5.4) ; la bibliothèque, ce qui manque, les changements et les sections quand ils sont proposés, et les fichiers (§ 6), avec leur file quand elle est proposée (§ 25) ; les compagnons quand ils sont proposés (§ 26) ; erreurs, limites et mise en cache (§ 12–14) |
 | `+titles` | Titres (§ 7) |
 | `+homebrew` | Homebrews, paquets, manifestes, signatures, portages et exigences (§ 8) |
 | `+saves` | Sauvegardes (§ 9) |
@@ -4091,7 +4102,7 @@ rapport.
 **Vecteurs de test** (`vectors/`), pour les bibliothèques de clients et de
 serveurs : requêtes signées (§ 5.4), signatures de homebrews (§ 8.4),
 l'icône d'un serveur (§ 4.2), empreintes SPKI (§ 5.3), chemins (§ 8.2), `version_code` par profil
-(annexe A), exigences (§ 8.7), `requires` et `includes` d'une app (§ 6.1, § 6.3), les consoles pour lesquelles un paquet est fait (§ 6.1, § 8.2), plafonds de classification (§ 5.6), ce qu'un client montre d'un message (§ 5.9), la télémétrie (§ 5.10), ce qui ralentit un téléchargement (§ 5.10, § 6.7), une maintenance (§ 4.4), les jeux laissés à une console (§ 23), les liens depuis un site (§ 24),
+(annexe A), exigences (§ 8.7), `requires` et `includes` d'une app (§ 6.1, § 6.3), les consoles pour lesquelles un paquet est fait (§ 6.1, § 8.2), plafonds de classification (§ 5.6), ce qu'un client montre d'un message (§ 5.9), la télémétrie (§ 5.10), ce qui ralentit un téléchargement (§ 5.10, § 6.7), une maintenance (§ 4.4), les jeux laissés à une console (§ 23), les liens depuis un site (§ 24), une file (§ 25), les compagnons d'un serveur (§ 26),
 sauvegardes chiffrées et phrases de récupération (§ 9.4), les sauvegardes propres d'une app (§ 9.5), autorisations
 (§ 19.3) et leurs sources (§ 19.7), règle de fusion de la synchronisation (§ 20.4), JSON canonique
 (§ 2.3), organisation statique (§ 21.1), morceaux et leurs index (§ 22)
@@ -4181,6 +4192,7 @@ data: {"schema":1,"id":"r_7Qm2","platform":"switch","title_id":"0100ABCD00010000
 | `message` | Portée `messages` : la conversation du compte lui-même, annonces comprises ; portée `admin` : celle de chaque compte, avec son `user` | Un message a été écrit : `{"schema":1, "id", "from", "level", "unread", "unread_quiet"}` (§ 5.9). Quand seul ce qui est lu, retiré ou répondu a changé, `{"schema":1, "unread"}`, sans `id`, au compte seul. |
 | `maintenance` | Chaque flux | `{"schema":1, "active":true, "spread":60}` : la `maintenance` de la poignée de main a changé (§ 4.4). Le client relit la poignée de main, après une attente qu'il tire au hasard entre 0 et `spread` secondes (0 à 3600). |
 | `pickup` | Portée `pickups` : ceux du compte lui-même | `{"schema":1, "id", "console", "platform", "title_id", "state"}` (§ 23.3) : un retrait a été laissé ou a changé d'état ; `"deleted": true` à la place de `state` quand il a été annulé. |
+| `turn` | Portée `library` : l'appareil dont c'est le tour, lui seul | `{"schema":1, "hold":60}` : son tour est venu (§ 25), et lui est gardé `hold` secondes (10 à 600). Le client demande son fichier. |
 | `shutdown` | Chaque flux | `{"schema":1, "retry":30}` : le serveur s'arrête ; le client se reconnecte au moins `retry` secondes plus tard. |
 
 - Un serveur MUST n'envoyer à un appelant que les événements de ce qu'il
@@ -4549,7 +4561,7 @@ un fichier que peu demandent n'en a aucune.
   du paquet) chaque fichier pour lequel il nomme des sources : `sources` est une
   indication, qu'un client peut laisser de côté. [L-19.7-3] Quand trop de
   clients demandent à la fois, il peut les faire attendre, par `429` ou `503`
-  et `Retry-After` (§ 12, annexe B.2).
+  et `Retry-After` (§ 12, annexe B.2), ou dans une file (§ 25).
 - Il SHOULD ne nommer une adresse d'un réseau privé qu'à un appelant de ce
   réseau : ailleurs, la même adresse est celle d'une autre machine. [L-19.7-4]
 - L'ordre est son conseil, et sa première source celle dont se sert un client, sauf
@@ -5162,7 +5174,9 @@ serveur où son utilisateur a choisi le fichier, quand il en donne un. [L-22.6-5
   connexion est vérifiée comme celle de ce serveur (§ 2, § 5.3).
 - Un client MUST NOT dire à un serveur que son utilisateur en a un autre : ni son nom, ni
   son adresse, ni son `uid`, ni qu'un fichier s'y trouve aussi, en vient ou pour quelle
-  part. [L-22.6-11] Cela vaut pour toute requête, y compris un message, un jeu demandé et
+  part. [L-22.6-11] Demander à un serveur une invitation à un compagnon qu'il a lui-même
+  nommé (§ 26.2) ne lui apprend rien de plus, et ce qui en est advenu ne lui est pas dit.
+  Cela vaut pour toute requête, y compris un message, un jeu demandé et
   la télémétrie ; ce qui est partagé des téléchargements compte les octets du serveur
   auquel cela va (§ 5.10).
 - Il MUST ne demander à un serveur un fichier, son index ou son autorisation que quand ce
@@ -5465,6 +5479,352 @@ elle enverrait quoi, et a un seul bouton. Quand on le presse, elle envoie un seu
   certains peuvent être cachés.
 
 Conseils en annexe B.23. Vecteurs de test : `vectors/links.json`.
+
+## 25. Attendre son tour (fonctionnalité `queue`, portée `library`)
+
+Un serveur n'envoie qu'un certain nombre d'octets par seconde. Partagés entre
+trop d'appareils, ils ne servent à personne : un jeu qui prend dix minutes
+prend la nuit, pour tous à la fois. Un serveur MAY plutôt en servir
+quelques-uns à une bonne vitesse pendant que les autres attendent dans une
+**file**, et dire à chacun sa place et à peu près dans combien de temps. Cette
+section dit comment il l'annonce, et comment l'attente ne coûte rien à
+personne : un appareil qui attend n'a pas échoué, et commence de lui-même.
+
+Trois mots. Une **place** est l'endroit où se tient un appareil dans la file.
+Son **tour** est le moment où le serveur lui envoie des fichiers. La file est
+**ouverte** tant qu'un appareil qui demande un fichier devrait attendre ; le
+reste du temps il n'y en a pas, et rien de cette section ne se voit.
+
+Quand la file s'ouvre, combien sont servis à la fois, combien de temps dure un
+tour et qui passe en premier ne regardent que le serveur. Un serveur sans file
+laisse `queue` hors de ses `features`, ou à 0. Une bibliothèque statique
+(§ 21), un miroir et un pair (§ 19) n'en ont pas : ils MUST NOT répondre
+`queued`. [L-25-1]
+
+### 25.1 Ce qui attend, et comment c'est dit
+
+Seuls attendent les octets du fichier d'une app ou du paquet d'un homebrew, à
+l'adresse que donne son document. Un serveur MUST NOT faire attendre autre
+chose dans la file : ni un `HEAD`, ni un document, ni une autorisation
+(§ 19.3), ni un index de morceaux (§ 22.1), ni une sauvegarde, ni une image.
+[L-25.1-1]
+
+Un client qui sait attendre son tour le dit sur chaque requête de tels octets :
+
+```
+Lantern-Queue: ?1
+```
+
+C'est un Item de la RFC 9651, un booléen. À une requête qui le porte, un
+serveur dont la file est ouverte répond, quand ce n'est pas le tour de cet
+appareil :
+
+```
+HTTP/1.1 503 Service Unavailable
+Content-Type: application/problem+json
+Retry-After: 30
+Lantern-Pace: busy
+
+{"schema": 1, "type": "https://lantern.boreale.dev/errors/queued",
+ "title": "Waiting for its turn", "status": 503, "code": "queued",
+ "detail": "You are 4th in line, about 6 minutes.", "language": "en",
+ "queue": {"state": "waiting", "position": 4, "wait": 360,
+           "retry": 30, "keep": 900, "passes": 2}}
+```
+
+`queue` dit où en est l'appareil :
+
+- `state` : `waiting`, toujours ici ; le § 25.2 donne les autres.
+- `position`, facultatif : sa place, 1 pour le prochain servi.
+- `wait`, facultatif : dans combien de secondes environ vient son tour, 0 à
+  604800.
+- `retry` : dans combien de secondes le client redemande, 1 à 300 ; les
+  secondes de `Retry-After`.
+- `keep` : pendant combien de secondes la place est gardée à un appareil qui
+  ne demande pas, 60 à 86400, et au moins le double de `retry`.
+- `priority`, facultatif : `true` quand la place passe avant les autres
+  (§ 25.4).
+- `passes`, facultatif : combien de fois le compte peut encore le demander
+  (§ 25.4), 0 à 1000.
+
+Les règles de la réponse :
+
+- Un serveur MUST répondre `503` `queued` avec `Retry-After` et le membre
+  `queue`, [L-25.1-2] et seulement à une requête qui porte
+  `Lantern-Queue: ?1`. [L-25.1-3] Ce qui serait refusé quelle que soit la file
+  (`401`, `403`, `404`, une maintenance, § 4.4) MUST être refusé comme
+  d'habitude, et ne prend pas de place. [L-25.1-4]
+- À un client qui n'envoie pas l'en-tête, parce qu'il est plus ancien que cette
+  section ou ne sait pas attendre, un serveur SHOULD envoyer les octets, aussi
+  lentement qu'il le doit tant que la file est ouverte, plutôt que de les
+  refuser. [L-25.1-5] Un tel appareil prend sa place comme un autre, est servi
+  à pleine vitesse quand vient son tour, et ainsi n'échoue pas et ne passe
+  devant personne.
+- Un serveur MUST NOT couper une réponse qu'il a commencée parce que la file
+  s'est ouverte ou qu'un tour a pris fin. [L-25.1-6] Il peut la ralentir
+  (§ 6.7).
+- `wait` MUST venir de ce que mesure le serveur, ceux qui ont la priorité
+  compris, et être omis quand il ne peut pas le dire. [L-25.1-7] Il SHOULD être
+  plutôt trop long que trop court. [L-25.1-8]
+- `position` dit que d'autres attendent, mais jamais qui : là où peu de
+  personnes partagent un serveur, son propriétaire peut préférer l'omettre, et
+  `wait` avec elle. Un serveur MUST NOT en dire plus sur eux, ici ou au § 25.2.
+  [L-25.1-9]
+
+### 25.2 Où en est un appareil
+
+`GET <base>/v1/queue` → `{"schema": 1, "state": "waiting", …}`, les mêmes
+membres que ci-dessus, pour l'appareil appelant :
+
+| `state` | Ce que cela veut dire | Membres |
+|---|---|---|
+| `free` | Il n'a pas de place, et un fichier demandé maintenant serait envoyé maintenant | |
+| `full` | Il n'a pas de place, et un fichier demandé maintenant attendrait | `position` et `wait`, facultatifs : ceux qu'il aurait |
+| `waiting` | Il a une place, et attend | comme le dit le § 25.1 ; `retry` et `keep` MUST y être [L-25.2-1] |
+| `turn` | Son tour est venu : un fichier demandé maintenant est envoyé maintenant | |
+
+`passes` peut accompagner chacun d'eux.
+
+- La route MUST NOT prendre de place, [L-25.2-2] et demander où en est la
+  sienne la garde, comme le fait demander le fichier. Un client apprend ainsi,
+  avant de télécharger, combien de temps il attendrait ici, et peut comparer
+  avec un autre serveur.
+- `DELETE <base>/v1/queue` rend la place ou le tour, et MUST répondre `204`,
+  qu'il y en ait un ou non. [L-25.2-3]
+- Les réponses valent pour l'instant : un serveur MUST les envoyer avec
+  `Cache-Control: no-store`. [L-25.2-4]
+- Sans jeton, sur un serveur public, l'appareil est l'adresse d'où il appelle.
+
+Avec `events`, un serveur SHOULD envoyer l'événement `turn` (§ 18.2) à un
+appareil dont le tour est venu, [L-25.2-5] pour qu'il n'ait pas à demander
+souvent.
+
+### 25.3 Une file équitable
+
+- Un appareil MUST avoir une place au plus, quoi qu'il ouvre : connexions,
+  fichiers, plages, flux. [L-25.3-1] La place est celle de l'appareil, non du
+  fichier : quand vient son tour, il prend ce qu'il veut.
+- Demander plus souvent, pour plus de fichiers ou sur plus de connexions
+  MUST NOT avancer un tour, ni faire perdre une place. [L-25.3-2]
+- Un serveur SHOULD servir les comptes tour à tour, plutôt que leurs
+  appareils : une place prise par la troisième console d'un compte passe après
+  la première d'un autre. [L-25.3-3]
+- Un serveur MUST garder la place d'un appareil dont il n'a plus de nouvelles
+  pendant `keep` secondes, selon sa dernière réponse : il dort, il a perdu son
+  réseau, son app a redémarré. [L-25.3-4] Un tour qui vient entre-temps va au
+  suivant, et l'appareil, une fois revenu, SHOULD être servi juste après.
+  [L-25.3-5]
+- La file SHOULD survivre à un redémarrage du serveur et à une maintenance
+  (§ 4.4), dont le temps ne compte pas dans `keep`. [L-25.3-6]
+- Un serveur MAY mettre fin à un tour qui dure, pour qu'un très gros fichier ne
+  bloque pas la file. L'appareil prend alors une nouvelle place : sa requête
+  suivante reçoit `queued`, et il reprend plus tard à l'octet où il s'est
+  arrêté. Un serveur SHOULD NOT mettre fin à un tour tant que personne
+  n'attend. [L-25.3-7]
+- Un serveur MAY envoyer de petits fichiers, comme des mises à jour, sans place
+  dans la file.
+- Un serveur qui prend un fichier à un autre, dans la file duquel il attend,
+  MAY répondre `queued` à son tour, avec la `position` et le `wait` qu'on lui a
+  dits : ni l'un ni l'autre ne nomme qui d'autre attend.
+
+### 25.4 Priorité
+
+Un serveur MAY laisser certaines places passer avant d'autres : son
+propriétaire décide pour qui (un compte, une console, une fois ou toujours), et
+peut laisser un compte en décider lui-même quelques fois, ce que compte
+`passes`.
+
+Il MAY de même laisser certaines places passer après les autres, par exemple
+pour un compte dont se sert un autre serveur (§ 19). Ce sont des places sans
+priorité, et la file ne leur dit rien de plus que leur `position`.
+
+`PUT <base>/v1/queue/pass`, sans corps, utilise un passe pour la place de
+l'appareil appelant → `200` avec le document du § 25.2, dont `priority` vaut
+`true`.
+
+- Il MUST répondre `200` et ne rien utiliser quand la place a déjà la priorité,
+  [L-25.4-1] pour qu'une requête envoyée deux fois coûte un seul passe ; `409`
+  `conflict` quand l'appareil n'a pas de place ou que son tour est venu, ou
+  quand il ne reste pas de passe. [L-25.4-2]
+- Un serveur SHOULD rendre un passe quand l'appareil s'en va avant son tour.
+  [L-25.4-3]
+- Les places prioritaires MUST NOT bloquer les autres : tant qu'une place sans
+  priorité attend, une part des tours, un quart au moins, va à celles qui n'en
+  ont pas. [L-25.4-4]
+- Un serveur MUST NOT dire à un appelant qu'un autre a la priorité. [L-25.4-5]
+  Les autres voient une `position` et un `wait` qui peuvent augmenter.
+
+### 25.5 Ce que fait un client
+
+- Un client qui envoie `Lantern-Queue: ?1` MUST NOT prendre `queued` pour un
+  échec, ni le compter parmi ses tentatives, ni renoncer de lui-même parce que
+  l'attente est longue. [L-25.5-1] Il montre le téléchargement comme en
+  attente, avec sa place et le temps quand il les a, et laisse son utilisateur
+  l'annuler.
+- Tant que `retry` secondes ne sont pas passées, ou que l'événement `turn`
+  n'est pas venu, il MUST NOT redemander à ce serveur les octets d'un fichier,
+  sur aucune connexion ; [L-25.5-2] il demande alors une fois pour tout ce qui
+  attend. [L-25.5-3] Un client qui a autre chose à lire continue : seuls les
+  fichiers attendent.
+- Quand son tour vient, le téléchargement SHOULD commencer, ou reprendre où il
+  s'est arrêté, de lui-même. [L-25.5-4]
+- Un client MUST lire comme absent un membre qui n'a pas sa forme, et un
+  `queue` sans un `state` qu'il connaît. [L-25.5-5] Un `503` `queued` sans un
+  `queue` qu'il sait lire est une attente comme une autre, de `Retry-After`
+  secondes, 60 à défaut ; sans `keep`, le double de `retry`.
+- Il SHOULD rendre sa place quand il n'en a plus besoin : le téléchargement a
+  été annulé, ou est venu d'ailleurs. [L-25.5-6]
+- Pendant qu'il attend, un client MAY prendre le fichier ailleurs : aux sources
+  de son autorisation (§ 19.7), ou à un autre serveur qui liste le même
+  `sha256` (§ 22.6), où il peut avoir une place aussi. Il MUST NOT s'appairer
+  de nouveau, ni utiliser un autre compte ou une autre adresse, pour avoir une
+  seconde place dans une même file. [L-25.5-7]
+- Il MUST NOT utiliser un passe sans que son utilisateur l'ait demandé, pour
+  cette attente. [L-25.5-8]
+
+Conseils en annexe B.24. Vecteurs de test : `vectors/queue.json`.
+
+## 26. Les compagnons d'un serveur (fonctionnalité `companions`, portée `library`)
+
+Une personne peut faire tourner plusieurs serveurs : un chez elle, un dans une
+maison de vacances, un dans un centre de données. Quand celui que connaît une
+console s'arrête, un autre ne peut prendre le relais que si la console y a été
+appairée avant. Un **compagnon** est un autre serveur qu'un serveur nomme à ses
+appareils, avec une invitation pour chaque appareil qui la demande : son
+utilisateur dit oui une fois, ne tape rien, et la console connaît ensuite les
+deux.
+
+C'est fait pour les serveurs d'une même personne, ou de personnes qui font
+tourner les leurs ensemble : chacun est choisi, un par un. Ce texte n'a ni
+annuaire de serveurs, ni moyen d'en chercher un. Un serveur MUST ne nommer un
+compagnon que quand son propre propriétaire l'a ajouté, et avec l'accord de
+celui du compagnon. [L-26-1] Il MUST NOT en nommer un dont il a seulement
+entendu parler, par un autre serveur, par la découverte ou par un appareil.
+[L-26-2]
+
+Rien d'autre ne passe ici de l'un à l'autre. Un compagnon a sa propre
+bibliothèque, ses comptes, ses jetons et ses règles ; comment deux serveurs
+s'accordent sur des comptes, ou copient des fichiers, ne regarde qu'eux. Un
+serveur qui lit la bibliothèque d'un autre en est le client, appairé comme tout
+appareil (§ 5.2), et n'a besoin de rien de cette section.
+
+`features.companions` est au-dessus de 0 pour un jeton lié à une clé d'appareil
+(§ 5.4), d'un compte actif qui détient la portée `library`, quand le serveur a
+un compagnon à lui nommer. Pour un appelant anonyme, un jeton porteur seul ou le
+lecteur d'une bibliothèque statique (§ 21) il vaut 0, et un serveur MUST NOT
+leur dire qu'il en a. [L-26-3]
+
+### 26.1 La liste
+
+`GET <base>/v1/companions` → chaque compagnon du compte appelant, 16 au plus,
+dans l'ordre que conseille son serveur :
+
+```json
+{"schema": 1, "items": [
+  {"uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f", "name": "Holiday house",
+   "urls": ["https://holidays.example.org", "https://192.168.8.20:8443"],
+   "spki": "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918"}]}
+```
+
+- `uid` : celui du compagnon lui-même (§ 4.2). `name` : comment l'appeler, pour
+  les personnes.
+- `urls` : 1 à 4 origines où il répond, dans l'ordre où les essayer : `https`,
+  un hôte, un port au besoin, et rien après. Sa poignée de main y est à
+  `/.well-known/lantern`.
+- `spki`, facultatif : le SHA-256 de sa clé (§ 5.3), toujours quand aucune
+  autorité ne garantit son certificat.
+
+Les règles de la liste :
+
+- Un serveur MUST lister chaque `uid` une fois, jamais le sien, [L-26.1-1] et
+  seulement les compagnons où le compte a une place. [L-26.1-2]
+- Il MUST donner l'`uid` et la clé que le compagnon a lui-même montrés, sur une
+  connexion qu'il a vérifiée. [L-26.1-3]
+- La liste MUST ne contenir ni code, ni jeton, ni autre secret, ni dire si
+  l'appareil, ou quiconque, s'y est appairé. [L-26.1-4]
+- Il SHOULD ne nommer une adresse d'un réseau privé qu'à un appelant d'un réseau
+  privé : ailleurs, la même adresse est celle d'une autre machine. [L-26.1-5]
+- Quand un compagnon déménage, un serveur SHOULD donner sa nouvelle adresse une
+  fois qu'il a vérifié que le même `uid` et la même clé y répondent. [L-26.1-6]
+
+### 26.2 L'invitation
+
+`POST <base>/v1/companions/{uid}/invitation`, sans corps, demande une invitation
+(§ 5.5) de ce compagnon, pour l'appareil appelant → `201` :
+
+```json
+{"schema": 1, "uid": "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f", "code": "R7WK-3NXD-V9QH-5TMB",
+ "scopes": ["library", "saves"], "rating_cap": {"age": 12}, "expires": "2026-12-25T10:30:00Z"}
+```
+
+Le compagnon la crée, et le serveur l'obtient par des moyens qui leur sont
+propres, comme le § 5.7. Ce qu'elle ouvre n'est pas plus que ce qu'a déjà
+l'appareil :
+
+- Elle MUST être pour un seul appareil, et expirer en moins d'une heure.
+  [L-26.2-1]
+- Ses `scopes` MUST être de celles du jeton appelant, et jamais `admin`.
+  [L-26.2-2]
+- Quand le jeton appelant porte un plafond de classification (§ 5.6),
+  l'invitation MUST porter le même, [L-26.2-3] pour que la console d'un enfant
+  ne trouve pas de moyen de le contourner sur l'autre serveur.
+- Un serveur MUST n'en faire une que quand un appareil la demande, pour le
+  compte de cet appareil lui-même, [L-26.2-4] et en donner 10 par heure au plus
+  à un appareil : au-delà, `429` `slow_down`. [L-26.2-5]
+- Il MUST envoyer la réponse avec `Cache-Control: no-store`, et garder le code
+  hors de ses journaux. [L-26.2-6]
+- Un `uid` qui n'est pas dans la liste de l'appelant MUST donner `404`
+  `not_found` ; [L-26.2-7] un compagnon qui ne répond pas, ou ne donne pas
+  d'invitation pour l'instant, `503` `unavailable` avec `Retry-After`.
+  [L-26.2-8]
+
+Un jeton d'un serveur n'ouvre rien sur l'autre : révoquer un appareil ici ne le
+révoque donc pas là-bas. Un serveur qui révoque un appareil, gèle son compte ou
+change son plafond de classification SHOULD faire faire de même à ses
+compagnons pour ce qui a été appairé par lui, ou dire à qui le fait que cela
+reste à faire là-bas. [L-26.2-9]
+
+### 26.3 Ce que fait un client
+
+- Il MUST lire comme absent un élément sans `uid`, sans `name` ou sans adresse
+  de la forme ci-dessus, ou avec un `spki` qui n'en est pas un, et garder les
+  autres ; une adresse d'une autre forme est seule laissée de côté. [L-26.3-1]
+- Il ne propose qu'un compagnon dont il ne connaît pas encore l'`uid`, et
+  MUST NOT en proposer un que nomme un serveur qu'il ne connaît lui-même que
+  comme compagnon : [L-26.3-2] les amis des amis ne sont pas le choix de
+  l'utilisateur.
+- Il MUST demander à son utilisateur avant de demander une invitation, avec le
+  nom du compagnon, son hôte, et le nom du serveur qui le nomme. [L-26.3-3]
+  Après un non, il SHOULD NOT redemander de lui-même pour cet `uid`. [L-26.3-4]
+- Avant d'envoyer le code, il MUST vérifier que la connexion est avec la clé de
+  `spki` ou, sans elle, que son magasin d'autorités garantit le certificat, et
+  que la poignée de main y porte l'`uid` nommé. [L-26.3-5] Quand l'un d'eux
+  diffère, il MUST s'arrêter là et le dire, sans moyen de continuer quand même.
+  [L-26.3-6]
+- Il s'appaire ensuite comme le dit le § 5.5, avec une clé neuve (§ 5.4), et
+  épingle la clé de `spki` comme il le fait de celle du lien d'une invitation
+  (§ 5.3).
+
+Dès lors le compagnon est un serveur comme les autres qu'a son utilisateur, et
+le § 22.6 dit comment un client se sert de plusieurs : chacun ne reçoit que ses
+propres identifiants, et ses fichiers sont les mêmes quand leurs `sha256` le
+sont. Deux choses de plus :
+
+- Ce qu'un utilisateur a accepté sur un serveur (la télémétrie, § 5.10 ; les
+  messages vus, § 5.9 ; la synchronisation, § 20 ; ce qu'accepte une console,
+  § 23) MUST NOT être tenu pour accepté sur son compagnon. [L-26.3-7]
+- Un compagnon qui quitte la liste reste sur l'appareil : le client MUST NOT
+  retirer un serveur, ni ce qui en est venu, parce qu'un autre ne le nomme plus.
+  [L-26.3-8]
+
+**Un serveur qui a déménagé.** Un client qui n'atteint plus un serveur peut
+trouver dans la liste de ses compagnons une autre adresse pour le même `uid`. Il
+MUST ne rien envoyer de ce qui est à ce serveur (un jeton, une signature, une
+autorisation) à la nouvelle adresse avant d'y avoir vérifié l'`uid` et la clé
+qu'il a épinglée pour lui. [L-26.3-9] Quand il n'en a épinglé aucune, il MUST
+d'abord demander à son utilisateur, en montrant le nouvel hôte. [L-26.3-10]
+
+Conseils en annexe B.25. Vecteurs de test : `vectors/companions.json`.
 
 ## Annexe A — Profils de plateforme
 
@@ -5918,6 +6278,7 @@ utilisateurs et pour les serveurs qu'il lit.
   Montrer le téléchargement comme attendant son tour, non comme échoué, laisser
   l'utilisateur l'annuler, et redemander quand le temps est écoulé.
 - Une maintenance (§ 4.4) est une attente de ce genre, pour tout à la fois : voir B.21.
+  Une file (§ 25) en est une autre, pour les fichiers : voir B.24.
 - Après `401` `signature_expired`, signer de nouveau une fois avec la `Date`
   du serveur (§ 5.4) ; après tout autre `401`, demander à l'utilisateur de
   s'appairer de nouveau plutôt que de retenter.
@@ -6338,6 +6699,51 @@ de l'appareil.
   ne répondre que sur le réseau de la maison : le dire à côté du lien, et ne jamais dire à la
   personne de passer outre un avertissement.
 
+### B.24 Attendre son tour
+
+- Dire la place et le temps ensemble : « 4e dans la file, environ 6 minutes ». Arrondir le
+  temps vers le haut, à la minute, puis à cinq minutes au-delà de vingt. Sans `wait`, dire
+  la place seule ; sans `position`, « En attente de son tour ».
+- Entre deux réponses, laisser le temps descendre, et s'arrêter à « moins d'une minute ».
+  Quand une réponse donne plus qu'avant, le montrer sans remarque : c'est une estimation.
+- Dire une fois qu'il n'y a rien à faire : le téléchargement commence de lui-même, et la
+  console peut faire autre chose entre-temps. Pas de bouton pour réessayer, qui ne
+  changerait rien.
+- Demander par `GET <base>/v1/queue` plutôt que pour le fichier tant qu'il reste plusieurs
+  minutes. Avec un flux ouvert (§ 18), l'événement `turn` prévient plus tôt.
+- Après une veille ou un redémarrage, demander aussitôt : la place est gardée `keep`
+  secondes. Quand la place a reculé, dire que la console est restée absente trop longtemps.
+- Quand un tour a pris fin avant le fichier, dire « En pause pour laisser leur tour aux
+  autres », avec la nouvelle place et ce qui est déjà là.
+- Plusieurs téléchargements d'un même serveur ont une seule place : la montrer une fois,
+  au-dessus d'eux.
+- Avec plusieurs serveurs qui listent le fichier, demander d'abord à chacun
+  `GET <base>/v1/queue` et commencer par celui qui est `free`. Quand tous sont pleins,
+  attendre au plus court `wait`, et regarder les autres toutes les quelques minutes. Rendre
+  la place une fois le fichier venu d'ailleurs.
+- Proposer un passe là où il aide : `passes` au-dessus de 0, et plus de quelques minutes à
+  attendre. Dire combien il en reste, et demander avant d'en utiliser un.
+
+### B.25 Les compagnons d'un serveur
+
+- Lire la liste à l'ouverture de l'app, une fois par jour au plus, avec `If-None-Match`, et
+  pendant que tout va bien : le jour où le serveur s'arrête, c'est trop tard.
+- Demander en une phrase, avec ce à quoi cela sert : « Ajouter aussi Maison de vacances
+  (holidays.example.org) ? Étagère du salon la nomme. Vos jeux continuent depuis elle quand
+  celle-ci est arrêtée. » Deux boutons, et un endroit dans les réglages où retrouver les
+  compagnons refusés.
+- Demander l'invitation une fois que l'utilisateur a dit oui, pas avant, et s'en servir
+  aussitôt. Quand elle a expiré, en demander une autre, sans nouvelle question.
+- Sur le compagnon, choisir les portées dont se sert le client, comme pour tout appairage.
+  La télémétrie, la synchronisation et le reste y sont demandés quand ils servent, pas tous
+  à la fois.
+- Quand les deux serveurs listent un jeu, le montrer une fois, et dire dans les détails d'où
+  il vient.
+- Quand un serveur ne répond pas, essayer ses autres adresses, puis en demander une nouvelle
+  à ses compagnons, une fois par démarrage et une fois par heure au plus.
+- Quand une console est perdue, dire à son utilisateur qu'elle est à révoquer sur chaque
+  serveur.
+
 ## Annexe C — La route vers la 1.0
 
 Non normatif : ce dont ce texte a besoin avant sa version 1.0, quand
@@ -6416,6 +6822,7 @@ Chaque mot est celui du texte ; la section qui le suit le définit.
 - **Base** : le chemin sous lequel un serveur sert ses routes, donné en `base` dans son handshake (§ 2).
 - **Jeton porteur seul** (*bearer-only*) : un jeton qu'aucune clé d'appareil ne lie, si bien que quiconque le détient peut s'en servir (§ 5.4).
 - **Bloc** (*chunk*) : une partie d'un fichier, découpée par une règle qui ne dépend que des octets, si bien que deux versions d'un fichier partagent les blocs qui n'ont pas changé (§ 22).
+- **Compagnon** (*companion*) : un autre serveur qu'un serveur nomme à ses propres appareils, les deux propriétaires en étant d'accord, avec une invitation pour chaque appareil qui la demande (§ 26).
 - **Console**, dans `consoles` : l'une des machines que nomme un profil au sein d'une plateforme, comme `switch1` et `switch2` (§ 6.1, annexe A.1).
 - **Fonction** (*feature*, aussi **famille**) : un groupe de routes qu'un serveur déclare dans `features`, avec le `schema` qu'il écrit, ou `0` quand il ne l'offre pas à cet appelant (§ 4.2).
 - **Autorisation** (*grant*) : une courte déclaration, signée par le serveur, qui permet à un pair ou à une source de servir un fichier à un client sans interroger le serveur (§ 19.3).
@@ -6423,11 +6830,13 @@ Chaque mot est celui du texte ; la section qui le suit le définit.
 - **Homebrew** : un programme ou un portage de jeu avec un manifeste qui dit où va chacun de ses fichiers (§ 8).
 - **Index** (de blocs) : le document qui liste les blocs d'un fichier, chacun par sa taille et son SHA-256 (§ 22.1).
 - **Invitation** : un code ou un lien fait par un admin, avec lequel un appareil s'apparie sans que personne se connecte (§ 5.5).
+- **File** (*line*) : les appareils qui attendent qu'un serveur leur envoie des fichiers, chacun avec sa place, jusqu'à son tour (§ 25).
 - **Maintenance** : un temps, prévu ou non, pendant lequel un serveur répond `503` et dit jusqu'à quand (§ 4.4).
 - **Message** : un texte brut entre un compte et les administrateurs du serveur, ou d'eux à tout le monde (§ 5.9).
 - **Vue** (*view*) : le fait que le texte entier d'un message a été à l'écran d'un compte, dit au serveur seulement par qui l'a accepté (§ 5.9).
 - **Miroir** : une autre adresse qui sert les mêmes octets d'un fichier (§ 19.2).
 - **Allure** (*pace*) : ce qu'un serveur dit de lui-même quand c'est lui qui ralentit un fichier : `limited`, `busy` ou `cold` (§ 6.7).
+- **Passe** (*pass*) : ce qu'utilise un compte pour qu'une place passe avant les autres (§ 25.4).
 - **Pair** (*peer*) : une console appariée qui sert, sur son réseau, les fichiers de son serveur qu'elle détient (§ 19.4).
 - **Épinglage** (*pinning*) : garder le SHA-256 entier de la clé d'un serveur pour son `uid` et refuser toute autre (§ 5.3).
 - **Plateforme** et **profil** : la plateforme sur laquelle tourne une appli, et la partie de l'annexe A qui dit ce qui change pour elle : identifiants, formats, chemins et racines (§ 4.3).
@@ -6477,6 +6886,7 @@ Une aide à la lecture du § 15 et du § 16, tirée des exigences qui portent le
 - n'y met ni nom, ni identifiant du matériel, ni jour ni heure (`L-5.10-18`, `L-5.10-19`) ;
 - ne parle à un serveur que des téléchargements qu'il a faits depuis lui, en nombres et en débits arrondis (`L-5.10-59` à `L-5.10-62`) ;
 - demande avant de prendre un jeu qu'on lui a laissé, sauf si son utilisateur en a choisi autrement sur cette console, et le soumet à chaque vérification (`L-23.1-1`, `L-23.1-2`, `L-23.4-2` à `L-23.4-4`) ;
+- n'ajoute le compagnon d'un serveur qu'une fois que son utilisateur a dit oui, en vérifie la clé et l'`uid` avant que l'invitation parte, et tient l'adresse d'un serveur qui a déménagé à la clé qu'il a épinglée (`L-26.3-3`, `L-26.3-5`, `L-26.3-9`) ;
 - borne tout ce qu'il lit (`L-13-1`).
 
 **Un serveur :**
@@ -6496,7 +6906,8 @@ Une aide à la lecture du § 15 et du § 16, tirée des exigences qui portent le
 - garde les octets d'une sauvegarde chiffrée tels qu'envoyés (`L-9.4-4`, `L-9.5-8`) ;
 - ne propose les sauvegardes d'apps qu'une fois que son propriétaire les a activées, et en refuse une en clair (`L-9.5-1`, `L-9.5-5`) ;
 - ne laisse un jeu qu'aux consoles du compte de l'appelant, et n'accepte un état que de cette console (`L-23-2`, `L-23.3-3`) ;
-- ne change rien quand un lien est ouvert, ne dit rien avant une connexion, et ne partage sa liste que sur un geste, avec une origine que permet son propriétaire, sans un mot sur ce qui est caché (`L-24.1-2`, `L-24.1-5`, `L-24.2-1` à `L-24.2-5`).
+- ne change rien quand un lien est ouvert, ne dit rien avant une connexion, et ne partage sa liste que sur un geste, avec une origine que permet son propriétaire, sans un mot sur ce qui est caché (`L-24.1-2`, `L-24.1-5`, `L-24.2-1` à `L-24.2-5`) ;
+- ne nomme un compagnon que quand les deux propriétaires en sont d'accord, à ses seuls appareils appairés, et ne donne aucune invitation qui ouvre plus que ce qu'a l'appareil (`L-26-1`, `L-26-3`, `L-26.2-1` à `L-26.2-3`).
 
 **Un site web** ne prend l'adresse d'un serveur que de la personne, ne lit la liste que de la fenêtre et de l'origine qu'il a ouvertes, et garde les deux dans le navigateur (`L-24.3-1`, `L-24.3-4`, `L-24.3-6`).
 
@@ -7269,3 +7680,31 @@ Aucun. Les suffixes d'URI bien connue `lantern` (§ 4.2), `lantern-title` et `la
   - Un client plus ancien ignore tout cela, et ne reçoit aucun retrait, puisqu'il n'a jamais dit
     qu'il en accepte. Avec un serveur plus ancien, `features.pickups` est absent, et les pages
     répondent `404` : un client cache la fonction, et le lien d'un site ne mène nulle part.
+- À venir (pas encore numéroté) : attendre son tour. Des ajouts seulement : `schema` reste à 1.
+  - La famille `queue` (§ 25), dans la portée `library` : un serveur qui ne peut pas servir tout
+    le monde à une bonne vitesse fait attendre certains appareils, dit à chacun sa place et à peu
+    près dans combien de temps, et lui envoie son fichier quand vient son tour (`L-25-1` à
+    `L-25.5-8`). Le nouveau code `queued`, un `503` avec le membre `queue` (§ 12) ; `GET` et
+    `DELETE <base>/v1/queue` ; `PUT <base>/v1/queue/pass`, par lequel un compte passe en premier
+    quelques fois ; l'événement `turn` (§ 18.2).
+  - Seul un client qui envoie `Lantern-Queue: ?1` reçoit `queued`. Un serveur qui laisse des pages
+    d'autres origines le lire les laisse envoyer l'en-tête (§ 2.5).
+  - Conseils en annexes B.24 et B.2. Vecteurs : `vectors/queue.json`.
+  - Un client plus ancien n'envoie pas l'en-tête, et reçoit ses octets, plus lentement tant que la
+    file est ouverte. Avec un serveur plus ancien, `features.queue` est absent, l'en-tête est
+    ignoré, et personne n'attend.
+- À venir (pas encore numéroté) : les compagnons d'un serveur. Des ajouts seulement : `schema`
+  reste à 1.
+  - La famille `companions` (§ 26), dans la portée `library` : un serveur nomme à ses appareils
+    appairés les autres serveurs qu'a choisis son propriétaire, `GET <base>/v1/companions`, et
+    donne à chacun qui la demande une invitation de leur part,
+    `POST <base>/v1/companions/{uid}/invitation`, pour un appareil, une heure au plus, sans plus
+    de portées qu'il n'en a et sous le même plafond de classification (`L-26-1` à `L-26.3-10`).
+    Son utilisateur dit oui une fois ; la console a ensuite les deux, comme le dit le § 22.6.
+  - Un serveur qui a déménagé est retrouvé par ses compagnons, à son `uid` et à sa clé épinglée
+    (`L-26.3-9`).
+  - Ni annuaire de serveurs, ni liste que n'importe qui puisse lire. Conseils en annexe B.25.
+    Vecteurs : `vectors/companions.json`.
+  - Un client plus ancien ignore tout cela. Avec un serveur plus ancien, `features.companions` est
+    absent : un second serveur s'ajoute à la main, comme avant. Le compagnon lui-même n'a besoin de
+    rien de nouveau : il donne une invitation du § 5.5.

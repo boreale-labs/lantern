@@ -45,6 +45,8 @@ decides.
 - maintenance.json: what a client reads of a server's maintenance, and when it asks
   again (§ 4.4);
 - queue.json: what a client reads of its place in the line for files, and when it asks again (§ 25);
+- companions.json: a server's companions (§ 26): the items of a list that a client reads and offers, when the code of
+  an invitation may leave, what an invitation opens, and a server found again at another address;
 - pickups.json: games left for a console: the steps a server takes from one state to another (§ 23.3), and what a
   console does with one it reads (§ 23.4);
 - links.json: links from a web site (§ 24): what a server reads in the addresses of its two pages, the message it
@@ -94,10 +96,12 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "conformance"))
 import lantern_client as client
+import lantern_companions as companions
 import lantern_e2e as e2e
 import lantern_pickups as pickups
 
 from server import cdc, parts
+from server import companions as server_companions
 from server import ed25519 as server_ed25519
 from server import lantern_server as ls
 from server import links, static, telemetry
@@ -1815,6 +1819,59 @@ def queue_vectors():
             "cases": cases, "ask": ask}
 
 
+def companion_vectors():
+    home, far, other = "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14", "0b8e4c12-7a3d-4f65-9e21-5c7d8a9b0e3f", "c3a1f0de-52b7-4d18-8f4e-6a9b1c2d3e4f"
+    key, another = "4a5fd3e0c1b28796a5f4e3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0918", "3a7bd3e2b4c1f0a9e8d7c6b5a4938271605f4e3d2c1b0a9f8e7d6c5b4a392817"
+    item = {"uid": far, "name": "Holiday house", "urls": ["https://holidays.example.org", "https://192.168.8.20:8443"], "spki": key}
+    plain = {"uid": other, "name": "Data centre shelf", "urls": ["https://shelf.example.net"]}
+
+    def without(k):
+        return {n: v for n, v in item.items() if n != k}
+    lists = [{"name": n, "document": d, "reads": companions.read_companions(d)} for n, d in (
+        ("Two companions", {"schema": 1, "items": [item, plain]}), ("None", {"schema": 1, "items": []}), ("No list", {"schema": 1}),
+        ("Not an object", [item]), ("An item that is a text: left out", {"schema": 1, "items": ["shelf", plain]}),
+        *((f"Without {k}: left out", {"schema": 1, "items": [without(k), plain]}) for k in ("uid", "name", "urls")),
+        ("Without spki: a CA vouches for it", {"schema": 1, "items": [without("spki")]}),
+        *((f"{what}: left out, never read as one without", {"schema": 1, "items": [{**item, "spki": v}, plain]}) for what, v in (
+            ("An spki in upper case", key.upper()), ("An spki too short", key[:32]), ("An spki that is null", None))),
+        *((f"{what}: that address is left out", {"schema": 1, "items": [{**item, "urls": [u, "https://holidays.example.org"]}]}) for what, u in (
+            ("Plain HTTP", "http://192.168.8.20:8080"), ("A path", "https://holidays.example.org/lantern"), ("A slash at the end", "https://holidays.example.org/"),
+            ("A user", "https://lea@holidays.example.org"), ("A query", "https://holidays.example.org?a=1"), ("Port 0", "https://holidays.example.org:0"),
+            ("A port above 65535", "https://holidays.example.org:65536"), ("Upper case", "https://Holidays.example.org"), ("Not a text", 4))),
+        ("An IPv6 address", {"schema": 1, "items": [{**item, "urls": ["https://[2001:db8::20]:8443"]}]}),
+        ("No address of the form: left out", {"schema": 1, "items": [{**item, "urls": ["http://192.168.8.20"]}]}),
+        ("A uid of version 1: left out", {"schema": 1, "items": [{**item, "uid": "0b8e4c12-7a3d-1f65-9e21-5c7d8a9b0e3f"}]}),
+        ("A uid twice: the first", {"schema": 1, "items": [item, {**plain, "uid": far}]}),
+        ("A field to come: left out", {"schema": 1, "items": [{**plain, "country": "none"}]}))]
+    items = [item, plain]
+    offers = [{"name": n, "known": known, "refused": refused, "by_companion": by, "offers": companions.to_offer(items, known, refused, by)}
+              for n, known, refused, by in (
+        ("Neither known", [home], [], False), ("One known already, by any way", [home, far], [], False), ("One refused before", [home], [other], False),
+        ("Both known", [home, far, other], [], False), ("Named by a server known only as a companion", [home], [], True))]
+    redeem = [{"name": n, "companion": c, "uid": uid, "presented": presented, "vouched": vouched,
+               "may": companions.may_redeem(c, uid, presented, vouched)} for n, c, uid, presented, vouched in (
+        ("The key and the uid named", item, far, key, False), ("Another key", item, far, another, False),
+        ("Another key, that a CA vouches for", item, far, another, True), ("The key named, and another uid", item, home, key, True),
+        ("Without spki, and a CA vouches for it", plain, other, another, True), ("Without spki, and no CA does", plain, other, another, False),
+        ("Without spki, and another uid", plain, far, another, True))]
+    opens = [{"name": n, "token": t, "opens": server_companions.may_open(t["scopes"], t.get("rating_cap"))} for n, t in (
+        ("The scopes of the token", {"scopes": ["library", "saves"]}), ("Never admin", {"scopes": ["library", "admin", "messages"]}),
+        ("Its rating cap", {"scopes": ["library"], "rating_cap": {"age": 12, "unrated": "hide"}}),
+        ("Its rating cap, of a system", {"scopes": ["library"], "rating_cap": {"system": "PEGI", "rating": "12"}}))]
+    moved = [{"name": n, "pinned": pinned, "uid": home, "said": said, "presented": presented, "vouched": vouched,
+              "does": companions.at_new_address(pinned, home, said, presented, vouched)} for n, pinned, said, presented, vouched in (
+        ("The key pinned", key, home, key, False), ("Another key", key, home, another, False), ("Another key, that a CA vouches for", key, home, another, True),
+        ("The key pinned, and another uid", key, far, key, False), ("None pinned, and a CA vouches for it", None, home, another, True),
+        ("None pinned, and no CA does", None, home, another, False))]
+    return {"about": "A server's companions (SPEC.md § 26). `lists`: the document of GET <base>/v1/companions, and the items a client reads of "
+                     "it. `offers`: of `items`, the uids that a client offers its user, by the servers it knows, the uids refused, and whether "
+                     "the server that names them is known only as a companion. `redeem`: whether the code of an invitation may go to a server "
+                     "whose handshake says `uid` and whose connection has the key `presented`, `vouched` whether the CA store takes its "
+                     "certificate. `opens`: what a server asks of a companion for a device, by its token. `moved`: what a client does at another "
+                     "address of a server that it has: use it, ask its user, or stop; `pinned` is the key it kept, null without one.",
+            "lists": lists, "items": items, "offers": offers, "redeem": redeem, "opens": opens, "moved": moved}
+
+
 def pickup_vectors():
     steps = [{"from": a, "to": b, **({"reason": why} if why else {}), "server": server_pickups.step(a, b, why)}
              for a, b, why in [(a, b, "space" if b == "failed" else None) for a in server_pickups.STATES
@@ -1919,7 +1976,7 @@ def everything():
             "app-requires": app_requires_vectors(), "min-system": min_system_vectors(),
             "consoles": consoles_vectors(), "nup-placement": nup_vectors(), "rating-caps": cap_vectors(), "ed25519-refused": ed25519_vectors(), "encrypted-saves": e2e_vectors(), "app-backups": app_backup_vectors(),
             "messages": message_vectors(), "telemetry": telemetry_vectors(), "transfers": transfer_vectors(), "maintenance": maintenance_vectors(),
-            "queue": queue_vectors(),
+            "queue": queue_vectors(), "companions": companion_vectors(),
             "pickups": pickup_vectors(), "links": link_vectors(),
             "grants": grant_vectors(), "sources": source_vectors(), "sync-merge": sync_vectors(), "static-layout": static_vectors(),
             "canonical-json": canonical_vectors(), "chunks": chunk_vectors(),

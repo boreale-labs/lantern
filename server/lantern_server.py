@@ -160,6 +160,11 @@ With --queue, so many devices are sent files at a time, and the others wait in
 a line that tells each its place (SPEC.md § 25, server/line.py); one that does
 not say it can wait gets its bytes slowly. The line is lost with the server.
 
+With --companions, the devices of an account learn of the other servers that the
+owner names, and get an invitation there when they ask (SPEC.md § 26,
+server/companions.py): the account of the same name must exist there. Revoking a
+device here says in the log that it is to be revoked there too.
+
 With --maintenance, the server says that it is in maintenance, or soon will be
 (SPEC.md § 4.4): its handshake and its events go on, a file that was under way
 does for a while, the scope admin keeps everything, and the rest answers 503.
@@ -217,7 +222,7 @@ not know are kept.
 
 Families offered: library, titles, changes, homebrew, cheats, saves,
 encrypted_saves, requests, admin, events, peers, sync, deltas and messages (to an account
-with the scope), app_backups (likewise, with --app-backups), pickups (likewise, unless --no-pickups), queue (with --queue), telemetry (with --telemetry), account (to every device paired), and pairing and signatures
+with the scope), app_backups (likewise, with --app-backups), pickups (likewise, unless --no-pickups), queue (with --queue), companions (with --companions, to a token bound to a device key), telemetry (with --telemetry), account (to every device paired), and pairing and signatures
 when there are accounts.
 Sections stay at 0 without the rankings of telemetry: their routes answer 404.
 
@@ -349,9 +354,10 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 try:
-    from server import cdc, ed25519, icon, line, links, mdns, ncz, nro, parts, pickups, signatures, telemetry, texts
+    from server import cdc, companions, ed25519, icon, line, links, mdns, ncz, nro, parts, pickups, signatures, telemetry, texts
 except ImportError:     # run as server/lantern_server.py
     import cdc
+    import companions
     import ed25519
     import icon
     import line
@@ -374,18 +380,18 @@ VERSION = "0.11.0"
 BASE = "/api/lantern"
 FAMILIES = ("library", "titles", "changes", "sections", "homebrew", "saves", "cheats", "requests", "pairing",
             "signatures", "admin", "events", "peers", "sync", "encrypted_saves", "deltas", "account", "messages",
-            "app_backups", "telemetry", "pickups", "queue")
+            "app_backups", "telemetry", "pickups", "queue", "companions")
 OFFERED = {"library": 1, "titles": 1, "changes": 1, "homebrew": 1, "saves": 1, "cheats": 1,
            "requests": 1, "admin": 1, "events": 1, "peers": 1, "sync": 1, "encrypted_saves": 1,
            "deltas": 1, "account": 1, "messages": 1, "app_backups": 1, "telemetry": 1,
-           "sections": 1, "pickups": 1, "queue": 1}  # the schema written
+           "sections": 1, "pickups": 1, "queue": 1, "companions": 1}  # the schema written
 SCOPE_OF = {"library": "library", "titles": "library", "changes": "library", "homebrew": "library",
             "deltas": "library",
             "saves": "saves", "cheats": "cheats", "cheats.write": "cheats.write", "requests": "requests",
             "admin": "admin", "peers": "library", "sync": "sync.read", "sync.write": "sync.write",
             "encrypted_saves": "saves", "account.read": "account", "messages": "messages",
             "app_backups": "app_backups", "telemetry": "account", "sections": "library",
-            "pickups": "pickups", "queue": "library"}
+            "pickups": "pickups", "queue": "library", "companions": "library"}
 # The family of features (SPEC.md § 4.2) whose routes a finer name stands for in ROUTES.
 FAMILY_OF = {"cheats.write": "cheats", "sync.write": "sync", "account.read": "account"}
 # Events (SPEC.md § 18): who may read each event, by the scope it needs; ready, maintenance and
@@ -3847,6 +3853,8 @@ class Handler(BaseHTTPRequestHandler):
         ("files/{}", ("GET", "HEAD"), "library", "file"),
         ("queue", ("GET", "HEAD", "DELETE"), "queue", "queue"),
         ("queue/pass", ("PUT",), "queue", "queue_pass"),
+        ("companions", ("GET", "HEAD"), "companions", "companions_list"),
+        ("companions/{}/invitation", ("POST",), "companions", "companion_invitation"),
         ("server/icon/{}", ("GET", "HEAD"), None, "server_icon"),
         ("account", ("GET", "HEAD"), "account", "account_view"),
         ("account", ("PATCH",), "messages", "account_update"),       # `views`, which is the messages' (SPEC.md § 5.9)
@@ -4047,6 +4055,9 @@ class Handler(BaseHTTPRequestHandler):
             raise not_found("This server keeps no game for a console.")     # its owner turned it off (L-23-1)
         if family == "queue" and self.server.line.slots is None:
             raise not_found("This server has no line.")
+        if family == "companions" and account["state"] != "frozen" and not (
+                account.get("bound") and self.server.companions.listed(account["name"], self.client_address[0])):
+            raise not_found("This server names no companion to this device.")       # whether it has any or not (L-26-3)
         if family in ("account", "account.read", "messages", "app_backups", "telemetry", "sections", "pickups") and not self.server.accounts.pairing:
             raise not_found("This server has no accounts.")
         if account["state"] == "anonymous" and (not self.server.accounts.public or family in (
@@ -5172,6 +5183,9 @@ class Handler(BaseHTTPRequestHandler):
         self.server.messages.untarget(record["user"])       # its telemetry ended with it (L-5.10-33)
         self.server.telemetry.sweep()       # what this device sent goes with it (L-5.10-33)
         self.server.pickups.purge(soon=True)        # and what was left for it (L-23.1-6)
+        there = ", ".join(c["name"] for c in self.server.companions.of(record["user"]))
+        if there:
+            log(f"{did} is revoked here alone: revoke {record.get('device') or 'it'} on {there} too, if it paired there")   # L-26.2-9
         with self.server.library.changed:
             self.server.library.changed.notify_all()    # its streams end at once (§ 18.1)
         return True
@@ -5875,6 +5889,28 @@ class Handler(BaseHTTPRequestHandler):
             raise not_found("No such invitation.")
         self.send_head(204, None, {})
 
+    # Companions (SPEC.md § 26).
+
+    def companions_list(self, query):
+        self.send_doc(200, {"schema": 1, "items": self.server.companions.listed(self.account["name"], self.client_address[0])})
+
+    def companion_invitation(self, query, uid):
+        named = {c["uid"] for c in self.server.companions.listed(self.account["name"], self.client_address[0])}
+        companion = next((c for c in self.server.companions.of(self.account["name"]) if c["uid"] == uid and uid in named), None)
+        if companion is None:
+            raise not_found("No such companion.")
+        wait = self.server.companion_limiter.hit(self.device())
+        if wait:
+            raise slow_down(wait, f"At most {companions.PER_HOUR} invitations an hour for a device.")
+        try:
+            made = self.server.companions.invite(companion, self.account["name"],
+                                                 companions.may_open(self.account["scopes"], self.account.get("rating_cap")))
+        except companions.Unavailable as e:
+            log(f"{companion['name']}: no invitation: {e}")
+            raise Problem(503, "unavailable", "Unavailable", "This companion gives no invitation for now.",
+                          {"Retry-After": str(companions.RETRY)}) from None
+        self.send_doc(201, {"schema": 1, "uid": uid, **made}, {"Cache-Control": "no-store"})
+
     # Pairing (SPEC.md § 5.2).
 
     def origin(self):
@@ -6489,7 +6525,7 @@ class LanternServer(ThreadingHTTPServer):
                  event_streams=EVENT_STREAMS, wait_limit=WAIT_LIMIT, stream_max=STREAM_MAX, beat=None,
                  cors_origins=(), about=None, activity_days=ACTIVITY_DAYS, messages=None, app_backups=None,
                  telemetry_options=None, sources=(), rates=None, pickups_offered=True, pickup_limits=None,
-                 share_origins=(), queue=None):
+                 share_origins=(), queue=None, companion_servers=()):
         """`tls`: an ssl.SSLContext; without it, only a loopback address (SPEC.md § 2).
         `spki`: the SHA-256 of the certificate's key, for /pair (SPEC.md § 5.3).
         `saves`: a Saves, by default in the library's .lantern-saves/.
@@ -6509,7 +6545,8 @@ class LanternServer(ThreadingHTTPServer):
         owner, in bytes per second, by account, None for the whole server; none by default. `pickups_offered`,
         `pickup_limits`: whether it takes games left for a console, and what pickups.Pickups takes beside its stores
         (SPEC.md § 23). `share_origins`: the sites that its list of games may be shared with (SPEC.md § 24.2).
-        `queue`: what line.Line takes, its `slots` first (SPEC.md § 25); no line by default."""
+        `queue`: what line.Line takes, its `slots` first (SPEC.md § 25); no line by default. `companion_servers`: the
+        servers it names to its devices, as companions.read() gives them (SPEC.md § 26); none by default."""
         if tls is None and not is_loopback(address[0]):
             raise ValueError(f"plain HTTP only on a loopback address, not {address[0] or 'every address'}: "
                              "give --tls-cert and --tls-key (SPEC.md § 2)")
@@ -6526,6 +6563,8 @@ class LanternServer(ThreadingHTTPServer):
             "schema": 1, "active": active, "spread": MAINTENANCE_SPREAD}))
         self.line = line.Line(tell=lambda device, hold: library.emit("turn", {"schema": 1, "hold": hold}, {"device": device}),
                               **(queue or {}))
+        self.companions = companions.Companions(companion_servers, library.uid, spki_sha256, PRIVATE_NETS)
+        self.companion_limiter = Limiter(companions.PER_HOUR, 3600)
         self.saves = saves if saves is not None else Saves(library.root / ".lantern-saves")
         self.app_backups = app_backups
         self.rescan, self.quiet = rescan, quiet
@@ -6783,6 +6822,10 @@ def main(argv=None):
                    help="send files to N devices at a time, the others waiting in a line (SPEC.md § 25); no line by default")
     p.add_argument("--queue-passes", type=int, default=0, metavar="N",
                    help="with --queue, how many times a week each account may go first (default: 0)")
+    p.add_argument("--companions", metavar="FILE",
+                   help="name other servers to the paired devices, with an invitation for each that asks (SPEC.md § 26): "
+                        '{"schema": 1, "companions": [{"name": "…", "uid": "…", "urls": ["https://…"], "spki": "…", '
+                        '"accounts": ["lea"], "token": "et_…", "key": "device.key"}]}; the token is one of the scope admin there')
     p.add_argument("--maintenance", metavar="TEXT",
                    help="be in maintenance, with these words for people (SPEC.md § 4.4); the handshake, the events and "
                         "the scope admin go on, the rest answers 503")
@@ -6894,6 +6937,10 @@ def main(argv=None):
         rates[account or None] = int(kib) << 10
     if args.queue is not None and args.queue < 1 or not 0 <= args.queue_passes <= 1000:
         p.error("--queue is a number of devices, 1 or more, and --queue-passes a number up to 1000")
+    try:
+        companion_servers = companions.read(args.companions) if args.companions else ()
+    except (OSError, ValueError) as e:
+        p.error(f"--companions {args.companions}: {e}")
     if args.deltas_max < 0:
         p.error("--deltas-max is 0 or more")
     library = Library(args.library, args.state or Path(args.library) / ".lantern-state.json",
@@ -6933,7 +6980,7 @@ def main(argv=None):
                                activity_days=args.activity_days, messages={"days": args.message_days, "offered": message_parts},
                                app_backups=app_backups, pickups_offered=not args.no_pickups,
                                queue={"slots": args.queue, "passes": args.queue_passes},
-                               share_origins=args.share_origin,
+                               share_origins=args.share_origin, companion_servers=companion_servers,
                                telemetry_options={"uses": telemetry.in_effect(uses, uses), "days": args.telemetry_days,
                                                   "history_days": args.telemetry_history_days or None,
                                                   "rankings_accounts": args.rankings_accounts},
