@@ -308,6 +308,7 @@
     load().then(() => {
       if (input.value.trim() !== q) return;
       const found = find(q);
+      input.dataset.audienceFound = found.length;
       results.textContent = '';
       for (const f of found.slice(0, 40)) results.appendChild(row(f.item));
       if (!found.length) {

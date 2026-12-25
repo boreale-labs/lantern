@@ -32,6 +32,9 @@
     });
     // The drawing or the list of its steps (the same ones a screen reader is given).
     const view = tools.querySelector('[data-kind="view"]');
+    const drawn = name.replace(/\.svg$/, '');
+    tools.querySelector('[data-kind="png"]').dataset.audience = `figure:${drawn} png`;
+    view.dataset.audience = `figure:${drawn} steps`;
     const figure = tools.closest('figure');
     view.addEventListener('click', () => {
       const list = figure.classList.toggle('dg-list');
