@@ -429,6 +429,7 @@ LANGUAGE_TAG = re.compile(r"^(?=.{2,35}$)[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$")
 MIRRORS_LIMIT = 8
 PRIVATE_NETS = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7",
                                                   "fe80::/10")]
+LINK_NETS = [ipaddress.ip_network("169.254.0.0/16")]   # a link between two devices: HTTPS alone (SPEC.md § 19.8)
 # Differential updates (SPEC.md § 22): the files this server cuts into chunks, by size; a smaller one gains
 # nothing, a larger one takes this pure Python too long at a scan (its clients then read it whole).
 DELTAS_MIN = 128 << 10

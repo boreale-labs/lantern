@@ -12,6 +12,7 @@ decides.
 - homebrew-signatures.json: manifests' canonical bytes and digests
   (§ 8.2), and the bytes an author signs, with their signatures (§ 8.4);
 - peer-pinning.json: a peer's pin, announcement and certificate, and the state a client puts it in (§ 19.6);
+- peer-links.json: a peer's address, and whether a client speaks plain HTTP to it (§ 19.2, § 19.8);
 - server-icon.json: a server's icon (§ 4.2) and what a client decides of it before it decodes it;
 - spki.json: certificates and their SPKI fingerprints, whole and short
   (§ 5.3);
@@ -2128,7 +2129,7 @@ def link_vectors():
 
 
 def everything():
-    return {"signatures": signature_vectors(), "homebrew-signatures": homebrew_vectors(), "spki": spki_vectors(), "peer-pinning": peer_pinning_vectors(),
+    return {"signatures": signature_vectors(), "homebrew-signatures": homebrew_vectors(), "spki": spki_vectors(), "peer-pinning": peer_pinning_vectors(), "peer-links": peer_link_vectors(),
             "server-icon": icon_vectors(),
             "paths": path_vectors(), "version-codes": version_vectors(), "requires": requires_vectors(),
             "app-requires": app_requires_vectors(), "min-system": min_system_vectors(),
@@ -2139,6 +2140,33 @@ def everything():
             "grants": grant_vectors(), "sources": source_vectors(), "sync-merge": sync_vectors(), "static-layout": static_vectors(),
             "canonical-json": canonical_vectors(), "chunks": chunk_vectors(),
             "several-servers": several_vectors()}
+
+
+def peer_link_vectors():
+    """A peer's address and what a client does there (SPEC.md § 19.8)."""
+    addresses = [
+        ("A home's network", "192.168.1.20"), ("A home's network, 10/8", "10.0.0.7"),
+        ("The last address of 172.16/12", "172.31.255.254"), ("Just past 172.16/12", "172.32.0.1"),
+        ("A link between two devices", "169.254.12.34"), ("The first address of the link's range", "169.254.0.1"),
+        ("The last one", "169.254.255.254"), ("Just before the range", "169.253.255.255"), ("Just past it", "169.255.0.1"),
+        ("Loopback, for testing", "127.0.0.1"), ("IPv6 loopback", "::1"), ("IPv6 link-local, with a zone", "fe80::1%wlan0"),
+        ("An IPv6 unique local address", "fd12:3456:789a::1"), ("A documentation address, global", "192.0.2.10"),
+        ("An IPv6 documentation address", "2001:db8::1"), ("Not an address", "console.example.org"),
+    ]
+    out = []
+    for name, address in addresses:
+        kind = client.peer_address(address)
+        out.append({"name": name, "address": address, "kind": kind,
+                    "plain_http": kind in ("loopback", "private"),
+                    "over_plain_http": client.peer_over_link(address, False),
+                    "over_https": client.peer_over_link(address, True)})
+    return doc("peer-links", "A peer's address (SPEC.md § 19.2, § 19.8): `kind` is `loopback`, `private` (a private "
+               "network of § 19.2), `link` (a link between two devices, 169.254.0.0/16) or `elsewhere`, null when it is "
+               "no address. `plain_http`: whether a client may speak plain HTTP there at all (`L-19.4-6`, `L-19.8-2`). "
+               "`over_plain_http` and `over_https`: what a client does of a peer that answers so, before § 19.6's "
+               "states: `refuse`, with no question to its user and no pin kept, or `states`, § 19.6 and § 27.5 as they "
+               "are. Only a peer that answers plain HTTP on a link is refused here; elsewhere `states` still asks, or "
+               "refuses, as § 19.6 says.", cases=out)
 
 
 def text(doc):

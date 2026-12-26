@@ -3955,7 +3955,8 @@ A peer MUST:
 - answer errors as § 12 says, as `application/problem+json`, without
   `WWW-Authenticate`: a peer takes no token. [L-19.4-5]
 
-A peer speaks plain HTTP on a private network (§ 19.2's addresses), or
+A peer speaks plain HTTP on a private network (§ 19.2's addresses), never on
+a link between two devices (§ 19.8), or
 HTTPS with a certificate of its own, which no authority vouches for and
 which a client pins as § 19.6 says. What it serves is checked by its hash,
 and nothing secret goes to it but a grant, worth one file for a few
@@ -4212,6 +4213,51 @@ worst a mirror can do is waste time, and the client's server is always the
 last source. A mirror that cannot reach its server still serves the holders
 of a grant until it expires; no new grant is made while the server is away, which
 is what permits are for (§ 27).
+
+### 19.8 A link between two devices
+
+Two consoles can join each other by a radio link of their own, with no router
+and no network around them: what a platform's local play gives. Over such a
+link a peer serves as over any network, by the same routes and under the same
+rules (§ 19.4, § 27.4, § 27.5), and a client finds it as § 19.5 says, by a
+datagram to the link's broadcast address or to the device that opened it. What
+differs is the address, and who may stand around.
+
+The addresses of such a link are often IPv4 link-local ones, `169.254.0.0/16`
+(RFC 3927). They are addresses of a device's own networks (`L-4.1-2`,
+`L-19.4-3`), and not those of a private network (§ 19.2): a home's router
+keeps strangers out, and a radio link is heard by whoever is in range.
+
+- A peer MUST speak HTTPS at an address of `169.254.0.0/16`, and answers
+  `403` `forbidden` to a request that reaches it over plain HTTP from one.
+  [L-19.8-1]
+- A client MUST NOT speak plain HTTP to an address of `169.254.0.0/16`: a peer
+  that answers plain HTTP there is refused without a question to its user, and
+  a `plain` pin (§ 19.6) is neither used nor kept for it. [L-19.8-2] Over
+  HTTPS, § 19.6 and § 27.5 apply as they are.
+- A device MUST NOT open or join such a link by itself: only when its user
+  asks, on that device, for a transfer they chose. [L-19.8-3] A setting that
+  is on does not stand for that request.
+- A device MUST NOT open or join one where its platform's settings restrict
+  communication with other users, nor where it cannot tell; it says why.
+  [L-19.8-4]
+- A device that opens a link SHOULD let one other device in, and close
+  it when the transfer ends, when the app closes, and after 2 minutes with
+  nobody. [L-19.8-5] It goes back to the network it left, and changes none of
+  the networks that the device keeps.
+- What a device announces by radio to be found SHOULD be a name and a value
+  drawn at random: no `uid`, no account, no serial number, no server and no
+  file. [L-19.8-6]
+- A client that sees a peer for the first time over such a link (**First
+  sight**, § 19.6) SHOULD have its user compare the short form of the
+  fingerprint on both screens before it pins. [L-19.8-7] A peer that a card
+  vouches for needs none (§ 27.5).
+
+A device on such a link has often left its network, and its server with it:
+§ 27 says how it goes on, with a permit it asked for before. A grant (§ 19.3)
+is asked before the link too, and lasts 15 minutes at most. The link's own
+encryption, where the platform has one, adds to all this and replaces none of
+it. Test vectors: `vectors/peer-links.json`.
 
 ## 20. Sync (feature `sync`)
 
@@ -6637,7 +6683,7 @@ A reading aid for § 15 and § 16, from the requirements that carry the weight. 
 
 **A web site** takes a server's address from the person alone, reads the list only from the window and the origin it opened, and keeps both in the browser (`L-24.3-1`, `L-24.3-4`, `L-24.3-6`).
 
-**A peer** serves only with a grant that verifies, only files it holds whole, and only to the addresses of its own networks (`L-19.4-1`, `L-19.4-2`, `L-19.4-3`).
+**A peer** serves only with a grant that verifies, only files it holds whole, and only to the addresses of its own networks (`L-19.4-1`, `L-19.4-2`, `L-19.4-3`); on a link between two devices, over HTTPS alone (`L-19.8-1`).
 
 **A mirror named in `sources`** serves only with a grant that verifies, only files it holds whole, redirects nowhere, and keeps little of who read what (`L-19.7-13`, `L-19.7-14`, `L-19.7-16`, `L-19.7-17`).
 
@@ -6655,6 +6701,7 @@ Not normative: the documents this text relies on, and for what. The requirements
 | RFC 3629 | UTF-8, the encoding of every document (§ 2). |
 | RFC 8259, RFC 7493, RFC 8785 | JSON; I-JSON, the profile every document keeps; the canonical form signed texts take (§ 2.3, § 8.4). |
 | RFC 3339, RFC 3986, RFC 4648 | Times, URIs, base64 and base64url (§ 2.3). |
+| RFC 3927 | IPv4 link-local addresses, those of a link between two devices (§ 19.8). |
 | RFC 9110, RFC 9111, RFC 9113 | HTTP's semantics, its caching, and HTTP/2 (§ 2, § 14). |
 | RFC 8446, RFC 9325, RFC 8996 | TLS 1.3, how to use TLS 1.2 and 1.3 well, and the retirement of TLS 1.0 and 1.1 (§ 2). |
 | RFC 8615 | The well-known URIs `/.well-known/lantern` (§ 4.2), `/.well-known/lantern-title` and `/.well-known/lantern-share` (§ 24). |
@@ -7283,3 +7330,12 @@ None. The well-known URI suffixes `lantern` (§ 4.2), `lantern-title` and `lante
   - What a right withdrawn is worth while the server is away: § 27.7. Advice in Annex B.26. Vectors: `vectors/offline.json`.
   - An older client asks for none of it. With an older server, `features.offline` is absent; an older mirror or peer
     answers a permit with `403`, and has no card.
+- Next (not numbered yet): a link between two devices. Additions only: `schema` stays 1, and no route is new.
+  - Two consoles joined by a radio link of their own, with no router (§ 19.8): a peer serves there as elsewhere, over
+    HTTPS alone, and a client speaks no plain HTTP to an address of `169.254.0.0/16` (`L-19.8-1`, `L-19.8-2`).
+  - A link opens when its user asks, on each device, never where the platform restricts communication, lets one device
+    in, says little by radio and closes by itself (`L-19.8-3` to `L-19.8-6`). A first sight there is compared on both
+    screens; a card needs none (`L-19.8-7`).
+  - Vectors: `vectors/peer-links.json`.
+  - An older client never looks there. An older peer that speaks plain HTTP on such a link is refused by a client of
+    this version.
