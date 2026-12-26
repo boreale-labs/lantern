@@ -108,6 +108,31 @@ class Vectors(unittest.TestCase):
             self.assertEqual(conformance.spki_of(ssl.PEM_cert_to_DER_cert(c["pem"])), c["spki_sha256"])
             self.assertEqual(ls.short_fingerprint(c["spki_sha256"]), c["short"])
 
+    def test_peer_links(self):
+        """L-19.8-1, L-19.8-2: a link between two devices is one of a device's networks, and HTTPS alone."""
+        from server import peer as reference
+        kinds = set()
+        for c in vector("peer-links")["cases"]:
+            self.assertEqual(client.peer_address(c["address"]), c["kind"], c["name"])
+            self.assertEqual(c["plain_http"], c["kind"] in ("loopback", "private"), c["name"])
+            self.assertEqual(client.peer_over_link(c["address"], False), c["over_plain_http"], c["name"])
+            self.assertEqual(client.peer_over_link(c["address"], True), c["over_https"], c["name"])
+            self.assertEqual(c["over_https"], "states", c["name"])
+            self.assertEqual(c["over_plain_http"] == "refuse", c["kind"] == "link", c["name"])
+            self.assertEqual(reference.link(c["address"]), c["kind"] == "link", c["name"])
+            self.assertEqual(reference.local(c["address"]), c["kind"] in ("loopback", "private", "link"), c["name"])
+            kinds.add(c["kind"])
+        self.assertEqual(kinds, {"loopback", "private", "link", "elsewhere", None})
+        with self.assertRaises(ValueError):          # the reference peer does not start there without a certificate
+            reference.Peer(("169.254.12.34", 0), {}, {})
+        quiet = reference.Peer(("127.0.0.1", 0), {}, {})
+        try:                                         # nor answers the datagram of a device of the link
+            ask = json.dumps({"schema": 1, "lantern": "discover", "peers": True}).encode()
+            self.assertIsNone(quiet.reply(ask, "169.254.12.34", ls.Limiter(10, 1)))
+            self.assertIsNotNone(quiet.reply(ask, "192.168.1.20", ls.Limiter(10, 1)))
+        finally:
+            quiet.server_close()
+
     def test_peer_pinning(self):
         """L-19.6-1 to L-19.6-5: the state of a peer's connection, and when it asks the user."""
         v = vector("peer-pinning")

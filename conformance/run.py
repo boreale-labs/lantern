@@ -482,6 +482,10 @@ CLIENT_RULES = [
      "A peer's certificate is pinned per peer; a missing, changed or downgraded protection, or plain HTTP, "
      "asks the user (trust once, pin, refuse), never silently"),
     ("19.6", ["L-19.6-7", "L-19.6-8"], "A peer shows its fingerprint; a client lets its user forget a pin"),
+    ("19.8", ["L-19.8-2"], "No plain HTTP on a link between two devices: a peer that answers so is refused, with no question"),
+    ("19.8", ["L-19.8-3", "L-19.8-4", "L-19.8-5", "L-19.8-6"], "A link opens when its user asks, never where communication is "
+     "restricted, lets one device in, says little by radio and closes by itself"),
+    ("19.8", ["L-19.8-7"], "A peer first seen over a link is compared on both screens before it is pinned"),
     ("19.7", ["L-19.7-5", "L-19.7-6", "L-19.7-18"],
      "A source that cannot be used is skipped; its certificate is checked before the grant goes, never asked about"),
     ("19.7", ["L-19.7-20", "L-19.7-21", "L-19.7-22"],
@@ -583,6 +587,7 @@ UNSEEN = {
     "L-18.2-2": "a server stops when its owner says, not the suite",
     "L-18.4-4": "a poll waits 30 seconds at least, and keeps its place until it answers",
     "L-19.4-3": "whether a peer's user allowed it, and its networks, are the device's",
+    "L-19.8-1": "the suite reaches a peer on loopback, never over a link between two devices",
     "L-19.7-3": "that the server serves a file it names sources for is what files.* read; which it leaves out is its own",
     "L-19.7-4": "the suite asks from one network", "L-19.7-19": "as one caller, and what a server knows of its mirrors is inside it",
     "L-19.7-14": "what a mirror checked before it served is inside it", "L-19.7-15": "a grant outlives a run's downloads",

@@ -984,6 +984,28 @@ def message_shown(message, client):
 
 PRIVATE_NETS = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7", "fe80::/10")
 LOOPBACK_NETS = ("127.0.0.0/8", "::1/128")     # plain HTTP for testing (SPEC.md § 2, § 19.2)
+LINK_NETS = ("169.254.0.0/16",)                # a link between two devices: HTTPS alone (SPEC.md § 19.8)
+
+
+def peer_address(address):
+    """Where a peer's address stands (SPEC.md § 19.2, § 19.8): "loopback", "private", "link" (a link between two
+    devices) or "elsewhere"; None when it is no address."""
+    import ipaddress
+    try:
+        ip = ipaddress.ip_address(str(address).split("%")[0])
+    except ValueError:
+        return None
+    for kind, nets in (("loopback", LOOPBACK_NETS), ("private", PRIVATE_NETS), ("link", LINK_NETS)):
+        if any(ip.version == ipaddress.ip_network(n).version and ip in ipaddress.ip_network(n) for n in nets):
+            return kind
+    return "elsewhere"
+
+
+def peer_over_link(address, tls):
+    """What a client does of a peer at `address` before § 19.6's states (SPEC.md § 19.8): "refuse", with no question and
+    no pin kept, one that answers plain HTTP on a link between two devices; "states" otherwise, § 19.6 or § 27.5 as they
+    are. A `plain` pin changes nothing to it: none is used there, and none is kept."""
+    return "refuse" if peer_address(address) == "link" and not tls else "states"
 
 
 def grant_payload(uid, sha256, size, exp):

@@ -33,7 +33,9 @@ and for what was withdrawn at most once a minute; --state FILE keeps what it
 learnt, so that it starts without its server.
 
 Plain HTTP on a loopback or private address (a peer's grants are worth one
-file for a few minutes, § 19.4); give --tls-cert and --tls-key elsewhere.
+file for a few minutes, § 19.4); give --tls-cert and --tls-key elsewhere,
+and on a link between two devices (169.254.0.0/16, § 19.8), where a peer
+without them neither starts nor answers.
 Standard library only; a reference, not a product. Peer(…) runs one in a
 program, as the tests do.
 """
@@ -83,7 +85,16 @@ def local(address):
         ip = ipaddress.ip_address(address.split("%")[0])
     except ValueError:
         return False
-    return ip.is_loopback or any(ip in net for net in ls.PRIVATE_NETS)
+    return ip.is_loopback or any(ip in net for net in ls.PRIVATE_NETS + ls.LINK_NETS)
+
+
+def link(address):
+    """An address of a link between two devices (SPEC.md § 19.8), where a peer speaks HTTPS alone."""
+    try:
+        ip = ipaddress.ip_address(address.split("%")[0])
+    except ValueError:
+        return False
+    return any(ip in net for net in ls.LINK_NETS)
 
 
 class PeerHandler(BaseHTTPRequestHandler):
@@ -131,6 +142,8 @@ class PeerHandler(BaseHTTPRequestHandler):
         peer = self.server
         if not local(self.client_address[0]):
             return self.problem(403, "forbidden", "Forbidden", "A peer answers its own networks only.")
+        if not peer.tls and link(self.client_address[0]):     # L-19.8-1
+            return self.problem(403, "forbidden", "Forbidden", "A peer speaks HTTPS on a link between two devices.")
         wait = peer.limiter.hit(self.client_address[0])
         if wait:
             return self.problem(429, "slow_down", "Slow down", "Too many requests from this address.",
@@ -238,6 +251,8 @@ class Peer(ThreadingHTTPServer):
         `indexes`: {sha256: the bytes of a file's chunk index}."""
         if tls is None and not local(address[0]) and address[0] not in ("0.0.0.0", "::"):
             raise ValueError("plain HTTP only on a loopback or private address: give --tls-cert and --tls-key")
+        if tls is None and link(address[0]):
+            raise ValueError("HTTPS only on a link between two devices (169.254.0.0/16): give --tls-cert and --tls-key")
         if ":" in address[0]:
             self.address_family = socket.AF_INET6
         super().__init__(address, PeerHandler)
@@ -263,7 +278,7 @@ class Peer(ThreadingHTTPServer):
 
     def reply(self, data, address, limiter):
         """The reply to a discovery datagram (SPEC.md § 19.5): only to one that asks for peers; None otherwise."""
-        if len(data) > ls.DATAGRAM_LIMIT or not local(address):
+        if len(data) > ls.DATAGRAM_LIMIT or not local(address) or not self.tls and link(address):
             return None
         try:
             doc = json.loads(data.decode("utf-8"))

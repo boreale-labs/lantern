@@ -1,0 +1,136 @@
+{
+ "schema": 1,
+ "about": "Lantern test vectors (https://lantern.boreale.dev/spec/). Fictional keys, tokens and names; MIT.",
+ "vectors": "peer-links",
+ "description": "A peer's address (SPEC.md § 19.2, § 19.8): `kind` is `loopback`, `private` (a private network of § 19.2), `link` (a link between two devices, 169.254.0.0/16) or `elsewhere`, null when it is no address. `plain_http`: whether a client may speak plain HTTP there at all (`L-19.4-6`, `L-19.8-2`). `over_plain_http` and `over_https`: what a client does of a peer that answers so, before § 19.6's states: `refuse`, with no question to its user and no pin kept, or `states`, § 19.6 and § 27.5 as they are. Only a peer that answers plain HTTP on a link is refused here; elsewhere `states` still asks, or refuses, as § 19.6 says.",
+ "cases": [
+  {
+   "name": "A home's network",
+   "address": "192.168.1.20",
+   "kind": "private",
+   "plain_http": true,
+   "over_plain_http": "states",
+   "over_https": "states"
+  },
+  {
+   "name": "A home's network, 10/8",
+   "address": "10.0.0.7",
+   "kind": "private",
+   "plain_http": true,
+   "over_plain_http": "states",
+   "over_https": "states"
+  },
+  {
+   "name": "The last address of 172.16/12",
+   "address": "172.31.255.254",
+   "kind": "private",
+   "plain_http": true,
+   "over_plain_http": "states",
+   "over_https": "states"
+  },
+  {
+   "name": "Just past 172.16/12",
+   "address": "172.32.0.1",
+   "kind": "elsewhere",
+   "plain_http": false,
+   "over_plain_http": "states",
+   "over_https": "states"
+  },
+  {
+   "name": "A link between two devices",
+   "address": "169.254.12.34",
+   "kind": "link",
+   "plain_http": false,
+   "over_plain_http": "refuse",
+   "over_https": "states"
+  },
+  {
+   "name": "The first address of the link's range",
+   "address": "169.254.0.1",
+   "kind": "link",
+   "plain_http": false,
+   "over_plain_http": "refuse",
+   "over_https": "states"
+  },
+  {
+   "name": "The last one",
+   "address": "169.254.255.254",
+   "kind": "link",
+   "plain_http": false,
+   "over_plain_http": "refuse",
+   "over_https": "states"
+  },
+  {
+   "name": "Just before the range",
+   "address": "169.253.255.255",
+   "kind": "elsewhere",
+   "plain_http": false,
+   "over_plain_http": "states",
+   "over_https": "states"
+  },
+  {
+   "name": "Just past it",
+   "address": "169.255.0.1",
+   "kind": "elsewhere",
+   "plain_http": false,
+   "over_plain_http": "states",
+   "over_https": "states"
+  },
+  {
+   "name": "Loopback, for testing",
+   "address": "127.0.0.1",
+   "kind": "loopback",
+   "plain_http": true,
+   "over_plain_http": "states",
+   "over_https": "states"
+  },
+  {
+   "name": "IPv6 loopback",
+   "address": "::1",
+   "kind": "loopback",
+   "plain_http": true,
+   "over_plain_http": "states",
+   "over_https": "states"
+  },
+  {
+   "name": "IPv6 link-local, with a zone",
+   "address": "fe80::1%wlan0",
+   "kind": "private",
+   "plain_http": true,
+   "over_plain_http": "states",
+   "over_https": "states"
+  },
+  {
+   "name": "An IPv6 unique local address",
+   "address": "fd12:3456:789a::1",
+   "kind": "private",
+   "plain_http": true,
+   "over_plain_http": "states",
+   "over_https": "states"
+  },
+  {
+   "name": "A documentation address, global",
+   "address": "192.0.2.10",
+   "kind": "elsewhere",
+   "plain_http": false,
+   "over_plain_http": "states",
+   "over_https": "states"
+  },
+  {
+   "name": "An IPv6 documentation address",
+   "address": "2001:db8::1",
+   "kind": "elsewhere",
+   "plain_http": false,
+   "over_plain_http": "states",
+   "over_https": "states"
+  },
+  {
+   "name": "Not an address",
+   "address": "console.example.org",
+   "kind": null,
+   "plain_http": false,
+   "over_plain_http": "states",
+   "over_https": "states"
+  }
+ ]
+}
