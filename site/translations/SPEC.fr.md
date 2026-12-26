@@ -4,8 +4,8 @@ Seul le texte anglais fait foi. Pour la mettre à jour : traduire ce qui a
 changé dans SPEC.md depuis `commit`, puis donner ici le nouveau commit et la
 somme SHA-256 de SPEC.md à ce commit (sha256sum SPEC.md).
 language: fr
-commit: f112fe2e2a3e66c5af026520793c6d88cb9a26cb
-sha256: 8eebd9b2ed1457637554669a8744bbb7a34281212dc1b242a164a72f7b3335eb
+commit: 4fc69bf56d4594abf242e4644c07b2d03ac9c66d
+sha256: 6d005fe509d3656981009f143073a3fa37de698b8d9e7b54ad1f68752128fc9e
 banner: Traduction informative ; seul le texte anglais fait foi.
 english: Lire le texte anglais, qui fait référence
 source: SPEC.fr.md sur GitHub
@@ -4434,6 +4434,7 @@ Un pair MUST :
   sans `WWW-Authenticate` : un pair n'accepte aucun jeton. [L-19.4-5]
 
 Un pair parle HTTP en clair sur un réseau privé (les adresses du § 19.2),
+jamais sur un lien entre deux appareils (§ 19.8),
 ou HTTPS avec un certificat à lui, dont aucune autorité ne se porte garante et
 qu'un client épingle comme le dit le § 19.6. Ce qu'il sert est vérifié par son
 empreinte, et rien de secret ne lui parvient qu'une autorisation, valable pour
@@ -4710,6 +4711,55 @@ dernière source. Un miroir qui ne peut pas joindre son serveur sert encore les
 détenteurs d'une autorisation jusqu'à ce qu'elle expire ; aucune autorisation
 nouvelle n'est faite tant que le serveur est absent, ce à quoi servent les
 laissez-passer (§ 27).
+
+### 19.8 Un lien entre deux appareils
+
+Deux consoles peuvent se joindre par un lien radio à elles, sans routeur et
+sans réseau autour : ce que donne le jeu local d'une plateforme. Sur un tel
+lien, un pair sert comme sur n'importe quel réseau, par les mêmes routes et
+sous les mêmes règles (§ 19.4, § 27.4, § 27.5), et un client le trouve comme
+le dit le § 19.5, par un datagramme envoyé à l'adresse de diffusion du lien ou
+à l'appareil qui l'a ouvert. Ce qui change, c'est l'adresse, et qui peut se
+tenir autour.
+
+Les adresses d'un tel lien sont souvent des adresses IPv4 de lien local,
+`169.254.0.0/16` (RFC 3927). Ce sont des adresses des propres réseaux d'un
+appareil (`L-4.1-2`, `L-19.4-3`), et non celles d'un réseau privé (§ 19.2) :
+le routeur d'une maison tient les inconnus dehors, et un lien radio est
+entendu par quiconque est à portée.
+
+- Un pair MUST parler HTTPS à une adresse de `169.254.0.0/16`, et répond
+  `403` `forbidden` à une requête qui lui arrive en HTTP en clair depuis l'une
+  d'elles. [L-19.8-1]
+- Un client MUST NOT parler HTTP en clair à une adresse de `169.254.0.0/16` :
+  un pair qui y répond en HTTP en clair est refusé sans question à son
+  utilisateur, et un épinglage `plain` (§ 19.6) n'y est ni utilisé ni gardé.
+  [L-19.8-2] En HTTPS, le § 19.6 et le § 27.5 s'appliquent tels quels.
+- Un appareil MUST NOT ouvrir ni rejoindre un tel lien de lui-même : seulement
+  quand son utilisateur le demande, sur cet appareil, pour un transfert qu'il
+  a choisi. [L-19.8-3] Un réglage allumé ne vaut pas cette demande.
+- Un appareil MUST NOT en ouvrir ni en rejoindre un là où les réglages de sa
+  plateforme restreignent la communication avec les autres utilisateurs, ni
+  là où il ne peut pas le savoir ; il dit pourquoi. [L-19.8-4]
+- Un appareil qui ouvre un lien SHOULD n'y laisser entrer qu'un autre
+  appareil, et le fermer quand le transfert finit, quand l'application se
+  ferme, et après 2 minutes sans personne. [L-19.8-5] Il revient au réseau
+  qu'il a quitté, et ne change aucun des réseaux que l'appareil garde.
+- Ce qu'un appareil annonce par radio pour être trouvé SHOULD être un nom et
+  une valeur tirée au hasard : ni `uid`, ni compte, ni numéro de série, ni
+  serveur, ni fichier. [L-19.8-6]
+- Un client qui voit un pair pour la première fois sur un tel lien
+  (**Première rencontre**, § 19.6) SHOULD faire comparer à son utilisateur la
+  forme courte de l'empreinte sur les deux écrans avant d'épingler.
+  [L-19.8-7] Un pair dont une carte se porte garante n'en a pas besoin
+  (§ 27.5).
+
+Un appareil sur un tel lien a souvent quitté son réseau, et son serveur avec :
+le § 27 dit comment il continue, avec un laissez-passer demandé avant. Une
+autorisation (§ 19.3) se demande elle aussi avant le lien, et vaut 15 minutes
+au plus. Le chiffrement propre au lien, là où la plateforme en a un, s'ajoute
+à tout cela et n'en remplace rien. Vecteurs de test :
+`vectors/peer-links.json`.
 
 ## 20. Synchronisation (fonctionnalité `sync`)
 
@@ -7361,7 +7411,7 @@ Une aide à la lecture du § 15 et du § 16, tirée des exigences qui portent le
 
 **Un site web** ne prend l'adresse d'un serveur que de la personne, ne lit la liste que de la fenêtre et de l'origine qu'il a ouvertes, et garde les deux dans le navigateur (`L-24.3-1`, `L-24.3-4`, `L-24.3-6`).
 
-**Un pair** ne sert qu'avec une autorisation qui se vérifie, que des fichiers qu'il détient en entier, et qu'aux adresses de ses propres réseaux (`L-19.4-1`, `L-19.4-2`, `L-19.4-3`).
+**Un pair** ne sert qu'avec une autorisation qui se vérifie, que des fichiers qu'il détient en entier, et qu'aux adresses de ses propres réseaux (`L-19.4-1`, `L-19.4-2`, `L-19.4-3`) ; sur un lien entre deux appareils, en HTTPS seulement (`L-19.8-1`).
 
 **Un miroir nommé dans `sources`** ne sert qu'avec une autorisation qui se vérifie, que des fichiers qu'il détient en entier, ne redirige nulle part, et garde peu de chose de qui a lu quoi (`L-19.7-13`, `L-19.7-14`, `L-19.7-16`, `L-19.7-17`).
 
@@ -7379,6 +7429,7 @@ Non normatif : les documents sur lesquels ce texte s'appuie, et pour quoi. Les e
 | RFC 3629 | UTF-8, l'encodage de tout document (§ 2). |
 | RFC 8259, RFC 7493, RFC 8785 | JSON ; I-JSON, le profil que garde tout document ; la forme canonique que prennent les textes signés (§ 2.3, § 8.4). |
 | RFC 3339, RFC 3986, RFC 4648 | Les instants, les URI, base64 et base64url (§ 2.3). |
+| RFC 3927 | Les adresses IPv4 de lien local, celles d'un lien entre deux appareils (§ 19.8). |
 | RFC 9110, RFC 9111, RFC 9113 | La sémantique de HTTP, sa mise en cache, et HTTP/2 (§ 2, § 14). |
 | RFC 8446, RFC 9325, RFC 8996 | TLS 1.3, bien employer TLS 1.2 et 1.3, et le retrait de TLS 1.0 et 1.1 (§ 2). |
 | RFC 9114, RFC 6797 | HTTP/3 (§ 2), et `Strict-Transport-Security` (§ 2). |
@@ -8178,3 +8229,15 @@ Aucun. Les suffixes d'URI bien connue `lantern` (§ 4.2), `lantern-title` et `la
     `vectors/offline.json`.
   - Un client plus ancien ne demande rien de tout cela. Avec un serveur plus ancien, `features.offline` est
     absent ; un miroir ou un pair plus ancien répond `403` à un laissez-passer, et n'a pas de carte.
+- À venir (pas encore numéroté) : un lien entre deux appareils. Des ajouts seulement : `schema` reste à 1, et
+  aucune route n'est nouvelle.
+  - Deux consoles jointes par un lien radio à elles, sans routeur (§ 19.8) : un pair y sert comme ailleurs, en
+    HTTPS seulement, et un client ne parle pas HTTP en clair à une adresse de `169.254.0.0/16` (`L-19.8-1`,
+    `L-19.8-2`).
+  - Un lien s'ouvre quand son utilisateur le demande, sur chaque appareil, jamais là où la plateforme restreint
+    la communication, ne laisse entrer qu'un appareil, en dit peu par radio et se ferme tout seul (`L-19.8-3` à
+    `L-19.8-6`). Une première rencontre s'y compare sur les deux écrans ; une carte n'en a pas besoin
+    (`L-19.8-7`).
+  - Vecteurs : `vectors/peer-links.json`.
+  - Un client plus ancien n'y cherche jamais. Un pair plus ancien qui parle HTTP en clair sur un tel lien est
+    refusé par un client de cette version.
