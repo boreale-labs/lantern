@@ -6331,7 +6331,27 @@ encore de profil (annexe A.8).
   faible à zéro. `app_id` : l'identifiant propre du paquet, de la même
   forme : le `title_id` pour le jeu de base, le `title_id` plus `800`
   (hexadécimal) pour sa mise à jour, et un identifiant propre au-dessus
-  pour un contenu additionnel.
+  pour un contenu additionnel. Une Switch 2 Edition (ci-dessous) est la
+  seule exception.
+- **Switch 2 Editions.** Une édition est un jeu de la première Switch avec son
+  pack d'amélioration, et reste ce jeu : son `title_id` est celui du jeu de la
+  première Switch (`0100…`). Le pack actif, le programme tourne sous un
+  identifiant propre : celui de ce jeu, le premier octet `01` changé en `04`,
+  plus l'index du contenu additionnel du pack. Un paquet qui le contient donne
+  cet identifiant, comme `04004D300C5AE001` pour le jeu `01004D300C5AE000`.
+  - Un identifiant de cette forme commence par `04` et ses 13 bits de poids
+    faible valent de 1 à `7FF` (hexadécimal). Un serveur DOIT donner à une app
+    dont l'`app_id` a cette forme le `title_id` obtenu en changeant le premier
+    octet en `01` et en mettant à zéro les 13 bits de poids faible. [L-A.1-6]
+    Une telle app est un jeu `base` ; `04` à la place de `01` seul (13 bits à
+    zéro) n'est pas de cette forme : un jeu fait pour la Switch 2 a un tel
+    identifiant, et c'est son `title_id`.
+  - Les mises à jour et contenus additionnels du jeu gardent les identifiants
+    qu'ils ont sur la première Switch ; le pack lui-même, quand c'est un paquet
+    à part, est l'un de ses contenus additionnels.
+  - `title_id` et `app_id` gardent les formes ci-dessus : un client ou un
+    serveur d'un brouillon antérieur lit une telle app telle quelle. Vecteurs :
+    `vectors/switch-ids.json`.
 - **Types** : `base`, `update`, `dlc`. Une mise à jour est un paquet à part.
 - **Versions.** `version_code` : la version entière du titre, telle que le
   système la lit (`196608` pour `v196608`) ; `version_name` : la version
@@ -8241,3 +8261,8 @@ Aucun. Les suffixes d'URI bien connue `lantern` (§ 4.2), `lantern-title` et `la
   - Vecteurs : `vectors/peer-links.json`.
   - Un client plus ancien n'y cherche jamais. Un pair plus ancien qui parle HTTP en clair sur un tel lien est
     refusé par un client de cette version.
+- À venir (pas encore numéroté) : les Switch 2 Editions, pour la Switch. `schema` reste à 1.
+  - Annexe A.1 : l'identifiant de programme d'une édition (`04…001`) est un jeu `base` sous le `title_id` du jeu
+    de la première Switch (`L-A.1-6`), alors qu'il se lisait comme un contenu additionnel d'un jeu qui n'existe
+    pas. Vecteurs : `vectors/switch-ids.json`.
+  - Un client plus ancien lit une telle app comme les autres : ses identifiants ont les formes qu'il connaît.

@@ -5707,7 +5707,25 @@ platforms are open: no profile yet (Annex A.8).
 - **Ids.** `title_id`: the base game's id, 16 upper-case hex digits
   (`^[0-9A-F]{16}$`), its lowest 13 bits zero. `app_id`: the package's own
   id, of the same form: the `title_id` for the base, the `title_id` plus
-  `800` (hex) for its update, and an add-on's own id above it.
+  `800` (hex) for its update, and an add-on's own id above it. A Switch 2
+  Edition (below) is the one exception.
+- **Switch 2 Editions.** An edition is a first-Switch game with its upgrade
+  pack, and stays that game: its `title_id` is the first Switch game's
+  (`0100…`). With the pack active, the program runs under an id of its own:
+  that game's, its first byte `01` changed to `04`, plus the index of the
+  pack's add-on. A package that holds it gives that id, such as
+  `04004D300C5AE001` for the game `01004D300C5AE000`.
+  - An id of this form starts with `04` and its lowest 13 bits are between 1
+    and `7FF` (hex). A server MUST give an app whose `app_id` has this form
+    the `title_id` found by changing the first byte to `01` and setting the
+    lowest 13 bits to zero. [L-A.1-6] Such an app is a `base` game, `04` in
+    place of `01` alone (13 bits zero) not being of this form: a game made
+    for Switch 2 has such an id, and it is its `title_id`.
+  - The game's updates and add-ons keep the ids they have on the first Switch;
+    the pack itself, when it is a package of its own, is one of its add-ons.
+  - `title_id` and `app_id` keep the forms above, so that a client or a server
+    of an earlier draft reads such an app as it is. Test vectors:
+    `vectors/switch-ids.json`.
 - **Types**: `base`, `update`, `dlc`. An update is a package of its own.
 - **Versions.** `version_code`: the integer title version, as the system
   reads it (`196608` for `v196608`); `version_name`: the display version of
@@ -7339,3 +7357,7 @@ None. The well-known URI suffixes `lantern` (§ 4.2), `lantern-title` and `lante
   - Vectors: `vectors/peer-links.json`.
   - An older client never looks there. An older peer that speaks plain HTTP on such a link is refused by a client of
     this version.
+- Next (not numbered yet): Switch 2 Editions, for the Switch. `schema` stays 1.
+  - Annex A.1: the program id of an edition (`04…001`) is a `base` game under the first Switch game's `title_id`
+    (`L-A.1-6`), where it used to read as an add-on of a game that does not exist. Vectors: `vectors/switch-ids.json`.
+  - An older client reads such an app as any other: its ids have the forms it knows.

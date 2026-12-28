@@ -286,7 +286,7 @@ REQS = {
     "apps.format": ["L-6.2-7"], "missing.formats": ["L-6.3-1", "L-6.3-3"], "missing.satisfies": ["L-6.3-1", "L-6.3-3"],
     "missing.arrays": ["L-6.3-2"], "missing.includes": ["L-6.3-4"],
     # The Switch's nup (Annex A.1).
-    "apps.nup": ["L-A.1-1"], "apps.min-system": ["L-6.1-6"], "apps.consoles": ["L-6.1-11"],
+    "apps.nup": ["L-A.1-1"], "apps.switch2-edition": ["L-A.1-6"], "apps.min-system": ["L-6.1-6"], "apps.consoles": ["L-6.1-11"],
     # Draft 0.11 (checks_v11.py).
     "transport.tls": ["L-2-10"], "transport.hsts": ["L-2-11"], "handshake.uid": ["L-4.2-9"],
     "cache.immutable": ["L-14-5"],
@@ -984,6 +984,8 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
             self.check("missing.malformed", "12", "A malformed body gives 400 bad_request", self.c_malformed)
             self.check("apps.format", "6.2", "format filters; a format no app has gives an empty list", self.c_apps_format)
             self.check("apps.nup", "A.1", "A nup says requires sd-launcher", self.c_nup_launcher)
+            self.check("apps.switch2-edition", "A.1", "A Switch 2 Edition is under the first Switch game's title_id",
+                       self.c_switch2_edition)
             self.check("apps.min-system", "6.1", "min_system is a version and a flag, never a requires token",
                        self.c_min_system)
             self.check("apps.consoles", "6.1", "consoles: some of those the platform's profile names",

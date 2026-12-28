@@ -78,7 +78,8 @@ The protocol's features, version by version, moved out of the README. [SPEC.md](
     peer's slots, and unit tests that run in a few minutes.
 - **Next (not numbered yet)**: the Switch's `nup`, a package that a launcher on the console runs from the SD
   card: the format `nup`, the `requires` token `sd-launcher`, and how a client places it (under `/Games/`, in parts
-  under 4 GiB on FAT32) instead of installing it. And **who runs a server, and one's own account**: `about` in the
+  under 4 GiB on FAT32) instead of installing it. A **Switch 2 Edition** (program id `04…001`) is listed as the
+  first Switch game it upgrades. And **who runs a server, and one's own account**: `about` in the
   handshake (a provider, a text, an icon that a client checks before it decodes it, a website, an account page); the
   family `account`, by which a device signs out, renames itself, and shows its user their devices and what the server
   remembers of their activity, kept for a time they can read and erased when they ask; the name and version of the

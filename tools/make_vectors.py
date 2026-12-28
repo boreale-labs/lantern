@@ -18,6 +18,7 @@ decides.
   (§ 5.3);
 - paths.json: device paths accepted and refused (§ 8.2);
 - version-codes.json: version_code and version_name per profile (Annex A);
+- switch-ids.json: a Switch app_id, and the title_id and type it says (Annex A.1);
 - requires.json: requirements and devices, and whether a client offers the
   package, warns or refuses (§ 8.7);
 - app-requires.json: an app's `format`, `requires` and `includes` (SPEC.md
@@ -422,6 +423,21 @@ def version_vectors():
                "derives it (SPEC.md Annex A: the 3DS's title version, the Vita's and the PS4's APP_VER); then "
                "versions that are none. A client compares version_code, never version_name.",
                cases=out, refused=refused)
+
+
+def switch_id_vectors():
+    cases = [("A first-Switch game", "01004D300C5AE000", "01004D300C5AE000", "base"),
+             ("Its update", "01004D300C5AE800", "01004D300C5AE000", "update"),
+             ("Its add-on", "01004D300C5AF001", "01004D300C5AE000", "dlc"),
+             ("Its Switch 2 Edition", "04004D300C5AE001", "01004D300C5AE000", "base"),
+             ("Another edition", "040015100B514001", "010015100B514000", "base"),
+             ("A third", "0400E95004038001", "0100E95004038000", "base"),
+             ("A game made for Switch 2", "0400C3F00006E000", "0400C3F00006E000", "base"),
+             ("Its update", "0400C3F00006E800", "0400C3F00006E000", "update"),
+             ("Its add-on", "0400C3F00006F001", "0400C3F00006E000", "dlc")]
+    return doc("switch-ids", "A Switch app_id, and the title_id and type it says when nothing else does (SPEC.md "
+               "Annex A.1): base, update, add-on, and the program of a Switch 2 Edition.",
+               cases=[{"name": n, "app_id": a, "title_id": t, "type": k} for n, a, t, k in cases])
 
 
 def requires_vectors():
@@ -2131,7 +2147,7 @@ def link_vectors():
 def everything():
     return {"signatures": signature_vectors(), "homebrew-signatures": homebrew_vectors(), "spki": spki_vectors(), "peer-pinning": peer_pinning_vectors(), "peer-links": peer_link_vectors(),
             "server-icon": icon_vectors(),
-            "paths": path_vectors(), "version-codes": version_vectors(), "requires": requires_vectors(),
+            "paths": path_vectors(), "version-codes": version_vectors(), "switch-ids": switch_id_vectors(), "requires": requires_vectors(),
             "app-requires": app_requires_vectors(), "min-system": min_system_vectors(),
             "consoles": consoles_vectors(), "nup-placement": nup_vectors(), "rating-caps": cap_vectors(), "ed25519-refused": ed25519_vectors(), "encrypted-saves": e2e_vectors(), "app-backups": app_backup_vectors(),
             "messages": message_vectors(), "telemetry": telemetry_vectors(), "transfers": transfer_vectors(), "maintenance": maintenance_vectors(),
