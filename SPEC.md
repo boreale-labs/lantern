@@ -5723,9 +5723,10 @@ platforms are open: no profile yet (Annex A.8).
     for Switch 2 has such an id, and it is its `title_id`.
   - The game's updates and add-ons keep the ids they have on the first Switch;
     the pack itself, when it is a package of its own, is one of its add-ons.
-  - `title_id` and `app_id` keep the forms above, so that a client or a server
-    of an earlier draft reads such an app as it is. Test vectors:
-    `vectors/switch-ids.json`.
+  - `schema` stays 1 and `title_id` keeps its form: a client of an earlier
+    draft lists such an app as any other. The schema of an app is wider, for a
+    `base` app's `app_id` only: a server of an earlier draft refuses one. Test
+    vectors: `vectors/switch-ids.json`.
 - **Types**: `base`, `update`, `dlc`. An update is a package of its own.
 - **Versions.** `version_code`: the integer title version, as the system
   reads it (`196608` for `v196608`); `version_name`: the display version of
@@ -7360,4 +7361,5 @@ None. The well-known URI suffixes `lantern` (§ 4.2), `lantern-title` and `lante
 - Next (not numbered yet): Switch 2 Editions, for the Switch. `schema` stays 1.
   - Annex A.1: the program id of an edition (`04…001`) is a `base` game under the first Switch game's `title_id`
     (`L-A.1-6`), where it used to read as an add-on of a game that does not exist. Vectors: `vectors/switch-ids.json`.
-  - An older client reads such an app as any other: its ids have the forms it knows.
+  - The schema of an app is wider: a `base` app's `app_id` may be an edition's.
+  - An older client lists such an app as any other.

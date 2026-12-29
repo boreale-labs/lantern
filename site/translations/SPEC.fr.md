@@ -6349,9 +6349,10 @@ encore de profil (annexe A.8).
   - Les mises à jour et contenus additionnels du jeu gardent les identifiants
     qu'ils ont sur la première Switch ; le pack lui-même, quand c'est un paquet
     à part, est l'un de ses contenus additionnels.
-  - `title_id` et `app_id` gardent les formes ci-dessus : un client ou un
-    serveur d'un brouillon antérieur lit une telle app telle quelle. Vecteurs :
-    `vectors/switch-ids.json`.
+  - `schema` reste à 1 et `title_id` garde sa forme : un client d'un brouillon
+    antérieur liste une telle app comme une autre. Le schéma d'une app est élargi,
+    pour le seul `app_id` d'une app `base` : un serveur d'un brouillon antérieur
+    la refuse. Vecteurs : `vectors/switch-ids.json`.
 - **Types** : `base`, `update`, `dlc`. Une mise à jour est un paquet à part.
 - **Versions.** `version_code` : la version entière du titre, telle que le
   système la lit (`196608` pour `v196608`) ; `version_name` : la version
@@ -8265,4 +8266,5 @@ Aucun. Les suffixes d'URI bien connue `lantern` (§ 4.2), `lantern-title` et `la
   - Annexe A.1 : l'identifiant de programme d'une édition (`04…001`) est un jeu `base` sous le `title_id` du jeu
     de la première Switch (`L-A.1-6`), alors qu'il se lisait comme un contenu additionnel d'un jeu qui n'existe
     pas. Vecteurs : `vectors/switch-ids.json`.
-  - Un client plus ancien lit une telle app comme les autres : ses identifiants ont les formes qu'il connaît.
+  - Le schéma d'une app est élargi : l'`app_id` d'une app `base` peut être celui d'une édition.
+  - Un client plus ancien liste une telle app comme une autre.

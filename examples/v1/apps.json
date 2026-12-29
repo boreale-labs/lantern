@@ -2,6 +2,21 @@
   "schema": 1,
   "items": [
     {
+      "id": "a_Se2Kd9",
+      "platform": "switch",
+      "title_id": "0100ABCD00010000",
+      "app_id": "0400ABCD00010001",
+      "type": "base",
+      "version_code": 0,
+      "name": "Frostline Tales: Switch 2 Edition",
+      "size": 6442450944,
+      "format": "nsp",
+      "consoles": ["switch2"],
+      "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+      "added": "2026-10-29T18:00:00Z",
+      "file": "/api/lantern/v1/files/f_Se2Kd9"
+    },
+    {
       "id": "a_7Hn3Wc",
       "platform": "switch",
       "title_id": "0100ABCD00010000",
