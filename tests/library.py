@@ -60,7 +60,14 @@ META = {"schema": 1, "apps": [
      "languages": ["en", "fr", "ja"],
      "summary": {"en": "Guide a lantern-bearer across a frozen archipelago.",
                  "fr": "Guidez un porteur de lanterne sur un archipel gelé."},
-     "video": "https://video.example.org/frostline/trailer", "atlas": "Q900001"},
+     "video": "https://video.example.org/frostline/trailer", "atlas": "Q900001",
+     "scores": [{"source": "Example Press", "by": "critics", "score": 82, "count": 41},
+                {"source": "Example Press", "by": "critics", "score": 101}],       # above 100: dropped
+     "popularity": {"score": 64, "trend": 12},
+     # itself and a game that is not there: neither is served as similar
+     "similar": ["0100ABCD00010000", "0100EFEF00020000", "0100000000990000"],
+     "also_on": [{"store": "steam", "name": "Steam", "url": "http://store.example.org/1"}],  # not https: no url
+     "credits": [{"about": "summary", "source": "Example Encyclopedia", "license": "CC-BY-SA-4.0"}]},
     {"file": "Moss and Ember [0100EFEF00020000][v0].xci", "name": "Moss & Ember",
      "version_name": "1.0.0", "release": "2025-03-14", "installed_size": 8192,
      "ratings": [{"system": "PEGI", "rating": "16"}, {"system": "ESRB", "rating": "T"}]},

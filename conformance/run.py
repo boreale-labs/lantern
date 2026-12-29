@@ -216,6 +216,7 @@ REQS = {
     "changes.token": ["L-6.4-1"], "changes.bad-token": ["L-6.4-2"],
     "titles.known": ["L-7.1-1", "L-7.1-3"], "titles.unknown": ["L-7.1-1"], "titles.bulk": ["L-7.2-1", "L-7.1-3"],
     "titles.bulk-limit": ["L-7.2-1"], "titles.changes": ["L-7.3-1"], "titles.bad-token": ["L-7.3-1"],
+    "titles.similar": ["L-7.1-6"],
     "homebrew.pages": ["L-8.1-3"], "homebrew.entries": ["L-8.1-3", "L-8.2-1"],
     "homebrew.manifests": ["L-8.2-2", "L-8.2-4", "L-8.2-5"],
     "homebrew.kinds": ["L-8.1-2", "L-8.2-7", "L-8.2-9", "L-8.2-11", "L-8.3-7", "L-6.1-11"], "homebrew.consoles-first": ["L-8.2-12"], "homebrew.filters": ["L-8.5-1", "L-8.5-2"],
@@ -382,6 +383,7 @@ CLIENT_RULES = [
     ("6.7", ["L-6.7-7", "L-6.7-8"], "What a server says of its pace is a hint: a word that is not known says nothing, and none "
      "is an error"),
     ("7.1", ["L-7.1-4", "L-7.1-5"], "No token or credential is sent to an external address; a video opens on request"),
+    ("7.1", ["L-7.1-8"], "A client that shows a field a credit names shows its source with it"),
     ("8.1", ["L-8.1-1"], "A kind the client does not know is read as app"),
     ("8.2", ["L-8.2-6", "L-8.2-8"], "A package of another or an unknown arch is skipped"),
     ("8.2", ["L-8.2-13"], "A client takes the package made for its console, or else package"),
@@ -519,6 +521,7 @@ CLIENT_RULES = [
 ]
 # A server's rules the suite cannot see from outside, and why.
 UNSEEN = {
+    "L-7.1-7": "where a sheet's texts and pictures come from is known to the server alone",
     "L-26-1": "what two owners agreed on is known to them alone", "L-26-2": "as is where a server heard of another",
     "L-26.1-2": "who has an account on another server is not the suite's to know",
     "L-26.1-3": "how a server checked another is seen inside it", "L-26.1-5": "the suite asks from one network",
@@ -1058,6 +1061,8 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
             self.check("titles.bulk-limit", "7.2", f"More than {TITLES_AT_ONCE} ids give 400", self.c_titles_limit)
             self.check("titles.images", "7.1", "Images on the server's origin: a long cache lifetime", self.c_images,
                        level="should")
+            self.check("titles.similar", "7.1", "Similar titles are other titles the server serves to this caller",
+                       self.c_similar_titles)
             self.check("titles.changes", "7.3", "Title changes: a token, then from it", self.c_title_changes)
             self.check("titles.bad-token", "7.3", "An unknown since token gives 400 or 410", self.c_title_bad_since)
         self.level = "homebrew"
@@ -2046,6 +2051,21 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
     def c_title_bad_since(self):
         r = self.http.request("GET", self.api("/v1/titles/changes?since=lantern-conformance-" + secrets.token_hex(6)))
         self.expect_problem(r, [400, 410], {"bad_request", "gone"})
+
+    def c_similar_titles(self):
+        platform = self.sample_platform()
+        named = []
+        for t in getattr(self, "titles_read", None) or []:
+            similar = t.get("similar", [])
+            expect(t["title_id"] not in similar, f"title {t['title_id']} is listed as similar to itself")
+            named += similar
+        named = list(dict.fromkeys(named))[:TITLES_AT_ONCE]
+        if not named:
+            raise Skip("no title names a similar one")
+        path = self.api("/v1/titles?ids=" + ",".join(quote(i, safe="") for i in named))
+        _, doc = self.get_json(path, "titles", platform=platform)
+        expect(not doc["unknown"], f"similar titles that are not served: {', '.join(doc['unknown'][:5])}")
+        return f"{len(named)} similar titles, all served"
 
     # Homebrew (SPEC.md § 8).
 

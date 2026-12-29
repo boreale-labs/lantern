@@ -440,6 +440,9 @@ class RatingCaps(Live):
         self.assertEqual(call(f"/api/lantern/v1/titles/{MOSS_TITLE}")[0], 404)
         bulk = json.loads(call(f"/api/lantern/v1/titles?ids={MOSS_TITLE},{FROSTLINE_TITLE}")[2])
         self.assertEqual((bulk["unknown"], [t["title_id"] for t in bulk["titles"]]), ([MOSS_TITLE], [FROSTLINE_TITLE]))
+        # Moss is one of Frostline's similar titles (tests/library.py): a capped token is not told so (L-7.1-6).
+        self.assertNotIn("similar", bulk["titles"][0])
+        self.assertEqual(self.as_admin(f"/api/lantern/v1/titles/{FROSTLINE_TITLE}")[2]["similar"], [MOSS_TITLE])
         missing = json.loads(call("/api/lantern/v1/apps/missing", "POST", {"schema": 1, "installed": [
             {"app_id": MOSS_TITLE, "version_code": 0}], "want": ["base", "update", "dlc"]})[2])
         self.assertFalse([a for a in missing["items"] if a["title_id"] == MOSS_TITLE])
