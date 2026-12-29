@@ -4,8 +4,8 @@ Seul le texte anglais fait foi. Pour la mettre à jour : traduire ce qui a
 changé dans SPEC.md depuis `commit`, puis donner ici le nouveau commit et la
 somme SHA-256 de SPEC.md à ce commit (sha256sum SPEC.md).
 language: fr
-commit: b7d0927dd1fbd879165de2de2f270676d00225c0
-sha256: f9cb0408f8668b454bdd5bc7bf3ee2a92761e7750327e615b17f240f83214af4
+commit: cc7b9ba59336810b5b78d5ebb0633074f2ebf5ff
+sha256: fb5d2a4c85abf377c43f8cc7538f0688574e35d87245319d401beda1816b1bac
 banner: Traduction informative ; seul le texte anglais fait foi.
 english: Lire le texte anglais, qui fait référence
 source: SPEC.fr.md sur GitHub
@@ -2701,6 +2701,42 @@ affiche à côté de ses apps. Lue avec la portée `library`.
 - Un client MUST NOT envoyer de jeton, ni aucun identifiant de connexion, à
   une adresse `external`. [L-7.1-4] Il SHOULD n'ouvrir une `video` que si
   l'utilisateur le demande. [L-7.1-5]
+
+Ce qu'un serveur peut savoir en plus du jeu, par ses propres données ou par
+des données ouvertes comme celles d'Atlas. Chaque champ est facultatif, et un
+client qui n'en connaît pas un l'ignore (`L-3.2-2`) :
+
+- `scores` (8 au plus) : ce qu'on a pensé du jeu, une entrée par source.
+  `source` est le nom qu'une personne lit (32 caractères au plus), `by` vaut
+  `critics` (la presse) ou `players` (une valeur qu'un client ne connaît pas
+  désigne un autre public, montré sous le seul nom de la source), `score` un
+  entier de 0 à 100 et `count`, facultatif, le nombre de critiques ou de votes
+  dont il vient. Les notes de deux sources ne sont pas sur une même échelle :
+  un client montre chacune avec sa source et n'en fait pas de moyenne.
+- `popularity` : `score`, de 1 à 100, à quel point le jeu est connu, et
+  `trend`, facultatif, de combien on l'a cherché en plus ou en moins
+  dernièrement, en pourcentage (-100 au moins). Les deux comparent les jeux
+  d'une même source du serveur ; ils servent à trier et à mettre en avant. Un
+  serveur MAY ne pas signaler au § 7.3 un changement de `popularity` seule, ce
+  qui évite qu'un chiffre quotidien fasse renvoyer toute la bibliothèque.
+- `similar` (16 au plus) : le `title_id` de jeux proches de celui-ci, le plus
+  proche d'abord. Un serveur MUST n'y lister que d'autres titres de la même
+  plateforme qu'il sert à cet appelant, pour qu'un plafond de classification
+  (§ 5.6) ou un partage cache un jeu ici aussi. [L-7.1-6]
+- `also_on` (16 au plus) : les autres boutiques qui vendent le jeu. `store` est
+  un mot en minuscules (`steam`, `ps`, `xbox`, `gog`, `epic`… ; un client
+  montre celle qu'il ne connaît pas par son `name`), `name` le nom de la
+  boutique pour une personne, et `url`, facultative, la page du jeu chez elle.
+- `credits` (16 au plus) : de qui vient une partie de la fiche. `about` est le
+  champ crédité (`summary`, `description`, `screenshots`, `scores`…), `source`
+  le nom à montrer, `url`, facultative, la page d'où il vient, et `license`,
+  facultatif, son identifiant SPDX. Un serveur MUST donner un crédit pour ce
+  qu'il prend à une source dont les conditions en demandent un [L-7.1-7], et un
+  client qui montre ce champ MUST montrer la source sur le même écran ou à un
+  geste de là. [L-7.1-8]
+
+L'`url` de `also_on` et de `credits` est une page `https` ailleurs : un client
+la traite comme celle de `video` (`L-7.1-4`, `L-7.1-5`).
 
 ### 7.2 Plusieurs titres à la fois
 
@@ -8268,3 +8304,8 @@ Aucun. Les suffixes d'URI bien connue `lantern` (§ 4.2), `lantern-title` et `la
     pas. Vecteurs : `vectors/switch-ids.json`.
   - Le schéma d'une app est élargi : l'`app_id` d'une app `base` peut être celui d'une édition.
   - Un client plus ancien liste une telle app comme une autre.
+- À venir (pas encore numéroté) : une fiche de jeu plus complète. Ajouts seulement : `schema` reste à 1.
+  - Titre (§ 7.1) : `scores` (presse et joueurs, par source), `popularity`, `similar` (des titres que le serveur
+    sert, `L-7.1-6`), `also_on` (autres boutiques) et `credits` (de qui viennent un texte ou une image, `L-7.1-7`,
+    `L-7.1-8`). Tous facultatifs.
+  - Un client plus ancien les ignore. Un serveur plus ancien n'en donne aucun.

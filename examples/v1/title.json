@@ -56,5 +56,41 @@
     "url": "https://video.example.org/frostline/trailer",
     "external": true
   },
-  "atlas": "Q900001"
+  "atlas": "Q900001",
+  "scores": [
+    {
+      "source": "Example Press",
+      "by": "critics",
+      "score": 82,
+      "count": 41
+    },
+    {
+      "source": "Example Store",
+      "by": "players",
+      "score": 91,
+      "count": 1200
+    }
+  ],
+  "popularity": {
+    "score": 64,
+    "trend": 12
+  },
+  "similar": [
+    "0100EFEF00020000"
+  ],
+  "also_on": [
+    {
+      "store": "steam",
+      "name": "Steam",
+      "url": "https://store.example.org/app/900010"
+    }
+  ],
+  "credits": [
+    {
+      "about": "summary",
+      "source": "Example Encyclopedia",
+      "url": "https://wiki.example.org/Frostline_Tales",
+      "license": "CC-BY-SA-4.0"
+    }
+  ]
 }

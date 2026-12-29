@@ -37,7 +37,8 @@ game may be listed in several variants (SPEC.md § 6.1).
 An entry's other fields (publisher, developer, genres, tags, players,
 ratings, languages, summary, description, icon, banner, screenshots, video)
 make its title's sheet (feature `titles`, SPEC.md § 7); summary and
-description may be one text or one per language.
+description may be one text or one per language; `scores`, `popularity`,
+`similar`, `also_on` and `credits` are as § 7.1 writes them.
 
 Homebrew (SPEC.md § 8): every .nro, .ovl, .3dsx, .zip, .apk, .vpk, .pkg and .cia
 below DIR/homebrew/. An .nro's name, author and version come from its NACP
@@ -1298,6 +1299,44 @@ def title_metadata(entry, local=None):
         meta["screenshots"] = [i for i in map(image_of, entry["screenshots"][:16]) if i]
     if image(entry.get("video")):
         meta["video"] = image(entry["video"])
+    meta.update(extra_metadata(entry))
+    return meta
+
+
+def extra_metadata(entry):
+    """The fuller sheet of SPEC.md § 7.1: scores, popularity, similar titles, other stores and credits."""
+    def items(key, top):
+        return [i for i in entry[key][:top] if isinstance(i, dict)] if isinstance(entry.get(key), list) else []
+
+    def word(value):
+        return value if isinstance(value, str) and re.fullmatch(r"[a-z][a-z0-9_]{0,31}", value) else None
+
+    def link(item):
+        url = item.get("url")
+        return {"url": url} if https_url(url) and url.startswith("https://") else {}
+
+    meta = {}
+    scores = []
+    for i in items("scores", 8):
+        source, by, score = plain(i.get("source"), 32), word(i.get("by")), i.get("score")
+        if source and by and is_int(score, 101):
+            count = {"count": i["count"]} if is_int(i.get("count"), 1 << 53) else {}
+            scores.append({"source": source, "by": by, "score": score, **count})
+    popularity = entry.get("popularity")
+    if isinstance(popularity, dict) and is_int(popularity.get("score"), 101) and popularity["score"] >= 1:
+        trend = popularity.get("trend")
+        kept = isinstance(trend, int) and not isinstance(trend, bool) and -100 <= trend < 1 << 31
+        meta["popularity"] = {"score": popularity["score"], **({"trend": trend} if kept else {})}
+    similar = entry.get("similar")
+    if isinstance(similar, list):
+        meta["similar"] = [i for i in dict.fromkeys(x for x in similar if isinstance(x, str)) if CORE_ID.match(i)][:16]
+    stores = [{"store": word(i.get("store")), "name": plain(i.get("name"), 64), **link(i)} for i in items("also_on", 16)]
+    credits = [{"about": word(i.get("about")), "source": plain(i.get("source"), 64), **link(i),
+                **({"license": plain(i.get("license"), 64)} if plain(i.get("license"), 64) else {})}
+               for i in items("credits", 16)]
+    meta.update({key: value for key, value in (
+        ("scores", scores), ("also_on", [s for s in stores if s["store"] and s["name"]]),
+        ("credits", [c for c in credits if c["about"] and c["source"]])) if value})
     return meta
 
 
@@ -2379,7 +2418,7 @@ class Library:
             doc["release"] = t["release"].isoformat()
         meta = t["meta"]
         for k in ("atlas", "publisher", "developer", "genres", "tags", "players", "ratings", "languages", "icon",
-                  "banner", "screenshots", "video"):
+                  "banner", "screenshots", "video", "scores", "popularity", "similar", "also_on", "credits"):
             if k in meta:
                 doc[k] = meta[k]
         for k in ("summary", "description"):
@@ -4635,14 +4674,24 @@ class Handler(BaseHTTPRequestHandler):
             keys = [k for k, t in lib.titles.items() if t["title_id"] in ids and (platform is None or t["platform"] == platform)
                     and not self.title_hidden(t["platform"], t["title_id"])]
             known = {lib.titles[k]["title_id"] for k in keys}
-            doc = {"schema": 1, "titles": [lib.title_doc(k, prefs) for k in sorted(keys)],
+            doc = {"schema": 1, "titles": [self.served_sheet(lib.title_doc(k, prefs)) for k in sorted(keys)],
                    "unknown": [i for i in dict.fromkeys(ids) if i not in known]}
         self.send_doc(200, doc)
+
+    def served_sheet(self, doc):
+        """`doc` with its similar titles cut to those this caller is served (SPEC.md § 7.1, L-7.1-6)."""
+        platform, titles = doc["platform"], self.server.library.titles
+        similar = [i for i in doc.pop("similar", []) if i != doc["title_id"] and f"{platform}/{i}" in titles
+                   and not self.title_hidden(platform, i)]
+        if similar:
+            doc["similar"] = similar
+        return doc
 
     def title_changes(self, query):
         lib = self.server.library
         doc = lib.title_changes(query.get("since"), self.platform(query), self.prefs())
-        doc["titles"] = [t for t in doc["titles"] if not self.title_hidden(t["platform"], t["title_id"])]
+        doc["titles"] = [self.served_sheet(t) for t in doc["titles"]
+                         if not self.title_hidden(t["platform"], t["title_id"])]
         doc["removed"] = [t for t in doc["removed"] if not self.title_hidden(t["platform"], t["title_id"])]
         self.send_doc(200, doc)
 
@@ -4650,7 +4699,7 @@ class Handler(BaseHTTPRequestHandler):
         lib = self.server.library
         table = {(t["platform"], t["title_id"]): k for k, t in lib.titles.items()}
         key = lib.find({k: v for k, v in table.items() if not self.title_hidden(*k)}, title_id, self.platform(query))
-        self.send_doc(200, {"schema": 1, **lib.title_doc(key, self.prefs())})
+        self.send_doc(200, {"schema": 1, **self.served_sheet(lib.title_doc(key, self.prefs()))})
 
     # Homebrew (SPEC.md § 8).
 

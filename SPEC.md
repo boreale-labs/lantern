@@ -2377,7 +2377,13 @@ shows next to its apps. Read with the scope `library`.
  "description": "…",
  "icon": {"url": "<base>/v1/media/9f2c….jpg", "width": 256, "sha256": "9f2c…"},
  "banner": {…}, "screenshots": [{…}],
- "video": {"url": "https://video.example.org/frostline", "external": true}}
+ "video": {"url": "https://video.example.org/frostline", "external": true},
+ "scores": [{"source": "Example Press", "by": "critics", "score": 82, "count": 41}],
+ "popularity": {"score": 64, "trend": 12},
+ "similar": ["0100EFEF00020000"],
+ "also_on": [{"store": "steam", "name": "Steam", "url": "https://store.example.org/app/900010"}],
+ "credits": [{"about": "summary", "source": "Example Encyclopedia",
+              "url": "https://wiki.example.org/Frostline_Tales", "license": "CC-BY-SA-4.0"}]}
 ```
 
 - `platform` and `title_id`: as an app's (§ 6.1). A title is per platform:
@@ -2408,6 +2414,42 @@ shows next to its apps. Read with the scope `library`.
 - A client MUST NOT send a token, or any credential, to an `external`
   address. [L-7.1-4] It SHOULD open a `video` only when the user asks.
   [L-7.1-5]
+
+What a server may also know of the game, from its own data or from open data
+such as Atlas's. Every field is optional, and a client that does not know
+one ignores it (`L-3.2-2`):
+
+- `scores` (8 at most): what people thought of the game, one entry per
+  source. `source` is the name a person reads (32 characters at most), `by`
+  is `critics` (the press) or `players` (a value a client does not know is
+  another kind of crowd, shown under the source's name alone), `score` an
+  integer from 0 to 100 and `count`, optional, how many reviews or votes it
+  comes from. Scores of two sources are not on one scale: a client shows
+  each with its source and does not average them.
+- `popularity`: `score`, from 1 to 100, how well known the game is, and
+  `trend`, optional, how much more or less it was looked up lately, in
+  percent (-100 at least). Both compare games of one server's source; they
+  are for sorting and highlighting. A server MAY leave a change of
+  `popularity` alone out of § 7.3, which keeps a daily figure from sending
+  the whole library again.
+- `similar` (16 at most): the `title_id` of games like this one, the closest
+  first. A server MUST list there only other titles of the same platform
+  that it serves to this caller, so that a rating cap (§ 5.6) or a share
+  hides a game here too. [L-7.1-6]
+- `also_on` (16 at most): the other stores that sell the game. `store` is a
+  lower-case word (`steam`, `ps`, `xbox`, `gog`, `epic`…; a client shows one
+  it does not know by its `name`), `name` the store's name for a person, and
+  `url`, optional, the game's page there.
+- `credits` (16 at most): whom a part of the sheet comes from. `about` is the
+  field it credits (`summary`, `description`, `screenshots`, `scores`…),
+  `source` the name to show, `url`, optional, the page it comes from, and
+  `license`, optional, its SPDX identifier. A server MUST give a credit for
+  what it takes from a source whose terms ask for one [L-7.1-7], and a client
+  that shows that field MUST show the source on the same screen or one step
+  from it. [L-7.1-8]
+
+The `url` of `also_on` and of `credits` is an `https` page elsewhere: a client
+treats it as it treats `video`'s (`L-7.1-4`, `L-7.1-5`).
 
 ### 7.2 Many titles at once
 
@@ -7363,3 +7405,8 @@ None. The well-known URI suffixes `lantern` (§ 4.2), `lantern-title` and `lante
     (`L-A.1-6`), where it used to read as an add-on of a game that does not exist. Vectors: `vectors/switch-ids.json`.
   - The schema of an app is wider: a `base` app's `app_id` may be an edition's.
   - An older client lists such an app as any other.
+- Next (not numbered yet): a fuller sheet for a game. Additions only: `schema` stays 1.
+  - Title (§ 7.1): `scores` (critics and players, by source), `popularity`, `similar` (titles the server serves,
+    `L-7.1-6`), `also_on` (other stores) and `credits` (whom a text or a picture comes from, `L-7.1-7`, `L-7.1-8`).
+    All optional.
+  - An older client ignores them. An older server gives none.

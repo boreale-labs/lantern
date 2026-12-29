@@ -397,6 +397,12 @@ class SuiteCatchesFaults(unittest.TestCase):
                 super().titles(query)
         self.fails(Unbounded, "titles.bulk-limit")
 
+    def test_a_similar_title_that_is_not_served(self):
+        class Dangling(ls.Handler):
+            def served_sheet(self, doc):
+                return {**doc, "similar": ["0100000000990000"]}
+        self.fails(Dangling, "titles.similar")
+
     def edit_entry(self, change):
         class Edited(ls.Handler):
             def homebrew_view(self, entry, full):
