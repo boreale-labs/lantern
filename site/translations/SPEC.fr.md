@@ -4,8 +4,8 @@ Seul le texte anglais fait foi. Pour la mettre à jour : traduire ce qui a
 changé dans SPEC.md depuis `commit`, puis donner ici le nouveau commit et la
 somme SHA-256 de SPEC.md à ce commit (sha256sum SPEC.md).
 language: fr
-commit: f02b3d85e9c3dacf130cf53fb876ed1d615573cf
-sha256: 9bea471da6b241df678d01d04318789f9ce47cd5d8e26df64d6222e25490dbdf
+commit: b7d0927dd1fbd879165de2de2f270676d00225c0
+sha256: f9cb0408f8668b454bdd5bc7bf3ee2a92761e7750327e615b17f240f83214af4
 banner: Traduction informative ; seul le texte anglais fait foi.
 english: Lire le texte anglais, qui fait référence
 source: SPEC.fr.md sur GitHub
