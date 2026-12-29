@@ -502,6 +502,9 @@ without a token. [L-4.2-1]
   `pickup_days`, `pickups_per_console` and `pickups_per_account` (§ 23.3).
 - `telemetry`, with the family `telemetry`: the sections the server wants, and
   what it does with them (§ 5.10).
+- `asks`, optional: what the server proposes to every device, and what it
+  requires of it before it pairs (§ 5.10). It MUST be the same for every
+  caller, with or without a token. [L-4.2-19]
 - `peers`, with the family `peers`: the public key of the server's grants
   and their lifetime (§ 19.3). `offline`, with the family `offline`: how long a
   permit is good, and whether consoles take them (§ 27). `static`, in a static
@@ -721,7 +724,9 @@ public one MAY, for what it gives beyond anonymous calls.
    "poll":"<base>/v1/pairing/p_…", "interval":5, "expires":600}`. `key`
    is the device's public key (§ 5.4); `invitation`, a code of an
    invitation (§ 5.5); `app`, the client's own name and version,
-   `{"name":"ExampleShelf", "version":"2.7.0"}`. The last three are optional.
+   `{"name":"ExampleShelf", "version":"2.7.0"}`; `agreed`, what its user
+   agreed to of what the server requires (§ 5.10). The last four are
+   optional.
 2. The device shows the code, the address `verify`, and the short
    fingerprint of the server's key (§ 5.3). The user opens `verify` on
    another device, signs in there by the server's own means, enters the
@@ -767,6 +772,24 @@ public one MAY, for what it gives beyond anonymous calls.
 - `app` is what the client says of itself, for people who read a list of
   devices. It proves nothing: a server MUST NOT grant or refuse anything
   because of it. [L-5.2-18]
+
+**While it waits.** A device that shows a code says where the pairing
+stands, and how long the code still lives:
+
+- A `202` MAY have a body, `{"schema":1, "state":"waiting", "expires":412}`:
+  `state` is `waiting` until someone gave the code on the server's side, then
+  `seen` while they decide; `expires`, the seconds left to the code. A server
+  that gives one MUST give both, and say in it neither who gave the code nor
+  from where. [L-5.2-19] A client reads a `202` without a body, or with a
+  `state` that it does not know, as `waiting`: a later version adds states.
+- A `410` at a poll address that the server still remembers SHOULD say which
+  end it was, in the member `pairing` of its problem (§ 12): `refused` or
+  `expired`. [L-5.2-20] One that was collected, or that the server does not
+  know, has none.
+- A client SHOULD show the state in words and the time left, which it counts
+  by its own clock from the last `expires` it read, never from a date: a
+  console's clock may be wrong. [L-5.2-21] At the end it stops polling, says
+  which end it was when the server told it, and offers a new code. Annex B.27.
 
 **With a QR code.** `verify_complete` is `verify` with the code in its
 query (RFC 8628's `verification_uri_complete`), so that the user need not
@@ -1048,7 +1071,7 @@ with `cursor` and `page_size`.
 | `DELETE <base>/v1/admin/users/{name}?confirm=<name>` | Deletes the account → `204`: its devices, invitations and waiting pairings, its save backups, its apps' backups, requests, sync data, activity, messages, telemetry and pickups. |
 | `GET <base>/v1/admin/devices?user=` | The devices, one token each: `{"id":"d_…", "user":"lea", "device":"Lea's Switch", "scopes":[…], "created":"…", "bound":true, "key":"<short fingerprint>", "rating_cap":{…}, "invitation":"i_…", "expires":"…"}`, and, when the server knows them, `app` (§ 5.2) and `last_used` (§ 5.8). |
 | `DELETE <base>/v1/admin/devices/{id}` | Revokes the device's token → `204`. |
-| `GET <base>/v1/admin/pairings` | The pairings waiting for approval: `{"id":"pr_…", "code":"KQ4M-7TXD", "device":"Lea's Switch", "scopes":[…], "key":"<short fingerprint>", "created":"…", "expires":"…"}`, and `app` when the device gave it. |
+| `GET <base>/v1/admin/pairings` | The pairings waiting for approval: `{"id":"pr_…", "code":"KQ4M-7TXD", "device":"Lea's Switch", "scopes":[…], "key":"<short fingerprint>", "created":"…", "expires":"…"}`, and `app` and `agreed` (§ 5.10) when the device gave them. |
 | `POST <base>/v1/admin/pairings/{id}` | `{"schema":1, "decision":"approve", "user":"lea", "scopes":["library"], "rating_cap":{"age":12}}` → `204`; `"decision":"refuse"` → `204`, and the device's poll gets `410`. |
 | `GET <base>/v1/admin/invitations` | The invitations that can still be redeemed (§ 5.5). |
 | `POST <base>/v1/admin/invitations` | `{"schema":1, "user":"sam", "scopes":["library"], "expires":"2026-11-06T18:00:00Z", "devices":2, "rating_cap":{"age":12}, "note":"…"}` → `201` the invitation, with its `code` and `link`. |
@@ -1675,8 +1698,10 @@ family is above 0:
   for this, on a screen that names the server, each section, each use, how
   long a history is kept, and who reads it.
 - One act may accept everything, when the screen names everything. Where the
-  choices are shown one by one, a client MUST NOT show one as already made.
-  [L-5.10-7]
+  choices are shown one by one, a client MUST NOT show one as already made,
+  but one that the server proposes or requires (**What a server asks for**,
+  below), which its line then says. [L-5.10-7] Nothing is agreed to before
+  the act that closes the screen.
 - Refusing MUST be as easy as accepting: on the same screen, in one act, shown
   with the same weight. [L-5.10-8] A client MUST NOT ask again what its user
   refused, unless they open the setting themselves. [L-5.10-9]
@@ -1693,6 +1718,90 @@ family is above 0:
   it did. [L-5.10-12]
 - Agreeing to sync, to backups, or to telemetry on another server or in
   another app MUST NOT be taken for this agreement. [L-5.10-13]
+
+**What a server asks for.** Its owner may propose a choice, a section or a use,
+or require it: no device then uses the server without it. The handshake says so
+to every caller, before any token (§ 4.2):
+
+```json
+"asks": {"telemetry": {"sections": ["system", "apps", "play"],
+                       "uses": ["view", "statistics", "history"],
+                       "required": ["system", "view"], "proposed": ["play", "statistics"],
+                       "history_days": 365, "held_from": "2027-01-12T00:00:00Z"}}
+```
+
+- `sections` and `uses` are those of `telemetry`, above; `history_days`, with
+  `history`, and `rankings_accounts`, with `rankings`, are
+  `limits.telemetry_history_days` and `limits.rankings_accounts`, absent as
+  they are. `required` and `proposed` each name some of these sections and
+  uses, and none is in both. A choice in neither is **optional**, as all were
+  before.
+- A server that proposes or requires a choice MUST give `asks`, [L-5.10-65]
+  with what an account of its own reads in `telemetry` and in `limits`.
+  [L-5.10-66] It MUST NOT propose or require a choice that its owner did not
+  set so: until they do, every choice is optional. [L-5.10-67] One that
+  requires anything MUST require one of `view`, `statistics`, `messages` and
+  `rankings` at least, since a document needs one. [L-5.10-68]
+- **Proposed.** A client may show the line of a proposed choice as made, and
+  then says on it that the server proposes it. It asks nothing more of its
+  user: one act still accepts, one refuses, and they are undone the same way.
+- **Required, before pairing.** A client that reads a `required` that is not
+  empty MUST ask its user, as **The agreement** says, before it asks for a
+  code, [L-5.10-69] on a screen that marks each required choice and says that
+  to refuse one is not to use this server. When they refuse, it MUST NOT ask
+  for a code, and sends nothing. [L-5.10-70] A required section that the app
+  does not read stays not known, which is no refusal.
+- A later version adds choices, and other members to `asks`, each with a
+  `required` of its own. A client that reads in a `required` a choice that it
+  does not know, or a `required` that is not empty in a member that it does
+  not know, cannot agree to it for its user (`L-5.10-4`): it MUST NOT pair,
+  and says that the app is older than what this server asks. [L-5.10-71] What
+  it does not know and is not required, it skips.
+- `agreed`, in the pairing request (§ 5.2): the required choices that its user
+  agreed to, without the sections that the app does not read. A client MUST
+  send it only to a server that requires something, and only after that act.
+  [L-5.10-72] A server MUST answer `403` `agreement_required`, and give no
+  code, to a pairing request whose `agreed` lacks a use that it requires, an
+  invitation's too; [L-5.10-73] its problem has the member `asks`, as the
+  handshake gives it. It MUST NOT refuse one for a section that `agreed`
+  lacks. [L-5.10-74] Its approval page shows `agreed` to whoever approves.
+  Once paired, the client sends its first document at once.
+- **Held to it.** A device **meets** what its server requires when it sent
+  one entry at least, and each entry that it sent last has every required
+  use in effect, and no required section refused or stopped. A server MAY
+  hold a device that does not. It then MUST answer `403` `agreement_required`,
+  with `asks`, to every call of that device but the handshake, § 5.8 and this
+  section, [L-5.10-75] so that its user still sees what the server has, agrees
+  again, erases it, or signs out; and MUST answer as before from the moment
+  the device meets it again. [L-5.10-76] Holding erases nothing and revokes
+  nothing.
+- A token without the scope `account` can send no entry: a server MUST NOT
+  hold its device, which nothing would free. [L-5.10-83]
+- A server MUST NOT hold a device for a choice that it only proposes, nor for
+  having sent no entry within a day of its pairing. [L-5.10-77] Where a choice
+  becomes required, it MUST give `held_from`, a time (§ 2.3), [L-5.10-78] and
+  MUST NOT hold before it, for that choice, a device that was paired by then.
+  [L-5.10-82] A choice that is required no more holds no one from that
+  moment, and what was agreed stands.
+- **Stopping what is required.** Stopping stays as easy (`L-5.10-11`). A
+  client MUST say first that this server requires the choice, and that the
+  app will no longer use the server. [L-5.10-79] Once stopped, and likewise
+  when it reads a required choice in `stopped`, gets that `410`, or `403`
+  `agreement_required`, it MUST call nothing of that server but the handshake,
+  § 5.8 and this section, [L-5.10-80] says which choice the server requires
+  and where to agree again, and does not ask by itself (`L-5.10-32`).
+- **Required later.** A choice that becomes required is an addition for a user
+  who never answered for it: the client asks for it alone (`L-5.10-10`), says
+  from when the server holds devices to it, and what they agreed to before
+  goes on until they answer. For one who refused it, it is none
+  (`L-5.10-9`): the client says so as above, when `held_from` is past.
+- Apps of one author that share a token on a console (§ 5.8) each have their
+  own agreement (`L-5.10-13`): one MUST NOT call the server, but as above,
+  before its user agreed for it to what the server requires. [L-5.10-81]
+- An older client reads no `asks` and sends no `agreed`: it pairs with a
+  server that requires nothing, and gets `403` from one that does, whose
+  `detail` says to update the app. An older server gives no `asks`: a client
+  asks once paired, as before. Test vectors: `vectors/asks.json`.
 
 **A document.**
 
@@ -3265,11 +3374,11 @@ that status. [L-12-2] Its `type` is the code's page,
 |---|---|---|
 | 400 | `bad_request`, `key_required` | A malformed query or body, a parameter given twice, a body that is not I-JSON (§ 2.3, § 2.4); a cursor or `since` token the server never gave; a platform missing where one is needed; a message that is blank, holds a control character or has no one recipient (§ 5.9); an app's backup in clear (§ 9.5); a pairing without a device key, on a server that issues only bound tokens (§ 5.4) |
 | 401 | `unauthorized`, `signature_required`, `signature_invalid`, `signature_expired`, `signature_replayed` | No token where one is needed, or an unknown, revoked or expired one (with `WWW-Authenticate: Bearer`); a bound token without a signature (§ 5.4); a signature that does not verify or is not of the form § 5.4 gives; a signature's `created` outside the server's window; a signature's `nonce` seen before |
-| 403 | `forbidden`, `account_frozen` | A scope missing; an app's backup sent to a server that takes no new one (§ 9.5); telemetry none of whose uses the server makes (§ 5.10); a frozen account; a peer's grant missing or not valid (§ 19.4); a permit that a holder does not take, a card its server does not give (§ 27); another device's `installed` (§ 20.4); `auto` from a capped console, another console's pickup (§ 23) |
+| 403 | `forbidden`, `account_frozen`, `agreement_required` | A scope missing; an app's backup sent to a server that takes no new one (§ 9.5); telemetry none of whose uses the server makes (§ 5.10); a frozen account; a pairing without what the server requires, or a device that no longer meets it, with the member `asks` (§ 5.10); a peer's grant missing or not valid (§ 19.4); a permit that a holder does not take, a card its server does not give (§ 27); another device's `installed` (§ 20.4); `auto` from a capped console, another console's pickup (§ 23) |
 | 404 | `not_found` | |
 | 405 | `bad_request` | A method the route does not take (with `Allow`) |
 | 409 | `conflict` | An upload's offset that is not the server's (with `Upload-Offset`); a cheat set or an account that exists already (§ 10, § 5.7); an account that cannot be deleted (§ 5.7); a sync write of another generation (§ 20.4); a decision on a request no longer open (§ 11); a `client_id` used for another message (§ 5.9) or for other pickups (§ 23.2); a step a pickup cannot take (§ 23.3); a pass without a place, or with none left (§ 25.4); a card for the `peer` of another device (§ 27.5) |
-| 410 | `gone` | An expired cursor, `since` token, event id, sync revision, pairing, invitation or file id; telemetry its user stopped (§ 5.10) |
+| 410 | `gone` | An expired cursor, `since` token, event id, sync revision, pairing (with the member `pairing`, § 5.2), invitation or file id; telemetry its user stopped (§ 5.10) |
 | 412 | `precondition_failed` | A sync write whose `If-Match` is not the collection's (§ 20.4) |
 | 413 | `too_large` | A save or a chunk above the server's limit; a sync collection full (§ 20.5); a message above `limits.message_size` (§ 5.9); an app's backup above `limits.app_backup_size`, or an account full of them (§ 9.5); telemetry above `limits.telemetry_size` (§ 5.10) |
 | 416 | `bad_request` | A range outside the file (with `Content-Range: bytes */<size>`) |
@@ -6403,8 +6512,19 @@ device's own zone.
   again, alone. When its user stops: "Your games leave the lists at the next
   count, within a week."
 - Three buttons of one size: *Turn all on*, *Choose*, *No thanks*. In *Choose*,
-  every line starts at "No". Closing the screen is "later": show it once more,
-  then leave it in the settings.
+  every line starts at "No", but those the server proposes, which start at
+  "Yes" under the words "Proposed by this server", and those it requires, which
+  are locked under "Required by this server". Closing the screen is "later":
+  show it once more, then leave it in the settings.
+- Where the server requires something, show the screen before the code, and
+  call the third button what it does: *Refuse and do not connect*. Say under
+  the required lines: "This server only accepts consoles that share this.
+  Refusing sends nothing." Where the app reads none of a required section, say
+  so on its line instead of asking for it.
+- Before a required choice is stopped: "This server requires it. Stopping it
+  erases what the server has, and this app will no longer use this server."
+  When the server requires something more, name it alone, with the date from
+  which it holds consoles to it, and offer *Agree*, *Later* and *Disconnect*.
 - Ignore a button that was already held when the screen opened.
 - Where parental controls protect the app, put the screen behind their PIN.
 - When the server adds something, show the screen again with that alone.
@@ -6574,6 +6694,27 @@ device's own zone.
 - On the server, show the owner how long a withdrawn right may last beside the setting,
   and when each mirror last asked for what was withdrawn.
 
+### B.27 While a device pairs
+
+- Show the code, the fingerprint and the QR code still, and never hide them
+  behind what moves: an animation says that the console waits, not what to
+  type.
+- Say the state in words under it: "Waiting for you to enter this code on the
+  server's page", then, at `seen`, "Code entered. Approve this console on the
+  server's page", then "Connected". A ring or a bar that empties shows the
+  time left, with the minutes and seconds beside it; under a minute, say it in
+  words too.
+- Count the time by a clock that does not jump (the time since start, not the
+  date), and take the server's `expires` again at each `202` that has one.
+- At the end, stop the animation: "This code expired" or "Refused on the
+  server", with one button, *New code*. Ask for no new code without that
+  press: a console left on that screen would ask all night.
+- Where the platform lets the screen dim, keep it lit while a code is shown.
+- Honour the system's setting that reduces motion: the time left is then a
+  number alone.
+- A server's page shows the same time left for the code it was given, and,
+  once approved, whether the console collected its access.
+
 ## Annex C — The road to 1.0
 
 Not normative: what this text needs before its version 1.0, when `/v1/`
@@ -6680,6 +6821,7 @@ Each word is the one the text uses; the section after it defines it.
 - **Source**: a mirror that asks for a grant, which the server names with it (§ 19.7).
 - **Static library**: a library served as files that change only when written again (§ 21).
 - **Telemetry**: what a console tells a server about itself, for the server to read, once its user agreed (§ 5.10).
+- **Asks**: what a server's owner proposes to every device or requires of it, said in the handshake before any token; a device that refuses what is required does not pair (§ 5.10).
 - **Token**: the secret a device holds for a server, which the user can revoke from the server (§ 5.1).
 - **`uid`**: the UUID that identifies a server and never changes (§ 4.2).
 
@@ -7410,3 +7552,17 @@ None. The well-known URI suffixes `lantern` (§ 4.2), `lantern-title` and `lante
     `L-7.1-6`), `also_on` (other stores) and `credits` (whom a text or a picture comes from, `L-7.1-7`, `L-7.1-8`).
     All optional.
   - An older client ignores them. An older server gives none.
+- Next (not numbered yet): what a server asks of a device, and a pairing that says where it stands. Additions only:
+  `schema` stays 1, and no route is new.
+  - The handshake's `asks`, for every caller (`L-4.2-19`): the sections and uses of telemetry that the server proposes,
+    and those it requires (§ 5.10, `L-5.10-65` to `L-5.10-83`). A client asks before the code where something is
+    required, sends `agreed` with its pairing request, and asks for no code when its user refuses. A server refuses a
+    pairing without what it requires, `403` with the new code `agreement_required`, and may hold a device that no
+    longer meets it, but for the handshake, the account and telemetry; `held_from` gives the devices paired before a
+    date to meet what was added.
+  - `L-5.10-7` is wider by that: a line that the server proposes or requires may be shown as made, when it says so.
+  - Pairing (§ 5.2): a `202` may say `state` (`waiting`, `seen`) and the seconds left (`L-5.2-19`); a `410` may say
+    `refused` or `expired` in the member `pairing` (`L-5.2-20`); a client shows both (`L-5.2-21`). § 5.7's pairings
+    have `agreed`. Advice in Annex B.18 and B.27. Vectors: `vectors/asks.json`.
+  - An older client ignores `asks` and the body of a `202`, and cannot pair with a server that requires something. An
+    older server gives neither: a client asks once paired, and counts the time from the first `expires`.

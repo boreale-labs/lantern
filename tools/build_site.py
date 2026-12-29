@@ -107,6 +107,7 @@ DRAFTS = [
 ]
 # In § 12's table, the case of a code whose row has more cases than codes, by words of it.
 ERROR_CASES = {"key_required": "without a device key", "account_frozen": "a frozen account",
+               "agreement_required": "what the server requires",
                "maintenance": "a maintenance", "queued": "whose turn has not come"}
 
 # The specification's informative translations (site/translations/), by

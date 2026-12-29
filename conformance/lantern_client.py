@@ -1975,3 +1975,77 @@ def telemetry_plan(telemetry, history_days, agreed=None, rankings_accounts=None)
         send["sections"] = [s for s in send["sections"] if s in TELEMETRY_RANKED]
     return {"ask": ask if ask["sections"] or ask["uses"] else None,
             "send": send if set(send["uses"]) & set(TELEMETRY_MAIN) else None}
+
+
+# What a server asks for (SPEC.md § 5.10).
+
+def asks_read(asks):
+    """What a client reads of the handshake's `asks`, None where the server gives none: the choices of telemetry
+    that it requires and those it proposes, among the ones this version knows, and `older`: whether it requires one
+    that this version does not know, in telemetry or in a member that came later (L-5.10-71).
+    → {"required", "proposed", "older"}."""
+    out = {"required": [], "proposed": [], "older": False}
+    if not isinstance(asks, dict):
+        return out
+    known = TELEMETRY_SECTIONS + TELEMETRY_USES
+    for member, said in asks.items():
+        required = said.get("required") if isinstance(said, dict) else None
+        if member != "telemetry":
+            out["older"] = out["older"] or bool(required)
+            continue
+        required = required if isinstance(required, list) else []
+        proposed = said.get("proposed") if isinstance(said.get("proposed"), list) else []
+        offered = [c for c in known if c in (said.get("sections") or []) + (said.get("uses") or [])]
+        out["older"] = out["older"] or any(c not in known for c in required)
+        out["required"] = [c for c in offered if c in required]
+        out["proposed"] = [c for c in offered if c in proposed and c not in required]
+    return out
+
+
+def pairing_plan(asks, reads, answer=None):
+    """What a client does before it asks for a code (L-5.10-69 to L-5.10-72), from the handshake's `asks` (None:
+    absent), the sections its app reads, and its user's answer on the screen: the choices they accepted, an empty
+    list when they refused, None while they have not answered.
+    → {"screen": what to ask before the code, None where the server requires nothing and the client asks once
+    paired, as before: {"required", "unread" (the required sections this app does not read: not asked, no
+    refusal), "proposed", "optional", "history_days"?, "rankings_accounts"?}; "pair": whether it asks for a code
+    now; "agreed": what it sends with it, None for nothing; "why": "older" or "refused" when it never will}."""
+    said = asks_read(asks)
+    if said["older"]:
+        return {"screen": None, "pair": False, "agreed": None, "why": "older"}
+    if not said["required"]:
+        return {"screen": None, "pair": True, "agreed": None, "why": None}
+    telemetry = asks["telemetry"]
+    mine = [c for c in TELEMETRY_SECTIONS + TELEMETRY_USES
+            if (c in telemetry.get("sections", []) and c in reads) or c in telemetry.get("uses", [])]
+    needed = [c for c in said["required"] if c in mine]
+    screen = {"required": needed, "unread": [c for c in said["required"] if c not in mine],
+              "proposed": [c for c in said["proposed"] if c in mine],
+              "optional": [c for c in mine if c not in said["required"] and c not in said["proposed"]]}
+    if "history" in mine:
+        screen["history_days"] = telemetry.get("history_days")      # None: without a limit, which the screen says
+    if "rankings" in mine:
+        screen["rankings_accounts"] = telemetry.get("rankings_accounts") or 1       # absent, 1 (L-5.10-47)
+    if answer is None:
+        return {"screen": screen, "pair": False, "agreed": None, "why": None}
+    if not set(needed) <= set(answer):
+        return {"screen": screen, "pair": False, "agreed": None, "why": "refused"}
+    return {"screen": screen, "pair": True, "agreed": needed, "why": None}
+
+
+def pairing_state(status, doc, left=None):
+    """What a client shows while it polls (L-5.2-19 to L-5.2-21), from a poll's status and its body, None without
+    one, and `left`, the seconds it counts itself since the last `expires` it read.
+    → {"state": "waiting", "seen", "paired", "refused", "expired" or "ended"; "left": seconds, None once over}."""
+    doc = doc if isinstance(doc, dict) else {}
+    if status == 200:
+        return {"state": "paired", "left": None}
+    if status == 410:
+        how = doc.get("pairing")
+        return {"state": how if how in ("refused", "expired") else "ended", "left": None}
+    seconds = doc.get("expires")
+    if isinstance(seconds, int) and not isinstance(seconds, bool) and 0 <= seconds <= 600:
+        left = seconds
+    if left is not None and left <= 0:
+        return {"state": "expired", "left": None}
+    return {"state": "seen" if doc.get("state") == "seen" else "waiting", "left": left}

@@ -152,7 +152,7 @@ SAVE_KINDS = ("account", "device", "bcat", "cache", "other")
 NO_BUILD = ("3ds", "vita")      # profiles whose cheats have no build_id (Annex A.2, A.3)
 # SPEC.md § 12: the codes each status may carry.
 CODES = {400: {"bad_request", "key_required"},
-         401: {"unauthorized", "signature_required", "signature_invalid", "signature_expired", "signature_replayed"}, 403: {"forbidden", "account_frozen"},
+         401: {"unauthorized", "signature_required", "signature_invalid", "signature_expired", "signature_replayed"}, 403: {"forbidden", "account_frozen", "agreement_required"},
          404: {"not_found"}, 405: {"bad_request"}, 409: {"conflict"}, 410: {"gone"}, 412: {"precondition_failed"},
          413: {"too_large"}, 416: {"bad_request"}, 422: {"unsupported_schema", "digest_mismatch"},
          429: {"slow_down"}, 500: {"internal"}, 503: {"unavailable", "maintenance", "queued"}}
@@ -201,7 +201,9 @@ REQS = {
     "auth.missing": ["L-5.1-5"], "auth.frozen": ["L-5.1-6", "L-4.2-4"],
     "pairing.offered": ["L-5.2-1", "L-4.2-5"], "pairing.code": ["L-5.2-5", "L-5.2-6", "L-5.2-7"],
     "pairing.verify-complete": ["L-5.2-10", "L-5.2-11"], "pairing.verify-page": ["L-5.3-2"],
-    "pairing.waiting": ["L-5.2-3"], "pairing.slow-down": ["L-5.2-9"], "pairing.unknown": ["L-5.2-3"],
+    "pairing.waiting": ["L-5.2-3"], "pairing.state": ["L-5.2-19"],
+    "handshake.asks": ["L-4.2-19", "L-5.10-65", "L-5.10-66", "L-5.10-68"],
+    "pairing.agreement": ["L-5.10-73", "L-5.10-74"], "pairing.slow-down": ["L-5.2-9"], "pairing.unknown": ["L-5.2-3"],
     "pairing.key": ["L-5.4-1", "L-5.4-11", "L-5.4-12", "L-5.4-13", "L-5.4-15"], "pairing.bearer-only": ["L-5.4-1"],
     "apps.first-page": ["L-3.2-5"], "features": ["L-4.2-4", "L-4.2-7", "L-4.2-8"],
     "features.anonymous": ["L-4.2-4", "L-4.2-7"],
@@ -356,6 +358,12 @@ CLIENT_RULES = [
      "request, without a token"),
     ("4.3", ["L-4.3-7"], "Nothing is installed of a platform without a profile"),
     ("5.2", ["L-5.2-12", "L-5.2-13"], "verify_complete drawn as a QR code, the code and fingerprint beside it"),
+    ("5.2", ["L-5.2-21"], "While it waits, the state in words and the time left, counted by its own clock; a new code only "
+     "when its user asks"),
+    ("5.10", ["L-5.10-69", "L-5.10-70", "L-5.10-71", "L-5.10-72"], "Where the server requires something: asked before the "
+     "code, no code and nothing sent when refused or when the app is older, agreed sent to that server alone"),
+    ("5.10", ["L-5.10-79", "L-5.10-80", "L-5.10-81"], "Stopping what is required is said first, then nothing is called but "
+     "the handshake, the account and telemetry; each app of a shared token has its own agreement"),
     ("5.2", ["L-5.2-17"], "The user names their device; the name proposed tells two apart, never a hardware identifier"),
     ("5.3", ["L-5.3-1"], "The device shows the short fingerprint of the key it sees, next to the code"),
     ("5.3", ["L-5.3-3", "L-5.3-4"], "The key compared at pairing is pinned; a changed key fails"),
@@ -586,6 +594,12 @@ UNSEEN = {
     "L-5.1-3": "what a server keeps is inside it",
     "L-5.2-2": "the protocol has no route for it, which is what the rule says",
     "L-5.2-18": "why a server grants or refuses something is inside it",
+    "L-5.2-20": "the suite refuses no pairing, and does not wait ten minutes for one to expire",
+    "L-5.10-67": "what its owner set is known to the server alone",
+    "L-5.10-75": "the suite does not wait a day for a device to be held", "L-5.10-76": "nor sees one freed",
+    "L-5.10-77": "a server that holds no one sooner looks like one that holds no one",
+    "L-5.10-78": "the suite does not see a choice become required", "L-5.10-82": "nor a device paired before it",
+    "L-5.10-83": "the suite's token is held or not for reasons it cannot tell apart",
     "L-5.2-14": "a code is typed on the server's own page, behind its sign-in",
     "L-18.2-2": "a server stops when its owner says, not the suite",
     "L-18.4-4": "a poll waits 30 seconds at least, and keeps its place until it answers",
@@ -714,6 +728,11 @@ class Client:
         device's token and key (else the suite's own, for auth "token"); a request with a key and no token is a
         pairing's poll. `sign` False sends it unsigned; `created` and `nonce` choose the signature's."""
         u = self.origin
+        # Where the server requires something, every pairing of the suite says that it was agreed to, as a client's
+        # does once its user did (L-5.10-72), but one that says itself what was.
+        agreed = getattr(self, "agreed", None)
+        if agreed and method == "POST" and path.endswith("/v1/pairing") and isinstance(body, dict) and "agreed" not in body:
+            body = {**body, "agreed": agreed}
         cls = http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection
         kw = {"context": self.context} if u.scheme == "https" else {}
         conn = cls(u.hostname, u.port, timeout=self.timeout, **kw)
@@ -877,6 +896,8 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
         self.check("handshake.platforms", "4.3", "platforms: names, the same for every caller", self.c_platforms)
         self.check("handshake.about", "4.2", "about: the same for every caller; its icon, without a token, as a client "
                    "checks it", self.c_about)
+        self.check("handshake.asks", "5.10", "asks, where the server proposes or requires something: the same for every "
+                   "caller, and what an account reads of telemetry", self.c_asks)
         self.check("handshake.auth", "5.4", "signatures and auth: the same for every caller, offered with pairing",
                    self.c_auth)
         self.check("maintenance.said", "4.4", "A maintenance, where the handshake has one: a client can read it, and who "
@@ -908,6 +929,10 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
             self.check("pairing.verify-page", "5.3", "The approval page shows the short fingerprint of the server's "
                        "key", self.c_verify_page)
             self.check("pairing.waiting", "5.2", "Polling an unapproved pairing gives 202", self.c_pairing_waiting)
+            self.check("pairing.state", "5.2", "A 202 that has a body says the state and the seconds left to the code",
+                       self.c_pairing_state)
+            self.check("pairing.agreement", "5.10", "A server that requires something refuses a pairing without it: 403 "
+                       "agreement_required with asks, but never for a section", self.c_pairing_agreement)
             self.check("pairing.slow-down", "5.2", "Polling faster than interval gives 429 slow_down",
                        self.c_pairing_slow, level="should")
             self.check("pairing.unknown", "5.2", "An unknown poll address gives 410", self.c_pairing_unknown)
@@ -1463,6 +1488,8 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
     def c_well_known(self):
         _, doc = self.get_json("/.well-known/lantern", "handshake")
         self.hello = doc
+        # The uses alone: the suite reads no section, which is no refusal (L-5.10-74).
+        self.http.agreed = [c for c in client.asks_read(doc.get("asks"))["required"] if c in client.TELEMETRY_USES]
         if self.base is None:
             self.base = doc.get("base", "/api/lantern")
             expect(self.base.startswith("/"), f"base {self.base!r} is not a path on the origin")
@@ -1571,6 +1598,64 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
     def c_pairing_waiting(self):
         r = self.http.request("GET", self.poll_path(), auth="none")
         expect(r.status == 202, f"{r}, expected 202 while the user has not approved" + problem_detail(r))
+        self.waited = r
+
+    def c_pairing_state(self):
+        r = getattr(self, "waited", None)
+        if r is None:
+            raise Skip("no 202 was answered (pairing.waiting)")
+        if not r.body:
+            raise Skip("its 202 has no body: a client counts the time alone")
+        expect(r.is_json, f"{r}: a 202 with a body that is not JSON")
+        doc = r.json()
+        self.validate(doc, "pairing-state", str(r))
+        expect(isinstance(doc, dict) and isinstance(doc.get("expires"), int) and 0 <= doc["expires"] <= self.pair["expires"],
+               f"{r}: expires {doc.get('expires') if isinstance(doc, dict) else doc!r}, for a code that lives "
+               f"{self.pair['expires']} s")
+        expect(set(doc) <= {"schema", "state", "expires"}, f"{r}: it says more than where the pairing stands: "
+               f"{sorted(set(doc) - {'schema', 'state', 'expires'})}")
+        return f"{doc['state']}, {doc['expires']} s left"
+
+    def c_asks(self):
+        asks = self.hello.get("asks")
+        _, anon = self.get_json(self.api("/v1/"), "handshake", auth="none")
+        expect(anon.get("asks") == asks, "asks differs without a token: a device reads it before it pairs")
+        if asks is None:
+            raise Skip("the handshake has no asks: the server proposes and requires nothing")
+        said = asks.get("telemetry")
+        if not isinstance(said, dict):
+            raise Skip("asks has no telemetry")
+        offered = said["sections"] + said["uses"]
+        for key in ("required", "proposed"):
+            expect(set(said[key]) <= set(offered), f"asks.telemetry.{key} names {sorted(set(said[key]) - set(offered))}, "
+                   "which its sections and uses do not hold")
+        expect(not set(said["required"]) & set(said["proposed"]),
+               f"both required and proposed: {sorted(set(said['required']) & set(said['proposed']))}")
+        expect(not said["required"] or set(said["required"]) & set(client.TELEMETRY_MAIN),
+               "required names none of " + ", ".join(client.TELEMETRY_MAIN) + ": no document could be sent")
+        mine, limits = self.hello.get("telemetry"), self.hello.get("limits") or {}
+        if isinstance(mine, dict) and mine.get("uses"):
+            expect((said["sections"], said["uses"]) == (mine["sections"], mine["uses"]),
+                   "asks.telemetry has other sections or uses than telemetry")
+            for key, limit in (("history_days", "telemetry_history_days"), ("rankings_accounts", "rankings_accounts")):
+                expect(said.get(key) == limits.get(limit), f"asks.telemetry.{key} is {said.get(key)!r}, "
+                       f"limits.{limit} {limits.get(limit)!r}")
+        return f"{len(said['required'])} required, {len(said['proposed'])} proposed"
+
+    def c_pairing_agreement(self):
+        said = client.asks_read(self.hello.get("asks"))
+        uses = [c for c in said["required"] if c in client.TELEMETRY_USES]
+        if not uses:
+            raise Skip("the server requires nothing")
+        bare = PAIRING
+        for lacking in ([], uses[1:]):
+            r = self.http.request("POST", self.api("/v1/pairing"), auth="none", body={**bare, "agreed": lacking})
+            self.expect_problem(r, [403], {"agreement_required"})
+            self.validate(r.json(), "problem", str(r))
+            expect(r.json().get("asks") == self.hello.get("asks"), f"{r}: its asks is not the handshake's")
+        r = self.http.request("POST", self.api("/v1/pairing"), auth="none", body={**bare, "agreed": uses})
+        expect(r.status == 200, f"{r} with the required uses and no section, expected 200" + problem_detail(r))
+        return "refused without " + ", ".join(uses)
 
     def c_pairing_slow(self):
         r = self.http.request("GET", self.poll_path(), auth="none")

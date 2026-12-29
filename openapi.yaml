@@ -210,12 +210,13 @@ paths:
   /v1/pairing:
     post:
       summary: Ask to pair a device, or redeem an invitation (§ 5.2, § 5.5)
-      description: "Without a token. The user approves the code on the server's side (its verify page, verify_complete from a QR code, or an admin app), never on the device. With key, the token is bound to it (§ 5.4); a server that issues only bound tokens answers 400 key_required without one. With invitation, the pairing is approved at once; an unknown, expired, revoked or used up invitation gives 410."
+      description: "Without a token. The user approves the code on the server's side (its verify page, verify_complete from a QR code, or an admin app), never on the device. With key, the token is bound to it (§ 5.4); a server that issues only bound tokens answers 400 key_required without one. With invitation, the pairing is approved at once; an unknown, expired, revoked or used up invitation gives 410. With agreed, what its user agreed to of what the server requires (the handshake's asks, § 5.10); a server that requires something answers 403 agreement_required, with asks, to a request that lacks a use it requires."
       security: [ {} ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: "schemas/v1/pairing-request.json" } } } }
       responses:
         "200": { description: "The code to show, verify_complete for a QR code, and where to poll.", content: { application/json: { schema: { $ref: "schemas/v1/pairing-code.json" } } } }
         "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
         "410": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/Problem" }
         default: { $ref: "#/components/responses/Problem" }
@@ -227,7 +228,7 @@ paths:
       parameters: [ { name: id, in: path, required: true, schema: { type: string } }, { $ref: "#/components/parameters/SignatureInput" }, { $ref: "#/components/parameters/Signature" } ]
       responses:
         "200": { description: "Approved.", content: { application/json: { schema: { $ref: "schemas/v1/pairing-token.json" } } } }
-        "202": { description: "Still waiting for the user." }
+        "202": { description: "Still waiting for the user. It may have a body: the state (waiting, then seen once someone gave the code on the server's side) and the seconds left to the code. A 410 may say refused or expired in the member pairing of its problem.", content: { application/json: { schema: { $ref: "schemas/v1/pairing-state.json" } } } }
         "401": { $ref: "#/components/responses/Problem" }
         "410": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/Problem" }

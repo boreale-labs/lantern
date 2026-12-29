@@ -149,6 +149,12 @@ without news (180 by default), and its history --telemetry-history-days (365;
 0 without a limit). This server has no page, neither for its owner, who reads
 the file, nor for a person to read their history: a real one has both.
 Without --telemetry, what was kept is still read and erased, until none is left.
+--telemetry-required and --telemetry-proposed name the sections and uses that
+its owner requires or proposes (none by default): the handshake says them to
+every caller in `asks`, a pairing that lacks a required use gets 403
+agreement_required, and a device that no longer meets what is required gets it
+everywhere but on the handshake, its account and telemetry
+(--telemetry-held-from gives the devices paired before a time until then).
 With the use rankings, /v1/sections gives the week's rankings (SPEC.md § 6.5), of
 the games that --rankings-accounts accounts or more (5) play, have or
 downloaded, to the devices of an account.
@@ -3610,13 +3616,21 @@ class Pairing:
         self.activity = activity
         self.interval, self.expires, self.lifetime = interval, expires, lifetime
         self.pending, self.lock = {}, threading.Lock()
+        self.ended = {}     # poll address: (how it ended, until when that is remembered), for the 410 (L-5.2-20)
 
     def purge(self):
         now = time.monotonic()
         for pid in [p for p, e in self.pending.items() if e["until"] <= now]:
-            del self.pending[pid]
+            if self.pending.pop(pid)["state"] != "approved":
+                self.end(pid, "expired")
+        for pid in [p for p, (_, until) in self.ended.items() if until <= now]:
+            del self.ended[pid]
 
-    def start(self, device, scopes, key=None, waiting=True, app=None):
+    def end(self, pid, how):
+        if len(self.ended) < PENDING_LIMIT:
+            self.ended[pid] = (how, time.monotonic() + self.expires)
+
+    def start(self, device, scopes, key=None, waiting=True, app=None, agreed=None):
         """A pairing waiting for its user; `waiting` False for one an invitation approves at once."""
         with self.lock:
             self.purge()
@@ -3627,7 +3641,7 @@ class Pairing:
                 pass
             pid = "p_" + secrets.token_urlsafe(24)  # 192 bits: whoever has it collects the token
             entry = {"pid": pid, "id": "pr_" + secrets.token_urlsafe(9), "code": code, "device": device,
-                     "scopes": scopes, "key": key, "app": app, "state": "pending", "until": time.monotonic() + self.expires,
+                     "scopes": scopes, "key": key, "app": app, "agreed": agreed, "state": "pending", "until": time.monotonic() + self.expires,
                      "created": now_utc(), "expires": now_utc(self.expires), "polled": None,
                      "interval": self.interval}
             self.pending[pid] = entry
@@ -3706,12 +3720,14 @@ class Pairing:
                         entry.update(state="refused", nonce=None)
 
     def poll(self, pid):
-        """The token document once approved, None while waiting; 410 or 429 as a Problem."""
+        """The token document once approved, the state while waiting; 410 or 429 as a Problem."""
         with self.lock:
             self.purge()
             entry = self.pending.get(pid)
             if entry is None:
-                raise Problem(410, "gone", "Pairing gone", "Refused, expired, already collected or unknown.")
+                how = self.ended.get(pid)
+                raise Problem(410, "gone", "Pairing gone", "Refused, expired, already collected or unknown.",
+                              more={"pairing": how[0]} if how else None)
             now = time.monotonic()
             # interval counts from the last poll answered, never from one refused (SPEC.md § 5.2): a client that
             # waits Retry-After, the time left until then, is answered.
@@ -3721,9 +3737,13 @@ class Pairing:
             entry["polled"] = now
             if entry["state"] == "refused":
                 del self.pending[pid]
-                raise Problem(410, "gone", "Pairing refused", "The user refused this device.")
+                self.end(pid, "refused")
+                raise Problem(410, "gone", "Pairing refused", "The user refused this device.",
+                              more={"pairing": "refused"})
             if entry["state"] != "approved":
-                return None
+                # Where it stands, and the seconds left to the code (L-5.2-19): never who gave the code.
+                return {"schema": 1, "state": "seen" if entry.get("nonce") else "waiting",
+                        "expires": max(0, min(int(self.expires), math.ceil(entry["until"] - now)))}
             del self.pending[pid]
         doc = {"schema": 1, "token": entry["token"], "scopes": entry["granted"], "bound": bool(entry.get("key"))}
         if self.lifetime:
@@ -4013,6 +4033,7 @@ class Handler(BaseHTTPRequestHandler):
         if family:
             self.allow(self.account, family)
         self.closed(family, fn.__name__, query, args)
+        self.hold(family, fn.__name__)
         fn(query, *args)
 
     # Maintenance (SPEC.md § 4.4).
@@ -4243,6 +4264,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.may("telemetry"):
             doc["limits"].update(self.server.telemetry.limits())
             doc["telemetry"] = self.server.telemetry.announce()
+        asks = self.server.telemetry.asks() if self.server.accounts.pairing else None
+        if asks:        # the same for every caller, before any token (L-4.2-19)
+            doc["asks"] = asks
         if self.may("pickups"):
             doc["limits"].update(self.server.pickups.limits())
         if self.may("offline"):
@@ -5932,6 +5956,8 @@ class Handler(BaseHTTPRequestHandler):
                 doc["key"] = signatures.short_fingerprint(e["key"])
             if e.get("app"):
                 doc["app"] = e["app"]
+            if e.get("agreed"):
+                doc["agreed"] = e["agreed"]
             docs.append(doc)
         self.admin_page(docs, query, ("admin-pairings",), lambda d: (d["created"], d["id"]))
 
@@ -6081,6 +6107,12 @@ class Handler(BaseHTTPRequestHandler):
         wait = self.server.pair_limiter.hit(ip)
         if wait:
             raise slow_down(wait, "Too many pairing requests from this address.")
+        agreed, required = doc.get("agreed"), self.server.telemetry.required
+        if agreed is not None and not (isinstance(agreed, list) and all(isinstance(x, str) for x in agreed)):
+            raise bad_request("agreed is a list of sections and uses.")
+        if telemetry.lacking(required, agreed):         # before an invitation is spent (L-5.10-73)
+            raise self.agreement_required("This server only pairs a device whose user agreed to what it requires.")
+        agreed = [c for c in required if c in (agreed or [])] or None
         invitation = None
         if doc.get("invitation") is not None:
             wait = self.server.attempts.wait(ip)
@@ -6092,7 +6124,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise Problem(410, "gone", "Invitation gone", "This invitation is unknown, expired, revoked or used "
                               "up (SPEC.md § 5.5).")
         pairing = self.server.pairing
-        entry = pairing.start(device, known, key, waiting=invitation is None, app=app)
+        entry = pairing.start(device, known, key, waiting=invitation is None, app=app, agreed=agreed)
         if invitation is not None:      # approved at once, as the invitation says (SPEC.md § 5.5)
             iid, inv = invitation
             pairing.approve(entry, inv["user"], inv["scopes"], inv.get("rating_cap"), iid)
@@ -6101,6 +6133,20 @@ class Handler(BaseHTTPRequestHandler):
         self.send_doc(200, {"schema": 1, "code": code, "verify": verify, "verify_complete": f"{verify}?code={code}",
                             "poll": f"{BASE}/v1/pairing/{entry['pid']}", "interval": entry["interval"],
                             "expires": int(pairing.expires)}, {"Cache-Control": "no-store"})
+
+    def agreement_required(self, detail):
+        return Problem(403, "agreement_required", "Agreement required", detail + " An app that does not ask for it "
+                       "is older than this server: update it (SPEC.md § 5.10).", more={"asks": self.server.telemetry.asks()})
+
+    def hold(self, family, name):
+        """Raises the 403 of a device that no longer meets what the server requires (L-5.10-75), for every route
+        but the handshake, the account's and telemetry's: there its user sees, agrees again, erases or signs out."""
+        if self.record is None or name in ("handshake", "server_icon") or \
+                family in ("pairing", "account", "account.read", "telemetry"):
+            return
+        paired = datetime.fromisoformat(self.record["created"].replace("Z", "+00:00"))
+        if self.server.telemetry.holds(self.record["user"], self.device(), paired, "account" in self.record["scopes"]):
+            raise self.agreement_required("This device no longer shares what this server requires.")
 
     @staticmethod
     def device_key(value):
@@ -6122,10 +6168,7 @@ class Handler(BaseHTTPRequestHandler):
         if entry is not None and entry.get("key"):     # a pairing with a key polls signed by it (SPEC.md § 5.4)
             self.verify(entry["key"], False)
         doc = self.server.pairing.poll(pid)
-        if doc is None:
-            self.send_head(202, 0, {"Cache-Control": "no-store"})
-        else:
-            self.send_doc(200, doc, {"Cache-Control": "no-store"})
+        self.send_doc(200 if "token" in doc else 202, doc, {"Cache-Control": "no-store"})
 
     def pair_page(self, method, query=None):
         """/pair: where a user signs in, enters the console's code and approves it.
@@ -6192,6 +6235,8 @@ class Handler(BaseHTTPRequestHandler):
         app = "<p>It says it is {name} {version}.</p>".format(
             **{k: html.escape(v) for k, v in entry["app"].items()}) if entry.get("app") else ""
         ages = "".join(f'<option value="{a}">{a}</option>' for a in (3, 7, 12, 16, 18))
+        if entry.get("agreed"):
+            app += f"<p>Its user agreed to share what this server requires: {html.escape(', '.join(entry['agreed']))}.</p>"
         return self.send_page(200, f"""<p>Pair <strong>{html.escape(entry['device'])}</strong> with
 <strong>{html.escape(user['name'])}</strong>'s account, for: {html.escape(scopes)}?</p>
 {app}
@@ -6957,6 +7002,15 @@ def main(argv=None):
     p.add_argument("--rankings-accounts", type=int, default=telemetry.ACCOUNTS, metavar="N",
                    help="accounts a game needs to be in a ranking, for the use rankings: 1 or more (default "
                         f"{telemetry.ACCOUNTS})")
+    p.add_argument("--telemetry-required", metavar="CHOICES", default="",
+                   help="the sections and uses of telemetry, comma-separated, without which no device uses this "
+                        "server (SPEC.md § 5.10): a pairing that lacks one is refused. None by default")
+    p.add_argument("--telemetry-proposed", metavar="CHOICES", default="",
+                   help="those a client may show as already chosen, saying that this server proposes them. None by "
+                        "default")
+    p.add_argument("--telemetry-held-from", metavar="TIME",
+                   help="the devices paired by this time (2027-01-12T00:00:00Z) are held to what is required only "
+                        "from then")
     p.add_argument("--rate-limit", action="append", default=[], metavar="[ACCOUNT=]KIB",
                    help="send files at so many KiB per second at most, in all or to that account; each answer it slows "
                         "says so (SPEC.md § 6.7). May be given several times; none by default")
@@ -7058,6 +7112,16 @@ def main(argv=None):
     if args.telemetry is not None and (not set(uses) <= set(telemetry.USES) or not telemetry.in_effect(uses, uses)):
         p.error(f"--telemetry lists uses among {', '.join(telemetry.USES)}, one of "
                 f"{', '.join(telemetry.MAIN)} at least (SPEC.md § 5.10)")
+    def choices(text):
+        return [c.strip() for c in text.split(",") if c.strip()]
+    held_from = None
+    if args.telemetry_held_from:
+        try:
+            held_from = datetime.strptime(args.telemetry_held_from, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        except ValueError:
+            p.error("--telemetry-held-from is a time in UTC, 2027-01-12T00:00:00Z (SPEC.md § 2.3)")
+    if (args.telemetry_required or args.telemetry_proposed) and not uses:
+        p.error("--telemetry-required and --telemetry-proposed need --telemetry (SPEC.md § 5.10)")
     if not 30 <= args.telemetry_days <= 366 or args.telemetry_history_days < 0:
         p.error("--telemetry-days is 30 to 366, and --telemetry-history-days 0 or more (SPEC.md § 5.10)")
     if args.rankings_accounts < 1:
@@ -7140,7 +7204,10 @@ def main(argv=None):
                                offline_options={"lifetime": offline_lifetime or None, "peers": args.offline_peers},
                                telemetry_options={"uses": telemetry.in_effect(uses, uses), "days": args.telemetry_days,
                                                   "history_days": args.telemetry_history_days or None,
-                                                  "rankings_accounts": args.rankings_accounts},
+                                                  "rankings_accounts": args.rankings_accounts,
+                                                  "required": choices(args.telemetry_required),
+                                                  "proposed": choices(args.telemetry_proposed),
+                                                  "held_from": held_from},
                                sync=Sync(args.sync_file or Path(args.library) / ".lantern-sync.json"))
     except ValueError as e:
         p.error(str(e))

@@ -244,6 +244,51 @@ def needed(uses):
     return RANKED if set(uses) & set(MAIN) == {"rankings"} else SECTIONS
 
 
+# --- What a server asks for -----------------------------------------------
+
+GRACE = timedelta(days=1)       # that a device has to send its first entry before it may be held (L-5.10-77)
+
+
+def chosen(required, proposed, sections, uses):
+    """(`required`, `proposed`) as `asks` gives them, in the text's order; ValueError when the owner's choices do
+    not stand: one that the server does not offer, one in both, or a `required` without one of MAIN (L-5.10-68)."""
+    offered = [c for c in SECTIONS + USES if c in sections or c in uses]
+    required, proposed = list(required), list(proposed)
+    if not set(required) | set(proposed) <= set(offered):
+        raise ValueError("a choice that the server does not offer")
+    if set(required) & set(proposed):
+        raise ValueError("a choice both required and proposed")
+    if required and not set(required) & set(MAIN):
+        raise ValueError("required without one of " + ", ".join(MAIN))
+    return [c for c in offered if c in required], [c for c in offered if c in proposed]
+
+
+def lacking(required, agreed):
+    """The required uses that a pairing request's `agreed` lacks (L-5.10-73); a section never is (L-5.10-74)."""
+    agreed = agreed if isinstance(agreed, list) else []
+    return [u for u in USES if u in required and u not in agreed]
+
+
+def meets(required, entries):
+    """Whether a device meets what its server requires, by the entries that it sent last, as kept ("uses" in
+    effect, "refused", "stopped"): one at least, each with every required use and no required section refused or
+    stopped."""
+    uses, sections = [c for c in required if c in USES], [c for c in required if c in SECTIONS]
+    return bool(entries) and all(set(uses) <= set(e["uses"]) and not set(sections) & (set(e["refused"]) | set(e["stopped"]))
+                                 for e in entries)
+
+
+def held(required, entries, paired, now, held_from=None, account=True):
+    """Whether a server may hold a device (L-5.10-77, L-5.10-82, L-5.10-83): never one that meets what is required,
+    one whose token has not the scope `account`, one paired by `held_from` before that time, nor one without an
+    entry within a day of its pairing."""
+    if not required or not account or meets(required, entries):
+        return False
+    if held_from is not None and paired <= held_from and now < held_from:
+        return False
+    return bool(entries) or now - paired >= GRACE
+
+
 # --- Rankings -------------------------------------------------------------
 
 def week_of(day):
@@ -321,10 +366,14 @@ class Telemetry:
     PUBLIC = ("platform", "console", "homebrew", "received", "device", "device_id", "refused", "stopped")
 
     def __init__(self, path, load, save, sections=SECTIONS, uses=(), size=SIZE, days=DAYS, history_days=365,
-                 rankings_accounts=ACCOUNTS):
+                 rankings_accounts=ACCOUNTS, required=(), proposed=(), held_from=None):
         """`load(path)` and `save(path, document)`: the server's own, for a file with a schema. Without `uses`, the
-        owner has turned telemetry off: what is kept is still read and erased, and nothing more is taken."""
+        owner has turned telemetry off: what is kept is still read and erased, and nothing more is taken.
+        `required` and `proposed`: the choices its owner set so, none by default (L-5.10-67); `held_from`, a
+        datetime: the devices paired by then are held to what is required only from then."""
         self.path, self.save = path, save
+        self.required, self.proposed = chosen(required, proposed, sections, uses) if uses else ([], [])
+        self.held_from = held_from
         self.sections, self.uses, self.size, self.days = tuple(sections), tuple(uses), size, days
         self.history_days, self.devices, self.rankings_accounts = history_days, None, rankings_accounts
         self.lock = threading.RLock()
@@ -360,6 +409,26 @@ class Telemetry:
                 **({"telemetry_history_days": self.history_days}
                    if "history" in self.uses and self.history_days is not None else {}),
                 **({"rankings_accounts": self.rankings_accounts} if "rankings" in self.uses else {})}
+
+    def asks(self):
+        """The handshake's `asks`, for every caller; None while its owner proposes and requires nothing."""
+        if not (self.required or self.proposed):
+            return None
+        limits = self.limits()
+        said = {**self.announce(), "required": list(self.required), "proposed": list(self.proposed)}
+        for key, limit in (("history_days", "telemetry_history_days"), ("rankings_accounts", "rankings_accounts")):
+            if limit in limits:
+                said[key] = limits[limit]
+        if self.held_from is not None:
+            said["held_from"] = self.held_from.strftime("%Y-%m-%dT%H:%M:%SZ")
+        return {"telemetry": said}
+
+    def holds(self, user, device_id, paired, account=True):
+        """Whether the device is held to what the server requires (L-5.10-75): `paired`, when it was."""
+        if not self.required:
+            return False
+        entries = [e for e in self.of(user) if e["device_id"] == device_id]
+        return held(self.required, entries, paired, self.now(), self.held_from, account)
 
     # What goes by itself.
 

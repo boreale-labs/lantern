@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "type": "https://lantern.boreale.dev/errors/agreement-required",
+  "title": "Agreement required",
+  "status": 403,
+  "code": "agreement_required",
+  "detail": "This server only accepts consoles that share what it requires. Update the app if it does not ask you.",
+  "language": "en",
+  "asks": {
+    "telemetry": {
+      "sections": [
+        "system",
+        "apps",
+        "play"
+      ],
+      "uses": [
+        "view",
+        "statistics",
+        "history"
+      ],
+      "proposed": [
+        "play",
+        "statistics"
+      ],
+      "history_days": 365,
+      "held_from": "2027-01-12T00:00:00Z"
+    }
+  }
+}
