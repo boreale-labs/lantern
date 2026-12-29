@@ -316,7 +316,7 @@ class Pairing(unittest.TestCase):
         pairing = ls.Pairing(unittest.mock.Mock(issue=lambda *a, **k: "et_x"), accounts, interval=5)
         pairing.grant = lambda entry, user, scopes=None: ["library"]
         entry = pairing.start("Lea's Switch", ["library"])
-        self.assertIsNone(pairing.poll(entry["pid"]))
+        self.assertEqual(pairing.poll(entry["pid"])["state"], "waiting")
         refused = 0
         for step in range(40):              # every 3 seconds, faster than the interval of 5
             clock[0] += 3
@@ -329,7 +329,7 @@ class Pairing(unittest.TestCase):
                 self.assertLessEqual(int(p.headers["Retry-After"]), 5)
                 refused += 1
                 continue
-            if doc is not None:
+            if "token" in doc:
                 self.assertEqual(doc["token"], "et_x")
                 break
         else:

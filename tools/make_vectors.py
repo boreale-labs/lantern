@@ -41,6 +41,8 @@ decides.
   homebrew's among them;
 - messages.json: a message of the server (§ 5.9): what a client shows of it, the plain text of its
   blocks, the host of a link, and its image before it is decoded;
+- asks.json: what a server asks for (§ 5.10): what a client does before it pairs, the pairing
+  requests a server refuses, the devices it may hold; and where a pairing stands (§ 5.2);
 - telemetry.json: telemetry (§ 5.10): the minutes of a week, 0 told from what is
   not known, what a client asks its user and may send, the documents a
   server takes or refuses, and the rankings it counts;
@@ -94,7 +96,7 @@ import threading
 import types
 import zlib
 from email.message import Message
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -1696,6 +1698,102 @@ def telemetry_vectors():
             "entries": entries, "rankings": rankings}
 
 
+def asks_vectors():
+    """What a server asks for, and a pairing that says where it stands (SPEC.md § 5.10, § 5.2)."""
+    sections, uses = ["system", "apps", "play"], ["view", "statistics", "history"]
+    plain = {"sections": sections, "uses": uses, "required": [], "proposed": []}
+    asked = {**plain, "required": ["system", "view"], "proposed": ["play", "statistics"], "history_days": 365}
+    reads = ["system", "play"]      # an app that reads no list of games
+    cases = (
+        ("No asks: the client asks once paired, as before", None, reads, None),
+        ("Nothing required, something proposed: likewise", {"telemetry": {**plain, "proposed": ["play"]}}, reads, None),
+        ("Something required, no answer yet: the screen first, no code", {"telemetry": asked}, reads, None),
+        ("Accepted: what is required goes in agreed, nothing else", {"telemetry": asked}, reads,
+         ["system", "view", "play"]),
+        ("Refused: no code is asked for", {"telemetry": asked}, reads, []),
+        ("One required choice refused is a refusal", {"telemetry": asked}, reads, ["view", "play", "statistics"]),
+        ("A required section that the app does not read is no refusal",
+         {"telemetry": {**asked, "required": ["system", "apps", "view"]}}, reads, ["system", "view"]),
+        ("The app reads none of the required sections: the use alone",
+         {"telemetry": {**asked, "required": ["apps", "view"]}}, ["play"], ["view"]),
+        ("History required: the screen says for how long", {"telemetry": {**asked, "required": ["view", "history"]}},
+         reads, ["view", "history"]),
+        ("History required, without a limit", {"telemetry": {**plain, "required": ["view", "history"]}}, reads,
+         ["view", "history"]),
+        ("Rankings required, the number absent: 1",
+         {"telemetry": {"sections": ["play"], "uses": ["rankings"], "required": ["rankings"], "proposed": []}}, reads,
+         ["rankings"]),
+        ("A required choice of a later version: the app is older, no code",
+         {"telemetry": {**asked, "sections": [*sections, "controllers"], "required": ["view", "controllers"]}}, reads,
+         ["view"]),
+        ("A proposed choice of a later version is skipped",
+         {"telemetry": {**asked, "uses": [*uses, "research"], "proposed": ["research", "play"]}}, reads,
+         ["system", "view"]),
+        ("A later member that requires something: the app is older",
+         {"telemetry": plain, "sync": {"required": ["wishes"], "proposed": []}}, reads, None),
+        ("A later member that requires nothing is skipped", {"telemetry": asked, "sync": {"required": [], "proposed": ["wishes"]}},
+         reads, ["system", "view"]),
+    )
+    pairings = [{"name": n, "asks": a, "reads": r, "answer": w, **client.pairing_plan(a, r, w)} for n, a, r, w in cases]
+    required = ["system", "view", "history"]
+    requests = [{"name": n, "required": q, "agreed": a, "lacks": telemetry.lacking(q, a),
+                 "status": 403 if telemetry.lacking(q, a) else 200} for n, q, a in (
+        ("All of it", required, ["system", "view", "history"]),
+        ("Without the section, which the app may not read", required, ["view", "history"]),
+        ("Without a use", required, ["system", "view"]),
+        ("No agreed at all, as an older client sends", required, None),
+        ("More than is required", required, ["view", "history", "play", "statistics"]),
+        ("Nothing is required, nothing is sent", [], None))]
+    paired, by = datetime(2026, 12, 20, 10, 0, 0, tzinfo=timezone.utc), datetime(2027, 1, 12, tzinfo=timezone.utc)
+
+    def entry(uses=("view", "history"), refused=(), stopped=()):
+        return {"uses": list(uses), "refused": list(refused), "stopped": list(stopped)}
+
+    def stamp(moment):
+        return moment.strftime("%Y-%m-%dT%H:%M:%SZ") if moment else None
+
+    devices = [{"name": n, "required": required, "entries": e, "paired": stamp(paired), "now": stamp(now),
+                "held_from": stamp(h), "account": k, "meets": telemetry.meets(required, e),
+                "held": telemetry.held(required, e, paired, now, h, k)} for n, e, now, h, k in (
+        ("No entry, an hour after pairing: a day is given", [], paired + timedelta(hours=1), None, True),
+        ("No entry, a day later", [], paired + timedelta(days=1), None, True),
+        ("An entry with all of it", [entry()], paired + timedelta(days=3), None, True),
+        ("A section the app does not read is absent, not refused", [entry()], paired + timedelta(days=3), None, True),
+        ("A required section refused", [entry(refused=["system"])], paired + timedelta(days=3), None, True),
+        ("A required section stopped at the server", [entry(stopped=["system"])], paired + timedelta(days=3), None, True),
+        ("A required use not in effect", [entry(uses=["view"])], paired + timedelta(hours=2), None, True),
+        ("Two apps of the console, one of which lacks a use", [entry(), entry(uses=["view"])],
+         paired + timedelta(days=3), None, True),
+        ("Paired before held_from, which has not come", [entry(uses=["view"])], paired + timedelta(days=3), by, True),
+        ("held_from is past", [entry(uses=["view"])], by + timedelta(seconds=1), by, True),
+        ("A token without the scope account can send nothing: never held", [], paired + timedelta(days=30), None, False))]
+    polls = [{"name": n, "status": s, "body": b, "counted": left, **client.pairing_state(s, b, left)} for n, s, b, left in (
+        ("Waiting, as the server says it", 202, {"schema": 1, "state": "waiting", "expires": 412}, 500),
+        ("Someone gave the code", 202, {"schema": 1, "state": "seen", "expires": 300}, 301),
+        ("An older server: no body, the client counts alone", 202, None, 587),
+        ("A state of a later version is waiting", 202, {"schema": 1, "state": "signing_in", "expires": 90}, 91),
+        ("No time left by the client's own count", 202, None, 0),
+        ("A time that cannot be: the client keeps its own", 202, {"schema": 1, "state": "waiting", "expires": 86400}, 120),
+        ("Paired", 200, {"schema": 1, "token": "et_example", "scopes": ["library"], "bound": True}, 40),
+        ("Refused on the server's side", 410, {"schema": 1, "status": 410, "code": "gone", "pairing": "refused"}, 40),
+        ("Expired", 410, {"schema": 1, "status": 410, "code": "gone", "pairing": "expired"}, 0),
+        ("Gone, the server does not say how", 410, {"schema": 1, "status": 410, "code": "gone"}, 40))]
+    return doc("asks", "What a server asks for (SPEC.md § 5.10) and where a pairing stands (§ 5.2). `pairings`: from the "
+               "handshake's `asks` (null: absent), the sections that the app `reads` and its user's `answer` on the "
+               "screen (the choices accepted, an empty list when they refused, null before they answered), what a client "
+               "does before it asks for a code: the `screen` it shows first (null where it asks once paired, as before; "
+               "`unread`: the required sections that this app does not read, which are not asked and are no refusal), "
+               "whether it asks for a code (`pair`), what it sends in `agreed` (null: nothing), and `why` it never will "
+               "(`older`: the server requires a choice that this version does not know; `refused`). `requests`: the "
+               "required uses that a pairing request's `agreed` `lacks`, and the status of its answer: 403 is the code "
+               "`agreement_required`; a section never lacks. `devices`: whether a device `meets` what is `required`, by "
+               "the entries that it sent last (their uses in effect, their sections refused and stopped), and whether a "
+               "server may hold it (`held`) at `now`, paired at `paired`, with the handshake's `held_from` (null: "
+               "none) and a token that has the scope `account` or not. `polls`: what a client shows from a poll's "
+               "status, its body (null: none) and the seconds left by its own count, `counted`: `state` and `left` (null once "
+               "it is over).", pairings=pairings, requests=requests, devices=devices, polls=polls)
+
+
 def transfer_vectors():
     pace = [{"name": n, "value": v, "reads": client.read_pace(v)} for n, v in (
         ("Absent", None), ("Limited, and no more said", "limited"),
@@ -2150,7 +2248,7 @@ def everything():
             "paths": path_vectors(), "version-codes": version_vectors(), "switch-ids": switch_id_vectors(), "requires": requires_vectors(),
             "app-requires": app_requires_vectors(), "min-system": min_system_vectors(),
             "consoles": consoles_vectors(), "nup-placement": nup_vectors(), "rating-caps": cap_vectors(), "ed25519-refused": ed25519_vectors(), "encrypted-saves": e2e_vectors(), "app-backups": app_backup_vectors(),
-            "messages": message_vectors(), "telemetry": telemetry_vectors(), "transfers": transfer_vectors(), "maintenance": maintenance_vectors(),
+            "messages": message_vectors(), "telemetry": telemetry_vectors(), "asks": asks_vectors(), "transfers": transfer_vectors(), "maintenance": maintenance_vectors(),
             "queue": queue_vectors(), "companions": companion_vectors(), "offline": offline_vectors(),
             "pickups": pickup_vectors(), "links": link_vectors(),
             "grants": grant_vectors(), "sources": source_vectors(), "sync-merge": sync_vectors(), "static-layout": static_vectors(),

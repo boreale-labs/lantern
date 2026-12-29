@@ -97,7 +97,11 @@ The protocol's features, version by version, moved out of the README. [SPEC.md](
   console tells its server its system, its games and homebrew with their versions, and the minutes played each week,
   in clear, for the uses that the server names (see a console, statistics, choosing whom a message goes to, rankings,
   downloads, a history). Nothing leaves before its user agreed to each part, refusing is as easy, what is added is asked again,
-  and stopping erases. **Rankings**: the games most played, rising, most installed and most downloaded on a server,
+  and stopping erases. A server's owner may propose a part, or require it: the handshake says so before any
+  token (`asks`), a console asks its user before the code, asks for no code when they refuse, and a device that no
+  longer shares what is required is held until it does. **Pairing that says where it stands**: while a console
+  waits, the server tells whether the code was entered and how many seconds it still lives, and at the end whether
+  it was refused or expired. **Rankings**: the games most played, rising, most installed and most downloaded on a server,
   as sections that its accounts see, counted once a week from those who agreed to it and never saying who or how many;
   the server's owner chooses how many accounts a game needs, from 1, the consent screen says it, and a lower number is
   asked again. **Mirrors that ask for a grant**: a server names in a grant's answer the mirrors that serve that
