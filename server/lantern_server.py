@@ -736,9 +736,12 @@ def slow_down(wait, detail):
 
 
 def derive(app_id):
-    """(title_id, type) of a Switch app id: base ...000, update ...800, add-on otherwise."""
+    """(title_id, type) of a Switch app id: base ...000, update ...800, add-on otherwise; a Switch 2 Edition's
+    program id (04..., its lowest 13 bits 1 to 7FF) is the base of the first Switch game 01... (SPEC.md Annex A.1)."""
     n = int(app_id, 16)
     low = n & 0x1FFF
+    if n >> 56 == 0x04 and 0 < low < 0x800:
+        return f"{(n & ~0x1FFF) - (0x03 << 56):016X}", "base"
     kind = "base" if low == 0 else "update" if low == 0x800 else "dlc"
     return f"{n & ~0x1FFF:016X}", kind
 

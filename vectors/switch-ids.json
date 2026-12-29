@@ -1,0 +1,62 @@
+{
+ "schema": 1,
+ "about": "Lantern test vectors (https://lantern.boreale.dev/spec/). Fictional keys, tokens and names; MIT.",
+ "vectors": "switch-ids",
+ "description": "A Switch app_id, and the title_id and type it says when nothing else does (SPEC.md Annex A.1): base, update, add-on, and the program of a Switch 2 Edition.",
+ "cases": [
+  {
+   "name": "A first-Switch game",
+   "app_id": "01004D300C5AE000",
+   "title_id": "01004D300C5AE000",
+   "type": "base"
+  },
+  {
+   "name": "Its update",
+   "app_id": "01004D300C5AE800",
+   "title_id": "01004D300C5AE000",
+   "type": "update"
+  },
+  {
+   "name": "Its add-on",
+   "app_id": "01004D300C5AF001",
+   "title_id": "01004D300C5AE000",
+   "type": "dlc"
+  },
+  {
+   "name": "Its Switch 2 Edition",
+   "app_id": "04004D300C5AE001",
+   "title_id": "01004D300C5AE000",
+   "type": "base"
+  },
+  {
+   "name": "Another edition",
+   "app_id": "040015100B514001",
+   "title_id": "010015100B514000",
+   "type": "base"
+  },
+  {
+   "name": "A third",
+   "app_id": "0400E95004038001",
+   "title_id": "0100E95004038000",
+   "type": "base"
+  },
+  {
+   "name": "A game made for Switch 2",
+   "app_id": "0400C3F00006E000",
+   "title_id": "0400C3F00006E000",
+   "type": "base"
+  },
+  {
+   "name": "Its update",
+   "app_id": "0400C3F00006E800",
+   "title_id": "0400C3F00006E000",
+   "type": "update"
+  },
+  {
+   "name": "Its add-on",
+   "app_id": "0400C3F00006F001",
+   "title_id": "0400C3F00006E000",
+   "type": "dlc"
+  }
+ ]
+}

@@ -163,6 +163,10 @@ class Vectors(unittest.TestCase):
         for m in v["manifests"]:
             self.assertEqual(not client.manifest_problems(m["manifest"]), m["accepted"])
 
+    def test_switch_ids(self):
+        for c in vector("switch-ids")["cases"]:
+            self.assertEqual(ls.derive(c["app_id"]), (c["title_id"], c["type"]), c["name"])
+
     def test_version_codes_requires_and_caps(self):
         for c in vector("version-codes")["cases"]:
             self.assertEqual(client.version_code(c["platform"], c["version"]), c["version_code"])

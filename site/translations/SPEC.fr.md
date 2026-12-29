@@ -4,8 +4,8 @@ Seul le texte anglais fait foi. Pour la mettre à jour : traduire ce qui a
 changé dans SPEC.md depuis `commit`, puis donner ici le nouveau commit et la
 somme SHA-256 de SPEC.md à ce commit (sha256sum SPEC.md).
 language: fr
-commit: 4fc69bf56d4594abf242e4644c07b2d03ac9c66d
-sha256: 6d005fe509d3656981009f143073a3fa37de698b8d9e7b54ad1f68752128fc9e
+commit: b7d0927dd1fbd879165de2de2f270676d00225c0
+sha256: f9cb0408f8668b454bdd5bc7bf3ee2a92761e7750327e615b17f240f83214af4
 banner: Traduction informative ; seul le texte anglais fait foi.
 english: Lire le texte anglais, qui fait référence
 source: SPEC.fr.md sur GitHub
@@ -6331,7 +6331,28 @@ encore de profil (annexe A.8).
   faible à zéro. `app_id` : l'identifiant propre du paquet, de la même
   forme : le `title_id` pour le jeu de base, le `title_id` plus `800`
   (hexadécimal) pour sa mise à jour, et un identifiant propre au-dessus
-  pour un contenu additionnel.
+  pour un contenu additionnel. Une Switch 2 Edition (ci-dessous) est la
+  seule exception.
+- **Switch 2 Editions.** Une édition est un jeu de la première Switch avec son
+  pack d'amélioration, et reste ce jeu : son `title_id` est celui du jeu de la
+  première Switch (`0100…`). Le pack actif, le programme tourne sous un
+  identifiant propre : celui de ce jeu, le premier octet `01` changé en `04`,
+  plus l'index du contenu additionnel du pack. Un paquet qui le contient donne
+  cet identifiant, comme `04004D300C5AE001` pour le jeu `01004D300C5AE000`.
+  - Un identifiant de cette forme commence par `04` et ses 13 bits de poids
+    faible valent de 1 à `7FF` (hexadécimal). Un serveur DOIT donner à une app
+    dont l'`app_id` a cette forme le `title_id` obtenu en changeant le premier
+    octet en `01` et en mettant à zéro les 13 bits de poids faible. [L-A.1-6]
+    Une telle app est un jeu `base` ; `04` à la place de `01` seul (13 bits à
+    zéro) n'est pas de cette forme : un jeu fait pour la Switch 2 a un tel
+    identifiant, et c'est son `title_id`.
+  - Les mises à jour et contenus additionnels du jeu gardent les identifiants
+    qu'ils ont sur la première Switch ; le pack lui-même, quand c'est un paquet
+    à part, est l'un de ses contenus additionnels.
+  - `schema` reste à 1 et `title_id` garde sa forme : un client d'un brouillon
+    antérieur liste une telle app comme une autre. Le schéma d'une app est élargi,
+    pour le seul `app_id` d'une app `base` : un serveur d'un brouillon antérieur
+    la refuse. Vecteurs : `vectors/switch-ids.json`.
 - **Types** : `base`, `update`, `dlc`. Une mise à jour est un paquet à part.
 - **Versions.** `version_code` : la version entière du titre, telle que le
   système la lit (`196608` pour `v196608`) ; `version_name` : la version
@@ -8241,3 +8262,9 @@ Aucun. Les suffixes d'URI bien connue `lantern` (§ 4.2), `lantern-title` et `la
   - Vecteurs : `vectors/peer-links.json`.
   - Un client plus ancien n'y cherche jamais. Un pair plus ancien qui parle HTTP en clair sur un tel lien est
     refusé par un client de cette version.
+- À venir (pas encore numéroté) : les Switch 2 Editions, pour la Switch. `schema` reste à 1.
+  - Annexe A.1 : l'identifiant de programme d'une édition (`04…001`) est un jeu `base` sous le `title_id` du jeu
+    de la première Switch (`L-A.1-6`), alors qu'il se lisait comme un contenu additionnel d'un jeu qui n'existe
+    pas. Vecteurs : `vectors/switch-ids.json`.
+  - Le schéma d'une app est élargi : l'`app_id` d'une app `base` peut être celui d'une édition.
+  - Un client plus ancien liste une telle app comme une autre.

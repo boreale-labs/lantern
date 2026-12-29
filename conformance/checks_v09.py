@@ -36,9 +36,12 @@ def bind(**names):
 
 
 def derive_switch(app_id):
-    """(title_id, type) of a Switch app id (Annex A.1): base ...000, update ...800, add-on otherwise."""
+    """(title_id, type) of a Switch app id (Annex A.1): base ...000, update ...800, add-on otherwise; a Switch 2
+    Edition's program id (04..., its lowest 13 bits 1 to 7FF) is the base of the first Switch game 01..."""
     n = int(app_id, 16)
     low = n & 0x1FFF
+    if n >> 56 == 0x04 and 0 < low < 0x800:
+        return f"{(n & ~0x1FFF) - (0x03 << 56):016X}", "base"
     return f"{n & ~0x1FFF:016X}", "base" if low == 0 else "update" if low == 0x800 else "dlc"
 
 
@@ -170,6 +173,16 @@ class Nine:
         if app["platform"] == "switch" and re.fullmatch(r"[0-9A-F]{16}", app_id):
             return derive_switch(app_id)
         return None
+
+    def c_switch2_edition(self):
+        editions = [a for a in self.library()
+                    if a["platform"] == "switch" and re.fullmatch(r"04[0-9A-F]{14}", a["app_id"])
+                    and 0 < int(a["app_id"], 16) & 0x1FFF < 0x800]
+        if not editions:
+            raise Skip("no Switch 2 Edition in the library")
+        wrong = [f"{a['app_id']} under {a['title_id']}" for a in editions
+                 if a["title_id"] != derive_switch(a["app_id"])[0]]
+        expect(not wrong, f"not under the first Switch game's title_id: {', '.join(wrong[:5])}")
 
     def c_missing_includes(self):
         platform, apps = self.variant_library("includes")
