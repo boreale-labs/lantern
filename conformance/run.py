@@ -298,7 +298,7 @@ REQS = {
     "account.offered": ["L-5.8-1"], "account.view": ["L-5.8-2", "L-5.8-4"],
     "account.devices": ["L-5.8-3", "L-5.8-4"], "account.activity": ["L-5.8-12"], "account.device": ["L-5.8-5"],
     "account.download": ["L-5.8-11"], "account.sign-out": ["L-5.8-6"],
-    "account.own": ["L-5.8-3", "L-5.8-7", "L-5.8-13", "L-5.8-14"],
+    "account.own": ["L-5.8-3", "L-5.8-7", "L-5.8-13", "L-5.8-14", "L-5.11-1", "L-5.11-3", "L-5.11-7", "L-5.11-8", "L-5.11-9", "L-5.11-13"],
     # Messages (checks_messages.py).
     "messages.limits": ["L-5.9-18"], "messages.list": ["L-5.9-19", "L-5.9-25", "L-5.9-51"], "messages.refused": ["L-5.9-6"],
     "messages.write": ["L-5.9-4", "L-5.9-5", "L-5.9-7", "L-5.9-9", "L-5.9-10", "L-5.9-11", "L-5.9-12"],
@@ -371,6 +371,8 @@ CLIENT_RULES = [
     ("5.4", ["L-5.4-14", "L-5.4-16"], "A client signs with ed25519, and pairs again with it when another algorithm is refused"),
     ("5.4", ["L-5.4-4", "L-5.4-5"], "The private key stays on the device, where the system protects keys"),
     ("5.4", ["L-5.4-8"], "A stale signature is signed again once, at the server's Date"),
+    ("5.11", ["L-5.11-5", "L-5.11-6"], "A suspension's reason shown as plain text, as the server's words"),
+    ("5.4", ["L-5.4-17", "L-5.4-18"], "A device pairing again with a server sends the same key, to that server alone"),
     ("5.7", ["L-5.7-5"], "An admin app shows each waiting pairing's code and the server's fingerprint"),
     ("5.8", ["L-5.8-8", "L-5.8-9"], "Signing out asks the server, then erases the token and the key whatever it "
      "answers, and says when the access may remain"),
@@ -529,6 +531,11 @@ CLIENT_RULES = [
 ]
 # A server's rules the suite cannot see from outside, and why.
 UNSEEN = {
+    "L-5.11-2": "what an operator wrote a reason for is known to them alone",
+    "L-5.11-4": "the suite does not wait for a suspension to end",
+    "L-5.11-10": "the suite writes no button to the account it suspends",
+    "L-5.11-11": "suspending one device is each server's own means",
+    "L-5.11-12": "a server's approval page is its own",
     "L-7.1-7": "where a sheet's texts and pictures come from is known to the server alone",
     "L-26-1": "what two owners agreed on is known to them alone", "L-26-2": "as is where a server heard of another",
     "L-26.1-2": "who has an account on another server is not the suite's to know",
@@ -916,7 +923,7 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
         self.check("auth.basic-refused", "5.1", "HTTP Basic is refused: 401 with a Bearer challenge",
                    self.c_basic)
         self.check("auth.missing", "5.1", "A private server answers 401 without a token", self.c_missing)
-        self.check("auth.frozen", "4.2", "A frozen account: every feature but pairing at 0, 403 account_frozen",
+        self.check("auth.frozen", "4.2", "A frozen account: every feature but pairing and messages at 0, 403 account_frozen",
                    self.c_frozen)
         mine = self.features(self.hello)
         self.check("pairing.offered", "5.2", "A private server offers pairing, to every caller alike",
@@ -1555,7 +1562,7 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
     def c_frozen(self):
         if self.hello["account"]["state"] != "frozen":
             raise Skip("the account is not frozen")
-        on = [f for f, v in self.features(self.hello).items() if v and f not in ("pairing", "signatures")]
+        on = [f for f, v in self.features(self.hello).items() if v and f not in ("pairing", "signatures", "messages")]
         expect(not on, f"features still offered: {', '.join(on)}")
         r = self.http.request("GET", self.api("/v1/apps?page_size=1"))
         self.expect_problem(r, [403], {"account_frozen"})

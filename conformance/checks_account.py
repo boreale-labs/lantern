@@ -255,10 +255,12 @@ class Account:
         expect(r.status == 204, f"{r}, expected 204" + problem_detail(r))
         left = self.account_list("activity", token, seed)
         expect(not left, f"{len(left)} item(s) left after DELETE")
-        r = self.http.request("PATCH", user, body={"schema": 1, "state": "frozen"})
+        reason = "Lantern conformance"
+        r = self.http.request("PATCH", user, body={"schema": 1, "state": "frozen", "suspension": {"reason": reason}})
         expect(r.status == 200, f"{r}, expected 200" + problem_detail(r))
         self.expect_problem(self.http.request("GET", self.api("/v1/account"), token=token, seed=seed), [403],
                             {"account_frozen"})
+        self.check_suspended(user, token, seed, reason)
         r = self.http.request("DELETE", self.api("/v1/account/devices/current"), token=token, seed=seed)
         expect(r.status == 204, f"{r}: a frozen account's device signing out, expected 204" + problem_detail(r))
         after = self.http.request("GET", self.api("/v1/"), token=token, seed=seed)
@@ -266,3 +268,21 @@ class Account:
         r = self.http.request("PATCH", user, body={"schema": 1, "state": "active"})
         expect(r.status == 200, f"{r}, expected 200" + problem_detail(r))
         return f"{name}: its device and activity alone, erased; frozen: 403, but signed out (204, then 401)"
+
+    def check_suspended(self, user, token, seed, reason):
+        """A suspended token's handshake (§ 5.11): its reason, and nothing open but messages."""
+        hello = self.http.request("GET", self.api("/v1/"), token=token, seed=seed).json()
+        expect(hello["account"]["state"] == "frozen", f"account.state {hello['account']['state']!r} once frozen")
+        said = hello["account"].get("suspension")
+        on = [f for f, v in self.features(hello).items() if v and f not in ("pairing", "signatures", "messages")]
+        expect(not on, f"features offered to a suspended token: {', '.join(on)}")
+        messages = self.http.request("GET", self.api("/v1/messages"), token=token, seed=seed)
+        if self.features(hello)["messages"]:
+            expect(messages.status == 200, f"{messages}, expected 200" + problem_detail(messages))
+        else:
+            self.expect_problem(messages, [403, 404], {"account_frozen", "forbidden", "not_found"})
+        if said is None:        # `suspension` is the server's to give
+            return
+        expect(said.get("reason") == reason, f"suspension.reason {said.get('reason')!r}, {reason!r} was written")
+        r = self.http.request("PATCH", user, body={"schema": 1, "state": "frozen", "suspension": {"reason": "x" * 513}})
+        self.expect_problem(r, [400], {"bad_request"})

@@ -463,9 +463,11 @@ without a token. [L-4.2-1]
   (§ 4.4).
 - `pages`, optional: the pages that a web site may link to, `title` and `share` (§ 24). It MUST be the same for
   every caller; [L-4.2-18] a reader skips a name it does not know.
-- `account.state`: `anonymous` (no token), `active`, or `frozen` (the
-  account exists but may do nothing; `motd` says why). Without a token, the
+- `account.state`: `anonymous` (no token), `active`, or `frozen` (this
+  access is suspended, § 5.11). Without a token, the
   handshake MUST answer `200` with `account.state` `anonymous`. [L-4.2-3]
+- `account.suspension`, optional, with `frozen` alone: why the access is
+  suspended and until when (§ 5.11).
 - `account.scopes`: what this caller may do: `library`, `saves`,
   `cheats`, `cheats.write`, `requests`, `admin`, `sync.read`, `sync.write`,
   `account`, `messages`, `app_backups`, `pickups`. `library` covers every read of the catalogue: apps, titles and
@@ -512,7 +514,8 @@ without a token. [L-4.2-1]
 - A call without a token to a private server returns the document with
   `account.state` `anonymous` and every feature at 0 but `pairing` and
   `signatures`, so a client can show the server's name and pair. A frozen
-  account's handshake has every feature at 0 but those two. A wrong token
+  account's handshake has every feature at 0 but those two, and `messages`
+  where the server keeps them open (§ 5.11). A wrong token
   MUST give `401` here as elsewhere (§ 5.1): only its absence gives that
   document. [L-4.2-6]
 - A route of a family at 0 MUST answer `404` (the server does not offer it)
@@ -704,7 +707,7 @@ Advice in Annex B.21. Test vectors: `vectors/maintenance.json`.
   `error="invalid_token"` when a token was sent). So does an
   `Authorization` of another scheme. [L-5.1-5] A valid token without the
   scope MUST give `403` `forbidden`; one of a frozen account, `403`
-  `account_frozen`. [L-5.1-6]
+  `account_frozen`, but on the routes that § 5.11 leaves open. [L-5.1-6]
 - A token never holds a scope its account does not hold: an account's
   scopes cut back, its tokens' are too.
 - A public server answers calls without a token, as the account
@@ -835,8 +838,15 @@ own.
 **At pairing.** The device makes an Ed25519 key pair (RFC 8032) for this
 server, keeps its private key with the token, and sends the public key with
 its pairing request, `"key": {"alg": "ed25519", "public_key": "<base64 of
-its 32 bytes>"}`. The server binds the token it issues to that key. A
-device that pairs again makes a new key.
+its 32 bytes>"}`. The server binds the token it issues to that key.
+
+**Pairing again.** A client keeps the key it made for a server after the
+token is gone, so that a suspension is not lifted by pairing again
+(§ 5.11). A device that pairs again with that server SHOULD send the same
+key. [L-5.4-17] A client MUST NOT use one key for two servers: it reuses a
+key only for the server it made it for, the same `uid` reached at the same
+origin or with the server's key it pinned there (§ 5.3). [L-5.4-18] Erasing
+the app's data erases it, and the next pairing makes a new one.
 
 - A server that issues tokens MUST offer this feature: it takes `key` at
   pairing, binds the token to it, and checks the signatures below; its
@@ -1067,7 +1077,7 @@ with `cursor` and `page_size`.
 |---|---|
 | `GET <base>/v1/admin/users` | The accounts: `{"name":"lea", "state":"active", "scopes":["library","saves"], "devices":2, "created":"…"}`. |
 | `POST <base>/v1/admin/users` | `{"schema":1, "name":"sam", "scopes":["library"]}` → `201` the account; `409` `conflict` when the name is taken. |
-| `PATCH <base>/v1/admin/users/{name}` | `{"schema":1, "state":"frozen"}`, or `"active"`, and `scopes` → `200` the account. |
+| `PATCH <base>/v1/admin/users/{name}` | `{"schema":1, "state":"frozen"}`, or `"active"`, and `scopes` → `200` the account. With `"frozen"`, `suspension` (§ 5.11). |
 | `DELETE <base>/v1/admin/users/{name}?confirm=<name>` | Deletes the account → `204`: its devices, invitations and waiting pairings, its save backups, its apps' backups, requests, sync data, activity, messages, telemetry and pickups. |
 | `GET <base>/v1/admin/devices?user=` | The devices, one token each: `{"id":"d_…", "user":"lea", "device":"Lea's Switch", "scopes":[…], "created":"…", "bound":true, "key":"<short fingerprint>", "rating_cap":{…}, "invitation":"i_…", "expires":"…"}`, and, when the server knows them, `app` (§ 5.2) and `last_used` (§ 5.8). |
 | `DELETE <base>/v1/admin/devices/{id}` | Revokes the device's token → `204`. |
@@ -1088,7 +1098,7 @@ with `cursor` and `page_size`.
 - A server MUST NOT return a token, a hash of one, a password or its hash
   in any document of this family. [L-5.7-2]
 - A device revoked or an account frozen MUST lose its access at once, on
-  its next request. [L-5.7-3]
+  its next request, but for what § 5.11 leaves a suspended one. [L-5.7-3]
 - An approval MUST grant at most the scopes the device asked for and its
   account holds; `user` is the admin's own account when absent, and
   `scopes` those asked for. [L-5.7-4]
@@ -1191,8 +1201,9 @@ does. `current` is `true` on the caller's, and absent from the others.
   [L-5.8-7] Nothing of the account is erased: its backups, its requests and
   its sync data stay; only the telemetry this device sent goes (§ 5.10).
 - A client that signs out MUST ask the server first, whatever
-  `features.account` says, then erase its token and its private key whatever
-  the answer, or without one. [L-5.8-8] Unless it got `204` (or `401`: the
+  `features.account` says, then erase its token whatever
+  the answer, or without one. [L-5.8-8] It keeps the key it made for that
+  server (§ 5.4). Unless it got `204` (or `401`: the
   token was already dead), it SHOULD tell its user that the access still
   exists on the server, and where to remove it. [L-5.8-9] What is installed
   on the device, and its saves, do not change.
@@ -2104,6 +2115,83 @@ to it here.
 Test vectors: `rankings` of `vectors/telemetry.json`.
 
 No event tells of telemetry, and it is not in the account's activity.
+
+### 5.11 Suspension
+
+Whoever runs a server may suspend an access and lift the suspension later:
+a whole account (`state` `frozen`, § 5.7), or, by the server's own means,
+one device of it. Both read the same on the wire: the handshake gives
+`account.state` `frozen`, and a route that needs the access answers `403`
+`account_frozen`. A device lost or given away is revoked, not suspended.
+
+**What it says.** The handshake of a suspended token, and the account in
+§ 5.7, may give `suspension`:
+
+```json
+{"of": "device", "reason": "Back after the holidays.", "language": "en",
+ "until": "2026-12-07T00:00:00Z"}
+```
+
+- `of`: `account` or `device`, what is suspended. A client reads a value it
+  does not know as `account`.
+- `reason`, optional: what the person who runs the server wrote for the one
+  suspended; `language`, optional, the language they wrote it in.
+- `until`, optional: when the server will lift the suspension by itself. A
+  client shows it as a date, and reads the handshake to know whether it has
+  been lifted: a console's clock may be wrong.
+
+The rules:
+
+- A server MUST give `suspension` only to a token whose access it suspends,
+  and in the administration API (§ 5.7). [L-5.11-1]
+- A server MUST put in `reason` only what its operator wrote to be read by
+  that person: never a private note, a log line, another person's name or
+  an address. [L-5.11-2]
+- `reason` is plain text of 512 bytes of UTF-8 at most, with a line feed as
+  its only control character: a server MUST refuse another with `400`.
+  [L-5.11-3]
+- A server that gives an `until` MUST lift the suspension at that time.
+  [L-5.11-4]
+- A client SHOULD show the reason, as the server's words and not its own.
+  [L-5.11-5] It MUST show it as plain text, bounded, and open no address in
+  it unless its user asks. [L-5.11-6]
+- A server SHOULD also give the reason as the `detail` of its
+  `account_frozen` errors, for a client that predates `suspension`.
+  [L-5.11-7]
+
+**Messages stay open.** A suspended person may still have to ask why, or
+answer. A server that has messages (§ 5.9) SHOULD keep them open to a
+suspended token that holds the scope `messages`, unless its operator closed
+them for that suspension. [L-5.11-8] Then `features.messages` is above 0 in
+its handshake, with the message limits, and the account's routes of § 5.9
+answer as for an active one, their limits included.
+
+- A server MUST open nothing else to a suspended token than the handshake,
+  signing out (§ 5.8) and, where it keeps them open, the account's messages:
+  every other feature stays at 0, the administration routes of an
+  administrator's account and the event stream included. [L-5.11-9]
+- A server MUST treat a suspended token as one without the scope `library`
+  in its messages, and leave out every button but `answer` and `link`.
+  [L-5.11-10]
+
+A client offers the messages of a suspended access when `features.messages`
+says so. It has no event stream: it reads them when its user opens them.
+
+**Pairing again.** A suspension of one device holds its key.
+
+- A server MUST NOT pair a device whose key is that of a suspended one, by
+  an approval or by an invitation, whatever the account, while the
+  suspension lasts, even after that device signed out. [L-5.11-11] It
+  answers the approval with `409` `conflict` in § 5.7, and the pairing with
+  an invitation with `403` `account_frozen`.
+- A key proves only that a device kept it: an app whose data was erased, or
+  a changed one, makes another. A server's approval page SHOULD warn
+  whoever approves a pairing that the chosen account is suspended, or has a
+  suspended device. [L-5.11-12]
+
+Lifting a suspension gives back what the token had, and no more: the client
+reads the handshake again. A server MUST erase `suspension`, its reason
+with it, when it lifts it. [L-5.11-13]
 
 ## 6. Library (feature `library`)
 
@@ -7340,6 +7428,14 @@ None. The well-known URI suffixes `lantern` (§ 4.2), `lantern-title` and `lante
   - `includes` says what a `nup` holds. No new platform: a `nup` is a `switch`
     app, and Switch 2 games use the same ids.
   - Vectors: `vectors/app-requires.json`, `vectors/nup-placement.json` (the names and the parts).
+- Next (not numbered yet): suspension (§ 5.11). `schema` stays 1.
+  - `account.suspension` in the handshake and in the administration API:
+    what is suspended, why, until when.
+  - A suspended access may keep its messages, and nothing else (`L-5.11-8`
+    to `L-5.11-10`); before, it had every feature at 0.
+  - A client keeps its device key per server, after signing out too, and
+    sends it again (`L-5.4-17`, `L-5.4-18`); `L-5.8-8` no longer erases it.
+    A server pairs no key of a suspended device (`L-5.11-11`).
 - Next (not numbered yet): who runs a server, and one's own account. Additions only:
   `schema` stays 1.
   - `about` in the handshake (§ 4.2, `L-4.2-11` to `L-4.2-17`): the server's provider, text, icon,
