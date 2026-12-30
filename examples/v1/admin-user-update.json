@@ -1,4 +1,9 @@
 {
   "schema": 1,
-  "state": "frozen"
+  "state": "frozen",
+  "suspension": {
+    "reason": "Back after the holidays.",
+    "language": "en",
+    "until": "2026-12-07T00:00:00Z"
+  }
 }

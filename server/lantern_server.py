@@ -471,6 +471,7 @@ SYNC_COLLECTIONS = ("wishes", "installed")
 SYNC_ITEMS = 10000      # limits.sync_items
 SYNC_WRITE = 1000       # items in one write (SPEC.md § 13)
 TOMBSTONE_DAYS = 30     # deletions kept at least this long (SPEC.md § 20.5)
+UTC_TIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")   # until (SPEC.md § 5.11)
 UPDATED = re.compile(r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d{1,3})?Z$")
 # End-to-end encrypted saves (SPEC.md § 9.4).
 E2E_SCHEME = "lantern-save-e2e-1"
@@ -2816,7 +2817,7 @@ class Accounts:
             return None
         user = dict(base or {"name": name, "scopes": [], "state": "active"})
         if isinstance(extra, dict):
-            user.update({k: extra[k] for k in ("scopes", "state", "created") if k in extra})
+            user.update({k: extra[k] for k in ("scopes", "state", "created", "suspension") if k in extra})
         return user
 
     def names(self):
@@ -2845,13 +2846,17 @@ class Accounts:
             self.store.save_state()
         return self.get(name)
 
-    def update(self, name, state=None, scopes=None):
+    def update(self, name, state=None, scopes=None, suspension=None):
         with self.store.lock:
             if self.get(name) is None:
                 raise not_found("No such account.")
             entry = self.changes().setdefault(name, {})
             if state is not None:
                 entry["state"] = state
+                if state == "frozen":
+                    entry["suspension"] = dict(suspension or {})
+                else:
+                    entry.pop("suspension", None)       # its reason with it (L-5.11-13)
             if scopes is not None:
                 entry["scopes"] = list(scopes)
             self.store.save_state()
@@ -2880,11 +2885,65 @@ class Accounts:
             raise unauthorized(CHALLENGE + ', error="invalid_token"', "Unknown, revoked or expired token.")
         mine = self.scopes(user)
         scopes = [s for s in record.get("scopes", []) if s in mine]
-        state = "frozen" if user.get("state") == "frozen" else "active"
+        state = "frozen" if frozen(user) else "active"
         account = {"name": clip(user["name"]), "state": state, "scopes": scopes, "bound": bool(record.get("key"))}
+        if state == "frozen":
+            account["suspension"] = suspension_of(user)
         if isinstance(record.get("rating_cap"), dict):
             account["rating_cap"] = record["rating_cap"]
         return account, record
+
+
+# --- Suspension (SPEC.md § 5.11) ---------------------------------------------
+
+REASON_SIZE = 512
+
+
+def frozen(user):
+    """Whether the account is suspended now: a suspension with an `until` ends by itself (L-5.11-4)."""
+    if user.get("state") != "frozen":
+        return False
+    until = (user.get("suspension") or {}).get("until")
+    return not (isinstance(until, str) and until <= now_utc())
+
+
+def suspension_of(user):
+    """`account.suspension` of a suspended account: what its operator wrote for it to read, and no more."""
+    kept = user.get("suspension") or {}
+    return {"of": "account", **{k: kept[k] for k in ("reason", "language", "until") if kept.get(k)}}
+
+
+def messages_open(user):
+    """Whether a suspended account keeps its messages: yes, unless its operator closed them (L-5.11-8)."""
+    return (user.get("suspension") or {}).get("messages") is not False
+
+
+def suspension_field(value):
+    """The `suspension` an administrator gives with `state: frozen`; 400 on another form (L-5.11-3)."""
+    if not isinstance(value, dict):
+        raise bad_request("suspension is an object (SPEC.md § 5.11).")
+    out = {}
+    reason = value.get("reason")
+    if reason is not None:
+        if not (isinstance(reason, str) and reason.strip() and len(reason.encode()) <= REASON_SIZE
+                and not any(c != "\n" and unicodedata.category(c) == "Cc" for c in reason)):
+            raise bad_request(f"reason is a text of 1 to {REASON_SIZE} bytes, a line feed its only control character.")
+        out["reason"] = reason
+    language = value.get("language")
+    if language is not None:
+        if not (isinstance(language, str) and LANGUAGE_TAG.match(language)):
+            raise bad_request("language is a language tag.")
+        out["language"] = language
+    until = value.get("until")
+    if until is not None:
+        if not (isinstance(until, str) and UTC_TIME.match(until) and until > now_utc()):
+            raise bad_request("until is a time to come, 2026-12-07T00:00:00Z.")
+        out["until"] = until
+    if value.get("messages") is not None:
+        if not isinstance(value["messages"], bool):
+            raise bad_request("messages is true or false.")
+        out["messages"] = value["messages"]
+    return out
 
 
 # --- Sync (SPEC.md § 20) ------------------------------------------------------
@@ -4174,7 +4233,15 @@ class Handler(BaseHTTPRequestHandler):
                 "sections", "pickups", "offline")):       # its rankings are the accounts' (L-5.10-55)
             raise unauthorized(CHALLENGE, "This server asks for a token: pair this device first.")
         if account["state"] == "frozen":
-            raise Problem(403, "account_frozen", "Account frozen", "This account may do nothing for now.")
+            user = self.server.accounts.get(account["name"]) or {}
+            if not (family == "messages" and messages_open(user)):       # L-5.11-9
+                why = account.get("suspension") or {}
+                # The operator's own words, never replaced by a translation of the server's (L-5.11-7)
+                said = {"detail": why["reason"]} if "reason" in why else {}
+                if said and "language" in why:
+                    said["language"] = why["language"]
+                raise Problem(403, "account_frozen", "Account frozen", "This account may do nothing for now.",
+                              more=said)
         if family == "events":      # SPEC.md § 18: offered to whoever may read one kind of event
             if not set(EVENT_SCOPES.values()) & set(account["scopes"]):
                 raise Problem(403, "forbidden", "Forbidden", "This account may read no event.")
@@ -5208,8 +5275,10 @@ class Handler(BaseHTTPRequestHandler):
     def user_doc(self, user):
         accounts = self.server.accounts
         devices = sum(1 for _, r in self.server.tokens.devices() if r.get("user") == user["name"])
-        doc = {"name": user["name"], "state": "frozen" if user.get("state") == "frozen" else "active",
+        doc = {"name": user["name"], "state": "frozen" if frozen(user) else "active",
                "scopes": accounts.scopes(user), "devices": devices}
+        if frozen(user):
+            doc["suspension"] = {**suspension_of(user), "messages": messages_open(user)}
         if isinstance(user.get("created"), str):
             doc["created"] = user["created"]
         return doc
@@ -5246,7 +5315,13 @@ class Handler(BaseHTTPRequestHandler):
             raise bad_request("Give state (active or frozen), scopes, or both.")
         if state is not None and state not in ("active", "frozen"):
             raise bad_request("state is active or frozen.")
-        user = self.server.accounts.update(name, state, None if scopes is None else self.scopes_field(scopes))
+        suspension = doc.get("suspension")
+        if suspension is not None:
+            if state != "frozen":
+                raise bad_request("suspension comes with state: frozen (SPEC.md § 5.11).")
+            suspension = suspension_field(suspension)
+        user = self.server.accounts.update(name, state, None if scopes is None else self.scopes_field(scopes),
+                                           suspension)
         self.send_doc(200, {"schema": 1, **self.user_doc(user)})
 
     # One's own account (SPEC.md § 5.8).
@@ -5476,6 +5551,8 @@ class Handler(BaseHTTPRequestHandler):
                             **{k: image[k] for k in ("type", "width", "height", "size")}}
         actions = [] if "actions" not in messages.offered else [
             a for a in (self.action_doc(a, m, admin) for a in m.get("actions", ())) if a]
+        if self.account["state"] == "frozen":      # a suspended device opens and gets nothing (L-5.11-10)
+            actions = [a for a in actions if a["kind"] in ("answer", "link")]
         if actions:
             out["actions"] = actions
         if "targets" in m:
@@ -5740,12 +5817,12 @@ class Handler(BaseHTTPRequestHandler):
         if wait:
             return page(429, "<p>Too many attempts; try again later.</p>", headers={"Retry-After": str(wait)})
         user = self.server.accounts.sign_in(field("name"), field("password"))
-        frozen = user is not None and user.get("state") == "frozen"
+        held = user is not None and frozen(user)
         if user is None:
             self.server.attempts.record(ip)
-        if user is None or frozen or "library" not in self.server.accounts.scopes(user):
+        if user is None or held or "library" not in self.server.accounts.scopes(user):
             return page(403, links.sign_in("Wrong name or password." if user is None else "This account is frozen."
-                                           if frozen else "This account has no games here."))
+                                           if held else "This account has no games here."))
         return (self.link_share if share else self.link_title)(asked, user, page)
 
     def link_open(self, share, asked, page):
@@ -5783,7 +5860,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def link_leave(self, what, consoles, page):
         user = self.server.accounts.get(what["user"])
-        if user is None or user.get("state") == "frozen" or not self.server.pickups_offered \
+        if user is None or frozen(user) or not self.server.pickups_offered \
                 or not {"library", "pickups"} <= set(self.server.accounts.scopes(user)):
             return page(403, "<p>This account may not leave a game.</p>")
         consoles = list(dict.fromkeys(consoles))
@@ -6221,7 +6298,7 @@ class Handler(BaseHTTPRequestHandler):
         if user is None:
             self.server.attempts.record(ip)
             return self.send_page(403, self.pair_form("Wrong name or password."))
-        if user.get("state") == "frozen":
+        if frozen(user):
             return self.send_page(403, self.pair_form("This account is frozen."))
         entry = pairing.by_code(form.get("code", ""))
         if entry is None:
