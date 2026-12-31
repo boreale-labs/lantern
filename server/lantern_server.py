@@ -149,6 +149,11 @@ without news (180 by default), and its history --telemetry-history-days (365;
 0 without a limit). This server has no page, neither for its owner, who reads
 the file, nor for a person to read their history: a real one has both.
 Without --telemetry, what was kept is still read and erased, until none is left.
+--service-required and --service-proposed name the services (app_backups,
+saves) that its owner requires or proposes (SPEC.md § 5.12, none by default),
+said in `asks.services`; a pairing that asks the scope of a required one without
+naming it in agreed_services gets 403 agreement_required. --saves-closed takes
+no new save.
 --telemetry-required and --telemetry-proposed name the sections and uses that
 its owner requires or proposes (none by default): the handshake says them to
 every caller in `asks`, a pairing that lacks a required use gets 403
@@ -2482,8 +2487,8 @@ class Saves:
               "profile", "slot", "note", "device", "encryption", "parents", "sealed")
 
     def __init__(self, folder, body=SAVE_BODY, size=SAVE_SIZE, chunk=SAVE_CHUNK, kept=SAVES_KEPT,
-                 hours=UPLOAD_HOURS, total=SAVES_TOTAL):
-        self.folder = Path(folder)
+                 hours=UPLOAD_HOURS, total=SAVES_TOTAL, new=True):
+        self.folder, self.new = Path(folder), new      # new False: closed to new ones (SPEC.md § 9.1)
         self.body, self.size, self.chunk, self.kept, self.hours = body, size, chunk, kept, hours
         self.total = max(total, size)
         self.lock = threading.RLock()
@@ -3781,7 +3786,7 @@ class Pairing:
         if len(self.ended) < PENDING_LIMIT:
             self.ended[pid] = (how, time.monotonic() + self.expires)
 
-    def start(self, device, scopes, key=None, waiting=True, app=None, agreed=None):
+    def start(self, device, scopes, key=None, waiting=True, app=None, agreed=None, agreed_services=None):
         """A pairing waiting for its user; `waiting` False for one an invitation approves at once."""
         with self.lock:
             self.purge()
@@ -3792,7 +3797,8 @@ class Pairing:
                 pass
             pid = "p_" + secrets.token_urlsafe(24)  # 192 bits: whoever has it collects the token
             entry = {"pid": pid, "id": "pr_" + secrets.token_urlsafe(9), "code": code, "device": device,
-                     "scopes": scopes, "key": key, "app": app, "agreed": agreed, "state": "pending", "until": time.monotonic() + self.expires,
+                     "scopes": scopes, "key": key, "app": app, "agreed": agreed, "agreed_services": agreed_services,
+                     "state": "pending", "until": time.monotonic() + self.expires,
                      "created": now_utc(), "expires": now_utc(self.expires), "polled": None,
                      "interval": self.interval}
             self.pending[pid] = entry
@@ -4430,7 +4436,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.may("telemetry"):
             doc["limits"].update(self.server.telemetry.limits())
             doc["telemetry"] = self.server.telemetry.announce()
-        asks = self.server.telemetry.asks() if self.server.accounts.pairing else None
+        if self.may("saves") and not saves.new:
+            doc["limits"]["saves_new"] = False
+        asks = self.server.asks() if self.server.accounts.pairing else None
         if asks:        # the same for every caller, before any token (L-4.2-19)
             doc["asks"] = asks
         if self.may("pickups"):
@@ -4989,9 +4997,15 @@ class Handler(BaseHTTPRequestHandler):
         docs = self.server.saves.list(self.account["name"], self.platform(query), title_id)
         self.send_doc(200, {"schema": 1, "saves": docs})
 
+    def saves_open(self):
+        if not self.server.saves.new:
+            raise Problem(403, "forbidden", "Forbidden", "This server takes no new save: those it has are still "
+                          "listed, given and erased (SPEC.md § 9.1).")
+
     def save_post(self, query, title_id):
         platform = self.save_target(query, title_id)
         saves = self.server.saves
+        self.saves_open()
         digest = content_digest(self.headers.get("Content-Digest"))
         if digest is None:
             raise bad_request("Content-Digest: sha-256=:<base64>: is required (SPEC.md § 9.2).")
@@ -5034,6 +5048,7 @@ class Handler(BaseHTTPRequestHandler):
         doc = self.request_document(self.body())
         platform = self.save_target(query, title_id)
         saves = self.server.saves
+        self.saves_open()
         size, sha = doc.get("size"), doc.get("sha256")
         if not is_int(size) or not (isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{64}", sha)):
             raise bad_request("size is an integer and sha256 a lower-case hex SHA-256.")
@@ -6148,6 +6163,8 @@ class Handler(BaseHTTPRequestHandler):
                 doc["app"] = e["app"]
             if e.get("agreed"):
                 doc["agreed"] = e["agreed"]
+            if e.get("agreed_services"):
+                doc["agreed_services"] = e["agreed_services"]
             docs.append(doc)
         self.admin_page(docs, query, ("admin-pairings",), lambda d: (d["created"], d["id"]))
 
@@ -6303,6 +6320,14 @@ class Handler(BaseHTTPRequestHandler):
         if telemetry.lacking(required, agreed):         # before an invitation is spent (L-5.10-73)
             raise self.agreement_required("This server only pairs a device whose user agreed to what it requires.")
         agreed = [c for c in required if c in (agreed or [])] or None
+        agreed_services, required = doc.get("agreed_services"), self.server.services_required
+        if agreed_services is not None and not (isinstance(agreed_services, list)
+                                                and all(isinstance(x, str) for x in agreed_services)):
+            raise bad_request("agreed_services is a list of services.")
+        if telemetry.services_lacking(required, known, agreed_services):     # before an invitation is spent too
+            raise self.agreement_required("This server only pairs a device whose user agreed to the services it "
+                                          "requires.")
+        agreed_services = [s for s in required if s in (agreed_services or [])] or None
         invitation = None
         if doc.get("invitation") is not None:
             wait = self.server.attempts.wait(ip)
@@ -6314,7 +6339,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise Problem(410, "gone", "Invitation gone", "This invitation is unknown, expired, revoked or used "
                               "up (SPEC.md § 5.5).")
         pairing = self.server.pairing
-        entry = pairing.start(device, known, key, waiting=invitation is None, app=app, agreed=agreed)
+        entry = pairing.start(device, known, key, waiting=invitation is None, app=app, agreed=agreed,
+                              agreed_services=agreed_services)
         if invitation is not None:      # approved at once, as the invitation says (SPEC.md § 5.5)
             iid, inv = invitation
             pairing.approve(entry, inv["user"], inv["scopes"], inv.get("rating_cap"), iid)
@@ -6326,7 +6352,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def agreement_required(self, detail):
         return Problem(403, "agreement_required", "Agreement required", detail + " An app that does not ask for it "
-                       "is older than this server: update it (SPEC.md § 5.10).", more={"asks": self.server.telemetry.asks()})
+                       "is older than this server: update it (SPEC.md § 5.10, § 5.12).", more={"asks": self.server.asks()})
 
     def hold(self, family, name):
         """Raises the 403 of a device that no longer meets what the server requires (L-5.10-75), for every route
@@ -6425,6 +6451,9 @@ class Handler(BaseHTTPRequestHandler):
         app = "<p>It says it is {name} {version}.</p>".format(
             **{k: html.escape(v) for k, v in entry["app"].items()}) if entry.get("app") else ""
         ages = "".join(f'<option value="{a}">{a}</option>' for a in (3, 7, 12, 16, 18))
+        if entry.get("agreed_services"):
+            app += ("<p>Its user agreed to the services this server requires: "
+                    f"{html.escape(', '.join(entry['agreed_services']))}.</p>")
         if entry.get("agreed"):
             app += f"<p>Its user agreed to share what this server requires: {html.escape(', '.join(entry['agreed']))}.</p>"
         return self.send_page(200, f"""<p>Pair <strong>{html.escape(entry['device'])}</strong> with
@@ -6906,7 +6935,8 @@ class LanternServer(ThreadingHTTPServer):
                  event_streams=EVENT_STREAMS, wait_limit=WAIT_LIMIT, stream_max=STREAM_MAX, beat=None,
                  cors_origins=(), about=None, activity_days=ACTIVITY_DAYS, messages=None, app_backups=None,
                  telemetry_options=None, sources=(), rates=None, pickups_offered=True, pickup_limits=None,
-                 share_origins=(), queue=None, companion_servers=(), offline_options=None, plain_lan=False):
+                 share_origins=(), queue=None, companion_servers=(), offline_options=None, plain_lan=False,
+                 services=None):
         """`tls`: an ssl.SSLContext; without it, only a loopback address (SPEC.md § 2).
         `spki`: the SHA-256 of the certificate's key, for /pair (SPEC.md § 5.3).
         `saves`: a Saves, by default in the library's .lantern-saves/.
@@ -6959,6 +6989,9 @@ class LanternServer(ThreadingHTTPServer):
                                              lambda path: read_versioned(path, "telemetry file"), write_json,
                                              **(telemetry_options or {}))
         self.telemetry.devices = self.tokens.known
+        services = services or {}      # what the owner requires and proposes of asks.services (SPEC.md § 5.12)
+        self.services_required = list(services.get("required", ()))
+        self.services_proposed = list(services.get("proposed", ()))
         accounts.attach(library)
         self.invitations = Invitations(library)
         self.permits = offline.Permits(library, **(offline_options or {}))
@@ -6983,6 +7016,13 @@ class LanternServer(ThreadingHTTPServer):
         self.nonces = signatures.Nonces(2 * skew)
         self.pair_limiter = Limiter(*PAIR_RATE)
         self.attempts = Limiter(*PAIR_ATTEMPTS)
+
+    def asks(self):
+        """The handshake's `asks`, for every caller; None while its owner proposes and requires nothing."""
+        said = self.telemetry.asks() or {}
+        if self.services_required or self.services_proposed:
+            said["services"] = {"required": list(self.services_required), "proposed": list(self.services_proposed)}
+        return said or None
 
     def handle_error(self, request, client_address):
         """A client that went away (it read what it wanted of a file, then closed) is not an error of this
@@ -7189,6 +7229,14 @@ def main(argv=None):
                    help="keep the backups that apps make of their own data, encrypted on the device, for the accounts "
                         "with the scope app_backups (SPEC.md § 9.5); closed: only read and erase those kept; "
                         "off by default")
+    p.add_argument("--saves-closed", action="store_true",
+                   help="take no new save backup: those kept are still listed, given and erased (SPEC.md § 9.1)")
+    p.add_argument("--service-required", metavar="SERVICES", default="",
+                   help=f"the services ({', '.join(telemetry.REQUIRABLE)}) without which no device that offers them "
+                        "pairs (SPEC.md § 5.12). None by default")
+    p.add_argument("--service-proposed", metavar="SERVICES", default="",
+                   help="those a client may show as already chosen, saying that this server proposes them. None by "
+                        "default")
     p.add_argument("--app-backup-parts", choices=APP_BACKUP_PARTS,
                    help="ask what kinds of data an app's backup holds and the app's version, when its user agrees "
                         "(SPEC.md § 9.5); off by default, and what was kept is then erased")
@@ -7379,7 +7427,7 @@ def main(argv=None):
         log(f"exported {done['documents']} document(s) and {done['files']} file(s) to {args.export} "
             f"({', '.join(done['platforms']) or 'no platform'})")
         return 0
-    saves = Saves(args.saves or Path(args.library) / ".lantern-saves")
+    saves = Saves(args.saves or Path(args.library) / ".lantern-saves", new=not args.saves_closed)
     if not saves.available:
         log(f"{saves.path}: save backups unavailable (an index this server cannot read or write)")
     app_backups = AppBackups(saves.folder / "app-backups", new=args.app_backups == "open",
@@ -7388,6 +7436,12 @@ def main(argv=None):
     if app_backups is not None and not app_backups.available:
         log(f"{app_backups.path}: apps' backups unavailable (an index this server cannot read or write)")
     lifetime = args.token_days * 86400 if args.token_days else None
+    offered = [name for name, open_ in (("app_backups", app_backups is not None and app_backups.available
+                                         and app_backups.new), ("saves", saves.available and saves.new)) if open_]
+    try:
+        services = telemetry.services_chosen(choices(args.service_required), choices(args.service_proposed), offered)
+    except ValueError as e:
+        p.error(f"--service-required and --service-proposed: {e} (SPEC.md § 5.12)")
     motd = None
     if args.motd:
         doc = read_versioned(Path(args.motd), "motd file")
@@ -7412,6 +7466,7 @@ def main(argv=None):
                                                   "required": choices(args.telemetry_required),
                                                   "proposed": choices(args.telemetry_proposed),
                                                   "held_from": held_from},
+                               services={"required": services[0], "proposed": services[1]},
                                sync=Sync(args.sync_file or Path(args.library) / ".lantern-sync.json"))
     except ValueError as e:
         p.error(str(e))

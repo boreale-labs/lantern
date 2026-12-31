@@ -2015,6 +2015,8 @@ def asks_read(asks):
         return out
     known = TELEMETRY_SECTIONS + TELEMETRY_USES
     for member, said in asks.items():
+        if member == "services":        # read by services_plan (SPEC.md § 5.12)
+            continue
         required = said.get("required") if isinstance(said, dict) else None
         if member != "telemetry":
             out["older"] = out["older"] or bool(required)
@@ -2057,6 +2059,36 @@ def pairing_plan(asks, reads, answer=None):
     if not set(needed) <= set(answer):
         return {"screen": screen, "pair": False, "agreed": None, "why": "refused"}
     return {"screen": screen, "pair": True, "agreed": needed, "why": None}
+
+
+SERVICES = ("app_backups", "saves", "telemetry", "messages")
+SERVICES_REQUIRABLE = ("app_backups", "saves")      # telemetry says its own in asks.telemetry
+
+
+def services_plan(asks, offers, answer=None):
+    """What a client does of the handshake's `asks.services` before it asks for a code (L-5.12-6 to L-5.12-8):
+    `offers`, the services its app offers, and `answer`, those its user accepted on the screen: an empty list when
+    they refused, None while they have not answered.
+    → {"screen": None where nothing it offers is required, else {"required", "proposed", "optional"}; "pair":
+    whether it asks for a code now; "agreed_services": what it sends with it, None for nothing; "why": "older" or
+    "refused" when it never will}. A client asks for a code when this and pairing_plan both say so."""
+    said = asks.get("services") if isinstance(asks, dict) else None
+    said = said if isinstance(said, dict) else {}
+    required = said.get("required") if isinstance(said.get("required"), list) else []
+    proposed = said.get("proposed") if isinstance(said.get("proposed"), list) else []
+    if any(s not in SERVICES_REQUIRABLE for s in required):
+        return {"screen": None, "pair": False, "agreed_services": None, "why": "older"}
+    needed = [s for s in SERVICES_REQUIRABLE if s in required and s in offers]
+    if not needed:
+        return {"screen": None, "pair": True, "agreed_services": None, "why": None}
+    mine = [s for s in SERVICES_REQUIRABLE if s in offers]
+    screen = {"required": needed, "proposed": [s for s in mine if s in proposed and s not in needed],
+              "optional": [s for s in mine if s not in needed and s not in proposed]}
+    if answer is None:
+        return {"screen": screen, "pair": False, "agreed_services": None, "why": None}
+    if not set(needed) <= set(answer):
+        return {"screen": screen, "pair": False, "agreed_services": None, "why": "refused"}
+    return {"screen": screen, "pair": True, "agreed_services": needed, "why": None}
 
 
 def pairing_state(status, doc, left=None):
