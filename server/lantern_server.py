@@ -445,7 +445,8 @@ DELTAS_MAX = 64 << 20
 CORS_METHODS = "GET, HEAD, POST, PUT, PATCH, DELETE"
 CORS_HEADERS = ("Authorization", "Content-Type", "Content-Digest", "Signature", "Signature-Input", "Accept-Schema",
                 "Lantern-Platform", "Lantern-Save-Kind", "Lantern-Save-Slot", "Lantern-Game-Version",
-                "Lantern-Profile", "Lantern-Note", "Lantern-Save-Encryption", "Lantern-App-Backup-Parts",
+                "Lantern-Profile", "Lantern-Note", "Lantern-Save-Encryption",
+                "Lantern-Save-Parents", "Lantern-Save-Sealed", "Lantern-App-Backup-Parts",
                 "Lantern-App-Version", "Upload-Offset", "If-Match",
                 "If-None-Match", "If-Range", "Range", "Last-Event-ID", "Lantern-Queue")
 MAINTENANCE_LONGEST = 86400     # seconds of a maintenance without an end (SPEC.md § 4.4)
@@ -524,6 +525,9 @@ SAVE_BODY = 8 << 20     # limits.save_body
 SAVE_SIZE = 1 << 30     # limits.save_size
 SAVE_CHUNK = 1 << 20    # an upload's chunk_size
 SAVES_KEPT = 10         # limits.saves_kept_per_title
+SAVES_TOTAL = 2 << 30   # limits.saves_total_size: what an account's save backups take in all (SPEC.md § 9.6)
+SEAL_MAGIC = b"LTNSEAL1"
+SEALED_CHARS, SEALED_LEAST = 1536, 104      # a sealed block in Base64 at most, decoded at least
 UPLOAD_HOURS = 24       # an upload not finished by then is gone
 ID16 = re.compile(r"^[0-9A-F]{16}$")
 PLATFORM = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")         # SPEC.md § 4.3
@@ -2460,12 +2464,13 @@ class Saves:
     makes the family unavailable, and is never written over."""
 
     PUBLIC = ("platform", "title_id", "save_id", "created", "size", "sha256", "kind", "game_version_code",
-              "profile", "slot", "note", "device", "encryption")
+              "profile", "slot", "note", "device", "encryption", "parents", "sealed")
 
     def __init__(self, folder, body=SAVE_BODY, size=SAVE_SIZE, chunk=SAVE_CHUNK, kept=SAVES_KEPT,
-                 hours=UPLOAD_HOURS):
+                 hours=UPLOAD_HOURS, total=SAVES_TOTAL):
         self.folder = Path(folder)
         self.body, self.size, self.chunk, self.kept, self.hours = body, size, chunk, kept, hours
+        self.total = max(total, size)
         self.lock = threading.RLock()
         self.path = self.folder / "index.json"
         doc = read_versioned(self.path, "saves index")
@@ -2518,18 +2523,40 @@ class Saves:
             return next((e for e in self.mine(user) if e["save_id"] == save_id and e.get("title_id") == title_id
                          and (platform is None or e.get("platform") == platform)), None)
 
-    def add(self, user, source, sha256, size, fields):
-        """Keeps the archive at `source` as a new backup, then drops the oldest beyond `kept`."""
+    def beyond(self, user, entry):
+        """What `entry`, not yet kept, would have dropped: the oldest of its title beyond `kept`, but for the
+        heads (backups with parents that no other names) and each device's newest (SPEC.md § 9.6)."""
+        same = [e for e in self.mine(user) if e.get("platform") == entry["platform"]
+                and e.get("title_id") == entry["title_id"]] + [entry]
+        named = {p for e in same for p in e.get("parents") or ()}
+        newest = {e["device_id"]: e for e in same if e.get("device_id")}
+        spare = [e for e in same if not ("parents" in e and e.get("save_id") not in named)
+                 and e is not entry and not any(e is n for n in newest.values())]
+        return spare[:max(0, len(same) - self.kept)]
+
+    def room(self, user, size, going=()):
+        """413 when the account would hold more than `total` bytes (SPEC.md § 9.6): nothing is dropped for it."""
+        held = sum(e.get("size", 0) for e in self.mine(user) if not any(e is g for g in going))
+        if held + size > self.total:
+            raise Problem(413, "too_large", "Too large", f"This account keeps {self.total} bytes of save backups "
+                          "at most here: erase some.")
+
+    def check_room(self, user, fields, size):
         with self.lock:
+            self.room(user, size, self.beyond(user, fields))
+
+    def add(self, user, source, sha256, size, fields):
+        """Keeps the archive at `source` as a new backup, then drops what beyond() says."""
+        with self.lock:
+            going = self.beyond(user, fields)
+            self.room(user, size, going)
             save_id = "s_" + secrets.token_urlsafe(9)
             target = self.archive(save_id)
             target.parent.mkdir(parents=True, exist_ok=True)
             source.replace(target)
             entry = {"user": user, **fields, "save_id": save_id, "created": now_utc(), "size": size, "sha256": sha256}
             self.index["saves"].append(entry)
-            same = [e for e in self.mine(user) if e.get("platform") == entry["platform"]
-                    and e.get("title_id") == entry["title_id"]]
-            for old in same[:max(0, len(same) - self.kept)]:
+            for old in going:
                 self.drop(old)
             self.write()
             return self.public(entry)
@@ -2562,6 +2589,7 @@ class Saves:
     def open(self, user, fields, size, sha256):
         with self.lock:
             self.purge()
+            self.check_room(user, fields, size)
             uid = "u_" + secrets.token_urlsafe(18)
             expires = (datetime.now(timezone.utc) + timedelta(hours=self.hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
             self.index["uploads"][uid] = {"user": user, **fields, "size": size, "sha256": sha256,
@@ -2608,7 +2636,7 @@ class Saves:
                     raise digest_mismatch("The archive's SHA-256 is not the one announced; it was discarded.")
                 with part.open("rb") as f:
                     archive_check(f.read(16), part, s.get("encryption"))
-                fields = {k: s[k] for k in self.PUBLIC if k in s and k not in ("size", "sha256")}
+                fields = {k: s[k] for k in (*self.PUBLIC, "device_id") if k in s and k not in ("size", "sha256")}
                 return self.add(s["user"], part, s["sha256"], s["size"], fields)
             finally:
                 if part.exists():
@@ -2736,6 +2764,26 @@ def archive_check(start, path, encryption):
                               "was discarded.")
     elif not zipfile.is_zipfile(path):
         raise bad_request("A save is a zip archive; this one was discarded.")
+
+
+def save_lineage(parents, sealed, encryption):
+    """{"parents", "sealed"} of a backup (SPEC.md § 9.6), those given; 400 for another form."""
+    out = {}
+    if parents is not None:
+        if not (isinstance(parents, list) and len(parents) <= 8
+                and all(isinstance(p, str) and CORE_ID.match(p) for p in parents) and len(set(parents)) == len(parents)):
+            raise bad_request("parents is 8 save_ids at most, each once (SPEC.md § 9.6).")
+        out["parents"] = parents
+    if sealed is not None:
+        try:
+            raw = base64.b64decode(sealed, validate=True) if len(sealed) <= SEALED_CHARS else b""
+        except (TypeError, ValueError):
+            raw = b""
+        if not encryption or len(raw) < SEALED_LEAST or raw[:16] != SEAL_MAGIC + bytes.fromhex(encryption["key_id"]):
+            raise bad_request("sealed goes with an encrypted backup, and begins with LTNSEAL1 and its key id "
+                              "(SPEC.md § 9.6).")
+        out["sealed"] = sealed
+    return out
 
 
 def app_parts_headers(parts, version):
@@ -4349,7 +4397,8 @@ class Handler(BaseHTTPRequestHandler):
                     "auth": {"bearer_only": not self.server.bound_only, "skew": self.server.skew},
                     "peers": {"key": base64.b64encode(lib.grant_public).decode(), "grant_lifetime": GRANT_LIFETIME},
                     "limits": {"page_size": PAGE_LIMIT, "save_body": saves.body, "save_size": saves.size,
-                               "saves_kept_per_title": saves.kept, "heartbeat": self.server.heartbeat,
+                               "saves_kept_per_title": saves.kept, "save_lineage": True,
+                               "saves_total_size": saves.total, "heartbeat": self.server.heartbeat,
                                "event_streams": self.server.event_streams, "wait": self.server.wait_limit,
                                "sync_items": self.server.sync.limit,
                                "activity_days": self.server.activity.days}})
@@ -4892,7 +4941,8 @@ class Handler(BaseHTTPRequestHandler):
             raise bad_request(f"{name}: {limit} bytes at most, without control characters.")
         return value or None
 
-    def save_fields(self, platform, title_id, kind, version, profile, note, slot=None, encryption=None):
+    def save_fields(self, platform, title_id, kind, version, profile, note, slot=None, encryption=None,
+                    parents=None, sealed=None):
         if kind is not None and kind not in SAVE_KINDS:
             raise bad_request("kind is " + ", ".join(SAVE_KINDS) + ".")
         if version is not None and not is_int(version):
@@ -4907,7 +4957,8 @@ class Handler(BaseHTTPRequestHandler):
             raise bad_request("This server keeps no encrypted backup (SPEC.md § 9.4).")
         fields = {"platform": platform, "title_id": title_id, "kind": kind, "game_version_code": version,
                   "profile": profile or None, "slot": slot or None, "note": note or None,
-                  "device": (self.record or {}).get("device"), "encryption": encryption}
+                  "device": (self.record or {}).get("device"), "device_id": self.device(), "encryption": encryption,
+                  **save_lineage(parents, sealed, encryption)}
         return {k: v for k, v in fields.items() if v is not None}
 
     def saves_list(self, query):
@@ -4927,11 +4978,15 @@ class Handler(BaseHTTPRequestHandler):
         if version is not None and not version.isdigit():
             raise bad_request("Lantern-Game-Version is an integer.")
         encryption = self.headers.get("Lantern-Save-Encryption")
+        parents = self.headers.get("Lantern-Save-Parents")
+        if parents is not None:
+            parents = [] if parents.strip() == "none" else [p.strip(" \t") for p in parents.split(",")]
         fields = self.save_fields(platform, title_id, self.headers.get("Lantern-Save-Kind"),
                                   int(version) if version is not None else None,
                                   self.text_header("Lantern-Profile", 64), self.text_header("Lantern-Note", 120),
                                   self.text_header("Lantern-Save-Slot", 64),
-                                  None if encryption is None else encryption_header(encryption))
+                                  None if encryption is None else encryption_header(encryption),
+                                  parents, self.headers.get("Lantern-Save-Sealed"))
         data = self.body(saves.body)
         if not hmac.compare_digest(hashlib.sha256(data).digest(), digest):
             raise digest_mismatch("The body's SHA-256 is not the one Content-Digest gives.")
@@ -4965,7 +5020,8 @@ class Handler(BaseHTTPRequestHandler):
             raise Problem(413, "too_large", "Too large", f"A save is {saves.size} bytes at most here.")
         fields = self.save_fields(platform, title_id, doc.get("kind"), doc.get("game_version_code"),
                                   doc.get("profile"), doc.get("note"), doc.get("slot"),
-                                  None if doc.get("encryption") is None else encryption_of(doc["encryption"]))
+                                  None if doc.get("encryption") is None else encryption_of(doc["encryption"]),
+                                  doc.get("parents"), doc.get("sealed"))
         uid, expires = saves.open(self.account["name"], fields, size, sha)
         self.send_doc(201, {"schema": 1, "upload": f"{BASE}/v1/uploads/{uid}", "chunk_size": saves.chunk,
                             "offset": 0, "expires": expires}, {"Location": f"{BASE}/v1/uploads/{uid}"})

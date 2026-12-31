@@ -40,7 +40,9 @@
       "encryption": {
         "scheme": "lantern-save-e2e-1",
         "key_id": "0a1b2c3d4e5f6071"
-      }
+      },
+      "parents": ["s_04"],
+      "sealed": "TFROU0VBTDEV1lz7qGobzsjJysvMzc7P0NHS09TV1tfY2drb3N3e38mxsUkBuNA7dA3EWsD+a3l0C2IviBqaeMvJtHr6gwB9WKFVr/p4n4zQe4Fz4xyDhewmF88SUV3kfEMCAULelBesgVGRGGsA47fRBMmqZo1Mmt1rpuzpFYUL5AarrReBwU1O6p2Feabx2oe8ACHIizub/px+2byF98BsKYz6augVcnjGz6cKW3ytt1l/+R3MZrPPJhwMVYY6segDzCrg6TzWnskNDMB0m/ivHQ7lydr54CSt6cHA9mE2YS1h9qH2LzMhb61iMyOdwK3xtCYRZrw333P50dtvoK5vfPHIveFjcehsMs9ZglLm1cawtJVTLdv238Nvco4dRoM69VMAugx53B05KrR4RPbXeDkKUENz8BZA5FLCC3s0bxTVK/YtIfWKZbgilacD+Zykt5Zp0UKwFCy03UxbPQ=="
     },
     {
       "platform": "ps4",

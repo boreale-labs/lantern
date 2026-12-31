@@ -665,6 +665,89 @@ class EncryptedSaves(Live):
         self.assertEqual(sum(1 for s in listed if s.get("encryption") == encryption), 2)
 
 
+class SaveLineage(Live):
+    """SPEC.md § 9.6 on a live server."""
+
+    SAVES = "/api/lantern/v1/saves/0100ABCD00010000"
+
+    def archive(self, size=100):
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as z:
+            z.writestr("save.dat", b"x" * size)
+        return out.getvalue()
+
+    def post(self, data, **headers):
+        digest = base64.b64encode(hashlib.sha256(data).digest()).decode()
+        status, _, doc = self.call(self.SAVES + "?platform=switch", "POST", data, headers={
+            "Content-Type": "application/zip", "Content-Digest": f"sha-256=:{digest}:", **headers})
+        return status, doc
+
+    def listed(self):
+        return self.call("/api/lantern/v1/saves?platform=switch&title_id=0100ABCD00010000")[2]["saves"]
+
+    def test_vectors(self):
+        """L-9.6-7: blocks read or ignored, what a save holds and what a client concludes, as the vectors give."""
+        v = vector("save-lineage")
+        key, entry = bytes.fromhex(v["save_key"]), v["sealed"]["entry"]
+        block = e2e.read_block(key, entry, base64.b64decode(v["sealed"]["sealed"]))
+        self.assertEqual(block, json.loads(v["sealed"]["block"]))
+        for case in v["refused"]:
+            self.assertIsNone(e2e.read_block(key, case["entry"], base64.b64decode(case["sealed"])), case["name"])
+        for case in v["contents"]:
+            files = {path: bytes.fromhex(data) for path, data in case["files"].items()}
+            self.assertEqual(e2e.content_sha256(files), case["content_sha256"], case["name"])
+        for case in v["cases"]:
+            self.assertEqual(e2e.conclude(case["backups"], case["base"]), (case["concludes"], case["of"]), case["name"])
+
+    def test_headers(self):
+        """L-9.6-1, L-9.6-2: the headers of one request; none is an empty list; another form is refused."""
+        status, first = self.post(self.archive(), **{"Lantern-Save-Parents": "none"})
+        self.assertEqual((status, first["parents"]), (201, []))
+        status, second = self.post(self.archive(), **{"Lantern-Save-Parents": f"{first['save_id']}, s_gone"})
+        self.assertEqual((status, second["parents"]), (201, [first["save_id"], "s_gone"]))
+        self.assertNotIn("parents", self.post(self.archive())[1])
+        key = bytes(range(32))
+        data = e2e.encrypt(key, self.archive(), bytes(32), bytes(24))
+        encrypted = {"Lantern-Save-Encryption": f"{e2e.SCHEME}; key_id={e2e.key_id(key)}"}
+        sealed = base64.b64encode(e2e.seal(key, "switch", "0100ABCD00010000", b"{}", bytes(32), bytes(24))).decode()
+        status, entry = self.post(data, **encrypted, **{"Lantern-Save-Sealed": sealed})
+        self.assertEqual((status, entry["sealed"]), (201, sealed))
+        other = base64.b64encode(e2e.seal(bytes(32), "switch", "0100ABCD00010000", b"{}", bytes(32), bytes(24)))
+        for headers in ({"Lantern-Save-Parents": ""}, {"Lantern-Save-Parents": "a b"},
+                        {**encrypted, "Lantern-Save-Sealed": other.decode()},
+                        {**encrypted, "Lantern-Save-Sealed": "not base64"},
+                        {**encrypted, "Lantern-Save-Sealed": "A" * 1540}):
+            self.assertEqual(self.post(data, **headers)[0], 400, headers)
+
+    def test_heads_and_devices_are_kept(self):
+        """L-9.6-3: beyond the limit per title, neither a head nor a device's newest backup is dropped."""
+        self.srv.server.saves.kept = 2
+        base = self.post(self.archive(), **{"Lantern-Save-Parents": "none"})[1]["save_id"]
+        fork = self.post(self.archive(), **{"Lantern-Save-Parents": base})[1]["save_id"]
+        silent = self.post(self.archive())[1]["save_id"]     # no parents: no head, and no longer the newest soon
+        tip = base
+        for _ in range(3):
+            tip = self.post(self.archive(), **{"Lantern-Save-Parents": tip})[1]["save_id"]
+        self.assertEqual({s["save_id"] for s in self.listed()}, {fork, tip})
+        self.assertNotIn(silent, {s["save_id"] for s in self.listed()})
+
+    def test_account_bound(self):
+        """L-9.6-5: a full account gets 413, at one request and at an upload, and loses nothing."""
+        data = self.archive()
+        self.srv.server.saves.total = len(data) * 2
+        for _ in range(2):
+            self.assertEqual(self.post(data)[0], 201)
+        before = self.listed()
+        status, problem = self.post(data)
+        self.assertEqual((status, problem["code"]), (413, "too_large"))
+        status, _, _ = self.call(self.SAVES + "/uploads?platform=switch", "POST", {
+            "schema": 1, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()})
+        self.assertEqual(status, 413)
+        self.assertEqual(self.listed(), before)
+        self.srv.server.saves.kept = 2                       # what the limit per title drops makes the room
+        self.assertEqual(self.post(data)[0], 201)
+
+
 class DeletingAccounts(Live):
     """SPEC.md § 5.7's deletion."""
 

@@ -304,7 +304,7 @@ jeton, une signature, un corps JSON, `Lantern-Platform`, `Accept-Schema`,
   qui nomme un par un chaque en-tête demandé que ce texte donne à un
   client : `Authorization`, `Content-Type`, `Content-Digest`, `Signature`,
   `Signature-Input`, `Accept-Schema`, `Lantern-Platform`, les en-têtes
-  d'une sauvegarde (§ 9.2, § 9.4, § 9.5), `Upload-Offset`, `If-Match`,
+  d'une sauvegarde (§ 9.2, § 9.4, § 9.5, § 9.6), `Upload-Offset`, `If-Match`,
   `If-None-Match`, `If-Range`, `Range` et `Last-Event-ID`, [L-2.5-3] et
   `Lantern-Queue` avec la famille `queue` (§ 25). Le
   `*` de la norme Fetch ne couvre pas `Authorization`, qui est donc nommé.
@@ -529,7 +529,7 @@ sans jeton. [L-4.2-1]
  "peers": {"key": "<base64 of 32 bytes>", "grant_lifetime": 600},
  "offline": {"lifetime": 604800, "peers": true},
  "limits": {"page_size": 500, "save_body": 8388608,
-            "save_size": 1073741824, "saves_kept_per_title": 10,
+            "save_size": 1073741824, "saves_kept_per_title": 10, "save_lineage": true, "saves_total_size": 2147483648,
             "heartbeat": 15, "event_streams": 2, "wait": 60,
             "activity_days": 30, "message_size": 2048,
             "messages_per_minute": 10, "messages_per_day": 100,
@@ -579,9 +579,11 @@ sans jeton. [L-4.2-1]
 - `limits` : `page_size`, le nombre maximal d'éléments sur une page
   (§ 6.2), de 1 à 1000 ; avec `saves`, `save_body`, la plus grande sauvegarde qu'accepte
   une seule requête (§ 9.2), `save_size`, la plus grande sauvegarde tout
-  court (§ 9.3), et `saves_kept_per_title`, le nombre de sauvegardes que le
+  court (§ 9.3), `saves_kept_per_title`, le nombre de sauvegardes que le
   serveur garde par titre, plateforme et compte avant de supprimer la plus
-  ancienne (§ 9.1) ; avec `events`, `heartbeat`, `event_streams` et `wait`
+  ancienne (§ 9.1), `save_lineage`, `true` là où il garde de quoi chaque
+  sauvegarde est partie (§ 9.6), et `saves_total_size`, le nombre maximal
+  d'octets que prennent en tout les sauvegardes d'un compte ; avec `events`, `heartbeat`, `event_streams` et `wait`
   (§ 18.4) ; avec `sync`, `sync_items` (§ 20.5) ; avec `account`,
   `activity_days` (§ 5.8) ; avec `messages`, et pour un appelant qui a la
   portée `admin` quand le serveur a des messages, `message_size`,
@@ -3184,7 +3186,8 @@ la plus récente à la plus ancienne pour chaque titre (l'ordre des titres
 - L'archive est un zip dont le profil donne le contenu (annexe A) ; les
   octets d'une sauvegarde chiffrée sont ce zip, chiffré (§ 9.4).
 - Le serveur garde au plus `limits.saves_kept_per_title` sauvegardes par
-  titre, plateforme et compte, et supprime les plus anciennes au-delà.
+  titre, plateforme et compte, et supprime les plus anciennes au-delà, sauf
+  ce que le § 9.6 lui fait garder.
 - `GET` et `DELETE <base>/v1/saves/{title_id}/{save_id}` : l'archive, sous
   forme de fichier (§ 6.6), et sa suppression, qui MUST répondre `204`, la
   sauvegarde donnant ensuite `404`. [L-9.1-3]
@@ -3613,6 +3616,133 @@ serveur est une autre affaire, avec une famille et un consentement à part : un
 client MUST NOT prendre le consentement à l'un pour le consentement à l'autre.
 [L-9.5-21] Elles ne sont pas dans l'activité du compte (§ 5.8), que la liste ne
 ferait que répéter, et aucun événement n'en parle.
+
+### 9.6 Sauvegardes entre consoles (`limits.save_lineage`)
+
+Une même personne joue sur plusieurs consoles. Pour qu'un client sache quelle
+sauvegarde est la plus récente, et quand deux consoles ont chacune avancé de
+leur côté, une sauvegarde dit de quoi elle est partie et, chiffré, à qui elle
+est et ce qu'elle contient. Un serveur dont `limits.save_lineage` vaut `true`
+garde les deux. Il ne compare rien et ne fusionne rien : les clients lisent,
+et la personne décide.
+
+**Ce que dit une sauvegarde.** Deux champs d'une entrée (§ 9.1), facultatifs
+tous les deux :
+
+- `parents` : les `save_id` des sauvegardes dont elle est partie, 8 au plus.
+  Une liste vide dit qu'elle commence sa propre lignée. Une sauvegarde faite
+  après avoir joué sur une sauvegarde restaurée ou déjà envoyée nomme
+  celle-ci ; une sauvegarde qui tranche entre plusieurs les nomme toutes.
+  Absent, la sauvegarde ne dit rien de sa lignée.
+- `sealed` : ce que le client dit d'elle et que le serveur ne peut pas lire,
+  en Base64, sur une sauvegarde chiffrée seulement (§ 9.4).
+
+Ils vont dans le document de l'envoi (§ 9.3), ou dans les en-têtes d'une
+requête du § 9.2 : `Lantern-Save-Parents`, les identifiants séparés par des
+virgules, ou `none` pour une liste vide, et `Lantern-Save-Sealed`.
+
+- Un serveur avec `limits.save_lineage` MUST garder `parents` et `sealed`
+  tels qu'envoyés et les rendre avec l'entrée, y compris un parent qui nomme
+  une sauvegarde qu'il n'a plus, supprimée ou effacée. [L-9.6-1]
+- Il MUST répondre `400`, sans rien garder, à des `parents` de plus de
+  8 identifiants, ou avec un identifiant répété ou mal formé, et à un
+  `sealed` sur une sauvegarde sans `encryption`, de plus de
+  1 536 caractères, qui n'est pas en Base64, de moins de 104 octets ou dont
+  les 16 premiers octets ne sont pas `LTNSEAL1` et l'identifiant de clé de la
+  sauvegarde. [L-9.6-2]
+
+**Ce qui est gardé.** Parmi les sauvegardes d'un titre, d'une plateforme et
+d'un compte, une **tête** est une sauvegarde qui a `parents` et qu'aucune
+autre ne nomme parmi les siens. Deux têtes ou plus peuvent être deux consoles
+qui ont chacune continué depuis le même point.
+
+- Au-delà de `limits.saves_kept_per_title`, un serveur avec
+  `limits.save_lineage` supprime la plus ancienne qu'il a le droit de
+  supprimer. Il MUST NOT supprimer, pour faire de la place, une tête, ni la
+  sauvegarde la plus récente envoyée par chaque appareil ; il en garde alors
+  plus que ce nombre. [L-9.6-3] La personne peut toujours effacer n'importe
+  laquelle (§ 9.1).
+- Un tel serveur MUST donner `limits.saves_total_size`, pas en dessous de
+  `limits.save_size`. [L-9.6-4]
+- Un serveur qui donne `limits.saves_total_size` MUST répondre `413`
+  `too_large` à une sauvegarde qui ferait dépasser ce total aux sauvegardes
+  du compte, une fois parties celles que la limite par titre supprime : à la
+  requête qui l'envoie (§ 9.2), à l'ouverture d'un envoi et à son dernier
+  morceau, sans rien en garder et sans supprimer une autre sauvegarde pour
+  faire de la place sous cette borne. [L-9.6-5] Un client dit que le serveur
+  est plein, et que la personne peut effacer des sauvegardes.
+
+**Le bloc scellé, schéma `lantern-save-seal-1`.** Le
+`lantern-save-e2e-1` du § 9.4, octet pour octet, avec la même clé de
+sauvegarde et le même identifiant de clé, à deux choses près :
+
+- les octets 0 à 7 sont `LTNSEAL1` ;
+- la clé d'enveloppe est formée des 32 octets de HKDF(info
+  `lantern-save-seal-1 wrap `, puis la plateforme, une espace et le
+  `title_id`, en ASCII), comme
+  `lantern-save-seal-1 wrap switch 0100ABCD00010000`.
+
+Ce qu'il chiffre est un document JSON de 1 024 octets au plus :
+
+```json
+{"schema": 1, "sha256": "…", "parents": ["s_03"],
+ "person": "5f0c…", "name": "Lea", "content_sha256": "…"}
+```
+
+- `sha256` : celui des octets de la sauvegarde telle qu'envoyée, celui de
+  l'entrée.
+- `parents` : ceux de l'entrée.
+- `person`, pour une sauvegarde de `kind` `account` : 32 chiffres
+  hexadécimaux en minuscules, tirés au hasard une fois par personne, les mêmes
+  sur chaque console où elle joue. La personne dit sur chaque console lequel
+  de ses profils elle est.
+- `name`, facultatif : le nom du profil.
+- `content_sha256` : l'empreinte de ce que contient la sauvegarde, ci-dessous.
+
+- Un client MUST tirer `person` d'une source aléatoire sûre, jamais d'un
+  identifiant de compte ou de matériel. [L-9.6-6] Il fait une nouvelle clé de
+  fichier et un nouveau nonce d'enveloppe pour chaque bloc (`L-9.4-3`).
+- Un lecteur MUST ignorer un bloc qui ne s'ouvre pas avec la clé de sa
+  sauvegarde, sa plateforme et son titre, ou dont le `sha256` ou les
+  `parents` ne sont pas ceux de l'entrée : un serveur ne peut ni en déplacer
+  un vers une autre sauvegarde ni changer une lignée sans que cela se voie. Un
+  bloc d'un `schema` plus élevé est lu comme absent. [L-9.6-7]
+
+**Ce que contient une sauvegarde.** Les mêmes fichiers donnent le même
+`content_sha256` sur toute console, quels que soient le zip ou le
+chiffrement : le SHA-256 de, pour chaque fichier de la sauvegarde, dans
+l'ordre des octets UTF-8 de leurs chemins, son chemin depuis la racine de la
+sauvegarde (les noms joints par `/`), un octet nul, sa taille en décimal
+ASCII, un octet nul, et les 32 octets de son SHA-256. Les dossiers ne comptent
+pas. Vecteurs de test : `vectors/save-lineage.json`, avec ceux du bloc.
+
+**Ce qu'un client conclut.** Il lit les sauvegardes d'une personne, d'un
+`kind` et d'un `slot` d'un titre, et retient pour la sauvegarde de chaque
+console sa **base** : la dernière sauvegarde envoyée depuis elle ou écrite
+dedans. Ici, toute sauvegarde qu'aucune autre ne nomme est une tête, même sans
+`parents` : elle peut être plus récente malgré tout.
+
+- La seule tête est la base : il n'y a rien de plus récent.
+- La seule tête est partie de la base, en suivant `parents` : une sauvegarde
+  plus récente existe. Le client peut la proposer.
+- Sinon (plusieurs têtes, pas de base, ou une lignée qu'il ne peut pas
+  remonter jusqu'à la base), il ne peut pas savoir laquelle la personne veut.
+
+- Un client MUST NOT écrire une sauvegarde dans une console sans que la
+  personne demande cette écriture. [L-9.6-8]
+- Quand il ne peut pas savoir, ou quand la sauvegarde de la console a changé
+  depuis sa base et qu'une plus récente existe, il MUST montrer chaque choix,
+  la sauvegarde de la console comprise, avec la console qui l'a envoyée, sa
+  date et sa taille, et laisser la personne choisir ; il n'efface de lui-même
+  aucune des autres. [L-9.6-9]
+- La sauvegarde envoyée après un choix MUST nommer dans `parents` toutes les
+  têtes montrées, 8 au plus, les plus récentes d'abord, pour que le choix ne
+  soit pas redemandé. [L-9.6-10]
+
+**Ce que le serveur voit encore.** Avec ce que le § 9.4 laisse en clair, de
+quelle sauvegarde chacune est partie, donc quand les consoles d'une personne
+ont divergé. Il ne voit ni qui est la personne ni si deux sauvegardes
+contiennent la même chose.
 
 ## 10. Codes de triche (fonctionnalité `cheats`)
 
@@ -7390,6 +7520,26 @@ de l'appareil.
 - Sur le serveur, montrer au propriétaire, à côté du réglage, combien de temps peut durer un
   droit retiré, et quand chaque miroir a demandé pour la dernière fois ce qui a été retiré.
 
+### B.28 Sauvegardes entre consoles
+
+- Avant d'écrire dans une console, gardez une copie de sa sauvegarde sur la
+  carte et relisez-la ; n'écrivez rien si cela échoue. Laissez une marque
+  jusqu'à ce que la sauvegarde écrite ait été vérifiée fichier par fichier
+  contre l'archive, et reproposez la copie si la marque est encore là au
+  démarrage suivant.
+- Ne copiez ni n'écrivez une sauvegarde pendant que son jeu tourne.
+- N'envoyez rien quand le `content_sha256` est celui de la base.
+- Chiffrez ce qui va d'une console à l'autre (§ 9.4), et laissez `profile` et
+  `note` de côté : le nom est dans le bloc scellé.
+- Demandez avant d'écrire une sauvegarde de `kind` `device` sur une autre
+  console que la sienne, en disant que tous les profils la partagent ; n'y
+  écrivez jamais une sauvegarde `bcat`.
+- Avertissez avant d'écrire un jeu connu pour le faire payer (bannissement en
+  ligne, ou sauvegarde liée à sa console), et avant d'écrire une sauvegarde
+  d'une version du jeu plus récente que celle installée (`L-9.1-2`).
+- Sur une console dont le client n'a jamais vu la sauvegarde, montrez le choix
+  de `L-9.6-9` plutôt que la seule sauvegarde la plus récente.
+
 ## Annexe C — La route vers la 1.0
 
 Non normatif : ce dont ce texte a besoin avant sa version 1.0, quand
@@ -8403,3 +8553,13 @@ Aucun. Les suffixes d'URI bien connue `lantern` (§ 4.2), `lantern-title` et `la
     sert, `L-7.1-6`), `also_on` (autres boutiques) et `credits` (de qui viennent un texte ou une image, `L-7.1-7`,
     `L-7.1-8`). Tous facultatifs.
   - Un client plus ancien les ignore. Un serveur plus ancien n'en donne aucun.
+- À venir (pas encore numéroté) : les sauvegardes entre consoles. Ajouts seulement : `schema` reste à 1, et aucune
+  route n'est nouvelle.
+  - `limits.save_lineage`, les `parents` et `sealed` d'une sauvegarde, avec les en-têtes `Lantern-Save-Parents` et
+    `Lantern-Save-Sealed` ; ce qu'un serveur garde alors au-delà de la limite par titre, `limits.saves_total_size`,
+    le schéma `lantern-save-seal-1`, l'empreinte de ce que contient une sauvegarde et ce qu'un client conclut
+    (§ 9.6, `L-9.6-1` à `L-9.6-10`). Un client n'écrit une sauvegarde dans une console que quand la personne le
+    demande. Conseils à l'annexe B.28. Vecteurs : `vectors/save-lineage.json`.
+  - `lantern-save-e2e-1` ne change pas. Un client plus ancien ignore tout cela, et ses sauvegardes ne sont pas des
+    têtes : elles tournent comme avant, sauf la plus récente de chaque appareil. Un serveur plus ancien ignore les
+    deux champs.

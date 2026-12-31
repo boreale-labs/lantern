@@ -10,6 +10,8 @@ backups it sends.
   draft-irtf-cfrg-xchacha-03;
 - xchacha20poly1305_seal() and _open(): the AEAD, a 24-byte nonce;
 - key_id() and wrapping_key(): what comes of a save key;
+- seal(), unseal(), read_block(), content_sha256() and conclude(): what a
+  save backup says of itself between consoles (§ 9.6);
 - encrypt() and decrypt(): a backup, its 88-byte header (the wrapped file
   key) and its chunks of 64 KiB, each sealed with its counter and whether it
   is the last (age's STREAM, with XChaCha20-Poly1305); with `homebrew`, an
@@ -24,12 +26,15 @@ uses its system's or libsodium's XChaCha20-Poly1305.
 """
 import hashlib
 import hmac
+import json
 import struct
 
 SCHEME = "lantern-save-e2e-1"
 MAGIC = b"LTNE2E01"
 APP_SCHEME = "lantern-app-e2e-1"     # an app's own backup (SPEC.md § 9.5)
 APP_MAGIC = b"LTNAPP01"
+SEAL_SCHEME = "lantern-save-seal-1"  # what a save backup says of itself (SPEC.md § 9.6)
+SEAL_MAGIC = b"LTNSEAL1"
 HEADER = 88                 # magic 8, key id 8, wrap nonce 24, wrapped file key 32 + 16
 CHUNK = 65536
 TAG = 16
@@ -278,6 +283,83 @@ def decrypt(save_key, data, homebrew=None):
         index += 1
         if last:
             return b"".join(out)
+
+
+# Saves between consoles (SPEC.md § 9.6).
+
+def seal_wrapping_key(save_key, platform, title_id):
+    """What wraps the file key of a sealed block: bound to a platform's title."""
+    return hkdf_sha256(save_key, f"lantern-save-seal-1 wrap {platform} {title_id}".encode("ascii"))
+
+
+def seal(save_key, platform, title_id, block, file_key, wrap_nonce):
+    """The sealed block of `block` (bytes, 1,024 at most): the header and the one chunk of § 9.4's construction,
+    under its own magic and wrapping key. `file_key` and `wrap_nonce` are random, new for each block."""
+    if len(block) > 1024:
+        raise ValueError("a sealed block holds 1,024 bytes at most")
+    start = SEAL_MAGIC + bytes.fromhex(key_id(save_key))
+    head = start + wrap_nonce + xchacha20poly1305_seal(seal_wrapping_key(save_key, platform, title_id), wrap_nonce,
+                                                       file_key, start)
+    return head + xchacha20poly1305_seal(file_key, chunk_nonce(0, True), block, head)
+
+
+def unseal(save_key, platform, title_id, data):
+    """The block's bytes; Refused when it does not open with this key, for this title."""
+    if not HEADER + TAG <= len(data) <= HEADER + 1024 + TAG or data[:8] != SEAL_MAGIC:
+        raise Refused("not a lantern-save-seal-1 block")
+    if data[8:16].hex() != key_id(save_key):
+        raise Refused("a block of another key")
+    head = data[:HEADER]
+    file_key = xchacha20poly1305_open(seal_wrapping_key(save_key, platform, title_id), data[16:40], data[40:88],
+                                      head[:16])
+    block = None if file_key is None else xchacha20poly1305_open(file_key, chunk_nonce(0, True), data[HEADER:], head)
+    if block is None:
+        raise Refused("the block does not open: another key, another title, or a block changed")
+    return block
+
+
+def read_block(save_key, entry, data):
+    """What an entry's sealed block says (a dict); None when a reader ignores it (SPEC.md § 9.6): it does not
+    open, is of a higher schema, or its sha256 or parents are not the entry's."""
+    try:
+        block = json.loads(unseal(save_key, entry["platform"], entry["title_id"], data).decode("utf-8"))
+    except (Refused, UnicodeDecodeError, ValueError):
+        return None
+    if not isinstance(block, dict) or block.get("schema") != 1:
+        return None
+    if block.get("sha256") != entry.get("sha256") or block.get("parents") != entry.get("parents"):
+        return None
+    return block
+
+
+def content_sha256(files):
+    """The digest of what a save holds: `files` is {path from its root, names joined by '/': its bytes}."""
+    out = hashlib.sha256()
+    for path in sorted(files, key=lambda p: p.encode("utf-8")):
+        data = files[path]
+        out.update(path.encode("utf-8") + b"\0" + str(len(data)).encode("ascii") + b"\0" + hashlib.sha256(data).digest())
+    return out.hexdigest()
+
+
+def conclude(entries, base):
+    """What a client concludes of one person's, kind's and slot's backups of a title, given the base (a save_id,
+    or None) of the console's save: ("same", base), ("newer", its save_id) or ("ask", the heads, newest first).
+    `entries` are newest first, as a server lists them."""
+    by_id = {e["save_id"]: e for e in entries}
+    named = {p for e in entries for p in e.get("parents") or ()}
+    heads = [e["save_id"] for e in entries if e["save_id"] not in named]
+    if len(heads) == 1 and base is not None:
+        if heads[0] == base:
+            return "same", base
+        seen, todo = set(), [heads[0]]
+        while todo:
+            for parent in (by_id.get(todo.pop()) or {}).get("parents") or ():
+                if parent == base:
+                    return "newer", heads[0]
+                if parent not in seen:
+                    seen.add(parent)
+                    todo.append(parent)
+    return "ask", heads
 
 
 # Carrying the key (SPEC.md § 9.4).

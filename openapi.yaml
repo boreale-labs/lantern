@@ -454,6 +454,8 @@ paths:
         - { name: Lantern-Profile, in: header, description: "UTF-8, percent-encoded, 64 bytes at most.", schema: { type: string } }
         - { name: Lantern-Note, in: header, description: "UTF-8, percent-encoded, 120 bytes at most.", schema: { type: string } }
         - { name: Lantern-Save-Encryption, in: header, description: "An encrypted backup's metadata (§ 9.4): lantern-save-e2e-1; key_id=<16 hex digits>.", schema: { type: string, pattern: "^lantern-save-e2e-1; ?key_id=[0-9a-f]{16}$" } }
+        - { name: Lantern-Save-Parents, in: header, description: "The save_ids it was made from, separated by commas, or none (§ 9.6).", schema: { type: string } }
+        - { name: Lantern-Save-Sealed, in: header, description: "An encrypted backup's sealed block, in Base64 (§ 9.6).", schema: { type: string, maxLength: 1536 } }
       requestBody: { required: true, description: "The zip archive, or its encrypted form (§ 9.4).", content: { application/zip: {}, application/octet-stream: {} } }
       responses:
         "201": { $ref: "#/components/responses/Save" }

@@ -39,6 +39,9 @@ decides.
 - app-backups.json: an app's own backups (§ 9.5): the wrapping key of each
   homebrew, backups whole, and those a reader refuses, a save's and another
   homebrew's among them;
+- save-lineage.json: saves between consoles (§ 9.6): the digest of what a
+  save holds, a sealed block and those a reader ignores, and what a client
+  concludes of a line of backups;
 - messages.json: a message of the server (§ 5.9): what a client shows of it, the plain text of its
   blocks, the host of a link, and its image before it is decoded;
 - asks.json: what a server asks for (§ 5.10): what a client does before it pairs, the pairing
@@ -842,6 +845,67 @@ def e2e_vectors():
                "(an operation on a backup above) and phrases. Fictional keys; hex.",
                chunk=e2e.CHUNK, header=e2e.HEADER, primitives=primitives, keys=key_docs, backups=backups,
                refused=refused_docs, phrases=phrase_docs)
+
+
+def lineage_vectors():
+    key = hashlib.sha256(b"Lea's fictional save key").digest()
+    file_key, wrap_nonce = hashlib.sha256(b"a fictional file key of a block").digest(), bytes(range(200, 224))
+    title = "0100ABCD00010000"
+    entry = {"platform": "switch", "title_id": title, "sha256": hashlib.sha256(b"a fictional backup").hexdigest(),
+             "parents": ["s_03"]}
+    files = {"progress.dat": b"chapter 4", "slots/1.sav": b"Frostline " * 8, "slots/10.sav": b"",
+             "Options.ini": b"lang=fr\n"}
+    contents = [{"name": name, "files": {p: d.hex() for p, d in of.items()}, "content_sha256": e2e.content_sha256(of)}
+                for name, of in (("A save without a file", {}), ("Paths in byte order, one file empty", files))]
+    block = {"schema": 1, "sha256": entry["sha256"], "parents": ["s_03"], "person": "5f0c9a1e7b3d4c2a8e6f1b9d0a4c7e35",
+             "name": "Lea", "content_sha256": contents[1]["content_sha256"]}
+
+    def sealed_of(doc_, title_id=title):
+        raw = json.dumps(doc_, separators=(",", ":")).encode()
+        return raw, e2e.seal(key, "switch", title_id, raw, file_key, wrap_nonce)
+
+    raw, sealed = sealed_of(block)
+    assert e2e.read_block(key, entry, sealed) == block
+    refused = []
+    for name, of, data in (
+            ("Of another title", entry, sealed_of(block, "0100EFEF00020000")[1]),
+            ("Of another backup", {**entry, "sha256": "0" * 64}, sealed),
+            ("The server changed the line", {**entry, "parents": ["s_02"]}, sealed),
+            ("A byte changed", entry, sealed[:-1] + bytes([sealed[-1] ^ 1])),
+            ("A higher schema", entry, sealed_of({**block, "schema": 2})[1])):
+        assert e2e.read_block(key, of, data) is None, name
+        refused.append({"name": name, "entry": of, "sealed": b64(data)})
+
+    def line(*pairs):
+        return [{"save_id": i, **({} if p is None else {"parents": p})} for i, p in pairs]
+
+    cases = []
+    for name, entries, base, expected in (
+            ("The head is the base", line(("s_2", ["s_1"]), ("s_1", [])), "s_2", ["same", "s_2"]),
+            ("One newer backup, made from the base", line(("s_3", ["s_2"]), ("s_2", ["s_1"]), ("s_1", [])), "s_1",
+             ["newer", "s_3"]),
+            ("Two consoles went on from the same place", line(("s_3", ["s_1"]), ("s_2", ["s_1"]), ("s_1", [])), "s_2",
+             ["ask", ["s_3", "s_2"]]),
+            ("A choice settled: the backup after it names both", line(("s_4", ["s_3", "s_2"]), ("s_3", ["s_1"]),
+                                                                      ("s_2", ["s_1"]), ("s_1", [])), "s_2",
+             ["newer", "s_4"]),
+            ("A console whose save was never seen", line(("s_2", ["s_1"]), ("s_1", [])), None, ["ask", ["s_2"]]),
+            ("A link of the line was dropped", line(("s_5", ["s_4"]), ("s_1", [])), "s_1", ["ask", ["s_5", "s_1"]]),
+            ("A backup of a client that says nothing of its line", line(("s_2", None), ("s_1", [])), "s_1",
+             ["ask", ["s_2", "s_1"]])):
+        got = e2e.conclude(entries, base)
+        assert list(got) == expected, (name, got)
+        cases.append({"name": name, "backups": entries, "base": base, "concludes": expected[0],
+                      "of": expected[1]})
+    return doc("save-lineage", "Saves between consoles (SPEC.md § 9.6). contents: the digest of a save's files "
+               "(bytes in hex). sealed: a block of scheme lantern-save-seal-1 made with the key, file key and wrap "
+               "nonce given, for the entry given; refused: blocks a reader ignores for the entry given (Base64). "
+               "cases: what a client concludes of one person's backups, newest first, given its base: same, newer "
+               "(of: the newer save_id) or ask (of: the heads). Fictional keys and names.",
+               save_key=key.hex(), contents=contents,
+               sealed={"entry": entry, "block": raw.decode(), "file_key": file_key.hex(),
+                       "wrap_nonce": wrap_nonce.hex(), "sealed": b64(sealed)},
+               refused=refused, cases=cases)
 
 
 def app_backup_vectors():
@@ -2271,7 +2335,7 @@ def everything():
             "server-icon": icon_vectors(),
             "paths": path_vectors(), "version-codes": version_vectors(), "switch-ids": switch_id_vectors(), "requires": requires_vectors(),
             "app-requires": app_requires_vectors(), "min-system": min_system_vectors(),
-            "consoles": consoles_vectors(), "nup-placement": nup_vectors(), "rating-caps": cap_vectors(), "ed25519-refused": ed25519_vectors(), "encrypted-saves": e2e_vectors(), "app-backups": app_backup_vectors(),
+            "consoles": consoles_vectors(), "nup-placement": nup_vectors(), "rating-caps": cap_vectors(), "ed25519-refused": ed25519_vectors(), "encrypted-saves": e2e_vectors(), "app-backups": app_backup_vectors(), "save-lineage": lineage_vectors(),
             "messages": message_vectors(), "telemetry": telemetry_vectors(), "asks": asks_vectors(), "transfers": transfer_vectors(), "maintenance": maintenance_vectors(),
             "queue": queue_vectors(), "companions": companion_vectors(), "offline": offline_vectors(),
             "pickups": pickup_vectors(), "links": link_vectors(),

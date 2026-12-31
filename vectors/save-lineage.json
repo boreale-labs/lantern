@@ -1,0 +1,261 @@
+{
+ "schema": 1,
+ "about": "Lantern test vectors (https://lantern.boreale.dev/spec/). Fictional keys, tokens and names; MIT.",
+ "vectors": "save-lineage",
+ "description": "Saves between consoles (SPEC.md § 9.6). contents: the digest of a save's files (bytes in hex). sealed: a block of scheme lantern-save-seal-1 made with the key, file key and wrap nonce given, for the entry given; refused: blocks a reader ignores for the entry given (Base64). cases: what a client concludes of one person's backups, newest first, given its base: same, newer (of: the newer save_id) or ask (of: the heads). Fictional keys and names.",
+ "save_key": "392a8c10ab886703b2eae2d48b383195341285689a82579912dd225398671a31",
+ "contents": [
+  {
+   "name": "A save without a file",
+   "files": {},
+   "content_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "name": "Paths in byte order, one file empty",
+   "files": {
+    "progress.dat": "636861707465722034",
+    "slots/1.sav": "46726f73746c696e652046726f73746c696e652046726f73746c696e652046726f73746c696e652046726f73746c696e652046726f73746c696e652046726f73746c696e652046726f73746c696e6520",
+    "slots/10.sav": "",
+    "Options.ini": "6c616e673d66720a"
+   },
+   "content_sha256": "da7cb029e2b2b2bdd40e0babc6efca7328a67a6c06e1e14c45f9afdc821a34f3"
+  }
+ ],
+ "sealed": {
+  "entry": {
+   "platform": "switch",
+   "title_id": "0100ABCD00010000",
+   "sha256": "115cf9b77df5e87d680c88ab2f8bd877028f95793199971884b62ec6f106dda2",
+   "parents": [
+    "s_03"
+   ]
+  },
+  "block": "{\"schema\":1,\"sha256\":\"115cf9b77df5e87d680c88ab2f8bd877028f95793199971884b62ec6f106dda2\",\"parents\":[\"s_03\"],\"person\":\"5f0c9a1e7b3d4c2a8e6f1b9d0a4c7e35\",\"name\":\"Lea\",\"content_sha256\":\"da7cb029e2b2b2bdd40e0babc6efca7328a67a6c06e1e14c45f9afdc821a34f3\"}",
+  "file_key": "82fcb7ecae7047e6effb18718582e8eb5d25fdc1aea69858ff589e7d59b6a261",
+  "wrap_nonce": "c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+  "sealed": "TFROU0VBTDEV1lz7qGobzsjJysvMzc7P0NHS09TV1tfY2drb3N3e38mxsUkBuNA7dA3EWsD+a3l0C2IviBqaeMvJtHr6gwB9WKFVr/p4n4zQe4Fz4xyDhewmF88SUV3kfEMCAULelBesgVGRGGsA47fRBMmqZo1Mmt1rpuzpFYUL5AarrReBwU1O6p2Feabx2oe8ACHIizub/px+2byF98BsKYz6augVcnjGz6cKW3ytt1l/+R3MZrPPJhwMVYY6segDzCrg6TzWnskNDMB0m/ivHQ7lydr54CSt6cHA9mE2YS1h9qH2LzMhb61iMyOdwK3xtCYRZrw333P50dtvoK5vfPHIveFjcehsMs9ZglLm1cawtJVTLdv238Nvco4dRoM69VMAugx53B05KrR4RPbXeDkKUENz8BZA5FLCC3s0bxTVK/YtIfWKZbgilacD+Zykt5Zp0UKwFCy03UxbPQ=="
+ },
+ "refused": [
+  {
+   "name": "Of another title",
+   "entry": {
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "sha256": "115cf9b77df5e87d680c88ab2f8bd877028f95793199971884b62ec6f106dda2",
+    "parents": [
+     "s_03"
+    ]
+   },
+   "sealed": "TFROU0VBTDEV1lz7qGobzsjJysvMzc7P0NHS09TV1tfY2drb3N3e35XHyZuIVmLE8r5WxgqsYF17Ntp0CxGzGO/4CIeTT/yKCDm2gBDAG442RrP6d2Xk2uwmF88SUV3kfEMCAULelBesgVGRGGsA47fRBMmqZo1Mmt1rpuzpFYUL5AarrReBwU1O6p2Feabx2oe8ACHIizub/px+2byF98BsKYz6augVcnjGz6cKW3ytt1l/+R3MZrPPJhwMVYY6segDzCrg6TzWnskNDMB0m/ivHQ7lydr54CSt6cHA9mE2YS1h9qH2LzMhb61iMyOdwK3xtCYRZrw333P50dtvoK5vfPHIveFjcehsMs9ZglLm1cawtJVTLdv238Nvco4dRoM69VMAugx53B05KrR4RPbXeDkKUENz8BZA5FLCC3s0bxTVK/YtIfWKZbgilacDtayUnCJgXegf0IfOzQtF1A=="
+  },
+  {
+   "name": "Of another backup",
+   "entry": {
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "parents": [
+     "s_03"
+    ]
+   },
+   "sealed": "TFROU0VBTDEV1lz7qGobzsjJysvMzc7P0NHS09TV1tfY2drb3N3e38mxsUkBuNA7dA3EWsD+a3l0C2IviBqaeMvJtHr6gwB9WKFVr/p4n4zQe4Fz4xyDhewmF88SUV3kfEMCAULelBesgVGRGGsA47fRBMmqZo1Mmt1rpuzpFYUL5AarrReBwU1O6p2Feabx2oe8ACHIizub/px+2byF98BsKYz6augVcnjGz6cKW3ytt1l/+R3MZrPPJhwMVYY6segDzCrg6TzWnskNDMB0m/ivHQ7lydr54CSt6cHA9mE2YS1h9qH2LzMhb61iMyOdwK3xtCYRZrw333P50dtvoK5vfPHIveFjcehsMs9ZglLm1cawtJVTLdv238Nvco4dRoM69VMAugx53B05KrR4RPbXeDkKUENz8BZA5FLCC3s0bxTVK/YtIfWKZbgilacD+Zykt5Zp0UKwFCy03UxbPQ=="
+  },
+  {
+   "name": "The server changed the line",
+   "entry": {
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "sha256": "115cf9b77df5e87d680c88ab2f8bd877028f95793199971884b62ec6f106dda2",
+    "parents": [
+     "s_02"
+    ]
+   },
+   "sealed": "TFROU0VBTDEV1lz7qGobzsjJysvMzc7P0NHS09TV1tfY2drb3N3e38mxsUkBuNA7dA3EWsD+a3l0C2IviBqaeMvJtHr6gwB9WKFVr/p4n4zQe4Fz4xyDhewmF88SUV3kfEMCAULelBesgVGRGGsA47fRBMmqZo1Mmt1rpuzpFYUL5AarrReBwU1O6p2Feabx2oe8ACHIizub/px+2byF98BsKYz6augVcnjGz6cKW3ytt1l/+R3MZrPPJhwMVYY6segDzCrg6TzWnskNDMB0m/ivHQ7lydr54CSt6cHA9mE2YS1h9qH2LzMhb61iMyOdwK3xtCYRZrw333P50dtvoK5vfPHIveFjcehsMs9ZglLm1cawtJVTLdv238Nvco4dRoM69VMAugx53B05KrR4RPbXeDkKUENz8BZA5FLCC3s0bxTVK/YtIfWKZbgilacD+Zykt5Zp0UKwFCy03UxbPQ=="
+  },
+  {
+   "name": "A byte changed",
+   "entry": {
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "sha256": "115cf9b77df5e87d680c88ab2f8bd877028f95793199971884b62ec6f106dda2",
+    "parents": [
+     "s_03"
+    ]
+   },
+   "sealed": "TFROU0VBTDEV1lz7qGobzsjJysvMzc7P0NHS09TV1tfY2drb3N3e38mxsUkBuNA7dA3EWsD+a3l0C2IviBqaeMvJtHr6gwB9WKFVr/p4n4zQe4Fz4xyDhewmF88SUV3kfEMCAULelBesgVGRGGsA47fRBMmqZo1Mmt1rpuzpFYUL5AarrReBwU1O6p2Feabx2oe8ACHIizub/px+2byF98BsKYz6augVcnjGz6cKW3ytt1l/+R3MZrPPJhwMVYY6segDzCrg6TzWnskNDMB0m/ivHQ7lydr54CSt6cHA9mE2YS1h9qH2LzMhb61iMyOdwK3xtCYRZrw333P50dtvoK5vfPHIveFjcehsMs9ZglLm1cawtJVTLdv238Nvco4dRoM69VMAugx53B05KrR4RPbXeDkKUENz8BZA5FLCC3s0bxTVK/YtIfWKZbgilacD+Zykt5Zp0UKwFCy03UxbPA=="
+  },
+  {
+   "name": "A higher schema",
+   "entry": {
+    "platform": "switch",
+    "title_id": "0100ABCD00010000",
+    "sha256": "115cf9b77df5e87d680c88ab2f8bd877028f95793199971884b62ec6f106dda2",
+    "parents": [
+     "s_03"
+    ]
+   },
+   "sealed": "TFROU0VBTDEV1lz7qGobzsjJysvMzc7P0NHS09TV1tfY2drb3N3e38mxsUkBuNA7dA3EWsD+a3l0C2IviBqaeMvJtHr6gwB9WKFVr/p4n4zQe4Fz4xyDhewmF88SUV3kfEMBAULelBesgVGRGGsA47fRBMmqZo1Mmt1rpuzpFYUL5AarrReBwU1O6p2Feabx2oe8ACHIizub/px+2byF98BsKYz6augVcnjGz6cKW3ytt1l/+R3MZrPPJhwMVYY6segDzCrg6TzWnskNDMB0m/ivHQ7lydr54CSt6cHA9mE2YS1h9qH2LzMhb61iMyOdwK3xtCYRZrw333P50dtvoK5vfPHIveFjcehsMs9ZglLm1cawtJVTLdv238Nvco4dRoM69VMAugx53B05KrR4RPbXeDkKUENz8BZA5FLCC3s0bxTVK/YtIfWKZbgilacDKuT8KdWWo90vfeTiW38JMw=="
+  }
+ ],
+ "cases": [
+  {
+   "name": "The head is the base",
+   "backups": [
+    {
+     "save_id": "s_2",
+     "parents": [
+      "s_1"
+     ]
+    },
+    {
+     "save_id": "s_1",
+     "parents": []
+    }
+   ],
+   "base": "s_2",
+   "concludes": "same",
+   "of": "s_2"
+  },
+  {
+   "name": "One newer backup, made from the base",
+   "backups": [
+    {
+     "save_id": "s_3",
+     "parents": [
+      "s_2"
+     ]
+    },
+    {
+     "save_id": "s_2",
+     "parents": [
+      "s_1"
+     ]
+    },
+    {
+     "save_id": "s_1",
+     "parents": []
+    }
+   ],
+   "base": "s_1",
+   "concludes": "newer",
+   "of": "s_3"
+  },
+  {
+   "name": "Two consoles went on from the same place",
+   "backups": [
+    {
+     "save_id": "s_3",
+     "parents": [
+      "s_1"
+     ]
+    },
+    {
+     "save_id": "s_2",
+     "parents": [
+      "s_1"
+     ]
+    },
+    {
+     "save_id": "s_1",
+     "parents": []
+    }
+   ],
+   "base": "s_2",
+   "concludes": "ask",
+   "of": [
+    "s_3",
+    "s_2"
+   ]
+  },
+  {
+   "name": "A choice settled: the backup after it names both",
+   "backups": [
+    {
+     "save_id": "s_4",
+     "parents": [
+      "s_3",
+      "s_2"
+     ]
+    },
+    {
+     "save_id": "s_3",
+     "parents": [
+      "s_1"
+     ]
+    },
+    {
+     "save_id": "s_2",
+     "parents": [
+      "s_1"
+     ]
+    },
+    {
+     "save_id": "s_1",
+     "parents": []
+    }
+   ],
+   "base": "s_2",
+   "concludes": "newer",
+   "of": "s_4"
+  },
+  {
+   "name": "A console whose save was never seen",
+   "backups": [
+    {
+     "save_id": "s_2",
+     "parents": [
+      "s_1"
+     ]
+    },
+    {
+     "save_id": "s_1",
+     "parents": []
+    }
+   ],
+   "base": null,
+   "concludes": "ask",
+   "of": [
+    "s_2"
+   ]
+  },
+  {
+   "name": "A link of the line was dropped",
+   "backups": [
+    {
+     "save_id": "s_5",
+     "parents": [
+      "s_4"
+     ]
+    },
+    {
+     "save_id": "s_1",
+     "parents": []
+    }
+   ],
+   "base": "s_1",
+   "concludes": "ask",
+   "of": [
+    "s_5",
+    "s_1"
+   ]
+  },
+  {
+   "name": "A backup of a client that says nothing of its line",
+   "backups": [
+    {
+     "save_id": "s_2"
+    },
+    {
+     "save_id": "s_1",
+     "parents": []
+    }
+   ],
+   "base": "s_1",
+   "concludes": "ask",
+   "of": [
+    "s_2",
+    "s_1"
+   ]
+  }
+ ]
+}

@@ -87,6 +87,8 @@
     "save_body": 8388608,
     "save_size": 1073741824,
     "saves_kept_per_title": 10,
+    "save_lineage": true,
+    "saves_total_size": 2147483648,
     "heartbeat": 15,
     "event_streams": 2,
     "wait": 60,
