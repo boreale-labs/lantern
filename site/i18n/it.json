@@ -37,7 +37,7 @@
   "spec_toc": "Indice",
   "spec_source": "SPEC.md su GitHub",
   "conformance_title": "Livelli, un badge e chi li raggiunge",
-  "conformance_text": "La suite mostra i livelli che un server raggiunge, da Lantern Core a +deltas, e Lantern Static per una libreria di semplici file. Ogni requisito del testo ha un identificativo, e la pagina di tracciabilità dice quale controllo della suite lo copre e quali può rispettare solo un client.",
+  "conformance_text": "La suite mostra i livelli che un server raggiunge, da Lantern Core a +groups, e Lantern Static per una libreria di semplici file. Ogni requisito del testo ha un identificativo, e la pagina di tracciabilità dice quale controllo della suite lo copre e quali può rispettare solo un client.",
   "link_levels": "Livelli di conformità",
   "link_badge": "Il badge",
   "link_registry": "Implementazioni",

@@ -522,7 +522,7 @@ without a token. [L-4.2-1]
               "peers": 1, "sync": 0, "encrypted_saves": 1, "deltas": 1,
               "account": 1, "messages": 1, "app_backups": 0,
               "telemetry": 0, "pickups": 0, "queue": 1, "offline": 1,
-              "companions": 0},
+              "companions": 0, "groups": 0},
  "pages": ["title"],
  "auth": {"bearer_only": true, "skew": 300},
  "peers": {"key": "<base64 of 32 bytes>", "grant_lifetime": 600},
@@ -556,7 +556,7 @@ without a token. [L-4.2-1]
   suspended and until when (§ 5.11).
 - `account.scopes`: what this caller may do: `library`, `saves`,
   `cheats`, `cheats.write`, `requests`, `admin`, `sync.read`, `sync.write`,
-  `account`, `messages`, `app_backups`, `pickups`. `library` covers every read of the catalogue: apps, titles and
+  `account`, `messages`, `app_backups`, `pickups`, `groups`. `library` covers every read of the catalogue: apps, titles and
   homebrew. A later version adds scopes: a reader MUST ignore one it does not
   know, in any document that lists some, and read the rest. [L-4.2-10]
 - `account.bound`: whether the caller's token is bound to a device key
@@ -588,7 +588,8 @@ without a token. [L-4.2-1]
   `app_backup_size`, `app_backups_kept` and, where it takes no new one,
   `app_backups_new` at `false` and, where it asks what they hold,
   `app_backup_parts` (§ 9.5); with `saves`, where it takes no new one,
-  `saves_new` at `false` (§ 9.1); with `telemetry`, `telemetry_size`,
+  `saves_new` at `false` (§ 9.1); with `groups`, where it takes no new
+  member, `groups_new` at `false` (§ 28); with `telemetry`, `telemetry_size`,
   `telemetry_days` and, where a history has an end, `telemetry_history_days`,
   and with the use `rankings`, `rankings_accounts` (§ 5.10); with `pickups`,
   `pickup_days`, `pickups_per_console` and `pickups_per_account` (§ 23.3).
@@ -2300,6 +2301,7 @@ one. A service bears its family's name:
 | `saves` (§ 9) | before the app sends its first save | optional, proposed, required | `limits.saves_new` |
 | `telemetry` (§ 5.10) | by the agreement (`L-5.10-6`) | those of its choices, in `asks.telemetry`: it is never named in `asks.services` | empty `uses` (`L-5.10-5`) |
 | `messages` (§ 5.9) | on from pairing; its user may turn it off | optional | |
+| `groups` (§ 28) | before the first exchange (`L-28-3`) | optional, proposed | `limits.groups_new` |
 
 A later version adds services, each with its levels. A server has each one at
 one **level**, the same for every account:
@@ -2323,8 +2325,9 @@ one **level**, the same for every account:
 **What a client does.** An app offers a service when it has it and asks for
 its scope (§ 5.2).
 
-- A client MUST NOT start sending for `saves` or `app_backups` before an act
-  of its user for that server, whether the service is proposed or required.
+- A client MUST NOT start sending for `saves`, `app_backups` or `groups`
+  before an act of its user for that server, whether the service is proposed
+  or required.
   [L-5.12-3]
 - It MUST let its user turn each service off as easily as they turned it on,
   for that server alone, the others going on. [L-5.12-4] An agreement is for
@@ -3886,13 +3889,13 @@ that status. [L-12-2] Its `type` is the code's page,
 |---|---|---|
 | 400 | `bad_request`, `key_required` | A malformed query or body, a parameter given twice, a body that is not I-JSON (§ 2.3, § 2.4); a cursor or `since` token the server never gave; a platform missing where one is needed; a message that is blank, holds a control character or has no one recipient (§ 5.9); an app's backup in clear (§ 9.5); a pairing without a device key, on a server that issues only bound tokens (§ 5.4) |
 | 401 | `unauthorized`, `signature_required`, `signature_invalid`, `signature_expired`, `signature_replayed` | No token where one is needed, or an unknown, revoked or expired one (with `WWW-Authenticate: Bearer`); a bound token without a signature (§ 5.4); a signature that does not verify or is not of the form § 5.4 gives; a signature's `created` outside the server's window; a signature's `nonce` seen before |
-| 403 | `forbidden`, `account_frozen`, `agreement_required`, `https_required` | A plain HTTP request that the server does not take (§ 2.6); a scope missing; an app's backup or a save sent to a server that takes no new one, a backup without the parts and version it requires (§ 9.5); telemetry none of whose uses the server makes (§ 5.10); a frozen account; a pairing without what the server requires, or a device that no longer meets it, with the member `asks` (§ 5.10, § 5.12); a peer's grant missing or not valid (§ 19.4); a permit that a holder does not take, a card its server does not give (§ 27); another device's `installed` (§ 20.4); `auto` from a capped console, another console's pickup (§ 23) |
+| 403 | `forbidden`, `account_frozen`, `agreement_required`, `https_required` | A plain HTTP request that the server does not take (§ 2.6); a scope missing; an app's backup, a save or a group's first document sent to a server that takes no new one, a backup without the parts and version it requires (§ 9.5); telemetry none of whose uses the server makes (§ 5.10); a frozen account; a pairing without what the server requires, or a device that no longer meets it, with the member `asks` (§ 5.10, § 5.12); a peer's grant missing or not valid (§ 19.4); a permit that a holder does not take, a card its server does not give (§ 27); another device's `installed` (§ 20.4); `auto` from a capped console, another console's pickup (§ 23) |
 | 404 | `not_found` | |
 | 405 | `bad_request` | A method the route does not take (with `Allow`) |
 | 409 | `conflict` | An upload's offset that is not the server's (with `Upload-Offset`); a cheat set or an account that exists already (§ 10, § 5.7); an account that cannot be deleted (§ 5.7); a sync write of another generation (§ 20.4); a decision on a request no longer open (§ 11); a `client_id` used for another message (§ 5.9) or for other pickups (§ 23.2); a step a pickup cannot take (§ 23.3); a pass without a place, or with none left (§ 25.4); a card for the `peer` of another device (§ 27.5) |
 | 410 | `gone` | An expired cursor, `since` token, event id, sync revision, pairing (with the member `pairing`, § 5.2), invitation or file id; telemetry its user stopped (§ 5.10) |
 | 412 | `precondition_failed` | A sync write whose `If-Match` is not the collection's (§ 20.4) |
-| 413 | `too_large` | A save or a chunk above the server's limit; a sync collection full (§ 20.5); a message above `limits.message_size` (§ 5.9); an app's backup above `limits.app_backup_size`, or an account full of them (§ 9.5); an account full of save backups (§ 9.6); telemetry above `limits.telemetry_size` (§ 5.10) |
+| 413 | `too_large` | A save or a chunk above the server's limit; a sync collection full (§ 20.5); a message above `limits.message_size` (§ 5.9); an app's backup above `limits.app_backup_size`, or an account full of them (§ 9.5); an account full of save backups (§ 9.6); a group's document, or a device's groups, above the limits of § 28; telemetry above `limits.telemetry_size` (§ 5.10) |
 | 416 | `bad_request` | A range outside the file (with `Content-Range: bytes */<size>`) |
 | 422 | `unsupported_schema`, `digest_mismatch` | A request document of a schema the server cannot read; a body whose SHA-256 is not the one announced |
 | 429 | `slow_down` | Too many requests, messages, invitations to a companion (§ 26.2), pairing attempts, polls, event streams or downloads from a peer (with `Retry-After`) |
@@ -3925,6 +3928,7 @@ A client MUST bound what it reads. [L-13-1] A server MUST stay within:
 | A homebrew's `console_packages`, a package's `consoles` | 8 |
 | An app's backup (§ 9.5) | `limits.app_backup_size`, 64 MiB at most |
 | A save's `parents`; its `sealed`, decoded (§ 9.6) | 8 ids; 1,152 bytes |
+| A group's sealed document, decoded; documents per device and homebrew; homebrews per device (§ 28) | 16,384 bytes; 16; 8 |
 | `Lantern-App-Backup-Parts`, `Lantern-App-Version` (§ 9.5) | 32 ids of 32 characters; 64 bytes |
 | A message's `body` (§ 5.9) | `limits.message_size`, 4 KiB at most |
 | A message's `rich`, `actions`, `image` (§ 5.9) | `limits.message_rich` blocks, 64 at most, each 32 items, each 64 runs; 3 buttons, 4 choices, a label 80 bytes, a `url` 512 bytes; `limits.message_image`, 512 KiB at most, 1280 by 720 pixels |
@@ -3990,6 +3994,8 @@ What an address names by the SHA-256 of what it carries never changes: the serve
   identifier of the hardware and no time finer than a week, and stopping it
   erases it (§ 5.10). The rankings that users see are counted from those who
   agreed to it, and say neither who nor how many.
+- What an account's devices tell each other through the server is sealed by
+  a key it never has; it sees who passes, and when (§ 28).
 - A file taken from a mirror or a peer is checked as one from the server;
   a peer, or a mirror that asks for one, serves only files, by their hash,
   to the holders of a grant (§ 19). A mirror learns the address a file is
@@ -4084,6 +4090,19 @@ DNS answer or discovery reply, someone recording the traffic).
   clients ask for, may hold back an update or lie about a game's sheet or
   its ratings (a rating cap trusts the server's ratings, § 5.6), and keeps
   save backups as they are sent.
+
+**What a server relays between an account's devices** (§ 28).
+
+- Protected: it cannot read or make a document, nor move one to another
+  device, name or turn; an older one given again is below what the reader
+  took.
+- Not protected: it may keep documents back, which readers see as a member
+  away, and it learns when each device passes. A reader that lost its record,
+  as after a reinstall, may take an old document again, though never as a
+  member being there. Whoever holds the save key and an access to the account
+  can write under its own device, and is a member only once a user confirmed
+  it; any of the account's devices with the scope may erase what all of them
+  left, which the others then send again.
 
 **A stolen token or device.**
 
@@ -4304,7 +4323,7 @@ from outside; each check names the ids it covers. The rules it cannot see
 (a client's, or a server's inside) are listed by id on the site's
 [traceability page](https://lantern.boreale.dev/requirements/). With a
 token, it writes only what it then deletes: save backups, an app's backups, the telemetry of
-a console that does not exist, a cheat set, a request, sync items, a game left for its own device, the devices it pairs and the invitations it makes
+a console that does not exist, a cheat set, a request, sync items, a group's documents, a game left for its own device, the devices it pairs and the invitations it makes
 (what an account's activity remembers of them stays, § 5.8),
 and, with `--admin-writes`, an account of its own, which it then deletes
 (§ 5.7), its messages with it (§ 5.9). With `--static`, it checks a static library (§ 21) instead of a
@@ -4343,6 +4362,7 @@ reference peer.
 | `+telemetry` | Telemetry: what the server says, a document kept, refused, stopped and erased, and never put back; the rankings made of it (§ 5.10) |
 | `+pickups` | Games left for a console: what each accepts, leaving, refusals, states, withdrawing (§ 23) |
 | `+deltas` | Differential updates: chunk indexes, their route and the chunks they name (§ 22) |
+| `+groups` | One account's devices together: documents kept as sent, refused in clear, limited, erased, and refused to a token that may not (§ 28) |
 | `Lantern Static` | A static library: its layout, documents and files (§ 21), without the routes a server has |
 
 The suite prints the levels a server reaches: a level is reached when its
@@ -6348,6 +6368,238 @@ This is the price of the family, which a server SHOULD tell its owner where they
 
 Advice in Annex B.26. Test vectors: `vectors/offline.json`.
 
+## 28. One account's devices together (feature `groups`, scope `groups`)
+
+Several devices of one account may act as one: a household's consoles that
+share a day's play time, for example. Each keeps the others told of what it
+knows. This family is the letterbox between them: a device leaves documents
+for the others and takes theirs. The server keeps the latest of each, sealed
+by a key it never has, and reads none. It is another way to the same end as a
+home's broker, and an app may use both at once.
+
+A **group** is what one account's devices keep here for one homebrew, named
+by its id (§ 8.1). The server need not have the homebrew in its library. It
+knows no member list: which devices an app counts together is what the
+documents say, and what its user confirmed on them.
+
+It is a service (§ 5.12): off until its owner turns it on, then optional or
+proposed, never required.
+
+| Route | What |
+|---|---|
+| `POST <base>/v1/groups/{homebrew}` | One exchange: sends what changed, takes what the others sent. |
+| `DELETE <base>/v1/groups/{homebrew}/devices/current` | Erases what the calling device keeps there → `204`, even when there was nothing. |
+| `DELETE <base>/v1/groups/{homebrew}` | Erases what every device of the account keeps there → `204`. |
+
+- A server MUST keep this family at 0 until its owner has turned it on.
+  [L-28-1] It is above 0 for a token of an active account that holds the
+  scope `groups`, bound to a device key (§ 5.4). A server MUST NOT offer it
+  to a bearer-only token, nor without the family `encrypted_saves`, whose
+  save key the documents are sealed from. [L-28-2]
+- A client MUST NOT send anything there before an act of its user, for that
+  server (`L-5.12-3`). [L-28-3] Where it asks, it MUST say what the server
+  learns: which devices take part, when each passes, so the hours at which
+  someone plays, and how large what they leave is. [L-28-4]
+- **Closed to new ones.** With `limits.groups_new` at `false`, a server MUST
+  answer `403` `forbidden` to a document from a device that keeps none for
+  that homebrew, and go on with the others. [L-28-5] Absent, it is `true`.
+- The family's routes take no platform: a group may span several.
+
+**The exchange.**
+
+```http
+POST /api/lantern/v1/groups/org.example.frostline
+```
+
+```json
+{"schema": 1, "since": "g_81",
+ "documents": [{"name": "presence", "seq": 1799000120, "sealed": "TFROR1JQMDEL…"}]}
+```
+
+answers `200`:
+
+```json
+{"schema": 1, "since": "g_84",
+ "devices": [
+   {"device_id": "d_4kP9", "current": true,
+    "documents": [{"name": "presence", "seq": 1799000120}]},
+   {"device_id": "d_9xQ2", "current": false, "seen": "2026-12-22T19:30:00Z",
+    "documents": [{"name": "presence", "seq": 1799000101, "sealed": "TFROR1JQMDEL…"}]}]}
+```
+
+- `documents`, in the request, holds 0 to 16 of them; each replaces the one
+  the server keeps for this device, homebrew and `name`. `name` is
+  `[a-z][a-z0-9_]{0,31}`; `seq`, an integer from 1 to 2^53−1; `sealed`, the
+  base64 of the sealed bytes (below).
+- `since` is what an earlier answer gave; a client leaves it out to read
+  everything. A server that no longer knows it gives everything, and no
+  error.
+- `devices` lists the calling device first, `current` `true`, even when it
+  keeps nothing, then every other device of the account that keeps something
+  for this homebrew, whether or not anything changed. `documents`, for the
+  calling device, names what the server keeps of it, with each `seq` and no
+  `sealed`; for another, those stored since `since`, whole. `seen`, when it
+  last passed, to the minute, is the server's word: it proves nothing.
+
+The server's rules:
+
+- It MUST keep, for each account, homebrew, device and name, the last
+  document it took, as sent, and no earlier one. [L-28-6]
+- A document whose `seq` is not above the kept one's MUST be ignored, not
+  refused: a request sent again after a lost answer changes nothing. [L-28-7]
+- It MUST list the caller's account's devices, and no other account's,
+  administrators included: they have no route here. [L-28-8]
+- It MUST answer `400` `bad_request` to a document whose `sealed` is shorter
+  than 56 bytes or does not begin with `LTNGRP01`, or to a name, a `seq` or a
+  member of another form, and keep nothing of the request. [L-28-9] It MUST
+  answer `413` `too_large` to a sealed document above 16,384 bytes, to one
+  that would give a device more than 16 names for one homebrew, or more than
+  8 homebrews. [L-28-10]
+- It SHOULD take one exchange every 10 seconds from a device before it
+  answers `429`. [L-28-11]
+- It MUST erase what a device keeps when the device signs out or its access
+  is revoked, what an account keeps when the account is deleted, and all of
+  it when its owner turns the family off. [L-28-12] It MUST NOT erase a
+  document for its age before 30 days without a pass of its device.
+  [L-28-13]
+- It keeps a suspended device's documents (§ 5.11) and gives it `403`, as
+  everywhere. None of this is in the account's activity (§ 5.8), and no event
+  tells of it.
+
+**The group key.** The documents are sealed with a key made from the save key
+of § 9.4, which the user carries from one device to the other by its recovery
+phrase: the **group key** is 32 bytes of HKDF-SHA-256 (RFC 5869), empty salt,
+info `lantern-group-e2e-1 wrap ` followed by the homebrew's id, in ASCII (the
+info ends with a space, then the id). The key id is § 9.4's. An app whose
+exchange is made by another process than the one its user sees, such as a
+background one, gives that process the group key and the key id alone.
+
+- A client MUST NOT send the group key to any server or peer, [L-28-14] nor
+  give the save key or its phrase to a process that only exchanges. [L-28-15]
+
+**A sealed document, `lantern-group-e2e-1`.**
+
+| Bytes | What |
+|---|---|
+| 0–7 | `LTNGRP01`, in ASCII |
+| 8–15 | the key id's 8 bytes |
+| 16–39 | the nonce: 24 random bytes |
+| 40– | the plaintext sealed by the group key with XChaCha20-Poly1305 (§ 9.4), then its 16-byte tag |
+
+The additional data is bytes 0–39, then, in ASCII, the homebrew's id, the
+sending device's `device_id`, the `name` and the `seq` in decimal, each but
+the last followed by a line feed. A server can thus not give a document for
+another device's, another name's, another homebrew's or another turn's.
+
+The plaintext is a JSON object:
+
+```json
+{"schema": 1, "member": "5a0c3e11", "doc": {"schema": 1, "…": "…"}}
+```
+
+- `member` is the app's own name for the device, 1 to 32 of `[0-9a-z_-]`, the
+  same whatever channel carries its documents. It is sealed: the server never
+  reads it.
+- `doc` is the app's document, with its own `schema`, or `null` when the app
+  has withdrawn it. What a name holds is the app's own.
+- The document named `presence` is this text's: in place of `doc`, it has
+  `every`, the seconds until the sender's next exchange, 30 to 900.
+
+The rules:
+
+- A client MUST make a new nonce, from a secure random source, each time it
+  seals. [L-28-16] It MUST NOT put a password, a PIN, a token or a key in a
+  document. [L-28-17]
+- A client MUST drop a document that does not open, or whose key id is not
+  its key's, and take nothing of it. [L-28-18] For another key id, it SHOULD
+  ask its user for the recovery phrase of the device that sent it. [L-28-19]
+- It MUST read `schema` as § 3.2 says: a newer plaintext or `doc` is as
+  absent, without an error, and it never writes over one. [L-28-20] It skips
+  a name it does not know.
+
+**Turns, and what a server could replay.** A server cannot make or change a
+document, but it can keep one back, or give an old one again.
+
+- A device's `seq` for a name MUST be above every one it sent for that name,
+  and no less than its clock's Unix time in seconds. [L-28-21] So a device
+  that lost its record starts above what it sent before. One whose own entry
+  shows a higher `seq` than it knows sends above that one.
+- A client MUST keep, for each member and name, the highest `seq` it has
+  taken, across restarts, and take nothing below it. [L-28-22] It forgets
+  them when its user removes that member.
+- A client MUST send a new `presence` at each exchange, [L-28-23] and judge
+  whether a member is there only by its `presence`. A member is **away**
+  until its `presence` has taken a higher `seq` than one an earlier exchange
+  of the reader gave, since the reader last started, and away again once none
+  higher has come for three times its `every`, and 180 seconds at least, by
+  the reader's own clock. [L-28-24] What a first exchange gives says nothing:
+  it may be of any age, a console switched off hours ago or an old copy given
+  again. `seen` and the answer of the server say nothing of it either.
+- A client MUST send again, with a higher `seq`, a document of its own that
+  an answer does not list at the `seq` it last sent: a server may have lost
+  or erased it. [L-28-40]
+- An app MUST NOT let an away member be worth more to the user than one that
+  is there: what it cannot know it counts on the safe side. [L-28-25]
+
+**Who a member is.** Whoever holds the save key and an access to the account
+can seal a document and call itself anything.
+
+- A client MUST apply nothing of a member its user has not confirmed, but what
+  asks for that confirmation; [L-28-26] it takes no document that bears its
+  own `member`. [L-28-27]
+- The `device_id` under which a client first takes a confirmed member's
+  document is that member's. It MUST NOT take that member's from another
+  until its user confirms the member again. [L-28-28] It SHOULD then say that
+  the device changed. [L-28-39]
+- A member missing from `devices` has sent nothing: a client MUST NOT remove
+  a member for it, nor erase what it knows. [L-28-29]
+
+Taking a device out of the app's group stops the others from counting it, not
+from reading: it still holds the save key. Revoking its access on the server
+(§ 5) does both, for what comes after.
+
+**Two channels.** An app that also exchanges these documents another way, such
+as through a home's broker, has one view of each member.
+
+- A client MUST count each member once, by `member`, and never add what two
+  channels say of it. [L-28-30] It takes the newer of two copies by what the
+  document itself says, never by the channel; of a count that only grows
+  within a period, such as the minutes played in a day, it MUST keep the
+  largest it has taken for that period. [L-28-31] A member is away only when
+  it is away on every channel. [L-28-32]
+
+**When the server does not answer, or says no.** Not reaching the server and
+being told to stop are two things.
+
+- The server **withdraws** the service from a device with `403` `forbidden`
+  or `account_frozen`, `401` `unauthorized`, or a handshake, taken with that
+  token, that has `features.groups` at 0; but not with the `403` of
+  `limits.groups_new`, for a device that never took part. A client then MUST
+  stop applying what it knows from this channel alone, and say so. [L-28-33]
+- Anything else (no network, a failed TLS connection, `429`, `5xx`, a
+  maintenance, `401` `signature_expired` or another signature code) is the
+  server out of reach: a client MUST NOT take it as a withdrawal. [L-28-34]
+  Its members become away, as above.
+
+**What a client does.**
+
+- While what it shares is in use, such as a game in front, it SHOULD exchange
+  every 60 seconds; otherwise every 300 seconds; and at once when the use
+  starts and when the device wakes. [L-28-35] It SHOULD NOT exchange more
+  often than every 30 seconds otherwise. [L-28-36]
+- It MUST NOT turn a network on for an exchange. [L-28-37]
+- It MUST let its user turn the service off (`L-5.12-4`), behind whatever
+  guards what it changes, and then erase what the device keeps there, or say
+  that it could not. [L-28-38]
+
+**What the server still sees.** The account, which devices take part, which
+homebrew, when each passes and how often, so when someone is playing, the key
+id, the names and sizes of the documents. Not what they hold: no minutes, no
+limit, no name of a person or of a game. It may keep a document back or give
+an old one: the rules above bound what that changes to what a lost link does.
+
+Test vectors: `vectors/groups.json`.
+
 ## Annex A — Platform profiles
 
 A profile says, for one platform, what the core leaves open. It gives:
@@ -7301,6 +7553,23 @@ device's own zone.
   or required. Each line opens what that service asks and its settings.
 - Show no line for a service the server does not offer.
 
+### B.30 A household's play time
+
+What an app that shares a day's play time between consoles by § 28 needs
+beside it:
+
+- Exchange the same documents as over its other channels, so that only the
+  transport differs, and merge them by the console's id.
+- A setting of play time, changed on any console of the group, is the whole
+  group's. A parental code is each console's own, and never leaves it.
+- A console that cannot be reached keeps a buffer of play, 15 minutes unless
+  the parent sets another: the others set it aside for it, and it plays no
+  more than it beyond what it last knew.
+- A console from which the service is withdrawn goes back to the day's whole
+  limit and says why on screen: a household may then play it more than once
+  over, which a buffer would not stop, and would hold a child to an adult's
+  setting.
+
 ## Annex C — The road to 1.0
 
 Not normative: what this text needs before its version 1.0, when `/v1/`
@@ -8204,6 +8473,10 @@ None. The well-known URI suffixes `lantern` (§ 4.2), `lantern-title` and `lante
     above 4 GiB on FAT32 (`L-A.1-10`, `L-A.1-11`); it replaces an older version
     once the new one is checked (`L-A.1-12`) and says when no launcher reads the
     format (`L-A.1-13`). Vectors: `vectors/launcher-placement.json`.
+- Next (not numbered yet): one account's devices together (§ 28, family `groups`, scope `groups`, a service of
+  § 5.12): `POST` and `DELETE` under `/v1/groups/{homebrew}`, documents sealed by `lantern-group-e2e-1` from the save
+  key, `limits.groups_new` (`L-28-1` to `L-28-39`). Additions only: `schema` stays 1. Advice in Annex B.30; threats
+  in § 16. Vectors: `vectors/groups.json`.
 - Next (not numbered yet): services. Additions only: `schema` stays 1, and no route is new.
   - A new § 5.12: what a service is (`app_backups`, `saves`, `telemetry`, `messages`), its level (disabled,
     optional, proposed, required) and `asks.services`; `agreed_services` in the pairing request; `403`

@@ -37,7 +37,7 @@
   "spec_toc": "목차",
   "spec_source": "GitHub의 SPEC.md",
   "conformance_title": "수준, 배지, 그리고 통과한 구현",
-  "conformance_text": "테스트 모음은 서버가 도달한 수준을 Lantern Core부터 +deltas까지, 그리고 그냥 파일로 된 라이브러리에는 Lantern Static을 보여 줍니다. 본문의 모든 요구 사항에는 ID가 있고, 추적 페이지는 어떤 검사가 그것을 확인하는지, 어떤 것은 클라이언트만 지킬 수 있는지 알려 줍니다.",
+  "conformance_text": "테스트 모음은 서버가 도달한 수준을 Lantern Core부터 +groups까지, 그리고 그냥 파일로 된 라이브러리에는 Lantern Static을 보여 줍니다. 본문의 모든 요구 사항에는 ID가 있고, 추적 페이지는 어떤 검사가 그것을 확인하는지, 어떤 것은 클라이언트만 지킬 수 있는지 알려 줍니다.",
   "link_levels": "적합성 수준",
   "link_badge": "배지",
   "link_registry": "구현 목록",

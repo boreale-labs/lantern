@@ -1,0 +1,457 @@
+{
+ "schema": 1,
+ "about": "Lantern test vectors (https://lantern.boreale.dev/spec/). Fictional keys, tokens and names; MIT.",
+ "vectors": "groups",
+ "description": "One account's devices together (SPEC.md § 28). keys: the group key of a save key and a homebrew (HKDF-SHA-256, empty salt, 32 bytes), with the key id, which is § 9.4's. sealed: lantern-group-e2e-1 with the nonce given; refused: what does not open where it is said to be from. takes and seqs: the turns (L-28-21, L-28-22); aways: a member whose presence has been quiet (L-28-24), null when none higher came since the reader started; resends: what a sender sends again (L-28-40); answers: what an answer is to a client (L-28-33, L-28-34); members: whose document it applies (L-28-26 to L-28-28); minutes: a day's count of one member (L-28-31). Fictional keys; hex.",
+ "keys": [
+  {
+   "save_key": "392a8c10ab886703b2eae2d48b383195341285689a82579912dd225398671a31",
+   "key_id": "15d65cfba86a1bce",
+   "homebrew": "org.example.frostline",
+   "info": "lantern-group-e2e-1 wrap org.example.frostline",
+   "group_key": "4f7d9e91402ab5c1a36117f376b93695d8e507f806422db8974264d5e9315932"
+  },
+  {
+   "save_key": "392a8c10ab886703b2eae2d48b383195341285689a82579912dd225398671a31",
+   "key_id": "15d65cfba86a1bce",
+   "homebrew": "org.example.frostline-notes",
+   "info": "lantern-group-e2e-1 wrap org.example.frostline-notes",
+   "group_key": "b913fb3449392014d50200341770bff77d98b2779478297223bfd1ed4a1dfc3e"
+  },
+  {
+   "save_key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+   "key_id": "35fc8ba7d2ac8329",
+   "homebrew": "org.example.frostline",
+   "info": "lantern-group-e2e-1 wrap org.example.frostline",
+   "group_key": "f1707d8c6d54e02094ef5cdd243d722af2d3922a6d225f1803d8be662bb43d50"
+  },
+  {
+   "save_key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+   "key_id": "35fc8ba7d2ac8329",
+   "homebrew": "org.example.frostline-notes",
+   "info": "lantern-group-e2e-1 wrap org.example.frostline-notes",
+   "group_key": "02150a8a2fcb9561fea3f097d265eaadeebf8a7ef87125b7d96e1de96a4f4e16"
+  }
+ ],
+ "sealed": [
+  {
+   "name": "A presence",
+   "save_key": "392a8c10ab886703b2eae2d48b383195341285689a82579912dd225398671a31",
+   "homebrew": "org.example.frostline",
+   "device_id": "d_4kP9",
+   "document": "presence",
+   "seq": 1799000120,
+   "nonce": "000102030405060708090a0b0c0d0e0f1011121314151617",
+   "plaintext": "{\"schema\":1,\"member\":\"5a0c3e11\",\"every\":60}",
+   "sealed": "TFROR1JQMDEV1lz7qGobzgABAgMEBQYHCAkKCwwNDg8QERITFBUWF0oBzO7Rkh+XDIpyU0AR3WYec0XnPuuhdQPwQox/4Q6zh0MfDBjdXgI70NpXEpSAiauupNxjAs+rdYff"
+  },
+  {
+   "name": "A document",
+   "save_key": "392a8c10ab886703b2eae2d48b383195341285689a82579912dd225398671a31",
+   "homebrew": "org.example.frostline",
+   "device_id": "d_4kP9",
+   "document": "state",
+   "seq": 1799000121,
+   "nonce": "000102030405060708090a0b0c0d0e0f1011121314151617",
+   "plaintext": "{\"schema\":1,\"member\":\"5a0c3e11\",\"doc\":{\"schema\":1,\"local_date\":\"2026-12-22\",\"used_min\":42}}",
+   "sealed": "TFROR1JQMDEV1lz7qGobzgABAgMEBQYHCAkKCwwNDg8QERITFBUWF0oBzO7Rkh+XDIpyU0AR3WYec0XnPuuhdQPwQox/4Q6zh0IGCkieBxp+g8+Im0f6lbfBYuBMgHEb1Cdm8FCI8c2fe9UBDHfZpif11kL7/QJxAUJair+YJ2/vsVmEpzvCMiZS5aTJIXt2LB+1"
+  },
+  {
+   "name": "A document withdrawn",
+   "save_key": "392a8c10ab886703b2eae2d48b383195341285689a82579912dd225398671a31",
+   "homebrew": "org.example.frostline",
+   "device_id": "d_4kP9",
+   "document": "people",
+   "seq": 1799000122,
+   "nonce": "000102030405060708090a0b0c0d0e0f1011121314151617",
+   "plaintext": "{\"schema\":1,\"member\":\"5a0c3e11\",\"doc\":null}",
+   "sealed": "TFROR1JQMDEV1lz7qGobzgABAgMEBQYHCAkKCwwNDg8QERITFBUWF0oBzO7Rkh+XDIpyU0AR3WYec0XnPuuhdQPwQox/4Q6zh0IGCkieEk1hjNpTsrSn/g555gOvw9ppxJpi"
+  }
+ ],
+ "refused": [
+  {
+   "name": "Given for another device",
+   "save_key": "392a8c10ab886703b2eae2d48b383195341285689a82579912dd225398671a31",
+   "homebrew": "org.example.frostline",
+   "device_id": "d_9xQ2",
+   "document": "state",
+   "seq": 1799000121,
+   "sealed": "TFROR1JQMDEV1lz7qGobzgABAgMEBQYHCAkKCwwNDg8QERITFBUWF0oBzO7Rkh+XDIpyU0AR3WYec0XnPuuhdQPwQox/4Q6zh0IGCkieBxp+g8+Im0f6lbfBYuBMgHEb1Cdm8FCI8c2fe9UBDHfZpif11kL7/QJxAUJair+YJ2/vsVmEpzvCMiZS5aTJIXt2LB+1",
+   "opens": false
+  },
+  {
+   "name": "Given for another name",
+   "save_key": "392a8c10ab886703b2eae2d48b383195341285689a82579912dd225398671a31",
+   "homebrew": "org.example.frostline",
+   "device_id": "d_4kP9",
+   "document": "presence",
+   "seq": 1799000121,
+   "sealed": "TFROR1JQMDEV1lz7qGobzgABAgMEBQYHCAkKCwwNDg8QERITFBUWF0oBzO7Rkh+XDIpyU0AR3WYec0XnPuuhdQPwQox/4Q6zh0IGCkieBxp+g8+Im0f6lbfBYuBMgHEb1Cdm8FCI8c2fe9UBDHfZpif11kL7/QJxAUJair+YJ2/vsVmEpzvCMiZS5aTJIXt2LB+1",
+   "opens": false
+  },
+  {
+   "name": "Given for a later turn",
+   "save_key": "392a8c10ab886703b2eae2d48b383195341285689a82579912dd225398671a31",
+   "homebrew": "org.example.frostline",
+   "device_id": "d_4kP9",
+   "document": "state",
+   "seq": 1799000122,
+   "sealed": "TFROR1JQMDEV1lz7qGobzgABAgMEBQYHCAkKCwwNDg8QERITFBUWF0oBzO7Rkh+XDIpyU0AR3WYec0XnPuuhdQPwQox/4Q6zh0IGCkieBxp+g8+Im0f6lbfBYuBMgHEb1Cdm8FCI8c2fe9UBDHfZpif11kL7/QJxAUJair+YJ2/vsVmEpzvCMiZS5aTJIXt2LB+1",
+   "opens": false
+  },
+  {
+   "name": "Given for another homebrew",
+   "save_key": "392a8c10ab886703b2eae2d48b383195341285689a82579912dd225398671a31",
+   "homebrew": "org.example.frostline-notes",
+   "device_id": "d_4kP9",
+   "document": "state",
+   "seq": 1799000121,
+   "sealed": "TFROR1JQMDEV1lz7qGobzgABAgMEBQYHCAkKCwwNDg8QERITFBUWF0oBzO7Rkh+XDIpyU0AR3WYec0XnPuuhdQPwQox/4Q6zh0IGCkieBxp+g8+Im0f6lbfBYuBMgHEb1Cdm8FCI8c2fe9UBDHfZpif11kL7/QJxAUJair+YJ2/vsVmEpzvCMiZS5aTJIXt2LB+1",
+   "opens": false
+  },
+  {
+   "name": "Another save key",
+   "save_key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+   "homebrew": "org.example.frostline",
+   "device_id": "d_4kP9",
+   "document": "state",
+   "seq": 1799000121,
+   "sealed": "TFROR1JQMDEV1lz7qGobzgABAgMEBQYHCAkKCwwNDg8QERITFBUWF0oBzO7Rkh+XDIpyU0AR3WYec0XnPuuhdQPwQox/4Q6zh0IGCkieBxp+g8+Im0f6lbfBYuBMgHEb1Cdm8FCI8c2fe9UBDHfZpif11kL7/QJxAUJair+YJ2/vsVmEpzvCMiZS5aTJIXt2LB+1",
+   "opens": false
+  },
+  {
+   "name": "A byte changed",
+   "save_key": "392a8c10ab886703b2eae2d48b383195341285689a82579912dd225398671a31",
+   "homebrew": "org.example.frostline",
+   "device_id": "d_4kP9",
+   "document": "state",
+   "seq": 1799000121,
+   "sealed": "TFROR1JQMDEV1lz7qGobzgABAgMEBQYHCAkKCwwNDg8QERITFBUWF0oBzO7Rkh+XDIpzU0AR3WYec0XnPuuhdQPwQox/4Q6zh0IGCkieBxp+g8+Im0f6lbfBYuBMgHEb1Cdm8FCI8c2fe9UBDHfZpif11kL7/QJxAUJair+YJ2/vsVmEpzvCMiZS5aTJIXt2LB+1",
+   "opens": false
+  },
+  {
+   "name": "Cut short",
+   "save_key": "392a8c10ab886703b2eae2d48b383195341285689a82579912dd225398671a31",
+   "homebrew": "org.example.frostline",
+   "device_id": "d_4kP9",
+   "document": "state",
+   "seq": 1799000121,
+   "sealed": "TFROR1JQMDEV1lz7qGobzgABAgMEBQYHCAkKCwwNDg8QERITFBUWF0oBzO7Rkh+XDIpyU0AR3WYec0XnPuuhdQPwQox/4Q6zh0IGCkieBxp+g8+Im0f6lbfBYuBMgHEb1Cdm8FCI8c2fe9UBDHfZpif11kL7/QJxAUJair+YJ2/vsVmEpzvCMiZS5aTJIXt2LB8=",
+   "opens": false
+  },
+  {
+   "name": "In clear",
+   "save_key": "392a8c10ab886703b2eae2d48b383195341285689a82579912dd225398671a31",
+   "homebrew": "org.example.frostline",
+   "device_id": "d_4kP9",
+   "document": "state",
+   "seq": 1799000121,
+   "sealed": "eyJzY2hlbWEiOjEsIm1lbWJlciI6IjVhMGMzZTExIiwiZG9jIjp7InNjaGVtYSI6MSwibG9jYWxfZGF0ZSI6IjIwMjYtMTItMjIiLCJ1c2VkX21pbiI6NDJ9fQ==",
+   "opens": false
+  }
+ ],
+ "takes": [
+  {
+   "name": "The first",
+   "highest": null,
+   "seq": 1799000120,
+   "takes": true
+  },
+  {
+   "name": "A later one",
+   "highest": 1799000120,
+   "seq": 1799000121,
+   "takes": true
+  },
+  {
+   "name": "The same again",
+   "highest": 1799000120,
+   "seq": 1799000120,
+   "takes": false
+  },
+  {
+   "name": "An older one given again",
+   "highest": 1799000120,
+   "seq": 1799000001,
+   "takes": false
+  }
+ ],
+ "seqs": [
+  {
+   "name": "No record",
+   "last": null,
+   "now": 1799000000,
+   "seq": 1799000000
+  },
+  {
+   "name": "A clock ahead of the record",
+   "last": 1799000000,
+   "now": 1799000060,
+   "seq": 1799000060
+  },
+  {
+   "name": "A clock set back",
+   "last": 1799000060,
+   "now": 1798000000,
+   "seq": 1799000061
+  },
+  {
+   "name": "Twice in a second",
+   "last": 1799000060,
+   "now": 1799000060,
+   "seq": 1799000061
+  }
+ ],
+ "aways": [
+  {
+   "name": "In use, just seen",
+   "every": 60,
+   "quiet": 70,
+   "away": false
+  },
+  {
+   "name": "In use, three turns missed",
+   "every": 60,
+   "quiet": 180,
+   "away": true
+  },
+  {
+   "name": "At rest, one turn missed",
+   "every": 300,
+   "quiet": 600,
+   "away": false
+  },
+  {
+   "name": "At rest, three turns missed",
+   "every": 300,
+   "quiet": 900,
+   "away": true
+  },
+  {
+   "name": "Never under 180 seconds",
+   "every": 30,
+   "quiet": 179,
+   "away": false
+  },
+  {
+   "name": "Only a first exchange so far, whatever it gave",
+   "every": 60,
+   "quiet": null,
+   "away": true
+  }
+ ],
+ "resends": [
+  {
+   "name": "All kept",
+   "sent": {
+    "presence": 1799000120
+   },
+   "listed": {
+    "presence": 1799000120
+   },
+   "again": []
+  },
+  {
+   "name": "Lost by the server",
+   "sent": {
+    "day": 1799000000,
+    "presence": 1799000120
+   },
+   "listed": {
+    "presence": 1799000120
+   },
+   "again": [
+    "day"
+   ]
+  },
+  {
+   "name": "An older one kept",
+   "sent": {
+    "presence": 1799000120
+   },
+   "listed": {
+    "presence": 1799000060
+   },
+   "again": [
+    "presence"
+   ]
+  }
+ ],
+ "answers": [
+  {
+   "name": "Taken",
+   "status": 200,
+   "code": null,
+   "took_part": true,
+   "offered": null,
+   "is": "ok"
+  },
+  {
+   "name": "No network",
+   "status": null,
+   "code": null,
+   "took_part": true,
+   "offered": null,
+   "is": "unreachable"
+  },
+  {
+   "name": "Suspended",
+   "status": 403,
+   "code": "account_frozen",
+   "took_part": true,
+   "offered": null,
+   "is": "withdrawn"
+  },
+  {
+   "name": "A scope withdrawn",
+   "status": 403,
+   "code": "forbidden",
+   "took_part": true,
+   "offered": null,
+   "is": "withdrawn"
+  },
+  {
+   "name": "Closed to new ones",
+   "status": 403,
+   "code": "forbidden",
+   "took_part": false,
+   "offered": null,
+   "is": "ok"
+  },
+  {
+   "name": "Access revoked",
+   "status": 401,
+   "code": "unauthorized",
+   "took_part": true,
+   "offered": null,
+   "is": "withdrawn"
+  },
+  {
+   "name": "A wrong clock",
+   "status": 401,
+   "code": "signature_expired",
+   "took_part": true,
+   "offered": null,
+   "is": "unreachable"
+  },
+  {
+   "name": "Too often",
+   "status": 429,
+   "code": "slow_down",
+   "took_part": true,
+   "offered": null,
+   "is": "unreachable"
+  },
+  {
+   "name": "Maintenance",
+   "status": 503,
+   "code": "maintenance",
+   "took_part": true,
+   "offered": null,
+   "is": "unreachable"
+  },
+  {
+   "name": "Turned off",
+   "status": 200,
+   "code": null,
+   "took_part": true,
+   "offered": 0,
+   "is": "withdrawn"
+  }
+ ],
+ "members": [
+  {
+   "name": "A confirmed member",
+   "confirmed": [
+    "9b1f0c22"
+   ],
+   "devices": {},
+   "own": "5a0c3e11",
+   "member": "9b1f0c22",
+   "device_id": "d_9xQ2",
+   "does": "take"
+  },
+  {
+   "name": "From its own device",
+   "confirmed": [
+    "9b1f0c22"
+   ],
+   "devices": {
+    "9b1f0c22": "d_9xQ2"
+   },
+   "own": "5a0c3e11",
+   "member": "9b1f0c22",
+   "device_id": "d_9xQ2",
+   "does": "take"
+  },
+  {
+   "name": "From another device",
+   "confirmed": [
+    "9b1f0c22"
+   ],
+   "devices": {
+    "9b1f0c22": "d_9xQ2"
+   },
+   "own": "5a0c3e11",
+   "member": "9b1f0c22",
+   "device_id": "d_7777",
+   "does": "changed"
+  },
+  {
+   "name": "Not confirmed",
+   "confirmed": [],
+   "devices": {},
+   "own": "5a0c3e11",
+   "member": "9b1f0c22",
+   "device_id": "d_9xQ2",
+   "does": "ask"
+  },
+  {
+   "name": "The reader's own member",
+   "confirmed": [
+    "5a0c3e11"
+   ],
+   "devices": {},
+   "own": "5a0c3e11",
+   "member": "5a0c3e11",
+   "device_id": "d_9xQ2",
+   "does": "ignore"
+  }
+ ],
+ "minutes": [
+  {
+   "name": "Two channels, one behind",
+   "taken": null,
+   "told": [
+    40,
+    42
+   ],
+   "keeps": 42
+  },
+  {
+   "name": "An older one given again",
+   "taken": 42,
+   "told": [
+    30
+   ],
+   "keeps": 42
+  },
+  {
+   "name": "Never added",
+   "taken": 42,
+   "told": [
+    42,
+    42
+   ],
+   "keeps": 42
+  },
+  {
+   "name": "Nothing said",
+   "taken": null,
+   "told": [
+    null
+   ],
+   "keeps": null
+  }
+ ]
+}

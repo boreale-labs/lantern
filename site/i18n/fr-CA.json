@@ -37,7 +37,7 @@
   "spec_toc": "Sommaire",
   "spec_source": "SPEC.md sur GitHub",
   "conformance_title": "Des niveaux, un badge, et qui les atteint",
-  "conformance_text": "La suite affiche les niveaux qu'un serveur atteint, de Lantern Core à +deltas, et Lantern Static pour une ludothèque en simples fichiers. Chaque exigence du texte a un identifiant, et la page de traçabilité dit quel contrôle de la suite la couvre, et lesquelles seul un client peut tenir.",
+  "conformance_text": "La suite affiche les niveaux qu'un serveur atteint, de Lantern Core à +groups, et Lantern Static pour une ludothèque en simples fichiers. Chaque exigence du texte a un identifiant, et la page de traçabilité dit quel contrôle de la suite la couvre, et lesquelles seul un client peut tenir.",
   "link_levels": "Niveaux de conformité",
   "link_badge": "Le badge",
   "link_registry": "Implémentations",

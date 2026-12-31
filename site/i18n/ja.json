@@ -37,7 +37,7 @@
   "spec_toc": "目次",
   "spec_source": "GitHub の SPEC.md",
   "conformance_title": "レベル、バッジ、そして合格した実装",
-  "conformance_text": "テストは、サーバーが到達したレベルを Lantern Core から +deltas まで、そしてただのファイルからなるライブラリには Lantern Static を表示します。本文のすべての要件には ID があり、トレーサビリティのページでは、どのテスト項目がそれを確かめるのか、どれがクライアントにしか守れないのかがわかります。",
+  "conformance_text": "テストは、サーバーが到達したレベルを Lantern Core から +groups まで、そしてただのファイルからなるライブラリには Lantern Static を表示します。本文のすべての要件には ID があり、トレーサビリティのページでは、どのテスト項目がそれを確かめるのか、どれがクライアントにしか守れないのかがわかります。",
   "link_levels": "適合レベル",
   "link_badge": "バッジ",
   "link_registry": "実装の一覧",

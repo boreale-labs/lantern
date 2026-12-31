@@ -30,7 +30,8 @@ for a device that says the formats it reads and the requires it provides,
 with the versions an app includes counted as installed; and who runs
 the server and one's own account (checks_account.py): `about` and its icon,
 the account's devices and activity, signing out; and messages
-(checks_messages.py); an app's own backups (checks_app_backups.py); the games left for a
+(checks_messages.py); an app's own backups (checks_app_backups.py); one
+account's devices together (checks_groups.py); the games left for a
 console and the pages a web site links to (checks_pickups.py); the line for files
 (checks_queue.py); a server's companions (checks_companions.py); what a server signs for when it is away
 (checks_offline.py);
@@ -42,7 +43,7 @@ covers (SPEC.md § 3.5); the exit code is 1 when one fails. At the end it
 prints the conformance levels the server reaches (SPEC.md § 17): `Lantern
 Core`, then `+titles`, `+homebrew`, `+saves`, `+cheats`, `+requests`,
 `+account`, `+messages`, `+admin`, `+events`, `+peers`, `+sync`, `+encrypted_saves`,
-`+app_backups`, `+telemetry`, `+pickups` and `+deltas`;
+`+app_backups`, `+telemetry`, `+pickups`, `+deltas` and `+groups`;
 or `Lantern Static` for a static library.
 
 The token is one a device got by pairing (SPEC.md § 5.2), and --key the file
@@ -105,6 +106,7 @@ from urllib.parse import quote, unquote, urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import checks_account
 import checks_app_backups
+import checks_groups
 import checks_companions
 import checks_maintenance
 import checks_messages
@@ -134,9 +136,9 @@ READABLE = "zstd, gzip" if zstd is not None else "gzip"
 VERSION = "0.12.0"
 FAMILIES = ("library", "titles", "changes", "sections", "homebrew", "saves", "cheats", "requests", "pairing",
             "signatures", "admin", "events", "peers", "sync", "encrypted_saves", "deltas", "account", "messages",
-            "app_backups", "telemetry", "pickups", "queue", "companions", "offline")
+            "app_backups", "telemetry", "pickups", "queue", "companions", "offline", "groups")
 LEVELS = ("core", "titles", "homebrew", "saves", "cheats", "requests", "account", "messages", "admin", "events", "peers",
-          "sync", "encrypted_saves", "app_backups", "telemetry", "pickups", "deltas", "offline")    # SPEC.md § 17; and Lantern Static, for a static library
+          "sync", "encrypted_saves", "app_backups", "telemetry", "pickups", "deltas", "offline", "groups")    # SPEC.md § 17; and Lantern Static, for a static library
 LEVEL_NAMES = {"core": "Lantern Core", **{x: "+" + x for x in LEVELS[1:]}}
 BUDGET = 256 << 10      # a cold start's JSON, as it travels (SPEC.md Annex B.8)
 JSON_LIMIT = 32 << 20
@@ -178,6 +180,7 @@ PROBES = {
     "companions": ("GET", "/v1/companions", None, "companions"),
     "offline": ("GET", "/v1/offline", None, "offline"),
     "peers": ("GET", "/v1/grants/sha256/{sha256}", None, "grant"),
+    "groups": ("POST", "/v1/groups/org.example.lantern-conformance", {"schema": 1, "documents": []}, "group-exchange"),
     "sync": ("GET", "/v1/sync", None, "sync"),
 }
 # Routes that take a JSON document, by family, with a document of schema 2
@@ -310,6 +313,9 @@ REQS = {
     "messages.parts": ["L-5.9-11", "L-5.9-26", "L-5.9-33", "L-5.9-34", "L-5.9-45", "L-5.9-49"], "messages.quiet": [],
     "messages.image": ["L-5.9-36", "L-5.9-37"], "messages.answer": ["L-5.9-46"],
     "messages.views": ["L-5.9-53", "L-5.9-57", "L-5.9-58", "L-5.9-59"],
+    # One account's devices together (checks_groups.py).
+    "groups.bound": ["L-28-2"], "groups.closed": ["L-28-5"], "groups.cycle": ["L-28-6", "L-28-7"],
+    "groups.refused": ["L-28-9", "L-28-10"], "groups.erase": ["L-28-12"],
     # An app's own backups (checks_app_backups.py).
     "app-backups.limits": ["L-9.5-7"], "app-backups.list": ["L-9.5-4"],
     "app-backups.refused": ["L-9.5-5", "L-9.5-6", "L-9.5-7"], "app-backups.cycle": ["L-9.5-8", "L-9.5-9", "L-9.5-11"],
@@ -501,6 +507,19 @@ CLIENT_RULES = [
     ("9.5", ["L-9.5-15", "L-9.5-16", "L-9.5-17"],
      "The phrase is asked for before another key is made, and shown before the first backup under a new one"),
     ("9.5", ["L-9.5-18", "L-9.5-19"], "A backup is restored only when the user says so, and offered to a new device"),
+    ("28", ["L-28-3", "L-28-4", "L-28-37", "L-28-38"], "A device joins a group when its user says so and leaves as easily, "
+     "told what the server learns, without turning a network on"),
+    ("28", ["L-28-14", "L-28-15", "L-28-16", "L-28-17"], "The group key never leaves the device, a background process has it "
+     "alone, a new nonce each time, no secret in a document"),
+    ("28", ["L-28-18", "L-28-19", "L-28-20"], "What does not open, or is newer, gives nothing and is not written over"),
+    ("28", ["L-28-21", "L-28-22", "L-28-23", "L-28-24", "L-28-25", "L-28-40"], "Turns go up, nothing older is taken again, and a member "
+     "is there only while its presence moves"),
+    ("28", ["L-28-26", "L-28-27", "L-28-28", "L-28-29", "L-28-39"], "A member counts once its user confirmed it, from the "
+     "device it came from; missing from an answer is not leaving"),
+    ("28", ["L-28-30", "L-28-31", "L-28-32"], "Two channels, one view: never counted twice, a day's minutes never lowered"),
+    ("28", ["L-28-33", "L-28-34"], "A withdrawal ends what came from the server alone; a server out of reach, or a wrong "
+     "clock, is no withdrawal"),
+    ("28", ["L-28-35", "L-28-36"], "How often a device exchanges"),
     ("4.2", ["L-4.2-18"], "A page's name that is not known is skipped"),
     ("23.1", ["L-23.1-1", "L-23.1-2", "L-23.1-3"], "A console asks before each game left for it, unless its user chose "
      "otherwise there, and says what the server learns"),
@@ -567,6 +586,9 @@ CLIENT_RULES = [
 ]
 # A server's rules the suite cannot see from outside, and why.
 UNSEEN = {
+    "L-28-1": "whether a server's owner turned a family on is known to them alone",
+    "L-28-8": "the suite has one account", "L-28-11": "a server may take more than one in ten seconds",
+    "L-28-13": "the suite does not last 30 days",
     "L-5.11-2": "what an operator wrote a reason for is known to them alone",
     "L-5.11-4": "the suite does not wait for a suspension to end",
     "L-5.11-10": "the suite writes no button to the account it suspends",
@@ -827,7 +849,7 @@ class Client:
 
 
 class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.Sweep, checks_v07.Seven, checks_v09.Nine, checks_v11.Eleven, checks_account.Account,
-            checks_messages.Messages, checks_app_backups.AppBackups, checks_pickups.Pickups, checks_queue.Queue, checks_companions.Companions, checks_offline.Offline,
+            checks_messages.Messages, checks_app_backups.AppBackups, checks_groups.Groups, checks_pickups.Pickups, checks_queue.Queue, checks_companions.Companions, checks_offline.Offline,
             checks_telemetry.Telemetry, checks_several.Several, static_check.StaticChecks):
     version = VERSION
 
@@ -1238,6 +1260,15 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
                            self.c_save_cleanup)
             else:
                 self.check("saves.upload", "9.3", "Resumable upload", lambda: _blind("the token lacks the scope saves"))
+        self.level = "groups"
+        if mine["groups"]:
+            self.check("groups.bound", "28", "Offered to a bound token alone, with encrypted_saves", self.c_groups_bound)
+            self.check("groups.closed", "28", "Closed to new devices: a first document gives 403", self.c_groups_closed)
+            self.check("groups.cycle", "28", "A document kept by its turn, an older or repeated one ignored",
+                       self.c_groups_cycle)
+            self.check("groups.refused", "28", "In clear or of another form, 400; too large, 413; nothing kept",
+                       self.c_groups_refused)
+            self.check("groups.erase", "28", "What the device keeps is erased (204)", self.c_groups_erase)
         self.level = "app_backups"
         if mine["app_backups"]:
             self.check("app-backups.limits", "9.5", "limits: app_backup_size and app_backups_kept",
@@ -3718,6 +3749,7 @@ def bind_checks():
     checks_offline.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_queue.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_pickups.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
+    checks_groups.bind(Fail=Fail, Skip=Skip, problem_detail=lambda r: problem_detail(r))
     checks_app_backups.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_telemetry.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
     checks_account.bind(Fail=Fail, Skip=Skip, Blind=Blind, Warn=Warn, problem_detail=lambda r: problem_detail(r))
