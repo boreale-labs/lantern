@@ -131,7 +131,7 @@ except ImportError:
 # alone say what the server would send.
 READABLE = "zstd, gzip" if zstd is not None else "gzip"
 
-VERSION = "0.11.0"
+VERSION = "0.12.0"
 FAMILIES = ("library", "titles", "changes", "sections", "homebrew", "saves", "cheats", "requests", "pairing",
             "signatures", "admin", "events", "peers", "sync", "encrypted_saves", "deltas", "account", "messages",
             "app_backups", "telemetry", "pickups", "queue", "companions", "offline")
@@ -153,7 +153,7 @@ SAVE_KINDS = ("account", "device", "bcat", "cache", "other")
 NO_BUILD = ("3ds", "vita")      # profiles whose cheats have no build_id (Annex A.2, A.3)
 # SPEC.md § 12: the codes each status may carry.
 CODES = {400: {"bad_request", "key_required"},
-         401: {"unauthorized", "signature_required", "signature_invalid", "signature_expired", "signature_replayed"}, 403: {"forbidden", "account_frozen", "agreement_required"},
+         401: {"unauthorized", "signature_required", "signature_invalid", "signature_expired", "signature_replayed"}, 403: {"forbidden", "account_frozen", "agreement_required", "https_required"},
          404: {"not_found"}, 405: {"bad_request"}, 409: {"conflict"}, 410: {"gone"}, 412: {"precondition_failed"},
          413: {"too_large"}, 416: {"bad_request"}, 422: {"unsupported_schema", "digest_mismatch"},
          429: {"slow_down"}, 500: {"internal"}, 503: {"unavailable", "maintenance", "queued"}}
@@ -195,6 +195,7 @@ BODIES = {
 # The requirements each check covers (SPEC.md § 3.5); the site's traceability page reads them.
 REQS = {
     "transport.https": ["L-2-3"],
+    "transport.plain-forwarded": ["L-2.6-18"], "transport.plain-bound": ["L-2.6-20"], "transport.plain-key": ["L-2.6-19"],
     "handshake.well-known": ["L-4.2-1", "L-3.2-5"], "handshake.v1": ["L-4.2-1"], "handshake.versions": ["L-4.2-1"],
     "handshake.anonymous": ["L-4.2-3"], "handshake.account": ["L-4.2-8"], "handshake.platforms": ["L-4.2-2"],
     "handshake.auth": ["L-4.2-5", "L-5.4-1"],
@@ -347,6 +348,12 @@ CLIENT_RULES = [
     ("2", ["L-2-1", "L-2-2"], "Certificates are verified; plain HTTP only to a loopback address"),
     ("2", ["L-2-5", "L-2-6", "L-2-7"], "User-Agent, Accept-Language and Lantern-Platform on every call"),
     ("2", ["L-2-8"], "Tokens and signatures go to the server's origin alone"),
+    ("2.6", ["L-2.6-1", "L-2.6-2", "L-2.6-3", "L-2.6-4", "L-2.6-5", "L-2.6-6"],
+     "Plain HTTP to a server only when the person chose it, after the warning, for that host and port, and can take it back"),
+    ("2.6", ["L-2.6-7", "L-2.6-8", "L-2.6-9", "L-2.6-10", "L-2.6-11"],
+     "Plain HTTP only to a local network address, typed by the person, never by a redirect or a fallback"),
+    ("2.6", ["L-2.6-12", "L-2.6-13", "L-2.6-14", "L-2.6-15"],
+     "Over plain HTTP, a token bound to a key alone, whose fingerprint is shown at pairing"),
     ("2", ["L-2-9"], "A client offers no protocol older than TLS 1.2"),
     ("2", ["L-2-12"], "A client leaves its TLS library able to negotiate a hybrid post-quantum exchange"),
     ("2.3", ["L-2.3-3"], "A time's fraction of 1 to 9 digits is read"),
@@ -608,6 +615,10 @@ UNSEEN = {
     "L-24.2-4": "a message is a browser's to see", "L-24.2-5": "what a list leaves out is known inside the server",
     "L-24.2-6": "a page's listeners are a browser's to see",
     "L-3.1-1": "keeping an old major version needs one",
+    "L-2.6-16": "the suite reaches a server whose setting is on, and cannot turn it off",
+    "L-2.6-17": "the suite asks from one address, a local one", "L-2.6-21": "the suite signs in on no page",
+    "L-2.6-22": "as is the approval page", "L-2.6-23": "where its owner administers it is not of this protocol",
+    "L-2.6-24": "the suite asks no discovery of a server without HTTPS",
     "L-6.1-7": "whether a package states its system version is in its own content meta, which the suite does not read",
     "L-3.4-3": "a Sunset is in the future of a run", "L-3.4-4": "as is an older schema's last day",
     "L-4.1-2": "the suite asks from one network",
@@ -714,6 +725,7 @@ class Client:
     token is bound to the key given."""
 
     def __init__(self, origin, token, context, timeout, seed=None, pin=None):
+        self.pairing_seed = None
         self.origin, self.token, self.seed, self.pin = origin, token, seed, pin
         self.context, self.timeout, self.log = context, timeout, []
         self.offset = 0         # the server's clock minus this one's, from its Date (SPEC.md Annex B.9)
@@ -759,6 +771,12 @@ class Client:
         agreed = getattr(self, "agreed", None)
         if agreed and method == "POST" and path.endswith("/v1/pairing") and isinstance(body, dict) and "agreed" not in body:
             body = {**body, "agreed": agreed}
+        if self.pairing_seed is not None:
+            if method == "POST" and path.endswith("/v1/pairing") and isinstance(body, dict) and "key" not in body:
+                public = base64.b64encode(client.ed25519_public(self.pairing_seed)).decode()
+                body = {**body, "key": {"alg": "ed25519", "public_key": public}}
+            elif method == "GET" and "/v1/pairing/" in path and auth == "none" and seed is None:
+                seed = self.pairing_seed
         cls = http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection
         kw = {"context": self.context} if u.scheme == "https" else {}
         conn = cls(u.hostname, u.port, timeout=self.timeout, **kw)
@@ -803,6 +821,11 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
         self.args = args
         self.http = self.client_of(args)
         self.origin, self.seed = self.http.origin, self.http.seed
+        # A server in plain HTTP on a local network (SPEC.md § 2.6): from another address than loopback, or with
+        # --plain-lan. Every pairing of the suite then sends a key, and signs its polls with it.
+        self.plain = self.origin.scheme == "http" and (args.plain_lan or not loopback(self.origin.hostname or ""))
+        if self.plain:
+            self.http.pairing_seed = client.ed25519_keypair()[0]
         self.results = []
         self.level = "core"     # the level the checks being run count for (SPEC.md § 17)
         self.validators = None if args.no_schemas else load_validators(Path(args.schemas))
@@ -903,6 +926,9 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
               + (" and its device key" if self.seed else ""), file=self.out)
         self.level = "core"
         self.check("transport.https", "2", "HTTPS, or plain HTTP on loopback only", self.c_https)
+        if self.plain:
+            self.check("transport.plain-forwarded", "2.6", "Plain HTTP: a request a proxy forwards is refused (403 "
+                       "https_required)", self.c_plain_forwarded)
         self.check("transport.tls", "2", "No protocol older than TLS 1.2 is negotiated", self.c_tls_floor)
         self.check("transport.hsts", "2", "HTTPS: Strict-Transport-Security with a long max-age", self.c_hsts,
                    level="should")
@@ -917,6 +943,9 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
         self.check("handshake.v1", "4.2", "GET <base>/v1/ is the same handshake", self.c_v1)
         self.check("handshake.uid", "4.2", "uid: a random UUID of version 4 or 7, in lower case", self.c_uid)
         self.check("handshake.versions", "3.1", "The server serves version 1", self.c_versions)
+        if self.plain:
+            self.check("transport.plain-bound", "2.6", "Plain HTTP: tokens bound to a key alone", self.c_plain_bound)
+            self.check("transport.plain-key", "2.6", "Plain HTTP: a pairing without a key is refused", self.c_plain_key)
         self.check("handshake.anonymous", "4.2", "Without credentials: account anonymous", self.c_anonymous)
         self.check("handshake.account", "4.2", "With a token: the account and its state", self.c_account)
         self.check("handshake.platforms", "4.3", "platforms: names, the same for every caller", self.c_platforms)
@@ -1513,9 +1542,37 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
     def c_https(self):
         if self.origin.scheme == "https":
             return
-        if not loopback(self.origin.hostname or ""):
-            raise Fail(f"plain HTTP to {self.origin.hostname}, not a loopback address")
-        raise Warn("plain HTTP on loopback: for testing only")
+        host = self.origin.hostname or ""
+        if not self.plain:
+            raise Warn("plain HTTP on loopback: for testing only")
+        try:
+            found = [i[4][0] for i in socket.getaddrinfo(host, None)]
+        except OSError as e:
+            raise Fail(f"{host}: {e}") from None
+        if not found or not all(client.local_address(a) for a in found):
+            raise Fail(f"plain HTTP to {host}, not a local network address")
+        raise Warn("plain HTTP on a local network (§ 2.6): what passes can be read and changed")
+
+    def c_plain_forwarded(self):
+        r = self.http.request("GET", "/.well-known/lantern", auth="none", headers={"X-Forwarded-For": "203.0.113.9"})
+        self.expect_problem(r, [403], {"https_required"})
+
+    def c_plain_bound(self):
+        expect(self.features(self.hello).get("signatures"), "features.signatures is 0: no token is bound to a key")
+        expect((self.hello.get("auth") or {}).get("bearer_only") is False, "auth.bearer_only is not false")
+
+    def c_plain_key(self):
+        if not self.features(self.hello).get("pairing"):
+            raise Skip("no pairing")
+        self.expect_problem(self.pair_without_key(), [400], {"key_required"})
+
+    def pair_without_key(self):
+        """A pairing that sends no device key, on a plain server too."""
+        seed, self.http.pairing_seed = self.http.pairing_seed, None
+        try:
+            return self.http.request("POST", self.api("/v1/pairing"), auth="none", body=PAIRING)
+        finally:
+            self.http.pairing_seed = seed
 
     def c_well_known(self):
         _, doc = self.get_json("/.well-known/lantern", "handshake")
@@ -3050,7 +3107,7 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
         auth = self.hello.get("auth") or {}
         if auth.get("bearer_only", True):
             raise Skip("auth.bearer_only: the server still issues tokens without a key, as SPEC.md § 5.4 allows")
-        r = self.http.request("POST", self.api("/v1/pairing"), auth="none", body=PAIRING)
+        r = self.pair_without_key()
         self.expect_problem(r, [400], {"key_required"})
 
     def c_verify_complete(self):
@@ -3788,6 +3845,8 @@ def main(argv=None, out=None):
     p.add_argument("--key", help="the file of the token's device key: its 32-byte Ed25519 seed, base64 (SPEC.md § 5.4)")
     p.add_argument("--admin-writes", action="store_true",
                    help="with the scope admin, also make an account of its own, then delete it (SPEC.md § 5.7)")
+    p.add_argument("--plain-lan", action="store_true", help="a loopback address stands for a server in plain HTTP on a "
+                   "local network (SPEC.md § 2.6), and is held to its rules")
     p.add_argument("--pin", metavar="SPKI", help="trust the server by the SHA-256 of its key's SPKI, hex, as a paired "
                    "client does (SPEC.md § 5.3), instead of a CA")
     p.add_argument("--peer", metavar="URL", help="also check a peer (SPEC.md § 19.4): its address and base, e.g. "

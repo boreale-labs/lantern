@@ -1,6 +1,6 @@
 # Lantern — an open protocol for game library servers
 
-Draft 0.11, 2026-11-05. Status: **draft**, open to change until 1.0 (Annex C says what it
+Draft 0.12, 2026-12-31. Status: **draft**, open to change until 1.0 (Annex C says what it
 waits for).
 This text is licensed under [CC BY 4.0](LICENSES/CC-BY-4.0.txt).
 
@@ -40,7 +40,8 @@ covers. Annex B is advice to client authors, without requirements; Annex D is a 
 5. **Structured identity, verified content.** Every package has its title
    id, app id, type, integer version, size, format and SHA-256, and every
    download is checked against it. File names carry no meaning.
-6. **Secure by default.** HTTPS everywhere, a key pinned at pairing on the
+6. **Secure by default.** HTTPS everywhere (plain HTTP only on a local
+   network, when the person asks for it, § 2.6), a key pinned at pairing on the
    LAN, a revocable token per device, bound to a key the device made. No
    password ever goes through the device. A homebrew writes only where its
    manifest says and the user allows.
@@ -54,10 +55,11 @@ covers. Annex B is advice to client authors, without requirements; Annex D is a 
 - HTTPS (RFC 9110 § 4.2.2). TLS 1.2 and 1.3 (RFC 8446) are the versions in use, the older ones being
   retired (RFC 8996), and RFC 9325 says how to set them up. A client MUST verify the certificate against its CA store, or
   against the key it pinned at pairing (§ 5.3), or, for a mirror its server names, against the fingerprint that server gives (§ 19.7). [L-2-1]
-- Plain HTTP is allowed only on loopback addresses (`127.0.0.0/8`, `::1`),
-  for testing. A client MUST NOT speak plain HTTP to any other address,
-  but to fetch a file by its SHA-256 from a mirror or a peer on a private
-  network, as § 19 allows. [L-2-2] A server MUST NOT serve Lantern in plain HTTP on one. [L-2-3]
+- Plain HTTP is for loopback addresses (`127.0.0.0/8`, `::1`), for testing, and for a server on a local
+  network that its owner and the person using the client both chose to reach so (§ 2.6). A client MUST NOT speak
+  plain HTTP to any other address than loopback, but to a server as § 2.6 allows, or to fetch a file by its
+  SHA-256 from a mirror or a peer on a private network, as § 19 allows. [L-2-2] A server MUST NOT serve Lantern
+  in plain HTTP on any other address than loopback, but as § 2.6 allows. [L-2-3]
 - A client MUST NOT offer a protocol older than TLS 1.2, [L-2-9] and a server MUST NOT negotiate one (RFC 8996). [L-2-10]
 - A client and a server SHOULD NOT narrow the key exchange groups of their TLS library, or its minimum
   version, so far that a hybrid post-quantum exchange (`X25519MLKEM768`, ML-KEM of FIPS 203 with X25519,
@@ -253,6 +255,90 @@ body, `Lantern-Platform`, `Accept-Schema`, `If-None-Match`, `If-Match` or
   `Access-Control-Request-Private-Network: true` with
   `Access-Control-Allow-Private-Network: true`, for an origin it allows,
   as some browsers ask before a public page reads a private address.
+
+### 2.6 Plain HTTP on a local network
+
+A server at home often has no certificate. Its owner may let it answer in
+plain HTTP on the local network, and a person may choose to reach it so,
+knowing what it costs. Whoever is on that network can read all that passes:
+the catalogue, the messages, saves that are not encrypted, a pairing code, a
+token. Whoever can change it does more: responses are not signed, so they
+choose what the device downloads and installs, digests included, and at
+pairing they may put their own key in the place of the device's. No warning
+protects from that: it is the risk the person takes. HTTPS stays what a
+server offers; this is an exception, off until someone asks for it, and a
+client MAY never offer it.
+
+**A local network address** is one of `10.0.0.0/8`, `172.16.0.0/12`,
+`192.168.0.0/16` (RFC 1918), `100.64.0.0/10` (RFC 6598), `fc00::/7`
+(RFC 4193), `fe80::/10`, or of loopback. An IPv4-mapped IPv6 address
+(`::ffff:0:0/96`) is judged by the IPv4 address it holds. No other address
+is one: not a public address, not `169.254.0.0/16` (a link between two
+devices, § 19.8), not the unspecified, a multicast or the broadcast address.
+What counts is the address that a connection is made to, never a name: a
+name in `.local` (RFC 6762) proves nothing by its form, and a public name
+that resolves to a local address is local for that connection. Test vectors:
+`vectors/server-addresses.json`.
+
+**The client.**
+
+- A client MUST NOT speak plain HTTP to a server unless the person chose it
+  for that server. [L-2.6-1] Before the choice, it MUST warn that others on
+  the network can read what passes and change what the device downloads and
+  installs. [L-2.6-2] The person MUST be able to refuse, and refusing is what
+  happens when they choose nothing. [L-2.6-3]
+- A choice is for one connection, or kept for one host and port. A client
+  MUST NOT carry it to another host or port, which asks again. [L-2.6-4] It
+  MUST let the person withdraw a kept choice. [L-2.6-5] It SHOULD show,
+  wherever it shows that server, that the connection is not encrypted.
+  [L-2.6-6]
+- A client MUST check, at each connection, the address it connects to, and
+  send nothing over plain HTTP to one that is not a local network address,
+  whatever was chosen. [L-2.6-7] It resolves the name, checks the address,
+  and connects to that very address, so that a name that changes between the
+  two changes nothing.
+- A client MUST take a plain HTTP address of a server only from what the
+  person typed: never from discovery, from an invitation's link or QR code,
+  from a companion, from a document or from a redirect. [L-2.6-8]
+- A client MUST NOT follow a redirect to a plain HTTP address, whatever the
+  request and the scheme it left. [L-2.6-9]
+- A client MUST NOT try plain HTTP by itself, because HTTPS failed or does
+  not answer. [L-2.6-10] A token and a device key got over HTTPS MUST NOT be
+  used over plain HTTP. [L-2.6-11] Reaching in plain HTTP a server that was
+  paired in HTTPS takes all of the above again: the person types the address,
+  is warned, chooses, and pairs anew, with a new key.
+- Over plain HTTP, a client MUST pair with a device key and sign its requests
+  (§ 5.4). [L-2.6-12] It MUST NOT send a bearer-only token. [L-2.6-13] It MUST
+  NOT pair with a server whose `features.signatures` is 0. [L-2.6-14] Next to
+  the pairing code, where the server's fingerprint would be (§ 5.3, there is
+  none here), it MUST show the short fingerprint of its own key, the one of
+  § 5.3's form over its 32 bytes, for the person to compare with the one the
+  server shows. [L-2.6-15]
+
+**The server.**
+
+- A server MUST NOT serve Lantern in plain HTTP on a local network unless its
+  owner turned that on: it is off by default. [L-2.6-16] While it is off, or
+  to an address that is not a local network address, it MUST answer a plain
+  HTTP request from another device with `403` `https_required`, pairing
+  included. [L-2.6-17]
+- Behind a reverse proxy, the scheme and the address of a request are those
+  its client used, which the server learns from a proxy its owner told it to
+  trust. A plain HTTP request that carries `Forwarded` or `X-Forwarded-For`
+  from any other sender MUST be refused the same way. [L-2.6-18]
+- Over plain HTTP, a server MUST NOT issue a token without a device key:
+  `400` `key_required`. [L-2.6-19] It MUST NOT accept a bearer-only token:
+  `401` `signature_required`. [L-2.6-20] It MUST NOT take a password, but
+  from loopback. [L-2.6-21] Its approval page shows the short fingerprint of
+  the device's key, as the list of pairings does (`key`, § 5.7), and that
+  page MUST show it before the person approves. [L-2.6-22]
+- A server whose plain HTTP is on SHOULD tell its owner that it is, where
+  they administer it. [L-2.6-23]
+- Discovery (§ 4.1) gives an HTTPS port: a server that has none MUST NOT
+  answer it, or advertise itself with DNS-SD. [L-2.6-24]
+
+Nothing of this section changes what a mirror, a peer (§ 19) or a static
+library (§ 21) may do, nor a client in a browser (Annex A.7).
 
 ## 3. Versions
 
@@ -823,6 +909,8 @@ more. Otherwise (a LAN server with a self-signed certificate):
 - During pairing, the device MUST show the short form of the key it sees,
   next to the code. [L-5.3-1] The server's approval page MUST show the
   short form of its own. [L-5.3-2] The user approves only when they match.
+  Over plain HTTP (§ 2.6) there is no key of the server: the device's own
+  takes its place.
 - Once paired, the client MUST pin the whole SHA-256 for that server's
   `uid`. [L-5.3-3] It polls and calls only over connections with that key:
   a changed key MUST fail, whatever certificate carries it, until the user
@@ -3675,7 +3763,7 @@ that status. [L-12-2] Its `type` is the code's page,
 |---|---|---|
 | 400 | `bad_request`, `key_required` | A malformed query or body, a parameter given twice, a body that is not I-JSON (§ 2.3, § 2.4); a cursor or `since` token the server never gave; a platform missing where one is needed; a message that is blank, holds a control character or has no one recipient (§ 5.9); an app's backup in clear (§ 9.5); a pairing without a device key, on a server that issues only bound tokens (§ 5.4) |
 | 401 | `unauthorized`, `signature_required`, `signature_invalid`, `signature_expired`, `signature_replayed` | No token where one is needed, or an unknown, revoked or expired one (with `WWW-Authenticate: Bearer`); a bound token without a signature (§ 5.4); a signature that does not verify or is not of the form § 5.4 gives; a signature's `created` outside the server's window; a signature's `nonce` seen before |
-| 403 | `forbidden`, `account_frozen`, `agreement_required` | A scope missing; an app's backup sent to a server that takes no new one, or without the parts and version it requires (§ 9.5); telemetry none of whose uses the server makes (§ 5.10); a frozen account; a pairing without what the server requires, or a device that no longer meets it, with the member `asks` (§ 5.10); a peer's grant missing or not valid (§ 19.4); a permit that a holder does not take, a card its server does not give (§ 27); another device's `installed` (§ 20.4); `auto` from a capped console, another console's pickup (§ 23) |
+| 403 | `forbidden`, `account_frozen`, `agreement_required`, `https_required` | A plain HTTP request that the server does not take (§ 2.6); a scope missing; an app's backup sent to a server that takes no new one, or without the parts and version it requires (§ 9.5); telemetry none of whose uses the server makes (§ 5.10); a frozen account; a pairing without what the server requires, or a device that no longer meets it, with the member `asks` (§ 5.10); a peer's grant missing or not valid (§ 19.4); a permit that a holder does not take, a card its server does not give (§ 27); another device's `installed` (§ 20.4); `auto` from a capped console, another console's pickup (§ 23) |
 | 404 | `not_found` | |
 | 405 | `bad_request` | A method the route does not take (with `Allow`) |
 | 409 | `conflict` | An upload's offset that is not the server's (with `Upload-Offset`); a cheat set or an account that exists already (§ 10, § 5.7); an account that cannot be deleted (§ 5.7); a sync write of another generation (§ 20.4); a decision on a request no longer open (§ 11); a `client_id` used for another message (§ 5.9) or for other pickups (§ 23.2); a step a pickup cannot take (§ 23.3); a pass without a place, or with none left (§ 25.4); a card for the `peer` of another device (§ 27.5) |
@@ -3831,7 +3919,7 @@ names the rules that answer it.
 **A hostile network** (a café's Wi-Fi, a LAN with an intruder, a forged
 DNS answer or discovery reply, someone recording the traffic).
 
-- Protected: TLS everywhere, plain HTTP on loopback only (§ 2); a LAN
+- Protected: TLS everywhere, plain HTTP on loopback only unless a person chose it for a server at home (§ 2, § 2.6); a LAN
   server's key compared by the user and pinned at pairing, a changed key
   refused (§ 5.3); discovery a hint that is never trusted (§ 4.1); tokens
   and signatures sent only to the server's origin (§ 2); requests signed
@@ -3844,6 +3932,11 @@ DNS answer or discovery reply, someone recording the traffic).
   fingerprints; the first use of a peer, whose announced fingerprint a
   forged reply can also give, unless the user compares it (§ 19.6); what the sizes and times of the traffic tell (which game
   was downloaded); a network that cuts the connection.
+- Not protected, over plain HTTP chosen for a server at home (§ 2.6): whoever is on the network reads all that
+  passes, and whoever changes it decides what the device downloads and installs, and may replace the device's
+  key at pairing unless the person compares its fingerprint. What still holds: the address must be a local one,
+  a token is worth nothing without the key that signs for it, and no password is typed. An address of
+  `100.64.0.0/10` may be an operator's shared network, not the home's.
 
 **A malicious or compromised server.**
 
@@ -4910,7 +5003,7 @@ the size of its pages. Its `base` is `.`: the root.
   It has no changes and no events: a client reads `lantern.json` again,
   and its pages again when `static.generated` changed (their `ETag`, where
   HTTP gives one, spares those that did not).
-- Over HTTP, § 2 holds: HTTPS but on loopback. A static library's files
+- Over HTTP, § 2 holds: HTTPS but on loopback (§ 2.6 is for servers alone). A static library's files
   are not a server's routes (§ 2.4): a client may follow a web host's
   redirect between them over HTTPS, as it sends them no credential. On a local storage, nothing
   says who wrote the files but the user who plugged it in; the checks of
@@ -7046,9 +7139,9 @@ device's own zone.
 
 Not normative: what this text needs before its version 1.0, when `/v1/`
 and `schema` 1 stop changing shape, and where each criterion stands at this
-draft, 0.11.
+draft, 0.12.
 
-| | Criterion | Where it stands at 0.11 |
+| | Criterion | Where it stands at 0.12 |
 |---|---|---|
 | 1 | **Two independent servers and two independent clients** reach `Lantern Core` with the conformance suite, each written from this text by people who did not write the other ones, and each pair of them works together: pairing, listing, downloading, what is missing. | Open. One server passes the suite, the reference server of this repository; the libraries of lantern-sdk are written by this text's authors and do not count. The registry on the site lists who passes. |
 | 2 | **A core with no open question**: every section from § 2 to § 14, and § 17, without a part marked "to check", and no issue labelled as a question on them left open. | Met. 0.6 settled what the core left open, and 0.7 what browsers ask of it (§ 2.5) and the canonical form of numbers (§ 2.3); their Changes list each point. None of those sections is marked "to check", and the list below holds no question on them. It stays met while no issue labelled as a question on them is open. |
@@ -7075,7 +7168,7 @@ on the list until 0.6, are settled by 0.7.
 
 **Where each part stands.** Not a promise: the state of the text at this draft.
 
-| Part | State at 0.11 |
+| Part | State at 0.12 |
 |---|---|
 | § 2 to § 14, and § 17: the core | Settled: no part marked "to check" (criterion 2). |
 | § 5.4, § 9.4, § 9.5 and § 19: signed requests, encrypted backups, grants and peers | Settled in this text, and still to be reviewed by someone who did not write them (criterion 4). |
@@ -7246,6 +7339,7 @@ Not normative: the documents this text relies on, and for what. The requirements
 | RFC 9162 | The Merkle tree over a permit's files, and its audit paths (§ 27.2, § 27.4): the construction alone, not Certificate Transparency. |
 | RFC 8032, RFC 5869, RFC 8439 | Ed25519, HKDF and ChaCha20-Poly1305 (§ 5.4, § 9.4). |
 | RFC 6762, RFC 6763 | Multicast DNS and DNS-SD (§ 4.1). |
+| RFC 1918, RFC 6598, RFC 4193 | The private, shared and unique local address ranges of a local network (§ 2.6). |
 
 ### E.2 Related work, not relied on
 
@@ -7923,3 +8017,10 @@ None. The well-known URI suffixes `lantern` (§ 4.2), `lantern-title` and `lante
     Annex B.28. Vectors: `vectors/save-lineage.json`.
   - `lantern-save-e2e-1` is unchanged. An older client ignores all of it, and its backups are no head: they
     rotate as before, but for each device's newest. An older server ignores the two fields.
+- 0.12 (2026-12-31): a server on a local network may be reached in plain HTTP. Additions only: `schema` stays 1,
+  and no route is new.
+  - A new § 2.6: what a local network address is, the person's choice and its warning, no way back to plain HTTP
+    by itself, signed tokens only, and the server's setting, off by default. `L-2-2` and `L-2-3` now allow it.
+  - The error code `https_required` (§ 12).
+  - `vectors/server-addresses.json`; the suite checks what a server shows of § 2.6, and the reference server has
+    `--plain-http-lan`.

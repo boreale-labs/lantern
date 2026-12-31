@@ -2330,8 +2330,47 @@ def link_vectors():
             "share_link": pickups.share_link(expected["server"], "switch", "https://games.example.org", state)}
 
 
+def server_address_vectors():
+    """Plain HTTP on a local network (SPEC.md § 2.6)."""
+    addresses = [
+        ("A home's network, 192.168/16", "192.168.1.20"), ("10/8", "10.0.0.7"), ("The last of 172.16/12", "172.31.255.254"),
+        ("Just past 172.16/12", "172.32.0.1"), ("The first of 100.64/10", "100.64.0.1"), ("The last of it", "100.127.255.254"),
+        ("Just past it", "100.128.0.1"), ("Loopback", "127.0.0.1"), ("IPv6 loopback", "::1"),
+        ("IPv6 unique local", "fd12:3456:789a::1"), ("IPv6 link-local, with a zone", "fe80::1%wlan0"),
+        ("A private IPv4 address mapped in IPv6", "::ffff:192.168.1.20"), ("A public one mapped in IPv6", "::ffff:203.0.113.9"),
+        ("A link between two devices", "169.254.12.34"), ("A documentation address, public", "203.0.113.9"),
+        ("An IPv6 documentation address", "2001:db8::1"), ("Unspecified", "0.0.0.0"), ("IPv6 unspecified", "::"),
+        ("Multicast", "224.0.0.251"), ("Broadcast", "255.255.255.255"), ("A name in .local proves nothing", "shelf.local"),
+    ]
+    out = [{"name": n, "address": a, "local": client.local_address(a)} for n, a in addresses]
+    asks = [
+        ("Typed, a local address, nothing chosen yet", "192.168.1.20", "typed", None, True),
+        ("Chosen for this time", "192.168.1.20", "typed", "once", True),
+        ("Kept for this host and port", "192.168.1.20", "typed", "kept", True),
+        ("Kept for another port: asks again", "192.168.1.20", "typed", "other", True),
+        ("A public name that resolves to a local address: the address counts", "10.0.0.7", "typed", "kept", True),
+        ("A kept choice, but the name now resolves to a public address", "203.0.113.9", "typed", "kept", True),
+        ("A public address: nothing to choose", "203.0.113.9", "typed", None, True),
+        ("A link between two devices", "169.254.12.34", "typed", None, True),
+        ("From discovery", "192.168.1.20", "discovery", None, True),
+        ("From an invitation's link", "192.168.1.20", "invitation", None, True),
+        ("From a companion", "192.168.1.20", "companion", None, True),
+        ("From a document", "192.168.1.20", "document", None, True),
+        ("From a redirect", "192.168.1.20", "redirect", "kept", True),
+        ("A server that binds no token to a key", "192.168.1.20", "typed", "kept", False),
+    ]
+    decisions = [{"name": n, "address": a, "source": s, "chosen": c, "signatures": g,
+                  "do": client.plain_server(a, s, c, g)} for n, a, s, c, g in asks]
+    return doc("server-addresses", "Plain HTTP on a local network (SPEC.md § 2.6). `cases`: whether `local` an address "
+               "is, null when the text is no address (a name: it is judged on what it resolves to). `decisions`: what a "
+               "client does of a server in plain HTTP, `do` being `refuse`, `ask` (the person, after the warning) or "
+               "`connect`; `chosen` is `once` or `kept` for this host and port, `other` for a choice kept for another, "
+               "or null.", cases=out, decisions=decisions)
+
+
 def everything():
     return {"signatures": signature_vectors(), "homebrew-signatures": homebrew_vectors(), "spki": spki_vectors(), "peer-pinning": peer_pinning_vectors(), "peer-links": peer_link_vectors(),
+            "server-addresses": server_address_vectors(),
             "server-icon": icon_vectors(),
             "paths": path_vectors(), "version-codes": version_vectors(), "switch-ids": switch_id_vectors(), "requires": requires_vectors(),
             "app-requires": app_requires_vectors(), "min-system": min_system_vectors(),

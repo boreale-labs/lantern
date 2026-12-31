@@ -88,7 +88,10 @@ python3 -m server.peer --folder ~/switch-sd --server https://shelf.example.org/ 
   kept hashed in the state file; `--tokens` lists them, `--revoke ID`
   revokes one.
 - Without `--tls-cert` and `--tls-key` it speaks plain HTTP, and only on a
-  loopback address, for testing.
+  loopback address, for testing. With `--plain-http-lan`, it also answers in plain HTTP on the local network
+  (SPEC.md § 2.6), with tokens bound to a device key only: what passes can be read and changed on the way. The
+  suite holds a server reached so, from another address than loopback or with `--plain-lan`, to the rules of
+  § 2.6.
 - `--discovery` answers Lantern's discovery datagram on UDP 47115, and
   `--dns-sd` advertises `_lantern._tcp` over multicast DNS, with the
   standard library alone.

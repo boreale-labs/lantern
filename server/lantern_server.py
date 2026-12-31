@@ -388,7 +388,7 @@ try:                    # Python 3.14 and later: zstd in the standard library (S
 except ImportError:
     zstd = None
 
-VERSION = "0.11.0"
+VERSION = "0.12.0"
 BASE = "/api/lantern"
 FAMILIES = ("library", "titles", "changes", "sections", "homebrew", "saves", "cheats", "requests", "pairing",
             "signatures", "admin", "events", "peers", "sync", "encrypted_saves", "deltas", "account", "messages",
@@ -671,6 +671,21 @@ def now_utc(offset=0.0):
 
 def is_int(value, top=1 << 64):
     return isinstance(value, int) and not isinstance(value, bool) and 0 <= value < top
+
+
+# A local network address (SPEC.md § 2.6): where a server may answer in plain HTTP, when its owner says so.
+LAN_NETS = [ipaddress.ip_network(n) for n in ("127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12",
+                                              "192.168.0.0/16", "100.64.0.0/10", "fc00::/7", "fe80::/10")]
+
+
+def is_local_address(address):
+    """True for a local network address (SPEC.md § 2.6); False for any other, and for a name."""
+    try:
+        ip = ipaddress.ip_address(str(address).split("%")[0])
+    except ValueError:
+        return False
+    ip = getattr(ip, "ipv4_mapped", None) or ip
+    return any(ip.version == net.version and ip in net for net in LAN_NETS)
 
 
 def is_loopback(host):
@@ -3938,6 +3953,12 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 raise bad_request("Not a request target this server can read.") from None
             path = unquote(url.path)
+            # Plain HTTP on a local network (SPEC.md § 2.6): from a local address alone, and never one that a proxy
+            # reports, as this server trusts none.
+            if self.server.plain_lan and (not is_local_address(self.client_address[0])
+                                          or self.headers.get("Forwarded") or self.headers.get("X-Forwarded-For")):
+                raise Problem(403, "https_required", "HTTPS required",
+                              "This server takes plain HTTP only from a device of its local network (SPEC.md § 2.6).")
             if method == "OPTIONS":
                 return self.preflight()
             # The two pages read theirs by rules of their own, and answer with a page (server/links.py).
@@ -6420,7 +6441,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def fingerprint(self):
         if not self.server.spki:
-            return "<p>Plain HTTP on loopback: no key to compare.</p>"
+            return "<p>Plain HTTP: the server has no key to compare. Compare the device's own key.</p>"
         return (f"<p>This server's key: <code>{short_fingerprint(self.server.spki)}</code>. "
                 "The console shows the same next to its code: approve only if they match.</p>")
 
@@ -6885,7 +6906,7 @@ class LanternServer(ThreadingHTTPServer):
                  event_streams=EVENT_STREAMS, wait_limit=WAIT_LIMIT, stream_max=STREAM_MAX, beat=None,
                  cors_origins=(), about=None, activity_days=ACTIVITY_DAYS, messages=None, app_backups=None,
                  telemetry_options=None, sources=(), rates=None, pickups_offered=True, pickup_limits=None,
-                 share_origins=(), queue=None, companion_servers=(), offline_options=None):
+                 share_origins=(), queue=None, companion_servers=(), offline_options=None, plain_lan=False):
         """`tls`: an ssl.SSLContext; without it, only a loopback address (SPEC.md § 2).
         `spki`: the SHA-256 of the certificate's key, for /pair (SPEC.md § 5.3).
         `saves`: a Saves, by default in the library's .lantern-saves/.
@@ -6908,9 +6929,9 @@ class LanternServer(ThreadingHTTPServer):
         `queue`: what line.Line takes, its `slots` first (SPEC.md § 25); no line by default. `companion_servers`: the
         servers it names to its devices, as companions.read() gives them (SPEC.md § 26); none by default. `offline_options`: what offline.Permits
         takes beside the library, its `lifetime` and its `peers` (SPEC.md § 27)."""
-        if tls is None and not is_loopback(address[0]):
+        if tls is None and not plain_lan and not is_loopback(address[0]):
             raise ValueError(f"plain HTTP only on a loopback address, not {address[0] or 'every address'}: "
-                             "give --tls-cert and --tls-key (SPEC.md § 2)")
+                             "give --tls-cert and --tls-key, or --plain-http-lan (SPEC.md § 2)")
         if ":" in address[0]:
             self.address_family = socket.AF_INET6
         super().__init__(address, handler)
@@ -6918,6 +6939,8 @@ class LanternServer(ThreadingHTTPServer):
             # The handshake happens in the request's thread, not in the accepting one.
             self.socket = tls.wrap_socket(self.socket, server_side=True, do_handshake_on_connect=False)
         self.tls, self.spki = tls is not None, spki
+        # Plain HTTP on a local network (SPEC.md § 2.6); `plain_lan` changes nothing to a server with TLS.
+        self.plain_lan = plain_lan and tls is None
         self.library, self.accounts, self.name = library, accounts, name
         self.sources, self.rates = list(sources), Rates(rates)
         self.maintenance = Maintenance(lambda active: library.emit("maintenance", {
@@ -6949,7 +6972,7 @@ class LanternServer(ThreadingHTTPServer):
         self.pages = tuple(p for p in links.PAGES if accounts.pairing and (p == "title" or self.share_origins))
         self.pairing = Pairing(self.tokens, accounts, lifetime=token_lifetime, announce=self.announce_pairing,
                                activity=self.activity)
-        self.bound_only, self.motd, self.skew = bound_only, motd, skew
+        self.bound_only, self.motd, self.skew = bound_only or self.plain_lan, motd, skew
         self.sync = sync if sync is not None else Sync(library.root / ".lantern-sync.json", skew=skew)
         self.heartbeat, self.event_streams, self.wait_limit = heartbeat, event_streams, wait_limit
         self.stream_max = stream_max
@@ -7153,7 +7176,10 @@ def main(argv=None):
     p = argparse.ArgumentParser(prog="python3 -m server", description="Lantern reference server.")
     p.add_argument("--library", help="the folder of packages")
     p.add_argument("--host", default="127.0.0.1",
-                   help="address to listen on (default 127.0.0.1; any other needs --tls-cert and --tls-key)")
+                   help="address to listen on (default 127.0.0.1; any other needs --tls-cert and --tls-key, or "
+                        "--plain-http-lan)")
+    p.add_argument("--plain-http-lan", action="store_true", help="without TLS, also answer in plain HTTP on the local "
+                   "network, with tokens bound to a device key only (SPEC.md § 2.6); what passes can be read and changed")
     p.add_argument("--port", type=int, default=8080, help="TCP port (default 8080; 0: any)")
     p.add_argument("--name", default="Lantern reference server", help="the name the handshake shows")
     p.add_argument("--users", help="accounts file; without it the server is public and does not pair")
@@ -7300,6 +7326,8 @@ def main(argv=None):
         p.error("--telemetry-days is 30 to 366, and --telemetry-history-days 0 or more (SPEC.md § 5.10)")
     if args.rankings_accounts < 1:
         p.error("--rankings-accounts is 1 or more (SPEC.md § 5.10)")
+    if args.plain_http_lan and (args.tls_cert or args.discovery or args.dns_sd):
+        p.error("--plain-http-lan goes without --tls-cert, --discovery and --dns-sd: they are HTTPS's (SPEC.md § 2.6)")
     if bool(args.tls_cert) != bool(args.tls_key):
         p.error("--tls-cert and --tls-key go together")
     tls = spki = None
@@ -7377,6 +7405,7 @@ def main(argv=None):
                                queue={"slots": args.queue, "passes": args.queue_passes},
                                share_origins=args.share_origin, companion_servers=companion_servers,
                                offline_options={"lifetime": offline_lifetime or None, "peers": args.offline_peers},
+                               plain_lan=args.plain_http_lan,
                                telemetry_options={"uses": telemetry.in_effect(uses, uses), "days": args.telemetry_days,
                                                   "history_days": args.telemetry_history_days or None,
                                                   "rankings_accounts": args.rankings_accounts,
@@ -7405,6 +7434,8 @@ def main(argv=None):
     scheme = "https" if tls else "http"
     if tls:
         log(f"key {short_fingerprint(spki)} (SPKI SHA-256 {spki})")
+    elif server.plain_lan:
+        log("plain HTTP on the local network: what passes can be read and changed on the way (SPEC.md § 2.6)")
     else:
         log("plain HTTP on loopback: for local testing only (SPEC.md § 2)")
     if server.accounts.pairing:

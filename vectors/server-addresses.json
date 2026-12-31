@@ -1,0 +1,227 @@
+{
+ "schema": 1,
+ "about": "Lantern test vectors (https://lantern.boreale.dev/spec/). Fictional keys, tokens and names; MIT.",
+ "vectors": "server-addresses",
+ "description": "Plain HTTP on a local network (SPEC.md § 2.6). `cases`: whether `local` an address is, null when the text is no address (a name: it is judged on what it resolves to). `decisions`: what a client does of a server in plain HTTP, `do` being `refuse`, `ask` (the person, after the warning) or `connect`; `chosen` is `once` or `kept` for this host and port, `other` for a choice kept for another, or null.",
+ "cases": [
+  {
+   "name": "A home's network, 192.168/16",
+   "address": "192.168.1.20",
+   "local": true
+  },
+  {
+   "name": "10/8",
+   "address": "10.0.0.7",
+   "local": true
+  },
+  {
+   "name": "The last of 172.16/12",
+   "address": "172.31.255.254",
+   "local": true
+  },
+  {
+   "name": "Just past 172.16/12",
+   "address": "172.32.0.1",
+   "local": false
+  },
+  {
+   "name": "The first of 100.64/10",
+   "address": "100.64.0.1",
+   "local": true
+  },
+  {
+   "name": "The last of it",
+   "address": "100.127.255.254",
+   "local": true
+  },
+  {
+   "name": "Just past it",
+   "address": "100.128.0.1",
+   "local": false
+  },
+  {
+   "name": "Loopback",
+   "address": "127.0.0.1",
+   "local": true
+  },
+  {
+   "name": "IPv6 loopback",
+   "address": "::1",
+   "local": true
+  },
+  {
+   "name": "IPv6 unique local",
+   "address": "fd12:3456:789a::1",
+   "local": true
+  },
+  {
+   "name": "IPv6 link-local, with a zone",
+   "address": "fe80::1%wlan0",
+   "local": true
+  },
+  {
+   "name": "A private IPv4 address mapped in IPv6",
+   "address": "::ffff:192.168.1.20",
+   "local": true
+  },
+  {
+   "name": "A public one mapped in IPv6",
+   "address": "::ffff:203.0.113.9",
+   "local": false
+  },
+  {
+   "name": "A link between two devices",
+   "address": "169.254.12.34",
+   "local": false
+  },
+  {
+   "name": "A documentation address, public",
+   "address": "203.0.113.9",
+   "local": false
+  },
+  {
+   "name": "An IPv6 documentation address",
+   "address": "2001:db8::1",
+   "local": false
+  },
+  {
+   "name": "Unspecified",
+   "address": "0.0.0.0",
+   "local": false
+  },
+  {
+   "name": "IPv6 unspecified",
+   "address": "::",
+   "local": false
+  },
+  {
+   "name": "Multicast",
+   "address": "224.0.0.251",
+   "local": false
+  },
+  {
+   "name": "Broadcast",
+   "address": "255.255.255.255",
+   "local": false
+  },
+  {
+   "name": "A name in .local proves nothing",
+   "address": "shelf.local",
+   "local": null
+  }
+ ],
+ "decisions": [
+  {
+   "name": "Typed, a local address, nothing chosen yet",
+   "address": "192.168.1.20",
+   "source": "typed",
+   "chosen": null,
+   "signatures": true,
+   "do": "ask"
+  },
+  {
+   "name": "Chosen for this time",
+   "address": "192.168.1.20",
+   "source": "typed",
+   "chosen": "once",
+   "signatures": true,
+   "do": "connect"
+  },
+  {
+   "name": "Kept for this host and port",
+   "address": "192.168.1.20",
+   "source": "typed",
+   "chosen": "kept",
+   "signatures": true,
+   "do": "connect"
+  },
+  {
+   "name": "Kept for another port: asks again",
+   "address": "192.168.1.20",
+   "source": "typed",
+   "chosen": "other",
+   "signatures": true,
+   "do": "ask"
+  },
+  {
+   "name": "A public name that resolves to a local address: the address counts",
+   "address": "10.0.0.7",
+   "source": "typed",
+   "chosen": "kept",
+   "signatures": true,
+   "do": "connect"
+  },
+  {
+   "name": "A kept choice, but the name now resolves to a public address",
+   "address": "203.0.113.9",
+   "source": "typed",
+   "chosen": "kept",
+   "signatures": true,
+   "do": "refuse"
+  },
+  {
+   "name": "A public address: nothing to choose",
+   "address": "203.0.113.9",
+   "source": "typed",
+   "chosen": null,
+   "signatures": true,
+   "do": "refuse"
+  },
+  {
+   "name": "A link between two devices",
+   "address": "169.254.12.34",
+   "source": "typed",
+   "chosen": null,
+   "signatures": true,
+   "do": "refuse"
+  },
+  {
+   "name": "From discovery",
+   "address": "192.168.1.20",
+   "source": "discovery",
+   "chosen": null,
+   "signatures": true,
+   "do": "refuse"
+  },
+  {
+   "name": "From an invitation's link",
+   "address": "192.168.1.20",
+   "source": "invitation",
+   "chosen": null,
+   "signatures": true,
+   "do": "refuse"
+  },
+  {
+   "name": "From a companion",
+   "address": "192.168.1.20",
+   "source": "companion",
+   "chosen": null,
+   "signatures": true,
+   "do": "refuse"
+  },
+  {
+   "name": "From a document",
+   "address": "192.168.1.20",
+   "source": "document",
+   "chosen": null,
+   "signatures": true,
+   "do": "refuse"
+  },
+  {
+   "name": "From a redirect",
+   "address": "192.168.1.20",
+   "source": "redirect",
+   "chosen": "kept",
+   "signatures": true,
+   "do": "refuse"
+  },
+  {
+   "name": "A server that binds no token to a key",
+   "address": "192.168.1.20",
+   "source": "typed",
+   "chosen": "kept",
+   "signatures": false,
+   "do": "refuse"
+  }
+ ]
+}

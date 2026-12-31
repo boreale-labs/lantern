@@ -104,9 +104,11 @@ DRAFTS = [
     ("0.9", "71c23bc936adb718b32033a9d71d4916e64737e9", 42),
     ("0.10", "0801aa70476c9da22ce7440cf61ba110bfb50741", 45),
     ("0.11", "84f935ad4deaaf89bed166619d2794849f001294", 48),
+    ("0.12", None, None),
 ]
 # In § 12's table, the case of a code whose row has more cases than codes, by words of it.
 ERROR_CASES = {"key_required": "without a device key", "account_frozen": "a frozen account",
+               "https_required": "plain HTTP request",
                "agreement_required": "what the server requires",
                "maintenance": "a maintenance", "queued": "whose turn has not come"}
 
@@ -116,7 +118,7 @@ ERROR_CASES = {"key_required": "without a device key", "account_frozen": "a froz
 TRANSLATIONS = {"fr": "SPEC.fr.md", "fr-CA": "SPEC.fr.md"}
 
 REQ = re.compile(r"\[(L-(?:\d+(?:\.\d+)?|[A-Z](?:\.\d+)?)-\d+)\]")
-DRAFT = "0.11"   # the draft the badges name (SPEC.md § 17)
+DRAFT = "0.12"   # the draft the badges name (SPEC.md § 17)
 LEVELS = [("core", "Core"), ("titles", "+titles"), ("homebrew", "+homebrew"), ("saves", "+saves"),
           ("cheats", "+cheats"), ("requests", "+requests"), ("account", "+account"), ("messages", "+messages"),
           ("admin", "+admin"),
