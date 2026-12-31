@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "since": "g_84",
+  "devices": [
+    {
+      "device_id": "d_4kP9",
+      "current": true,
+      "documents": [
+        {
+          "name": "presence",
+          "seq": 1799000120
+        }
+      ]
+    },
+    {
+      "device_id": "d_9xQ2",
+      "current": false,
+      "seen": "2026-12-22T19:30:00Z",
+      "documents": [
+        {
+          "name": "presence",
+          "seq": 1799000101,
+          "sealed": "TFROR1JQMDEKGyw9Tl9gcQABAgMEBQYHCAkKCwwNDg8QERITFBUWFwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      ]
+    }
+  ]
+}

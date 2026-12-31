@@ -291,18 +291,19 @@ def held(required, entries, paired, now, held_from=None, account=True):
 
 # --- Services (SPEC.md § 5.12) ---------------------------------------------
 
-REQUIRABLE = ("app_backups", "saves")       # the services that may be proposed or required in asks.services
+REQUIRABLE = ("app_backups", "saves")       # the services that may be required in asks.services
+PROPOSABLE = (*REQUIRABLE, "groups")        # and those that may be proposed there
 
 
 def services_chosen(required, proposed, offered):
     """(`required`, `proposed`) as `asks.services` gives them; ValueError when the owner's choices do not stand: a
     service that admits no level or is not offered (with new ones taken), or one in both (L-5.12-1)."""
     required, proposed = list(required), list(proposed)
-    if not set(required) | set(proposed) <= set(offered) & set(REQUIRABLE):
+    if not (set(required) <= set(offered) & set(REQUIRABLE) and set(proposed) <= set(offered) & set(PROPOSABLE)):
         raise ValueError("a service that the server does not offer, or that admits no level")
     if set(required) & set(proposed):
         raise ValueError("a service both required and proposed")
-    return [s for s in REQUIRABLE if s in required], [s for s in REQUIRABLE if s in proposed]
+    return [s for s in REQUIRABLE if s in required], [s for s in PROPOSABLE if s in proposed]
 
 
 def services_lacking(required, scopes, agreed):

@@ -153,7 +153,9 @@ Without --telemetry, what was kept is still read and erased, until none is left.
 saves) that its owner requires or proposes (SPEC.md § 5.12, none by default),
 said in `asks.services`; a pairing that asks the scope of a required one without
 naming it in agreed_services gets 403 agreement_required. --saves-closed takes
-no new save.
+no new save. --groups relays what an account's devices seal for each
+other (SPEC.md § 28), kept in the saves' folder; without it, what was kept is
+erased.
 --telemetry-required and --telemetry-proposed name the sections and uses that
 its owner requires or proposes (none by default): the handshake says them to
 every caller in `asks`, a pairing that lacks a required use gets 403
@@ -370,11 +372,12 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 try:
-    from server import cdc, companions, ed25519, icon, line, links, mdns, ncz, nro, offline, parts, pickups, signatures, telemetry, texts
+    from server import cdc, companions, ed25519, groups, icon, line, links, mdns, ncz, nro, offline, parts, pickups, signatures, telemetry, texts
 except ImportError:     # run as server/lantern_server.py
     import cdc
     import companions
     import ed25519
+    import groups
     import icon
     import line
     import links
@@ -397,18 +400,19 @@ VERSION = "0.12.0"
 BASE = "/api/lantern"
 FAMILIES = ("library", "titles", "changes", "sections", "homebrew", "saves", "cheats", "requests", "pairing",
             "signatures", "admin", "events", "peers", "sync", "encrypted_saves", "deltas", "account", "messages",
-            "app_backups", "telemetry", "pickups", "queue", "companions", "offline")
+            "app_backups", "telemetry", "pickups", "queue", "companions", "offline", "groups")
 OFFERED = {"library": 1, "titles": 1, "changes": 1, "homebrew": 1, "saves": 1, "cheats": 1,
            "requests": 1, "admin": 1, "events": 1, "peers": 1, "sync": 1, "encrypted_saves": 1,
            "deltas": 1, "account": 1, "messages": 1, "app_backups": 1, "telemetry": 1,
-           "sections": 1, "pickups": 1, "queue": 1, "companions": 1, "offline": 1}  # the schema written
+           "sections": 1, "pickups": 1, "queue": 1, "companions": 1, "offline": 1, "groups": 1}  # the schema written
 SCOPE_OF = {"library": "library", "titles": "library", "changes": "library", "homebrew": "library",
             "deltas": "library",
             "saves": "saves", "cheats": "cheats", "cheats.write": "cheats.write", "requests": "requests",
             "admin": "admin", "peers": "library", "sync": "sync.read", "sync.write": "sync.write",
             "encrypted_saves": "saves", "account.read": "account", "messages": "messages",
             "app_backups": "app_backups", "telemetry": "account", "sections": "library",
-            "pickups": "pickups", "queue": "library", "companions": "library", "offline": "library"}
+            "pickups": "pickups", "queue": "library", "companions": "library", "offline": "library",
+            "groups": "groups"}
 # The family of features (SPEC.md § 4.2) whose routes a finer name stands for in ROUTES.
 FAMILY_OF = {"cheats.write": "cheats", "sync.write": "sync", "account.read": "account"}
 # Events (SPEC.md § 18): who may read each event, by the scope it needs; ready, maintenance and
@@ -606,7 +610,7 @@ SAVE_KINDS = ("account", "device", "bcat", "cache", "other")
 RATING_SYSTEM = re.compile(r"^[A-Z][A-Z0-9-]{1,15}$")
 CHUNK = 1 << 20
 SCOPES = ("library", "saves", "cheats", "cheats.write", "requests", "admin", "sync.read", "sync.write", "account",
-          "messages", "app_backups", "pickups")
+          "messages", "app_backups", "pickups", "groups")
 DISCOVERY_PORT = 47115
 DATAGRAM_LIMIT = 1200   # SPEC.md § 4.1, § 13
 CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"  # 5 bits a symbol; no 0, O, 1 or I
@@ -4103,6 +4107,8 @@ class Handler(BaseHTTPRequestHandler):
         ("app-backups", ("GET", "HEAD"), "app_backups", "app_backups_list"),
         ("app-backups/{}", ("POST", "DELETE"), "app_backups", "app_backups_of"),
         ("app-backups/{}/{}", ("GET", "HEAD", "DELETE"), "app_backups", "app_backup_one"),
+        ("groups/{}", ("POST", "DELETE"), "groups", "group_exchange"),
+        ("groups/{}/devices/current", ("DELETE",), "groups", "group_leave"),
         ("pickups", ("GET", "HEAD", "POST"), "pickups", "pickups"),
         ("pickups/consoles", ("GET", "HEAD"), "pickups", "pickup_consoles"),
         ("pickups/consoles/current", ("PUT",), "pickups", "pickup_accept"),
@@ -4317,6 +4323,9 @@ class Handler(BaseHTTPRequestHandler):
             raise not_found("Sync is unavailable on this server for now.")
         if family == "app_backups" and (self.server.app_backups is None or not self.server.app_backups.available):
             raise not_found("This server keeps no app's backup.")       # until its owner turns it on (L-9.5-1)
+        if family == "groups" and (self.server.groups is None or not self.server.groups.available
+                                   or not self.server.saves.available):    # off until turned on (L-28-1, L-28-2)
+            raise not_found("This server relays nothing between devices.")
         if family == "telemetry" and not self.server.telemetry.offered():
             raise not_found("This server takes no telemetry.")
         if family == "sections" and "rankings" not in self.server.telemetry.uses:
@@ -4330,11 +4339,11 @@ class Handler(BaseHTTPRequestHandler):
             raise not_found("This server names no companion to this device.")       # whether it has any or not (L-26-3)
         if family == "offline" and not (self.server.permits.lifetime and self.server.accounts.pairing):
             raise not_found("This server signs no permit.")
-        if family in ("account", "account.read", "messages", "app_backups", "telemetry", "sections", "pickups") and not self.server.accounts.pairing:
+        if family in ("account", "account.read", "messages", "app_backups", "telemetry", "sections", "pickups", "groups") and not self.server.accounts.pairing:
             raise not_found("This server has no accounts.")
         if account["state"] == "anonymous" and (not self.server.accounts.public or family in (
                 "admin", "sync", "sync.write", "account", "account.read", "messages", "app_backups", "telemetry",
-                "sections", "pickups", "offline")):       # its rankings are the accounts' (L-5.10-55)
+                "sections", "pickups", "offline", "groups")):       # its rankings are the accounts' (L-5.10-55)
             raise unauthorized(CHALLENGE, "This server asks for a token: pair this device first.")
         if account["state"] == "frozen":
             user = self.server.accounts.get(account["name"]) or {}
@@ -4356,6 +4365,8 @@ class Handler(BaseHTTPRequestHandler):
             raise Problem(403, "forbidden", "Forbidden", "This account lacks the scope library.")
         if SCOPE_OF[family] not in account["scopes"]:
             raise Problem(403, "forbidden", "Forbidden", f"This account lacks the scope {SCOPE_OF[family]}.")
+        if family == "groups" and not (self.record or {}).get("key"):      # never to a bearer-only token (L-28-2)
+            raise Problem(403, "forbidden", "Forbidden", "Only a device whose token is bound to a key joins a group.")
         if family == "offline" and not (self.record or {}).get("key"):      # a permit is bound to a key (L-27-1)
             raise Problem(403, "forbidden", "Forbidden", "Only a device whose token is bound to a key has permits.")
 
@@ -4433,6 +4444,8 @@ class Handler(BaseHTTPRequestHandler):
             doc["limits"].update(self.server.messages.limits())
         if self.may("app_backups"):
             doc["limits"].update(self.server.app_backups.limits())
+        if self.may("groups") and not self.server.groups.new:
+            doc["limits"]["groups_new"] = False
         if self.may("telemetry"):
             doc["limits"].update(self.server.telemetry.limits())
             doc["telemetry"] = self.server.telemetry.announce()
@@ -5161,6 +5174,30 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_head(204, None, {})
         self.send_file(backups.data(backup_id), entry["size"], entry["sha256"], "application/octet-stream")
 
+    # One account's devices together (SPEC.md § 28).
+
+    def group_exchange(self, query, homebrew):
+        """One exchange, or with DELETE, what every device of the account keeps there."""
+        if not HOMEBREW_ID.fullmatch(homebrew):
+            raise bad_request("Not a homebrew's id (SPEC.md § 8.1).")
+        kept = self.server.groups
+        if self.method == "DELETE":
+            kept.erase(self.account["name"], homebrew)
+            return self.send_head(204, None, {})
+        kept.sweep(self.server.tokens.known)      # a token revoked by --revoke, in another process (L-28-12)
+        try:
+            since, documents = groups.read_documents(self.request_document(self.body(groups.BODY)))
+            doc = kept.exchange(self.account["name"], homebrew, self.device(), since, documents)
+        except groups.Refused as e:
+            raise Problem(e.status, e.code, "Refused", e.detail) from None
+        self.send_doc(200, doc)
+
+    def group_leave(self, query, homebrew):
+        if not HOMEBREW_ID.fullmatch(homebrew):
+            raise bad_request("Not a homebrew's id (SPEC.md § 8.1).")
+        self.server.groups.erase(self.account["name"], homebrew, self.device())
+        self.send_head(204, None, {})
+
     # Cheats (SPEC.md § 10).
 
     def cheats_list(self, query):
@@ -5555,6 +5592,8 @@ class Handler(BaseHTTPRequestHandler):
         self.server.activity.add(record["user"], did, record.get("device") or "?", "signed_out")
         self.server.messages.untarget(record["user"])       # its telemetry ended with it (L-5.10-33)
         self.server.telemetry.sweep()       # what this device sent goes with it (L-5.10-33)
+        if self.server.groups is not None:
+            self.server.groups.sweep(self.server.tokens.known)      # what it left for the others too (L-28-12)
         self.server.pickups.purge(soon=True)        # and what was left for it (L-23.1-6)
         there = ", ".join(c["name"] for c in self.server.companions.of(record["user"]))
         if there:
@@ -6936,10 +6975,11 @@ class LanternServer(ThreadingHTTPServer):
                  cors_origins=(), about=None, activity_days=ACTIVITY_DAYS, messages=None, app_backups=None,
                  telemetry_options=None, sources=(), rates=None, pickups_offered=True, pickup_limits=None,
                  share_origins=(), queue=None, companion_servers=(), offline_options=None, plain_lan=False,
-                 services=None):
+                 services=None, groups_new=None):
         """`tls`: an ssl.SSLContext; without it, only a loopback address (SPEC.md § 2).
         `spki`: the SHA-256 of the certificate's key, for /pair (SPEC.md § 5.3).
         `saves`: a Saves, by default in the library's .lantern-saves/.
+        `groups_new`: None, the devices' groups are off (SPEC.md § 28); True, on; False, closed to new devices.
         `bound_only`: issue and take only tokens bound to a device key (SPEC.md § 5.4).
         `motd`: the handshake's message, a text or one per language (SPEC.md § 4.2, § 2.2).
         `sync`: a Sync, by default in the library's .lantern-sync.json (SPEC.md § 20).
@@ -6992,6 +7032,11 @@ class LanternServer(ThreadingHTTPServer):
         services = services or {}      # what the owner requires and proposes of asks.services (SPEC.md § 5.12)
         self.services_required = list(services.get("required", ()))
         self.services_proposed = list(services.get("proposed", ()))
+        self.groups = None
+        if groups_new is not None:
+            self.groups = groups.Groups(self.saves.folder / "groups", read_versioned, write_json, now_utc, groups_new)
+        elif (self.saves.folder / "groups" / "index.json").exists():      # turned off: nothing is kept (L-28-12)
+            groups.Groups(self.saves.folder / "groups", read_versioned, write_json, now_utc).forget_all()
         accounts.attach(library)
         self.invitations = Invitations(library)
         self.permits = offline.Permits(library, **(offline_options or {}))
@@ -7120,6 +7165,8 @@ class LanternServer(ThreadingHTTPServer):
             lib.state["requests"] = [r for r in lib.requests() if not (isinstance(r, dict) and r.get("user") == name)]
             lib.save_state()
         self.sync.forget(name)
+        kept = self.groups or groups.Groups(self.saves.folder / "groups", read_versioned, write_json, now_utc)
+        kept.forget(name)
         self.activity.erase(name)
         self.messages.forget(name)
         self.pickups.forget(name)
@@ -7229,14 +7276,18 @@ def main(argv=None):
                    help="keep the backups that apps make of their own data, encrypted on the device, for the accounts "
                         "with the scope app_backups (SPEC.md § 9.5); closed: only read and erase those kept; "
                         "off by default")
+    p.add_argument("--groups", choices=("open", "closed"),
+                   help="relay what an account's devices seal for each other, for the accounts with the scope groups "
+                        "(SPEC.md § 28); closed: only the devices already there; off by default, and off erases "
+                        "what was kept")
     p.add_argument("--saves-closed", action="store_true",
                    help="take no new save backup: those kept are still listed, given and erased (SPEC.md § 9.1)")
     p.add_argument("--service-required", metavar="SERVICES", default="",
                    help=f"the services ({', '.join(telemetry.REQUIRABLE)}) without which no device that offers them "
                         "pairs (SPEC.md § 5.12). None by default")
     p.add_argument("--service-proposed", metavar="SERVICES", default="",
-                   help="those a client may show as already chosen, saying that this server proposes them. None by "
-                        "default")
+                   help="those a client may show as already chosen, saying that this server proposes them (groups "
+                        "too). None by default")
     p.add_argument("--app-backup-parts", choices=APP_BACKUP_PARTS,
                    help="ask what kinds of data an app's backup holds and the app's version, when its user agrees "
                         "(SPEC.md § 9.5); off by default, and what was kept is then erased")
@@ -7437,7 +7488,8 @@ def main(argv=None):
         log(f"{app_backups.path}: apps' backups unavailable (an index this server cannot read or write)")
     lifetime = args.token_days * 86400 if args.token_days else None
     offered = [name for name, open_ in (("app_backups", app_backups is not None and app_backups.available
-                                         and app_backups.new), ("saves", saves.available and saves.new)) if open_]
+                                         and app_backups.new), ("saves", saves.available and saves.new),
+                                        ("groups", args.groups == "open" and saves.available)) if open_]
     try:
         services = telemetry.services_chosen(choices(args.service_required), choices(args.service_proposed), offered)
     except ValueError as e:
@@ -7456,6 +7508,7 @@ def main(argv=None):
                                about=read_about(Path(args.about)) if args.about else None,
                                activity_days=args.activity_days, messages={"days": args.message_days, "offered": message_parts},
                                app_backups=app_backups, pickups_offered=not args.no_pickups,
+                               groups_new=None if args.groups is None else args.groups == "open",
                                queue={"slots": args.queue, "passes": args.queue_passes},
                                share_origins=args.share_origin, companion_servers=companion_servers,
                                offline_options={"lifetime": offline_lifetime or None, "peers": args.offline_peers},

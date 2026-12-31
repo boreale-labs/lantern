@@ -28,6 +28,7 @@ A REST and JSON protocol between the servers people run at home for their own ga
 - **Devices**: a token per device, bound to a key made at pairing; requests signed with HTTP Message Signatures (RFC 9421); no password on the device.
 - **Homebrew and ports**: packages with a manifest, requirements and optional author signatures.
 - **Saves and cheats**: resumable save backups, with optional end-to-end encryption; cheat sets per game version.
+- **One account's consoles together**: a server relays what they seal for each other, such as a day's play time, and reads none of it.
 - **Events**: changes pushed as Server-Sent Events.
 - **Static libraries**: the read routes as plain files, for any web host, a NAS or a USB drive.
 

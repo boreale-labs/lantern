@@ -37,7 +37,7 @@
   "spec_toc": "Inhalt",
   "spec_source": "SPEC.md auf GitHub",
   "conformance_title": "Stufen, ein Abzeichen und wer sie erreicht",
-  "conformance_text": "Die Suite gibt die Stufen aus, die ein Server erreicht, von Lantern Core bis +deltas, und Lantern Static für eine Bibliothek aus einfachen Dateien. Jede Anforderung des Textes hat eine Kennung, und die Seite zur Rückverfolgbarkeit sagt, welche Prüfung der Suite sie abdeckt und welche nur ein Client einhalten kann.",
+  "conformance_text": "Die Suite gibt die Stufen aus, die ein Server erreicht, von Lantern Core bis +groups, und Lantern Static für eine Bibliothek aus einfachen Dateien. Jede Anforderung des Textes hat eine Kennung, und die Seite zur Rückverfolgbarkeit sagt, welche Prüfung der Suite sie abdeckt und welche nur ein Client einhalten kann.",
   "link_levels": "Konformitätsstufen",
   "link_badge": "Das Abzeichen",
   "link_registry": "Implementierungen",
