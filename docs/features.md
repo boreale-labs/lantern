@@ -137,7 +137,10 @@ The protocol's features, version by version, moved out of the README. [SPEC.md](
   other and list the same SHA-256 hold the same file, so a client can go on with one when the other stops, or read both
   at once, each chunk checked by one index, each server getting its own credentials alone and never learning of the
   other. Additions only: `schema` stays 1.
-- **What 0.11 adds**: TLS 1.2 at least on both sides, `Strict-Transport-Security` for a server that browsers
+- **What 0.12 adds**: a server at home may be reached in plain HTTP on the local network, off by default on the
+  server and chosen by the person after a warning, never for a public address, with tokens bound to a device key
+  only (§ 2.6).
+- **What 0.11 added**: TLS 1.2 at least on both sides, `Strict-Transport-Security` for a server that browsers
   reach, a `uid` that is a random UUID of version 4 or 7 in lower case, and `immutable` for what an address names
   by its SHA-256; the suite checks them. Annex E says that no name is registered with IANA.
 - **What 0.10 added**: nothing to the protocol; the text names the RFCs it relies on where it uses them, and
@@ -170,7 +173,7 @@ The protocol's features, version by version, moved out of the README. [SPEC.md](
     and the suite's `--origin`.
 - **What makes it solid**: versioned twice (path and `schema`); a token per
   device, approved on the server, revocable, and no password ever on the
-  device; HTTPS everywhere, with the key of a server at home pinned at
+  device; HTTPS everywhere (plain HTTP only on a local network, when asked for), with the key of a server at home pinned at
   pairing; a SHA-256 for every file, sent with every download and checked
   before installing; features declared instead of guessed; cursor pages,
   errors with real status codes, and nothing hidden: no hardware

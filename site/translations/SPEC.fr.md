@@ -12,11 +12,11 @@ source: SPEC.fr.md sur GitHub
 -->
 # Lantern — un protocole ouvert pour les serveurs de bibliothèques de jeux
 
-Brouillon 0.11, 2026-11-05. Statut : **brouillon**, susceptible de changer jusqu'à la 1.0
+Brouillon 0.12, 2026-12-31. Statut : **brouillon**, susceptible de changer jusqu'à la 1.0
 (l'annexe C dit ce qu'elle attend).
 Ce texte est publié sous licence [CC BY 4.0](LICENSES/CC-BY-4.0.txt).
 
-**Traduction informative.** Ce texte traduit en français le brouillon 0.11
+**Traduction informative.** Ce texte traduit en français le brouillon 0.12
 de la spécification. Seul le texte anglais fait foi : en cas de doute ou
 d'écart, c'est lui qui s'applique. Les identifiants d'exigence
 (`[L-5.2-3]`), le code, les noms de champs, les documents JSON et les mots
@@ -74,7 +74,8 @@ L'annexe B donne des conseils aux auteurs de clients, sans exigences ; l'annexe 
    identifiant de titre, son identifiant d'app, son type, sa version
    entière, sa taille, son format et son SHA-256, et chaque téléchargement
    est vérifié par rapport à eux. Les noms de fichiers ne portent aucun sens.
-6. **Sûr par défaut.** HTTPS partout, une clé épinglée à l'appairage sur le
+6. **Sûr par défaut.** HTTPS partout (HTTP en clair sur un réseau local seulement, quand la personne le
+   demande, § 2.6), une clé épinglée à l'appairage sur le
    réseau local, un jeton révocable par appareil, lié à une clé que
    l'appareil a créée. Aucun mot de passe ne transite jamais par l'appareil.
    Un homebrew n'écrit que là où son manifeste le dit et où l'utilisateur
@@ -94,12 +95,12 @@ L'annexe B donne des conseils aux auteurs de clients, sans exigences ; l'annexe 
   magasin d'autorités de certification, ou par rapport à la clé qu'il a épinglée à
   l'appairage (§ 5.3), ou, pour un miroir que nomme son serveur, par rapport à
   l'empreinte que ce serveur donne (§ 19.7). [L-2-1]
-- HTTP en clair n'est permis que sur les adresses de bouclage
-  (`127.0.0.0/8`, `::1`), pour les tests. Un client MUST NOT parler HTTP en
-  clair à une autre adresse, sauf pour récupérer un fichier par son SHA-256
-  auprès d'un miroir ou d'un pair sur un réseau privé, comme le permet le
-  § 19. [L-2-2] Un serveur MUST NOT servir Lantern en HTTP en clair sur une
-  telle adresse. [L-2-3]
+- HTTP en clair sert aux adresses de bouclage (`127.0.0.0/8`, `::1`), pour les tests, et à un serveur d'un
+  réseau local que son propriétaire et la personne qui utilise le client ont tous deux choisi de joindre ainsi
+  (§ 2.6). Un client MUST NOT parler HTTP en clair à une autre adresse que le bouclage, sauf à un serveur comme le
+  permet le § 2.6, ou pour récupérer un fichier par son SHA-256 auprès d'un miroir ou d'un pair sur un réseau
+  privé, comme le permet le § 19. [L-2-2] Un serveur MUST NOT servir Lantern en HTTP en clair sur une autre
+  adresse que le bouclage, sauf comme le permet le § 2.6. [L-2-3]
 - Un client MUST NOT proposer de protocole plus ancien que TLS 1.2, [L-2-9]
   et un serveur MUST NOT en négocier un (RFC 8996). [L-2-10]
 - Un client et un serveur SHOULD NOT restreindre les groupes d'échange de clés
@@ -325,6 +326,74 @@ jeton, une signature, un corps JSON, `Lantern-Platform`, `Accept-Schema`,
   `Access-Control-Allow-Private-Network: true`, pour une origine qu'il
   autorise, car certains navigateurs le demandent avant qu'une page
   publique ne lise une adresse privée.
+
+### 2.6 HTTP en clair sur un réseau local
+
+Un serveur à la maison n'a souvent pas de certificat. Son propriétaire peut le laisser répondre en HTTP en clair
+sur le réseau local, et une personne peut choisir de le joindre ainsi, en sachant ce que cela coûte. Qui est sur
+ce réseau peut lire tout ce qui passe : le catalogue, les messages, les sauvegardes non chiffrées, un code
+d'appairage, un jeton. Qui peut le modifier fait plus : les réponses ne sont pas signées, il choisit donc ce que
+l'appareil télécharge et installe, empreintes comprises, et à l'appairage il peut mettre sa propre clé à la place
+de celle de l'appareil. Aucun avertissement ne protège de cela : c'est le risque que la personne prend. HTTPS
+reste ce qu'un serveur propose ; ceci est une exception, éteinte tant que personne ne la demande, et un client MAY
+ne jamais la proposer.
+
+**Une adresse du réseau local** est une de `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` (RFC 1918),
+`100.64.0.0/10` (RFC 6598), `fc00::/7` (RFC 4193), `fe80::/10`, ou du bouclage. Une adresse IPv6 qui porte une
+IPv4 (`::ffff:0:0/96`) se juge sur cette IPv4. Aucune autre n'en est une : ni une adresse publique, ni
+`169.254.0.0/16` (une liaison entre deux appareils, § 19.8), ni l'adresse non précisée, de multidiffusion ou de
+diffusion. Ce qui compte est l'adresse à laquelle la connexion est faite, jamais un nom : un nom en `.local`
+(RFC 6762) ne prouve rien par sa forme, et un nom public qui désigne une adresse locale est local pour cette
+connexion. Vecteurs de test : `vectors/server-addresses.json`.
+
+**Le client.**
+
+- Un client MUST NOT parler HTTP en clair à un serveur sans que la personne l'ait choisi pour ce serveur.
+  [L-2.6-1] Avant le choix, il MUST avertir que d'autres sur le réseau peuvent lire ce qui passe et changer ce que
+  l'appareil télécharge et installe. [L-2.6-2] La personne MUST pouvoir refuser, et le refus est ce qui arrive
+  quand elle ne choisit rien. [L-2.6-3]
+- Un choix vaut pour une connexion, ou est gardé pour un hôte et un port. Un client MUST NOT le reporter sur un
+  autre hôte ou un autre port, qui redemande. [L-2.6-4] Il MUST permettre de retirer un choix gardé. [L-2.6-5] Il
+  SHOULD montrer, partout où il montre ce serveur, que la connexion n'est pas chiffrée. [L-2.6-6]
+- Un client MUST vérifier, à chaque connexion, l'adresse à laquelle il se connecte, et ne rien envoyer en HTTP en
+  clair à une adresse qui n'est pas du réseau local, quoi qu'on ait choisi. [L-2.6-7] Il résout le nom, vérifie
+  l'adresse, et se connecte à cette adresse même, pour qu'un nom qui change entre les deux n'y change rien.
+- Un client MUST ne prendre l'adresse en HTTP en clair d'un serveur que de ce que la personne a tapé : jamais de
+  la découverte, du lien ou du code QR d'une invitation, d'un compagnon, d'un document ou d'une redirection.
+  [L-2.6-8]
+- Un client MUST NOT suivre une redirection vers une adresse en HTTP en clair, quels que soient la requête et le
+  schéma qu'elle quitte. [L-2.6-9]
+- Un client MUST NOT essayer HTTP en clair de lui-même, parce que HTTPS a échoué ou ne répond pas. [L-2.6-10] Un
+  jeton et une clé d'appareil obtenus en HTTPS MUST NOT servir en HTTP en clair. [L-2.6-11] Joindre en HTTP en
+  clair un serveur appairé en HTTPS redemande tout ce qui précède : la personne tape l'adresse, est avertie,
+  choisit, et appaire à nouveau, avec une nouvelle clé.
+- En HTTP en clair, un client MUST s'appairer avec une clé d'appareil et signer ses requêtes (§ 5.4). [L-2.6-12]
+  Il MUST NOT envoyer un jeton nu. [L-2.6-13] Il MUST NOT s'appairer avec un serveur dont `features.signatures`
+  vaut 0. [L-2.6-14] À côté du code d'appairage, là où serait l'empreinte du serveur (§ 5.3, il n'y en a pas ici),
+  il MUST montrer l'empreinte courte de sa propre clé, celle de la forme du § 5.3 sur ses 32 octets, pour que la
+  personne la compare avec celle que montre le serveur. [L-2.6-15]
+
+**Le serveur.**
+
+- Un serveur MUST NOT servir Lantern en HTTP en clair sur un réseau local sans que son propriétaire l'ait allumé :
+  c'est éteint par défaut. [L-2.6-16] Tant que c'est éteint, ou pour une adresse qui n'est pas du réseau local, il
+  MUST répondre `403` `https_required` à une requête en HTTP en clair d'un autre appareil, appairage compris.
+  [L-2.6-17]
+- Derrière un proxy inverse, le schéma et l'adresse d'une requête sont ceux que son client a utilisés, que le
+  serveur apprend d'un proxy que son propriétaire lui a dit de croire. Une requête en HTTP en clair qui porte
+  `Forwarded` ou `X-Forwarded-For` venant de tout autre MUST être refusée de la même façon. [L-2.6-18]
+- En HTTP en clair, un serveur MUST NOT délivrer un jeton sans clé d'appareil : `400` `key_required`. [L-2.6-19]
+  Il MUST NOT accepter un jeton nu : `401` `signature_required`. [L-2.6-20] Il MUST NOT recevoir de mot de passe,
+  sauf depuis le bouclage. [L-2.6-21] Sa page d'approbation montre l'empreinte courte de la clé de l'appareil,
+  comme la liste des appairages (`key`, § 5.7), et cette page MUST la montrer avant que la personne n'approuve.
+  [L-2.6-22]
+- Un serveur dont le HTTP en clair est allumé SHOULD le dire à son propriétaire, là où celui-ci l'administre.
+  [L-2.6-23]
+- La découverte (§ 4.1) donne un port HTTPS : un serveur qui n'en a pas MUST NOT y répondre, ni s'annoncer par
+  DNS-SD. [L-2.6-24]
+
+Rien de cette section ne change ce qu'un miroir, un pair (§ 19) ou une bibliothèque statique (§ 21) peut faire,
+ni un client dans un navigateur (annexe A.7).
 
 ## 3. Versions
 
@@ -915,7 +984,8 @@ un certificat auto-signé) :
 - Pendant l'appairage, l'appareil MUST afficher la forme courte de la clé
   qu'il voit, à côté du code. [L-5.3-1] La page d'approbation du serveur
   MUST afficher la forme courte de la sienne. [L-5.3-2] L'utilisateur
-  n'approuve que si elles concordent.
+  n'approuve que si elles concordent. En HTTP en clair (§ 2.6), il n'y a pas de clé du serveur : celle de
+  l'appareil prend sa place.
 - Une fois appairé, le client MUST épingler le SHA-256 complet pour l'`uid`
   de ce serveur. [L-5.3-3] Il n'interroge et n'appelle que sur des
   connexions qui présentent cette clé : une clé qui a changé MUST échouer,
@@ -3849,7 +3919,7 @@ le tableau donne pour ce statut. [L-12-2] Son `type` est la page du code,
 |---|---|---|
 | 400 | `bad_request`, `key_required` | Une requête ou un corps mal formés, un paramètre donné deux fois, un corps qui n'est pas en I-JSON (§ 2.3, § 2.4) ; un curseur ou un jeton `since` que le serveur n'a jamais donné ; une plateforme manquante là où il en faut une ; un message vide, qui contient un caractère de contrôle ou n'a pas de destinataire unique (§ 5.9) ; la sauvegarde d'une app en clair (§ 9.5) ; un appairage sans clé d'appareil, sur un serveur qui ne délivre que des jetons liés (§ 5.4) |
 | 401 | `unauthorized`, `signature_required`, `signature_invalid`, `signature_expired`, `signature_replayed` | Pas de jeton là où il en faut un, ou un jeton inconnu, révoqué ou expiré (avec `WWW-Authenticate: Bearer`) ; un jeton lié sans signature (§ 5.4) ; une signature qui ne se vérifie pas ou n'a pas la forme que donne le § 5.4 ; le `created` d'une signature hors de la fenêtre du serveur ; le `nonce` d'une signature déjà vu |
-| 403 | `forbidden`, `account_frozen` | Une portée manquante ; la sauvegarde d'une app envoyée à un serveur qui n'en accepte plus de nouvelle (§ 9.5) ; une télémétrie dont le serveur ne fait aucun des usages (§ 5.10) ; un compte gelé ; l'autorisation d'un pair absente ou non valide (§ 19.4) ; un laissez-passer qu'un dépositaire n'accepte pas, une carte que son serveur ne donne pas (§ 27) ; l'`installed` d'un autre appareil (§ 20.4) ; `auto` d'une console plafonnée, le retrait d'une autre console (§ 23) |
+| 403 | `forbidden`, `account_frozen`, `https_required` | Une requête en HTTP en clair que le serveur n'accepte pas (§ 2.6) ; une portée manquante ; la sauvegarde d'une app envoyée à un serveur qui n'en accepte plus de nouvelle (§ 9.5) ; une télémétrie dont le serveur ne fait aucun des usages (§ 5.10) ; un compte gelé ; l'autorisation d'un pair absente ou non valide (§ 19.4) ; un laissez-passer qu'un dépositaire n'accepte pas, une carte que son serveur ne donne pas (§ 27) ; l'`installed` d'un autre appareil (§ 20.4) ; `auto` d'une console plafonnée, le retrait d'une autre console (§ 23) |
 | 404 | `not_found` | |
 | 405 | `bad_request` | Une méthode que la route n'accepte pas (avec `Allow`) |
 | 409 | `conflict` | Le décalage d'un envoi qui n'est pas celui du serveur (avec `Upload-Offset`) ; un lot de codes de triche ou un compte qui existe déjà (§ 10, § 5.7) ; un compte qui ne peut pas être supprimé (§ 5.7) ; une écriture de synchronisation d'une autre génération (§ 20.4) ; une décision sur une demande qui n'est plus ouverte (§ 11) ; un `client_id` utilisé pour un autre message (§ 5.9) ou pour d'autres retraits (§ 23.2) ; un passage qu'un retrait ne peut pas faire (§ 23.3) ; un passe sans place, ou quand il n'en reste aucun (§ 25.4) ; une carte pour le `peer` d'un autre appareil (§ 27.5) |
@@ -4021,7 +4091,8 @@ menace nomme les règles qui y répondent.
 une réponse DNS ou de découverte falsifiée, quelqu'un qui enregistre le
 trafic).
 
-- Protégé : TLS partout, HTTP en clair sur le bouclage seulement (§ 2) ; la
+- Protégé : TLS partout, HTTP en clair sur le bouclage seulement tant que personne ne l'a choisi pour un
+  serveur à la maison (§ 2, § 2.6) ; la
   clé d'un serveur du réseau local comparée par l'utilisateur et épinglée à
   l'appairage, une clé qui change refusée (§ 5.3) ; la découverte, une
   indication à laquelle on ne se fie jamais (§ 4.1) ; jetons et
@@ -4037,6 +4108,11 @@ trafic).
   aussi donner l'empreinte annoncée, à moins que l'utilisateur ne la compare
   (§ 19.6) ; ce que révèlent les tailles et les horaires du trafic (quel
   jeu a été téléchargé) ; un réseau qui coupe la connexion.
+- Non protégé, en HTTP en clair choisi pour un serveur à la maison (§ 2.6) : qui est sur le réseau lit tout ce
+  qui passe, et qui le modifie décide de ce que l'appareil télécharge et installe, et peut remplacer la clé de
+  l'appareil à l'appairage si la personne n'en compare pas l'empreinte. Ce qui tient encore : l'adresse doit être
+  locale, un jeton ne vaut rien sans la clé qui signe pour lui, et aucun mot de passe n'est tapé. Une adresse de
+  `100.64.0.0/10` peut être le réseau partagé d'un opérateur, et non celui de la maison.
 
 **Un serveur malveillant ou compromis.**
 
@@ -5238,7 +5314,7 @@ racine.
   changements ni événements : un client relit `lantern.json`, puis ses
   pages quand `static.generated` a changé (leur `ETag`, là où HTTP en
   donne un, épargne celles qui n'ont pas changé).
-- Sur HTTP, le § 2 s'applique : HTTPS sauf sur le bouclage. Les fichiers
+- Sur HTTP, le § 2 s'applique : HTTPS sauf sur le bouclage (le § 2.6 ne vaut que pour les serveurs). Les fichiers
   d'une bibliothèque statique ne sont pas les routes d'un serveur (§ 2.4) :
   un client peut suivre la redirection d'un hébergeur web entre eux en
   HTTPS, puisqu'il ne leur envoie aucun identifiant. Sur un stockage
@@ -7544,9 +7620,9 @@ de l'appareil.
 
 Non normatif : ce dont ce texte a besoin avant sa version 1.0, quand
 `/v1/` et le `schema` 1 cesseront de changer de forme, et où en est chaque
-critère à ce brouillon, le 0.11.
+critère à ce brouillon, le 0.12.
 
-| | Critère | Où il en est au 0.11 |
+| | Critère | Où il en est au 0.12 |
 |---|---|---|
 | 1 | **Deux serveurs et deux clients indépendants** atteignent `Lantern Core` avec la suite de conformité, chacun écrit à partir de ce texte par des personnes qui n'ont pas écrit les autres, et chaque paire d'entre eux fonctionne ensemble : appairage, listage, téléchargement, ce qui manque. | Ouvert. Un serveur passe la suite, le serveur de référence de ce dépôt ; les bibliothèques de lantern-sdk sont écrites par les auteurs de ce texte et ne comptent pas. Le registre du site liste qui passe la suite. |
 | 2 | **Un cœur sans question ouverte** : chaque section du § 2 au § 14, et le § 17, sans partie marquée « à vérifier », et aucun ticket étiqueté comme question à leur sujet encore ouvert. | Rempli. Le 0.6 a tranché ce que le cœur laissait ouvert, et le 0.7 ce que les navigateurs lui demandent (§ 2.5) et la forme canonique des nombres (§ 2.3) ; leurs Modifications listent chaque point. Aucune de ces sections n'est marquée « à vérifier », et la liste ci-dessous ne contient aucune question à leur sujet. Il le reste tant qu'aucun ticket étiqueté comme question à leur sujet n'est ouvert. |
@@ -7575,7 +7651,7 @@ différences (§ 22), sur la liste jusqu'au 0.6, sont tranchés par le 0.7.
 
 **Où en est chaque partie.** Ce n'est pas une promesse : l'état du texte à ce brouillon.
 
-| Partie | État au 0.11 |
+| Partie | État au 0.12 |
 |---|---|
 | § 2 à § 14, et § 17 : le cœur | Tranché : aucune partie marquée « à vérifier » (critère 2). |
 | § 5.4, § 9.4, § 9.5 et § 19 : les requêtes signées, les sauvegardes chiffrées, les autorisations et les pairs | Tranché dans ce texte, et encore à faire relire par quelqu'un qui ne les a pas écrits (critère 4). |
@@ -7745,6 +7821,7 @@ Non normatif : les documents sur lesquels ce texte s'appuie, et pour quoi. Les e
 | RFC 9162 | L'arbre de Merkle sur les fichiers d'un laissez-passer, et ses chemins d'audit (§ 27.2, § 27.4) : la construction seule, pas Certificate Transparency. |
 | RFC 8032, RFC 5869, RFC 8439 | Ed25519, HKDF et ChaCha20-Poly1305 (§ 5.4, § 9.4). |
 | RFC 6762, RFC 6763 | Le DNS multicast et DNS-SD (§ 4.1). |
+| RFC 1918, RFC 6598, RFC 4193 | Les plages d'adresses privées, partagées et locales uniques d'un réseau local (§ 2.6). |
 
 ### E.2 Travaux voisins, dont le texte ne dépend pas
 
@@ -8568,3 +8645,11 @@ Aucun. Les suffixes d'URI bien connue `lantern` (§ 4.2), `lantern-title` et `la
   - `lantern-save-e2e-1` ne change pas. Un client plus ancien ignore tout cela, et ses sauvegardes ne sont pas des
     têtes : elles tournent comme avant, sauf la plus récente de chaque appareil. Un serveur plus ancien ignore les
     deux champs.
+- 0.12 (2026-12-31) : un serveur d'un réseau local peut être joint en HTTP en clair. Ajouts seulement : `schema`
+  reste à 1, et aucune route n'est nouvelle.
+  - Un nouveau § 2.6 : ce qu'est une adresse du réseau local, le choix de la personne et son avertissement, aucun
+    retour de lui-même au HTTP en clair, des jetons signés seulement, et le réglage du serveur, éteint par défaut.
+    `L-2-2` et `L-2-3` le permettent désormais.
+  - Le code d'erreur `https_required` (§ 12).
+  - `vectors/server-addresses.json` ; la suite vérifie ce qu'un serveur montre du § 2.6, et le serveur de
+    référence a `--plain-http-lan`.

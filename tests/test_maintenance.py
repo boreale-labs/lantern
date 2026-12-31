@@ -152,7 +152,7 @@ class Server(Case):
         code, report = run_suite(self.srv.url)
         self.assertEqual(code, 0, report)
         self.assertRegex(report, r"PASS  § 4\.4\s+maintenance\.closed ")
-        self.assertIn("draft 0.11): none", report)
+        self.assertIn("draft 0.12): none", report)
         right = ls.Maintenance.document
         for wrong in ({"end": "2020-01-01T00:00:00Z"}, {"retry": 0}):
             with mock.patch.object(ls.Maintenance, "document", lambda s, wrong=wrong: {**right(s), **wrong}):

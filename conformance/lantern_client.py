@@ -1001,6 +1001,32 @@ def peer_address(address):
     return "elsewhere"
 
 
+# A local network address (SPEC.md § 2.6).
+LOCAL_NETS = ("127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "fc00::/7",
+              "fe80::/10")
+
+
+def local_address(address):
+    """Whether `address` is a local network address (SPEC.md § 2.6); None when it is no address."""
+    import ipaddress
+    try:
+        ip = ipaddress.ip_address(str(address).split("%")[0])
+    except ValueError:
+        return None
+    ip = getattr(ip, "ipv4_mapped", None) or ip
+    return any(ip.version == ipaddress.ip_network(n).version and ip in ipaddress.ip_network(n) for n in LOCAL_NETS)
+
+
+def plain_server(address, source, chosen, signatures):
+    """What a client does before it speaks plain HTTP to a server (SPEC.md § 2.6): "refuse", "ask" the person after the
+    warning, or "connect". `address`: what it connects to; `source`: who gave the server's address ("typed",
+    "discovery", "invitation", "companion", "document", "redirect"); `chosen`: what the person chose for this host and
+    port (None, "once", "kept", or "other": a choice kept for another host or port); `signatures`: the handshake's."""
+    if not local_address(address) or source != "typed" or not signatures:
+        return "refuse"
+    return "connect" if chosen in ("once", "kept") else "ask"
+
+
 def peer_over_link(address, tls):
     """What a client does of a peer at `address` before § 19.6's states (SPEC.md § 19.8): "refuse", with no question and
     no pin kept, one that answers plain HTTP on a link between two devices; "states" otherwise, § 19.6 or § 27.5 as they

@@ -261,7 +261,7 @@ class SuiteAgainstReference(unittest.TestCase):
                                      "pickups.cleanup", "links.said", "links.title", "links.title-bad", "links.form",
                                      "links.share", "queue.look", "queue.file", "queue.leave", "queue.older", "offline.handshake", "offline.permit",
                                      "offline.files", "offline.withdrawn", "offline.card"])
-        self.assertIn("Levels reached (SPEC.md § 17, draft 0.11): Lantern Core +titles +homebrew +saves +cheats "
+        self.assertIn("Levels reached (SPEC.md § 17, draft 0.12): Lantern Core +titles +homebrew +saves +cheats "
                       "+requests +account +messages +admin +events +peers +sync +encrypted_saves +app_backups "
                       "+telemetry +pickups +deltas +offline\n", report)
         self.assertIn("17 backup(s) deleted", report)   # two in clear, two encrypted (§ 9.4), 13 of the lineage (§ 9.6)
