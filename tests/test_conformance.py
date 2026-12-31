@@ -284,6 +284,16 @@ class SuiteAgainstReference(unittest.TestCase):
         made = [n for n in srv.server.accounts.names() if n.startswith("lantern-conformance-")]
         self.assertEqual(made, [])                                          # --admin-writes: made, then deleted
 
+    def test_private_that_requires_services(self):
+        """A server that requires services (SPEC.md § 5.12): every pairing of the suite names them in
+        agreed_services, but the one that checks the refusal."""
+        srv = Running(USERS, app_backups=True, services={"required": ["app_backups", "saves"]})
+        self.addCleanup(srv.close)
+        token, _, key = srv.pair_keyed("mila", {**EVERY_SCOPE, "agreed_services": ["app_backups", "saves"]})
+        report = self.passes(srv, "--token", token, "--key", key, "--admin-writes",
+                             expect=["pairing.agreement", "admin.pairings", "admin.invitations"])
+        self.assertIn("refused without app_backups, saves", report)
+
     def test_private_anonymously(self):
         srv = Running(USERS)
         self.addCleanup(srv.close)
