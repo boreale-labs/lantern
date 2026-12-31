@@ -8392,6 +8392,11 @@ Aucun. Les suffixes d'URI bien connue `lantern` (§ 4.2), `lantern-title` et `la
   - Vecteurs : `vectors/peer-links.json`.
   - Un client plus ancien n'y cherche jamais. Un pair plus ancien qui parle HTTP en clair sur un tel lien est
     refusé par un client de cette version.
+- À venir (pas encore numéroté) : la parole de l'éditeur sur la console d'un homebrew. Ajouts
+  seulement : `schema` reste à 1.
+  - Un serveur peut donner au paquet d'un homebrew les consoles pour lesquelles son éditeur
+    liste ce fichier, quand aucun programme du paquet n'en énonce (§ 8.2, `L-8.2-14`), et un
+    client peut lister à part ce qui n'a aucun paquet pour sa console (`L-8.2-15`).
 - À venir (pas encore numéroté) : les Switch 2 Editions, pour la Switch. `schema` reste à 1.
   - Annexe A.1 : l'identifiant de programme d'une édition (`04…001`) est un jeu `base` sous le `title_id` du jeu
     de la première Switch (`L-A.1-6`), alors qu'il se lisait comme un contenu additionnel d'un jeu qui n'existe
