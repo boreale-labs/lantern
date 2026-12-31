@@ -688,6 +688,12 @@ UNSEEN = {
 }
 
 
+def required_services(hello):
+    """The services the handshake's `asks` requires, of those that admit it (SPEC.md § 5.12)."""
+    services = ((hello.get("asks") or {}).get("services") or {}).get("required") or []
+    return [s for s in services if s in client.SERVICES_REQUIRABLE]
+
+
 class Fail(Exception):
     pass
 
@@ -803,10 +809,11 @@ class Client:
         pairing's poll. `sign` False sends it unsigned; `created` and `nonce` choose the signature's."""
         u = self.origin
         # Where the server requires something, every pairing of the suite says that it was agreed to, as a client's
-        # does once its user did (L-5.10-72), but one that says itself what was.
+        # does once its user did (L-5.10-72, L-5.12-8), but one that says itself what was.
         agreed = getattr(self, "agreed", None)
-        if agreed and method == "POST" and path.endswith("/v1/pairing") and isinstance(body, dict) and "agreed" not in body:
-            body = {**body, "agreed": agreed}
+        if agreed and method == "POST" and path.endswith("/v1/pairing") and isinstance(body, dict) \
+                and not {"agreed", "agreed_services"} & set(body):
+            body = {**agreed, **body}
         if self.pairing_seed is not None:
             if method == "POST" and path.endswith("/v1/pairing") and isinstance(body, dict) and "key" not in body:
                 public = base64.b64encode(client.ed25519_public(self.pairing_seed)).decode()
@@ -1623,7 +1630,9 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
         _, doc = self.get_json("/.well-known/lantern", "handshake")
         self.hello = doc
         # The uses alone: the suite reads no section, which is no refusal (L-5.10-74).
-        self.http.agreed = [c for c in client.asks_read(doc.get("asks"))["required"] if c in client.TELEMETRY_USES]
+        uses = [c for c in client.asks_read(doc.get("asks"))["required"] if c in client.TELEMETRY_USES]
+        services = required_services(doc)
+        self.http.agreed = {**({"agreed": uses} if uses else {}), **({"agreed_services": services} if services else {})}
         if self.base is None:
             self.base = doc.get("base", "/api/lantern")
             expect(self.base.startswith("/"), f"base {self.base!r} is not a path on the origin")
@@ -1790,8 +1799,7 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
     def c_pairing_agreement(self):
         said = client.asks_read(self.hello.get("asks"))
         uses = [c for c in said["required"] if c in client.TELEMETRY_USES]
-        services = ((self.hello.get("asks") or {}).get("services") or {}).get("required") or []
-        services = [s for s in services if s in client.SERVICES_REQUIRABLE]
+        services = required_services(self.hello)
         if not uses and not services:
             raise Skip("the server requires nothing")
         bare = PAIRING
