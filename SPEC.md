@@ -2283,9 +2283,10 @@ An app is one installable package: a base game, an update or an add-on.
   clients that predate it nothing. It is not `arch` (§ 8.2): a package
   without `arch` runs everywhere, one without `consoles` says nothing.
   - A server MUST give it only when the package itself states it, as the
-    profile says, never from a file's name, from an id or from a mark that is
-    missing. [L-6.1-10] It MUST NOT give it on a platform whose profile names
-    no consoles. [L-6.1-11]
+    profile says, or, for a homebrew's package, when its publisher does
+    (§ 8.2, `L-8.2-14`); never from a file's name, from an id or from a mark
+    that is missing. [L-6.1-10] It MUST NOT give it on a platform whose
+    profile names no consoles. [L-6.1-11]
   - A client MUST read its absence as "not known", never as the platform's
     first console, and then installs as it would without the field.
     [L-6.1-12] It MUST read a well-formed name it does not know as another
@@ -2801,7 +2802,17 @@ On a platform whose profile names several consoles (Annex A), a package MAY
 carry `consoles`, those it is made for, under the rules of an app's (§ 6.1,
 `L-6.1-10` to `L-6.1-15`). A server MUST give an archive's `consoles` only
 when every program in it states the same: one that states none, beside one
-that does, leaves the field out. [L-8.2-10] An author who builds the same
+that does, leaves the field out. [L-8.2-10]
+
+A server MAY also give `consoles` to a package of which no program states
+one, from what the publisher of that file says apart from it: a file that a
+catalogue of homebrew lists for the first Switch alone is `["switch1"]`. A
+server that does so MUST give every console the publisher lists that same
+file for, and no other. [L-8.2-14] A client MAY list apart the entries that
+have no package for its console; it MUST NOT then hide them without a way to
+reach them. [L-8.2-15]
+
+An author who builds the same
 version for each console has one entry: `package` holds one build, and
 `console_packages` the others, of the same `build`.
 
@@ -7656,6 +7667,11 @@ None. The well-known URI suffixes `lantern` (§ 4.2), `lantern-title` and `lante
   - `includes` says what a `nup` holds. No new platform: a `nup` is a `switch`
     app, and Switch 2 games use the same ids.
   - Vectors: `vectors/app-requires.json`, `vectors/nup-placement.json` (the names and the parts).
+- Next (not numbered yet): a publisher's word for a homebrew's console. Additions
+  only: `schema` stays 1.
+  - A server may give a homebrew's package the consoles its publisher lists that
+    file for, when no program of the package states one (§ 8.2, `L-8.2-14`), and a
+    client may list apart what has no package for its console (`L-8.2-15`).
 - Next (not numbered yet): suspension (§ 5.11). `schema` stays 1.
   - `account.suspension` in the handshake and in the administration API:
     what is suspended, why, until when.

@@ -400,6 +400,8 @@ CLIENT_RULES = [
     ("8.1", ["L-8.1-1"], "A kind the client does not know is read as app"),
     ("8.2", ["L-8.2-6", "L-8.2-8"], "A package of another or an unknown arch is skipped"),
     ("8.2", ["L-8.2-13"], "A client takes the package made for its console, or else package"),
+    ("8.2", ["L-8.2-14"], "Consoles taken from a publisher's catalogue are all those it lists the file for, and no other"),
+    ("8.2", ["L-8.2-15"], "Entries with no package for the client's console, listed apart, can still be reached"),
     ("8.3", ["L-8.3-1", "L-8.3-2", "L-8.3-3", "L-8.3-4"],
      "Only the manifest's paths are written, checked; a path outside the free roots is shown and agreed to"),
     ("8.3", ["L-8.3-5"], "Nothing is installed over another entry's system id"),

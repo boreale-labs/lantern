@@ -673,7 +673,7 @@ def consoles_vectors():
                       "says": client.console_check(taken, device)})
     return doc("consoles", "The console a package is made for (SPEC.md § 6.1, § 8.2, Annex A.1). `programs`: the first "
                "bytes of a Switch program (base64) and the console it states, or null: it states none, and a server then "
-               "gives no `consoles`. `cases`: a package, the device's console (null when the client cannot tell), what the "
+               "gives no `consoles` for what the program says (its publisher may, § 8.2). `cases`: a package, the device's console (null when the client cannot tell), what the "
                "file received states (null: nothing) and what the client does `before` the download and `after` it: "
                "`unsaid` (nothing to say), `listed` (made for this console) or `other` (made for another: say so, then "
                "refuse or let the user choose). `picks`: a homebrew, the device's console, the package it takes (its "
