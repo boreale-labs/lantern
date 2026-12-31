@@ -3756,7 +3756,8 @@ Ce qu'il chiffre est un document JSON de 1 024 octets au plus :
 
 ```json
 {"schema": 1, "sha256": "…", "parents": ["s_03"],
- "person": "5f0c…", "name": "Lea", "content_sha256": "…"}
+ "person": "5f0c…", "name": "Lea", "content_sha256": "…",
+ "copy": "9b1e…", "copy_parents": ["c04d…"]}
 ```
 
 - `sha256` : celui des octets de la sauvegarde telle qu'envoyée, celui de
@@ -3768,6 +3769,8 @@ Ce qu'il chiffre est un document JSON de 1 024 octets au plus :
   de ses profils elle est.
 - `name`, facultatif : le nom du profil.
 - `content_sha256` : l'empreinte de ce que contient la sauvegarde, ci-dessous.
+- `copy` et `copy_parents`, facultatifs : de quelle copie de la sauvegarde il
+  s'agit, et de quelles copies elle a été faite, ci-dessous.
 
 - Un client MUST tirer `person` d'une source aléatoire sûre, jamais d'un
   identifiant de compte ou de matériel. [L-9.6-6] Il fait une nouvelle clé de
@@ -3777,6 +3780,39 @@ Ce qu'il chiffre est un document JSON de 1 024 octets au plus :
   `parents` ne sont pas ceux de l'entrée : un serveur ne peut ni en déplacer
   un vers une autre sauvegarde ni changer une lignée sans que cela se voie. Un
   bloc d'un `schema` plus élevé est lu comme absent. [L-9.6-7]
+
+Un champ ajouté plus tard garde le `schema` du bloc, et un lecteur ignore
+celui qu'il ne connaît pas (§ 3.2) ; le bloc tient toujours dans ses
+1 024 octets.
+
+**Une copie et sa lignée.** `parents` nomme des sauvegardes d'un serveur, par
+des identifiants que ce serveur a donnés : une copie qui passe d'une console à
+une autre par un autre chemin, ou qu'aucun serveur n'a, n'en a pas. Le bloc
+peut donc aussi nommer la copie elle-même :
+
+- `copy` : l'identifiant de la copie, 32 chiffres hexadécimaux en minuscules,
+  tirés au hasard quand la copie est faite ;
+- `copy_parents` : les identifiants `copy` des copies dont elle a été faite,
+  la plus récente d'abord, 8 au plus.
+
+Une copie garde les deux partout où elle va, sur chaque serveur où elle est
+envoyée et sur chaque console qui la prend. Deux sauvegardes de même `copy` et
+de même `content_sha256` sont donc la même copie, envoyée deux fois. Un client
+MAY les montrer comme un seul choix ; la sauvegarde envoyée ensuite les nomme
+toutes les deux dans `parents` (`L-9.6-10`). `copy` et `copy_parents` ne
+changent rien d'autre à ce qu'un client conclut plus bas, et ne sont pas
+comparés aux champs de l'entrée : le serveur ne les voit pas.
+
+- Un client qui envoie `copy` MUST le tirer au hasard, jamais d'un
+  identifiant de compte ou de matériel, et le garder, avec ses
+  `copy_parents`, pour cette copie et aucune autre. [L-9.6-11]
+- Un client MUST retirer les plus anciens de `copy_parents`, ou le champ
+  entier, plutôt que de laisser le bloc dépasser 1 024 octets. [L-9.6-12]
+- Un lecteur MUST lire le reste d'un bloc dont `copy` ou `copy_parents` n'a
+  pas la forme ci-dessus, et tenir ce champ pour absent. [L-9.6-13]
+- Après avoir écrit une copie dans une console, un client SHOULD nommer cette
+  copie dans les `copy_parents` de la prochaine copie qu'il fait de cette
+  sauvegarde. [L-9.6-14]
 
 **Ce que contient une sauvegarde.** Les mêmes fichiers donnent le même
 `content_sha256` sur toute console, quels que soient le zip ou le

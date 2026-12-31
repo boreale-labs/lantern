@@ -876,6 +876,18 @@ def lineage_vectors():
         assert e2e.read_block(key, of, data) is None, name
         refused.append({"name": name, "entry": of, "sealed": b64(data)})
 
+    a, b = "9b1e4c07d2a85f36e0b7c1d94a6f2e58", "c04d8a1f6e3b297d5a0c8f4b1e7d2a96"
+    copies = []
+    for name, extra, expected in (
+            ("A copy and the one it was made from", {"copy": a, "copy_parents": [b]}, (a, [b])),
+            ("A field added later is ignored", {"copy": a, "copy_parents": [], "later": 1}, (a, [])),
+            ("An identifier of another form is absent", {"copy": a.upper(), "copy_parents": [b]}, (None, [b])),
+            ("A line of another form is absent", {"copy": a, "copy_parents": [b, 7]}, (a, None))):
+        said, data = sealed_of({**block, **extra})
+        assert e2e.copy_of(e2e.read_block(key, entry, data)) == expected, name
+        copies.append({"name": name, "block": said.decode(), "sealed": b64(data),
+                       "copy": expected[0], "copy_parents": expected[1]})
+
     def line(*pairs):
         return [{"save_id": i, **({} if p is None else {"parents": p})} for i, p in pairs]
 
@@ -901,11 +913,12 @@ def lineage_vectors():
                "(bytes in hex). sealed: a block of scheme lantern-save-seal-1 made with the key, file key and wrap "
                "nonce given, for the entry given; refused: blocks a reader ignores for the entry given (Base64). "
                "cases: what a client concludes of one person's backups, newest first, given its base: same, newer "
-               "(of: the newer save_id) or ask (of: the heads). Fictional keys and names.",
+               "(of: the newer save_id) or ask (of: the heads). copies: blocks for sealed.entry, under the same keys, "
+               "and the copy and copy_parents a reader takes from each, null when absent. Fictional keys and names.",
                save_key=key.hex(), contents=contents,
                sealed={"entry": entry, "block": raw.decode(), "file_key": file_key.hex(),
                        "wrap_nonce": wrap_nonce.hex(), "sealed": b64(sealed)},
-               refused=refused, cases=cases)
+               refused=refused, cases=cases, copies=copies)
 
 
 def app_backup_vectors():

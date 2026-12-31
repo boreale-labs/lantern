@@ -3617,7 +3617,8 @@ What it encrypts is a JSON document of 1,024 bytes at most:
 
 ```json
 {"schema": 1, "sha256": "…", "parents": ["s_03"],
- "person": "5f0c…", "name": "Lea", "content_sha256": "…"}
+ "person": "5f0c…", "name": "Lea", "content_sha256": "…",
+ "copy": "9b1e…", "copy_parents": ["c04d…"]}
 ```
 
 - `sha256`: of the backup's bytes as sent, the entry's.
@@ -3627,6 +3628,8 @@ What it encrypts is a JSON document of 1,024 bytes at most:
   A person says on each console which of its profiles they are.
 - `name`, optional: the profile's name.
 - `content_sha256`: the digest of what the save holds, below.
+- `copy` and `copy_parents`, optional: which copy of the save the backup is,
+  and which copies it was made from, below.
 
 - A client MUST make `person` from a secure random source, never from an
   account or hardware identifier. [L-9.6-6] It makes a new file key and wrap
@@ -3635,6 +3638,35 @@ What it encrypts is a JSON document of 1,024 bytes at most:
   platform and title, or whose `sha256` or `parents` are not the entry's: a
   server cannot move one to another backup, nor change a line, unseen. A block
   of a higher `schema` is read as absent. [L-9.6-7]
+
+A field added later keeps the block's `schema`, and a reader ignores one it
+does not know (§ 3.2); the block stays within its 1,024 bytes.
+
+**A copy and its line.** `parents` names backups of one server, by ids that
+server gave: a copy that goes from one console to another by another way, or
+that no server has, has none. So the block can also name the copy itself:
+
+- `copy`: the copy's identifier, 32 lower-case hex digits, drawn at random
+  when the copy is made;
+- `copy_parents`: the `copy` identifiers of the copies it was made from, the
+  newest first, 8 at most.
+
+A copy keeps both wherever it goes, on every server it is sent to and on
+every console that takes it. So two backups with the same `copy` and
+`content_sha256` are the same copy, sent twice. A client MAY show them as one
+choice; the backup sent after it names them both in `parents` (`L-9.6-10`).
+`copy` and `copy_parents` change nothing else in what a client concludes
+below, and are not held to the entry's fields: the server does not see them.
+
+- A client that sends `copy` MUST draw it at random, never from an account or
+  hardware identifier, and keep it, with its `copy_parents`, for that copy and
+  no other. [L-9.6-11]
+- A client MUST drop the oldest of `copy_parents`, or the whole field, rather
+  than let the block pass 1,024 bytes. [L-9.6-12]
+- A reader MUST read the rest of a block whose `copy` or `copy_parents` is not
+  of the form above, and take that field as absent. [L-9.6-13]
+- After it writes a copy into a console, a client SHOULD name that copy in the
+  `copy_parents` of the next copy it makes of that save. [L-9.6-14]
 
 **What a save holds.** The same files give the same `content_sha256` on any
 console, whatever the zip or the encryption: the SHA-256 of, for each file of
@@ -8015,6 +8047,9 @@ None. The well-known URI suffixes `lantern` (§ 4.2), `lantern-title` and `lante
     scheme `lantern-save-seal-1`, the digest of what a save holds and what a client concludes (§ 9.6,
     `L-9.6-1` to `L-9.6-10`). A client writes a backup into a console only when its user asks. Advice in
     Annex B.28. Vectors: `vectors/save-lineage.json`.
+  - The sealed block may name the copy itself, `copy` and `copy_parents`, so that a copy keeps its identity
+    from one console or server to another (`L-9.6-11` to `L-9.6-14`). The block's `schema` stays 1, and a
+    reader that does not know the fields ignores them.
   - `lantern-save-e2e-1` is unchanged. An older client ignores all of it, and its backups are no head: they
     rotate as before, but for each device's newest. An older server ignores the two fields.
 - 0.12 (2026-12-31): a server on a local network may be reached in plain HTTP. Additions only: `schema` stays 1,
