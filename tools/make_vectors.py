@@ -36,6 +36,7 @@ decides.
 - encrypted-saves.json: end-to-end encrypted backups (§ 9.4): HKDF,
   HChaCha20 and XChaCha20-Poly1305 cases, save keys with their id, phrase
   and QR text, backups whole, and those a reader refuses;
+- groups.json: one account's devices together (§ 28): keys, sealed documents, turns, away, answers, members.
 - app-backups.json: an app's own backups (§ 9.5): the wrapping key of each
   homebrew, backups whole, and those a reader refuses, a save's and another
   homebrew's among them;
@@ -1006,6 +1007,83 @@ def app_backup_vectors():
 
 GRANT_SEED = hashlib.sha256(b"Lantern vectors' fictional grant key").digest()
 GRANT_UID = "6f1c2a8e-4b7d-4e2a-9c31-8d5e2f0a7b14"
+
+
+def group_vectors():
+    key, other = hashlib.sha256(b"Lea's fictional save key").digest(), bytes(range(32))
+    homebrew, device, nonce = "org.example.frostline", "d_4kP9", bytes(range(24))
+    keys = [{"save_key": k.hex(), "key_id": e2e.key_id(k), "homebrew": h, "info": f"lantern-group-e2e-1 wrap {h}",
+             "group_key": e2e.group_key(k, h).hex()} for k in (key, other) for h in (homebrew, homebrew + "-notes")]
+    texts_ = [("A presence", "presence", 1799000120, b'{"schema":1,"member":"5a0c3e11","every":60}'),
+              ("A document", "state", 1799000121,
+               b'{"schema":1,"member":"5a0c3e11","doc":{"schema":1,"local_date":"2026-12-22","used_min":42}}'),
+              ("A document withdrawn", "people", 1799000122, b'{"schema":1,"member":"5a0c3e11","doc":null}')]
+    sealed = []
+    for what, name, seq, text_ in texts_:
+        data = e2e.group_seal(key, text_, nonce, homebrew, device, name, seq)
+        assert e2e.group_open(key, data, homebrew, device, name, seq) == text_
+        sealed.append({"name": what, "save_key": key.hex(), "homebrew": homebrew, "device_id": device,
+                       "document": name, "seq": seq, "nonce": nonce.hex(), "plaintext": text_.decode(),
+                       "sealed": b64(data)})
+    good = e2e.group_seal(key, texts_[1][3], nonce, homebrew, device, "state", 1799000121)
+    refused = []
+    for what, k, data, h, d, name, seq in [
+            ("Given for another device", key, good, homebrew, "d_9xQ2", "state", 1799000121),
+            ("Given for another name", key, good, homebrew, device, "presence", 1799000121),
+            ("Given for a later turn", key, good, homebrew, device, "state", 1799000122),
+            ("Given for another homebrew", key, good, homebrew + "-notes", device, "state", 1799000121),
+            ("Another save key", other, good, homebrew, device, "state", 1799000121),
+            ("A byte changed", key, good[:50] + bytes([good[50] ^ 1]) + good[51:], homebrew, device, "state", 1799000121),
+            ("Cut short", key, good[:-1], homebrew, device, "state", 1799000121),
+            ("In clear", key, texts_[1][3], homebrew, device, "state", 1799000121)]:
+        try:
+            e2e.group_open(k, data, h, d, name, seq)
+            raise AssertionError(what)
+        except e2e.Refused:
+            pass
+        refused.append({"name": what, "save_key": k.hex(), "homebrew": h, "device_id": d, "document": name,
+                        "seq": seq, "sealed": b64(data), "opens": False})
+    takes = [{"name": n, "highest": h, "seq": q, "takes": client.group_takes(h, q)} for n, h, q in [
+        ("The first", None, 1799000120), ("A later one", 1799000120, 1799000121),
+        ("The same again", 1799000120, 1799000120), ("An older one given again", 1799000120, 1799000001)]]
+    seqs = [{"name": n, "last": last, "now": now, "seq": client.group_next_seq(last, now)} for n, last, now in [
+        ("No record", None, 1799000000), ("A clock ahead of the record", 1799000000, 1799000060),
+        ("A clock set back", 1799000060, 1798000000), ("Twice in a second", 1799000060, 1799000060)]]
+    aways = [{"name": n, "every": e, "quiet": q, "away": client.group_away(e, q)} for n, e, q in [
+        ("In use, just seen", 60, 70), ("In use, three turns missed", 60, 180), ("At rest, one turn missed", 300, 600),
+        ("At rest, three turns missed", 300, 900), ("Never under 180 seconds", 30, 179),
+        ("Only a first exchange so far, whatever it gave", 60, None)]]
+    resends = [{"name": n, "sent": s, "listed": x, "again": client.group_resends(s, x)} for n, s, x in [
+        ("All kept", {"presence": 1799000120}, {"presence": 1799000120}),
+        ("Lost by the server", {"day": 1799000000, "presence": 1799000120}, {"presence": 1799000120}),
+        ("An older one kept", {"presence": 1799000120}, {"presence": 1799000060})]]
+    answers = []
+    for n, status, code, took, offered in [
+            ("Taken", 200, None, True, None), ("No network", None, None, True, None),
+            ("Suspended", 403, "account_frozen", True, None), ("A scope withdrawn", 403, "forbidden", True, None),
+            ("Closed to new ones", 403, "forbidden", False, None), ("Access revoked", 401, "unauthorized", True, None),
+            ("A wrong clock", 401, "signature_expired", True, None), ("Too often", 429, "slow_down", True, None),
+            ("Maintenance", 503, "maintenance", True, None), ("Turned off", 200, None, True, 0)]:
+        answers.append({"name": n, "status": status, "code": code, "took_part": took, "offered": offered,
+                        "is": client.group_answer(status, code, took, offered)})
+    members = [{"name": n, "confirmed": c, "devices": d, "own": "5a0c3e11", "member": m, "device_id": i,
+                "does": client.group_member(c, d, "5a0c3e11", m, i)} for n, c, d, m, i in [
+        ("A confirmed member", ["9b1f0c22"], {}, "9b1f0c22", "d_9xQ2"),
+        ("From its own device", ["9b1f0c22"], {"9b1f0c22": "d_9xQ2"}, "9b1f0c22", "d_9xQ2"),
+        ("From another device", ["9b1f0c22"], {"9b1f0c22": "d_9xQ2"}, "9b1f0c22", "d_7777"),
+        ("Not confirmed", [], {}, "9b1f0c22", "d_9xQ2"),
+        ("The reader's own member", ["5a0c3e11"], {}, "5a0c3e11", "d_9xQ2")]]
+    minutes = [{"name": n, "taken": t, "told": told, "keeps": client.group_minutes(t, told)} for n, t, told in [
+        ("Two channels, one behind", None, [40, 42]), ("An older one given again", 42, [30]),
+        ("Never added", 42, [42, 42]), ("Nothing said", None, [None])]]
+    return doc("groups", "One account's devices together (SPEC.md § 28). keys: the group key of a save key and a "
+               "homebrew (HKDF-SHA-256, empty salt, 32 bytes), with the key id, which is § 9.4's. sealed: "
+               "lantern-group-e2e-1 with the nonce given; refused: what does not open where it is said to be from. "
+               "takes and seqs: the turns (L-28-21, L-28-22); aways: a member whose presence has been quiet "
+               "(L-28-24), null when none higher came since the reader started; resends: what a sender sends again (L-28-40); answers: what an answer is to a client (L-28-33, L-28-34); members: whose document it "
+               "applies (L-28-26 to L-28-28); minutes: a day's count of one member (L-28-31). Fictional keys; hex.",
+               keys=keys, sealed=sealed, refused=refused, takes=takes, seqs=seqs, aways=aways, resends=resends, answers=answers,
+               members=members, minutes=minutes)
 
 
 def grant_vectors():
@@ -2414,7 +2492,7 @@ def everything():
             "server-icon": icon_vectors(),
             "paths": path_vectors(), "version-codes": version_vectors(), "switch-ids": switch_id_vectors(), "requires": requires_vectors(),
             "app-requires": app_requires_vectors(), "min-system": min_system_vectors(),
-            "consoles": consoles_vectors(), "nup-placement": nup_vectors(), "rating-caps": cap_vectors(), "ed25519-refused": ed25519_vectors(), "encrypted-saves": e2e_vectors(), "app-backups": app_backup_vectors(), "save-lineage": lineage_vectors(),
+            "consoles": consoles_vectors(), "nup-placement": nup_vectors(), "rating-caps": cap_vectors(), "ed25519-refused": ed25519_vectors(), "encrypted-saves": e2e_vectors(), "app-backups": app_backup_vectors(), "groups": group_vectors(), "save-lineage": lineage_vectors(),
             "messages": message_vectors(), "telemetry": telemetry_vectors(), "asks": asks_vectors(), "transfers": transfer_vectors(), "maintenance": maintenance_vectors(),
             "queue": queue_vectors(), "companions": companion_vectors(), "offline": offline_vectors(),
             "pickups": pickup_vectors(), "links": link_vectors(),

@@ -37,7 +37,7 @@
   "spec_toc": "目錄",
   "spec_source": "GitHub 上的 SPEC.md",
   "conformance_title": "級別、徽章，以及誰通過了",
-  "conformance_text": "測試套件會顯示伺服器達到的級別，從 Lantern Core 到 +deltas，以及由一般檔案組成的遊戲庫的 Lantern Static。正文的每條要求都有編號，追溯頁面說明套件的哪項檢查涵蓋了它，哪些只能由用戶端遵守。",
+  "conformance_text": "測試套件會顯示伺服器達到的級別，從 Lantern Core 到 +groups，以及由一般檔案組成的遊戲庫的 Lantern Static。正文的每條要求都有編號，追溯頁面說明套件的哪項檢查涵蓋了它，哪些只能由用戶端遵守。",
   "link_levels": "一致性級別",
   "link_badge": "徽章",
   "link_registry": "實作列表",

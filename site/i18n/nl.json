@@ -37,7 +37,7 @@
   "spec_toc": "Inhoud",
   "spec_source": "SPEC.md op GitHub",
   "conformance_title": "Niveaus, een badge en wie ze haalt",
-  "conformance_text": "De suite toont de niveaus die een server haalt, van Lantern Core tot +deltas, en Lantern Static voor een bibliotheek van gewone bestanden. Elke eis van de tekst heeft een id, en de traceerbaarheidspagina zegt welke controle van de suite haar dekt en welke alleen een client kan naleven.",
+  "conformance_text": "De suite toont de niveaus die een server haalt, van Lantern Core tot +groups, en Lantern Static voor een bibliotheek van gewone bestanden. Elke eis van de tekst heeft een id, en de traceerbaarheidspagina zegt welke controle van de suite haar dekt en welke alleen een client kan naleven.",
   "link_levels": "Conformiteitsniveaus",
   "link_badge": "De badge",
   "link_registry": "Implementaties",

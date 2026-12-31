@@ -102,6 +102,8 @@ python3 -m server.peer --folder ~/switch-sd --server https://shelf.example.org/ 
 - `--message-parts PARTS` names what an administrator's message may hold beyond a text (§ 5.9): `quiet`, `display`,
   `rich`, `image`, `actions`, `views`; all by default, `none` for texts alone. Choosing whom a message goes to by
   telemetry is a call of the server's own code (`tell_chosen`), for a product's page: no route does it.
+- `--groups open` relays what an account's devices seal for each other (§ 28), for the accounts with the scope
+  `groups`; off by default, and off erases what was kept. `--groups closed` takes no new device.
 - `--app-backups open` keeps the backups that apps make of their own data, encrypted
   on the device (§ 9.5); it is off by default. `--app-backups closed` takes no
   new one, and still gives and erases those it has.

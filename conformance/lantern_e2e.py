@@ -41,6 +41,7 @@ CHUNK = 65536
 TAG = 16
 ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"     # the pairing alphabet (SPEC.md § 5.2)
 QR_PREFIX = "LANTERN-SAVE-KEY-1:"
+GROUP_MAGIC = b"LTNGRP01"
 
 
 class Refused(Exception):
@@ -68,6 +69,38 @@ def wrapping_key(save_key, homebrew=None):
     if homebrew is None:
         return hkdf_sha256(save_key, b"lantern-save-e2e-1 wrap")
     return hkdf_sha256(save_key, b"lantern-app-e2e-1 wrap " + homebrew.encode("ascii"))
+
+
+# A group's documents (SPEC.md § 28).
+
+def group_key(save_key, homebrew):
+    """What seals the documents of one homebrew's group."""
+    return hkdf_sha256(save_key, b"lantern-group-e2e-1 wrap " + homebrew.encode("ascii"))
+
+
+def _group_aad(head, homebrew, device_id, name, seq):
+    return head + "\n".join((homebrew, device_id, name, str(seq))).encode("ascii")
+
+
+def group_seal(save_key, plaintext, nonce, homebrew, device_id, name, seq):
+    """A sealed document, lantern-group-e2e-1."""
+    head = GROUP_MAGIC + bytes.fromhex(key_id(save_key)) + nonce
+    aad = _group_aad(head, homebrew, device_id, name, seq)
+    return head + xchacha20poly1305_seal(group_key(save_key, homebrew), nonce, plaintext, aad)
+
+
+def group_open(save_key, data, homebrew, device_id, name, seq):
+    """Its plaintext; Refused for another key, place or turn, or a changed byte (L-28-18)."""
+    if len(data) < 56 or data[:8] != GROUP_MAGIC:
+        raise Refused("not a group's document")
+    if data[8:16].hex() != key_id(save_key):
+        raise Refused("sealed with another key")
+    head = data[:40]
+    out = xchacha20poly1305_open(group_key(save_key, homebrew), data[16:40], data[40:],
+                                 _group_aad(head, homebrew, device_id, name, seq))
+    if out is None:
+        raise Refused("it does not open")
+    return out
 
 
 # ChaCha20, HChaCha20 and Poly1305 (RFC 8439, draft-irtf-cfrg-xchacha-03).

@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "since": "g_81",
+  "documents": [
+    {
+      "name": "presence",
+      "seq": 1799000120,
+      "sealed": "TFROR1JQMDEKGyw9Tl9gcQABAgMEBQYHCAkKCwwNDg8QERITFBUWFwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
+  ]
+}

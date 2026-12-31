@@ -73,7 +73,7 @@ class Running:
     def __init__(self, users=None, handler=ls.Handler, discovery=False, tls=False, large=False, mirror=None,
                  folder=None, cors=(), about=None, activity_days=ls.ACTIVITY_DAYS,
                  messages=None, app_backups=False, telemetry=None, pickups=None, share=(), queue=None, companions=(), offline=None, saves=None,
-                 services=None):
+                 services=None, groups=None):
         """`large` and `mirror`: library.make()'s; `folder`: where to make the library, else in a folder of its
         own; `cors`: the origins whose pages may read it (SPEC.md § 2.5); `about`: what ls.read_about() gives of
         who runs it (§ 4.2), "library" for library.about()'s; `messages`: ls.Messages's own arguments;
@@ -81,7 +81,7 @@ class Running:
         telemetry.Telemetry's own, its uses first (§ 5.10); `pickups`: pickups.Pickups's limits, or False for none
         (§ 23); `share`: the sites the list may be shared with (§ 24.2); `queue`: line.Line's own (§ 25); `services`: what the owner requires and proposes (§ 5.12); `saves`: a ls.Saves of one's own (§ 9.1);
         `companions`: what
-        companions.read() gives (§ 26); `offline`: offline.Permits's (§ 27). Files up to 1 MiB are cut into
+        companions.read() gives (§ 26); `offline`: offline.Permits's (§ 27); `groups`: None off, True open, False closed (§ 28). Files up to 1 MiB are cut into
         chunks (SPEC.md § 22): the large game is not, so that a run need not wait for it."""
         self.tmp = tempfile.TemporaryDirectory()
         self.root = library.make(folder or Path(self.tmp.name) / "library", large, mirror)
@@ -108,6 +108,7 @@ class Running:
                                            self.root / ".lantern-saves" / "app-backups",      # as the command line does
                                            **(app_backups if isinstance(app_backups, dict) else {})),
                                        telemetry_options=telemetry, pickups_offered=pickups is not False,
+                                       groups_new=groups,
                                        pickup_limits=pickups or None, share_origins=share, queue=queue, companion_servers=companions,
                                        offline_options=offline, saves=saves, services=services,
                                        about=ls.read_about(library.about(Path(self.tmp.name) / "about"))

@@ -37,7 +37,7 @@
   "spec_toc": "Contents",
   "spec_source": "SPEC.md on GitHub",
   "conformance_title": "Levels, a badge, and who passes",
-  "conformance_text": "The suite prints the levels a server reaches, from Lantern Core to +deltas, and Lantern Static for a library of plain files. Every requirement of the text has an id, and the traceability page says which check of the suite covers it, and which ones only a client can keep.",
+  "conformance_text": "The suite prints the levels a server reaches, from Lantern Core to +groups, and Lantern Static for a library of plain files. Every requirement of the text has an id, and the traceability page says which check of the suite covers it, and which ones only a client can keep.",
   "link_levels": "Conformance levels",
   "link_badge": "The badge",
   "link_registry": "Implementations",

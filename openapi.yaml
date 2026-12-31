@@ -511,6 +511,29 @@ paths:
       responses:
         "204": { description: "Deleted." }
         default: { $ref: "#/components/responses/Problem" }
+  /v1/groups/{homebrew}:
+    parameters: [ { name: homebrew, in: path, required: true, description: "The homebrew's own id (§ 8.1), in the server's library or not.", schema: { $ref: "schemas/v1/common.json#/$defs/homebrew_id" } } ]
+    post:
+      summary: One exchange of an account's devices, sealed by a key the server never has (§ 28, scope groups, a token bound to a key)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "schemas/v1/group-exchange-request.json" } } } }
+      responses:
+        "200": { description: "The calling device first, then every other that keeps something, with what they sent since.", content: { application/json: { schema: { $ref: "schemas/v1/group-exchange.json" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/Problem" }
+        default: { $ref: "#/components/responses/Problem" }
+    delete:
+      summary: Erase what every device of the account keeps there (§ 28)
+      responses:
+        "204": { description: "Erased, or there was nothing." }
+        default: { $ref: "#/components/responses/Problem" }
+  /v1/groups/{homebrew}/devices/current:
+    parameters: [ { name: homebrew, in: path, required: true, schema: { $ref: "schemas/v1/common.json#/$defs/homebrew_id" } } ]
+    delete:
+      summary: Erase what the calling device keeps there (§ 28)
+      responses:
+        "204": { description: "Erased, or there was nothing." }
+        default: { $ref: "#/components/responses/Problem" }
   /v1/app-backups:
     get:
       summary: The account's backups of its apps, newest first (§ 9.5, scope app_backups)

@@ -37,7 +37,7 @@
   "spec_toc": "Contenido",
   "spec_source": "SPEC.md en GitHub",
   "conformance_title": "Niveles, una insignia y quién los alcanza",
-  "conformance_text": "La suite muestra los niveles que alcanza un servidor, de Lantern Core a +deltas, y Lantern Static para una biblioteca de simples archivos. Cada requisito del texto tiene un identificador, y la página de trazabilidad dice qué comprobación de la suite lo cubre y cuáles solo puede cumplir un cliente.",
+  "conformance_text": "La suite muestra los niveles que alcanza un servidor, de Lantern Core a +groups, y Lantern Static para una biblioteca de simples archivos. Cada requisito del texto tiene un identificador, y la página de trazabilidad dice qué comprobación de la suite lo cubre y cuáles solo puede cumplir un cliente.",
   "link_levels": "Niveles de conformidad",
   "link_badge": "La insignia",
   "link_registry": "Implementaciones",

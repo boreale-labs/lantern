@@ -124,6 +124,7 @@ LEVELS = [("core", "Core"), ("titles", "+titles"), ("homebrew", "+homebrew"), ("
           ("admin", "+admin"),
           ("events", "+events"), ("peers", "+peers"), ("offline", "+offline"), ("sync", "+sync"), ("encrypted_saves", "+encrypted_saves"),
           ("app_backups", "+app_backups"), ("telemetry", "+telemetry"), ("pickups", "+pickups"), ("deltas", "+deltas"),
+          ("groups", "+groups"),
           ("static", "Static")]
 # SPEC.md's section of errors, whatever its number: "## 12. Errors".
 ERRORS_HEADING = re.compile(r"## (\d+)\. Errors$")
@@ -1751,7 +1752,7 @@ def main() -> None:
         "description": "The error types of the Lantern protocol: each one's status, code and when a server returns it.",
         "lang_path": "spec/", "crumbs": [(en["footer_errors"], None)]}))
     pages = [("conformance/", "Conformance levels", "Who may say “Lantern compatible”, at which level, and how the suite decides.",
-              "The conformance levels of the Lantern protocol, from Lantern Core to +deltas, Lantern Static, and how the suite decides.",
+              "The conformance levels of the Lantern protocol, from Lantern Core to +groups, Lantern Static, and how the suite decides.",
               conformance_body(spec, "../")),
              ("requirements/", "Requirements and their checks",
               "Each requirement of the specification, by its id, and the conformance suite's checks that cover it.",

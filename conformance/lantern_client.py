@@ -2061,8 +2061,9 @@ def pairing_plan(asks, reads, answer=None):
     return {"screen": screen, "pair": True, "agreed": needed, "why": None}
 
 
-SERVICES = ("app_backups", "saves", "telemetry", "messages")
+SERVICES = ("app_backups", "saves", "telemetry", "messages", "groups")
 SERVICES_REQUIRABLE = ("app_backups", "saves")      # telemetry says its own in asks.telemetry
+SERVICES_PROPOSABLE = (*SERVICES_REQUIRABLE, "groups")
 
 
 def services_plan(asks, offers, answer=None):
@@ -2081,7 +2082,7 @@ def services_plan(asks, offers, answer=None):
     needed = [s for s in SERVICES_REQUIRABLE if s in required and s in offers]
     if not needed:
         return {"screen": None, "pair": True, "agreed_services": None, "why": None}
-    mine = [s for s in SERVICES_REQUIRABLE if s in offers]
+    mine = [s for s in SERVICES_PROPOSABLE if s in offers]
     screen = {"required": needed, "proposed": [s for s in mine if s in proposed and s not in needed],
               "optional": [s for s in mine if s not in needed and s not in proposed]}
     if answer is None:
@@ -2089,6 +2090,64 @@ def services_plan(asks, offers, answer=None):
     if not set(needed) <= set(answer):
         return {"screen": screen, "pair": False, "agreed_services": None, "why": "refused"}
     return {"screen": screen, "pair": True, "agreed_services": needed, "why": None}
+
+
+# --- One account's devices together (SPEC.md § 28) ----------------------------
+
+def group_takes(highest, seq):
+    """Whether a reader takes a document: never one at or below the highest it has taken for that member and name
+    (L-28-22); `highest` is None where it has taken none."""
+    return highest is None or seq > highest
+
+
+def group_next_seq(last, now):
+    """A sender's next seq for a name (L-28-21): `last`, the highest it knows it sent, None without a record, and
+    `now`, its clock's Unix time in seconds."""
+    return now if last is None else max(now, last + 1)
+
+
+def group_away(every, quiet):
+    """Whether a member is away (L-28-24): `quiet`, the seconds of the reader's own clock since its `presence` last
+    took a higher seq than one an earlier exchange gave, None where it has not since the reader started."""
+    return quiet is None or quiet >= max(180, 3 * every)
+
+
+def group_resends(sent, listed):
+    """The names a client sends again (L-28-40): `sent`, {name: the seq it last sent}; `listed`, {name: seq} of its
+    own entry in an answer."""
+    return sorted(n for n, seq in sent.items() if listed.get(n, 0) < seq)
+
+
+def group_answer(status, code=None, took_part=True, offered=None):
+    """What an authenticated answer is to a client (L-28-33, L-28-34): "ok", "withdrawn" or "unreachable". `status`
+    None where nothing answered; `offered`, the handshake's features.groups, where that was asked."""
+    if offered == 0 and status == 200:
+        return "withdrawn"
+    if status == 200 or status == 204:
+        return "ok"
+    if status == 401 and code == "unauthorized":
+        return "withdrawn"
+    if status == 403 and code in ("forbidden", "account_frozen"):
+        return "withdrawn" if took_part or code == "account_frozen" else "ok"
+    return "unreachable"
+
+
+def group_member(confirmed, devices, own, member, device_id):
+    """What a client does of a document that names `member`, sent by `device_id` (L-28-26 to L-28-28): "take",
+    "ask" (only what asks for confirmation), "ignore" or "changed". `confirmed`, the members its user confirmed;
+    `devices`, the device_id first taken for each."""
+    if member == own:
+        return "ignore"
+    if member not in confirmed:
+        return "ask"
+    return "take" if devices.get(member, device_id) == device_id else "changed"
+
+
+def group_minutes(taken, told):
+    """The minutes played in a period that a client keeps of a member (L-28-31): the largest of those taken by any
+    channel; None where none says."""
+    said = [n for n in (taken, *told) if n is not None]
+    return max(said) if said else None
 
 
 def pairing_state(status, doc, left=None):
