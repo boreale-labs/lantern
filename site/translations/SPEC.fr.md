@@ -6814,12 +6814,57 @@ encore de profil (annexe A.8).
     renommer, pour qu'un téléchargement interrompu ne laisse rien qu'un lanceur
     prenne pour un paquet complet ; [L-A.1-3]
   - sur une carte en FAT32, qui ne contient aucun fichier de 4 Gio ou plus,
-    écrire des parties de 4 294 967 295 octets au plus, nommées `….nup.001`,
-    `….nup.002`, et ainsi de suite, dans l'ordre, dans le même dossier ; le
-    `sha256` reste celui du fichier entier, vérifié à mesure que les parties
+    écrire des parties de 4 294 967 295 octets au plus, dans l'ordre, sous la
+    forme que lit le lanceur de l'utilisateur, aucune n'étant lue par tous :
+    soit des fichiers nommés `….nup.001`, `….nup.002` et ainsi de suite, dans
+    le même dossier, soit un dossier nommé `….nup` qui contient `00`, `01` et
+    ainsi de suite, ce dossier prenant alors le suffixe `.part` (`L-A.1-3`) ;
+    le `sha256` reste celui du fichier entier, vérifié à mesure que les parties
     sont écrites ; [L-A.1-4]
   - ne remplacer le fichier d'un `version_code` plus ancien du même `app_id`
     qu'une fois le nouveau complet et vérifié ; [L-A.1-5]
+- **Déposer un paquet pour un lanceur.** Un client qui ne peut pas installer de
+  paquets sur l'appareil où il tourne (une console dont le système ne lui donne
+  aucun installeur) MAY à la place déposer un jeu de la première Switch pour un
+  lanceur que l'utilisateur a mis sur la console, qui le lance depuis la carte
+  SD. Le choix du lanceur, et ce qu'il demande d'autre, regardent
+  l'utilisateur : le client n'installe rien et ne change rien au paquet. Il
+  MUST ne déposer ainsi qu'une app de format `nsp`, `nsz`, `xci` ou `xcz` sans
+  `requires` (rien ne dit qu'un lanceur lit un tel paquet), dont l'`app_id`
+  commence par `01` et dont le `consoles`, quand il est donné, liste
+  `switch1`. [L-A.1-7] Il tient sa propre liste de ce qu'il a déposé, comme
+  pour un `nup` : il la donne comme installée à `/v1/apps/missing` (§ 6.3),
+  avec les formats qu'il dépose parmi `formats`, et retirer un jeu enlève les
+  fichiers qu'il a écrits, jamais les sauvegardes ni rien de ce que le lanceur
+  a créé.
+
+  Un tel client MUST :
+  - n'y écrire qu'une fois que son utilisateur a choisi, ou accepté, le dossier
+    que lit le lanceur, et directement dans ce dossier, pas dans des
+    sous-dossiers, que certains lanceurs ne lisent pas (un dossier de parties
+    mis à part) ; [L-A.1-8]
+  - nommer le fichier `<name> [<app_id>][v<version_code>].<format>`, `<name>`
+    étant le titre du jeu de base, pour ses mises à jour et ses contenus
+    additionnels aussi, pour qu'un lanceur les trouve ensemble, nettoyé comme
+    celui d'un `nup` (`L-A.1-2`) et coupé pour qu'aucun nom écrit, suffixe
+    `.part` compris, ne dépasse 255 octets (`game` quand il ne reste rien) ;
+    [L-A.1-9]
+  - écrire dans un fichier temporaire de la même carte, nommé avec le suffixe
+    `.part`, vérifier le SHA-256 du fichier entier, et seulement ensuite le
+    renommer ; [L-A.1-10]
+  - sur une carte en FAT32, écrire un paquet de plus de 4 294 967 295 octets
+    en parties, sous l'une des deux formes de `L-A.1-4`, celle que lit le
+    lanceur : des fichiers nommés `<name>….<format>.001`, `.002` et ainsi de
+    suite, ou un dossier de ce nom qui contient `00`, `01` et ainsi de suite ;
+    tant que le SHA-256 du fichier entier n'est pas vérifié, ce qui est écrit
+    garde le suffixe `.part` (chaque fichier de la première forme, le dossier
+    de la seconde) ; [L-A.1-11]
+  - ne remplacer ce qu'il a déposé pour un `version_code` plus ancien du même
+    `app_id` qu'une fois le nouveau complet et vérifié. [L-A.1-12]
+
+  Un client qui sait qu'aucun lanceur de la console ne lit le format d'un
+  paquet SHOULD le dire avant le téléchargement. [L-A.1-13] Vecteurs de test :
+  `vectors/launcher-placement.json`.
 - **Chemins** : `/` est la racine de la carte SD.
 - **Codes de triche.** Le format texte d'Atmosphère. `build_id` :
   hexadécimal en majuscules, 1 à 64 chiffres ; Atmosphère nomme ses
@@ -7349,7 +7394,8 @@ de l'appareil.
   petit fichier plutôt qu'un gros.
 - Montrer un paquet que l'appareil ne peut pas installer comme indisponible,
   et dire ce qui lui manque (le format, ou le jeton) ; ne jamais l'installer
-  pour voir.
+  pour voir. Un paquet que le client dépose pour un lanceur (Annexe A.1)
+  n'est pas indisponible.
 - Un jeu qui arrive avec sa mise à jour dedans (`includes`) est à jour pour
   ces versions-là : ne pas proposer la mise à jour officielle par-dessus,
   elle remplacerait ce que le paquet a fusionné.
@@ -7782,7 +7828,8 @@ Une aide à la lecture du § 15 et du § 16, tirée des exigences qui portent le
 - ne laisse agir le bouton d'un message que quand on le presse, ne télécharge jamais sur cette seule pression, et montre l'hôte entier d'un lien (`L-5.9-40`, `L-5.9-41`, `L-5.9-44`) ;
 - décide lui-même de ce qu'un message montre, et jamais par-dessus un jeu (`L-5.9-29` à `L-5.9-32`) ;
 - dit quand un message a été choisi par la télémétrie et mène à son arrêt, et ne dit lesquels il a montrés qu'une fois que son utilisateur a accepté (`L-5.9-50`, `L-5.9-54` à `L-5.9-56`) ;
-- dépose un `nup` sous `/Games/`, par un fichier `.part`, en parties de moins de 4 Gio sur FAT32, et ne remplace une version plus ancienne qu'une fois la nouvelle vérifiée (`L-A.1-2` à `L-A.1-5`) ;
+- dépose un `nup` sous `/Games/`, par un fichier `.part`, en parties de moins de 4 Gio sur FAT32 sous la forme que lit le lanceur, et ne remplace une version plus ancienne qu'une fois la nouvelle vérifiée (`L-A.1-2` à `L-A.1-5`) ;
+- ne dépose un paquet pour un lanceur que s'il n'a aucun `requires`, et seulement dans un dossier que son utilisateur a accepté (`L-A.1-7`, `L-A.1-8`) ;
 - traite un miroir ou un pair comme non fiable et ne lui envoie aucun identifiant (`L-19.1-1`, `L-19.1-2`) ;
 - n'utilise un laissez-passer que quand son serveur ne répond pas, ne l'envoie que sur une connexion qu'il a vérifiée ou à un pair dont son serveur se porte garant, et l'efface quand le serveur le refuse (`L-27.5-7`, `L-27.5-8`, `L-27.6-1` à `L-27.6-4`) ;
 - n'envoie une autorisation qu'à une source dont il a vérifié le certificat, n'en suit aucune redirection, et quitte celle qui a menti (`L-19.7-6` à `L-19.7-9`) ;

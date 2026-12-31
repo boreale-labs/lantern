@@ -67,6 +67,7 @@ decides.
 - grants.json: grants (§ 19.3), and what a peer decides of each (§ 19.4);
 - sources.json: the sources of a grant (§ 19.7): those a client may try, whether it sends one the grant, and
   what it does of an answer;
+- launcher-placement.json: what a client places for a launcher instead of installing it, and where (Annex A.1);
 - sync-merge.json: sync's merge rule (§ 20.4), item by item, numbers of
   several forms included;
 - canonical-json.json: values and their canonical JSON (§ 2.3, RFC 8785),
@@ -574,6 +575,56 @@ def nup_vectors():
     return doc("nup-placement", "Where a client writes a `nup` and in which parts (SPEC.md Annex A.1, L-A.1-2, "
                "L-A.1-4): `files` are the paths and sizes it writes, each first as `<path>.part` (L-A.1-3). A part "
                "holds 4 294 967 295 bytes at most; every file name stays under 255 bytes.", cases=out)
+
+
+def launcher_vectors():
+    """What a client may place for a launcher, and where (SPEC.md Annex A.1, L-A.1-7 to L-A.1-11)."""
+    base, gib = "0100ABCD00010000", 1 << 30
+    app = {"format": "nsp", "app_id": base}
+    eligible = [
+        ("A plain nsp, on a console that cannot install", app, False),
+        ("The console can install: nothing is placed", app, True),
+        ("A compressed package with no requires", {**app, "format": "nsz"}, False),
+        ("A cartridge image", {**app, "format": "xci"}, False),
+        ("A compressed cartridge image", {**app, "format": "xcz"}, False),
+        ("A package that requires something", {**app, "requires": ["fs-compression"]}, False),
+        ("A nup follows its own rule", {**app, "format": "nup", "requires": ["sd-launcher"]}, False),
+        ("A game made for Switch 2", {**app, "app_id": "0400ABCD00010000"}, False),
+        ("Made for Switch 2 alone", {**app, "consoles": ["switch2"]}, False),
+        ("Made for both consoles", {**app, "consoles": ["switch1", "switch2"]}, False),
+    ]
+    eligibility = [{"name": name, "app": a, "can_install": can, "place": client.launcher_placeable(a, can)}
+                   for name, a, can in eligible]
+    folder = "/Launcher/games/"
+    cases = [
+        ("A base game", "Frostline Tales", base, 0, "nsp", 6 * gib, False, False),
+        ("Its update, under the base game's name", "Frostline Tales", base[:-3] + "800", 65536, "nsz", gib, True, False),
+        ("FAT32, under the limit: one file", "Frostline Tales", base, 0, "xci", 4 * gib - 1, True, True),
+        ("FAT32, one byte over: numbered parts", "Frostline Tales", base, 0, "nsp", 4 * gib, True, False),
+        ("FAT32, one byte over: a folder of parts", "Frostline Tales", base, 0, "nsp", 4 * gib, True, True),
+        ("FAT32, three parts in a folder", "Frostline Tales", base, 0, "xci", 9 * gib, True, True),
+        ("Characters the file systems forbid are taken out", 'Dr. Who?: A "Game" <1>/2|3*', base, 0, "nsp", 10, True,
+         False),
+        ("Nothing is left of the title", "??//::", base, 0, "nsp", 10, True, False),
+        ("A long title keeps room for .001.part", "x" * 300, base, 0, "nsp", 5 * gib, True, False),
+        ("A long title, in a folder, keeps room for .part", "x" * 300, base, 0, "nsp", 5 * gib, True, True),
+    ]
+    out = []
+    for name, title, app_id, version, fmt, size, fat32, as_folder in cases:
+        files = client.launcher_files(folder, title, app_id, version, fmt, size, fat32, as_folder)
+        out.append({"name": name, "folder": folder, "title": title, "app_id": app_id, "version_code": version,
+                    "format": fmt, "size": size, "fat32": fat32, "as_folder": as_folder, "files": files})
+    nups = []
+    for name, size in (("A nup for a launcher that reads a folder of parts", 9 * gib),
+                       ("A nup under the limit stays one file", gib)):
+        files = client.nup_files("Frostline Tales", base, 0, size, True, as_folder=True)
+        nups.append({"name": name, "title": "Frostline Tales", "app_id": base, "version_code": 0, "size": size,
+                     "fat32": True, "files": files})
+    return doc("launcher-placement", "What a client that cannot install may place for a launcher, and where "
+               "(SPEC.md Annex A.1, L-A.1-7 to L-A.1-11): `eligibility` says whether an app may be placed; `cases` "
+               "give the paths and sizes written under the folder the user agreed to, in the form `as_folder` says, "
+               "what is written keeping `.part` until the whole is checked; `nup_folder` gives a `nup`'s parts in the "
+               "folder form (L-A.1-4).", eligibility=eligibility, cases=out, nup_folder=nups)
 
 
 def min_system_vectors():
@@ -2492,7 +2543,7 @@ def everything():
             "server-icon": icon_vectors(),
             "paths": path_vectors(), "version-codes": version_vectors(), "switch-ids": switch_id_vectors(), "requires": requires_vectors(),
             "app-requires": app_requires_vectors(), "min-system": min_system_vectors(),
-            "consoles": consoles_vectors(), "nup-placement": nup_vectors(), "rating-caps": cap_vectors(), "ed25519-refused": ed25519_vectors(), "encrypted-saves": e2e_vectors(), "app-backups": app_backup_vectors(), "groups": group_vectors(), "save-lineage": lineage_vectors(),
+            "consoles": consoles_vectors(), "nup-placement": nup_vectors(), "launcher-placement": launcher_vectors(), "rating-caps": cap_vectors(), "ed25519-refused": ed25519_vectors(), "encrypted-saves": e2e_vectors(), "app-backups": app_backup_vectors(), "groups": group_vectors(), "save-lineage": lineage_vectors(),
             "messages": message_vectors(), "telemetry": telemetry_vectors(), "asks": asks_vectors(), "transfers": transfer_vectors(), "maintenance": maintenance_vectors(),
             "queue": queue_vectors(), "companions": companion_vectors(), "offline": offline_vectors(),
             "pickups": pickup_vectors(), "links": link_vectors(),

@@ -4385,7 +4385,7 @@ signed requests (§ 5.4), homebrew signatures (§ 8.4), a server's icon (§ 4.2)
 requirements (§ 8.7), an app's `requires` and `includes` (§ 6.1, § 6.3), the consoles a package is made for (§ 6.1, § 8.2), rating caps (§ 5.6), what a client shows of a message (§ 5.9), telemetry (§ 5.10), what slows a download (§ 5.10, § 6.7), a maintenance (§ 4.4), the games left for a console (§ 23), links from a site (§ 24), a line (§ 25), a server's companions (§ 26), permits, proofs, cards and what was withdrawn (§ 27), encrypted backups and recovery
 phrases (§ 9.4), an app's own backups and reading part of one (§ 9.5), grants (§ 19.3) and their sources (§ 19.7), sync's merge rule (§ 20.4), canonical
 JSON (§ 2.3), the static layout (§ 21.1), chunks and their indexes
-(§ 22) and one file from several servers (§ 22.6), each case with what a reader decides.
+(§ 22) and one file from several servers (§ 22.6), where a client places a package for a launcher (Annex A.1), each case with what a reader decides.
 
 ## 18. Events (feature `events`)
 
@@ -6738,11 +6738,52 @@ platforms are open: no profile yet (Annex A.8).
     so that an interrupted download leaves nothing that a launcher takes for a
     complete package; [L-A.1-3]
   - on a card in FAT32, which holds no file of 4 GiB or more, write parts
-    of 4 294 967 295 bytes at most, named `….nup.001`, `….nup.002`, and so
-    on, in order, in the same folder; the `sha256` stays that of the whole
-    file, checked as the parts are written; [L-A.1-4]
+    of 4 294 967 295 bytes at most, in order, in the form that the user's
+    launcher reads, since none is read by all: either files named
+    `….nup.001`, `….nup.002` and so on, in the same folder, or a folder named
+    `….nup` that holds `00`, `01` and so on, that folder then taking the
+    `.part` suffix (`L-A.1-3`); the `sha256` stays that of the whole file,
+    checked as the parts are written; [L-A.1-4]
   - replace the file of an older `version_code` of the same `app_id` only
     once the new one is complete and checked; [L-A.1-5]
+- **Placing a package for a launcher.** A client that cannot install packages
+  on the device it runs on (a console whose system gives it no installer) MAY
+  instead place one of the first Switch's games for a launcher that the user
+  put on the console, which runs it from the SD card. Which launcher, and
+  whether it needs anything else, is the user's business: the client installs
+  nothing and changes nothing in the package. It MUST place in this way only
+  an app of format `nsp`, `nsz`, `xci` or `xcz` with no `requires` (nothing
+  says a launcher reads such a package), whose `app_id` begins with `01` and
+  whose `consoles`, when given, lists `switch1`. [L-A.1-7] It keeps its own
+  list of what it placed, as for a `nup`: it gives it as installed to
+  `/v1/apps/missing` (§ 6.3), with the formats it places among `formats`, and
+  removing a game removes the files it wrote, never the saves or anything the
+  launcher made.
+
+  Such a client MUST:
+  - write there only once its user chose, or accepted, the folder the
+    launcher reads, and directly in that folder, not in subfolders, which some
+    launchers do not read (a folder of parts aside); [L-A.1-8]
+  - name the file `<name> [<app_id>][v<version_code>].<format>`, `<name>`
+    being the title of the base game, for its updates and add-ons too, so that
+    a launcher finds them together, cleaned as a `nup`'s (`L-A.1-2`) and cut
+    so that no name written, its `.part` suffix included, is over 255 bytes
+    (`game` when nothing is left); [L-A.1-9]
+  - write to a temporary file of the same card, named with the suffix
+    `.part`, check the SHA-256 of the whole file, and only then rename it;
+    [L-A.1-10]
+  - on a card in FAT32, write a package of more than 4 294 967 295 bytes in
+    parts, in either form of `L-A.1-4`, the one the launcher reads: files
+    named `<name>….<format>.001`, `.002` and so on, or a folder of that name
+    holding `00`, `01` and so on; until the SHA-256 of the whole file is
+    checked, what is written keeps the suffix `.part` (each file of the first
+    form, the folder of the second); [L-A.1-11]
+  - replace what it placed for an older `version_code` of the same `app_id`
+    only once the new one is complete and checked. [L-A.1-12]
+
+  A client that knows that no launcher on the console reads a package's format
+  SHOULD say so before the download. [L-A.1-13] Test vectors:
+  `vectors/launcher-placement.json`.
 - **Paths**: `/` is the SD card's root.
 - **Cheats.** Atmosphère's text format. `build_id`: upper-case hex, 1 to 64
   digits; Atmosphère names its files with the first 16, those of the main
@@ -7207,7 +7248,8 @@ device's own zone.
   those, the one with the fewest `requires`, then the smallest `size`: a plain package over
   one that needs a patched system, a smaller file over a larger one.
 - Show a package the device cannot install as unavailable, and say what it
-  lacks (the format, or the token); never install it to see.
+  lacks (the format, or the token); never install it to see. A package that
+  the client places for a launcher (Annex A.1) is not unavailable.
 - A game that arrives with its update inside (`includes`) is up to date as
   far as those versions go: do not offer the official update over it, as it
   would replace what the package merged.
@@ -7663,7 +7705,8 @@ A reading aid for § 15 and § 16, from the requirements that carry the weight. 
 - lets a message's button act only when pressed, never downloads on that press alone, and shows a link's whole host (`L-5.9-40`, `L-5.9-41`, `L-5.9-44`);
 - decides itself how much a message shows, and never over a game (`L-5.9-29` to `L-5.9-32`);
 - says when a message was chosen by telemetry and leads to stopping it, and tells which it showed only once its user agreed (`L-5.9-50`, `L-5.9-54` to `L-5.9-56`);
-- places a `nup` under `/Games/`, through a `.part` file, in parts under 4 GiB on FAT32, and replaces an older version only once the new one is checked (`L-A.1-2` to `L-A.1-5`);
+- places a `nup` under `/Games/`, through a `.part` file, in parts under 4 GiB on FAT32 in the form the launcher reads, and replaces an older version only once the new one is checked (`L-A.1-2` to `L-A.1-5`);
+- places a package for a launcher only when it has no `requires`, and only in a folder its user agreed to (`L-A.1-7`, `L-A.1-8`);
 - treats a mirror or a peer as untrusted and sends it no credential (`L-19.1-1`, `L-19.1-2`);
 - uses a permit only when its server does not answer, sends it only over a connection it checked or to a peer that its server vouches for, and erases it when the server refuses it (`L-27.5-7`, `L-27.5-8`, `L-27.6-1` to `L-27.6-4`);
 - sends a grant only to a source whose certificate it checked, follows no redirect from it, and leaves one that lied (`L-19.7-6` to `L-19.7-9`);
@@ -8426,6 +8469,19 @@ None. The well-known URI suffixes `lantern` (§ 4.2), `lantern-title` and `lante
   - The error code `https_required` (§ 12).
   - `vectors/server-addresses.json`; the suite checks what a server shows of § 2.6, and the reference server has
     `--plain-http-lan`.
+- Next (not numbered yet): a Switch package placed for a launcher, for a client
+  that cannot install. No new field or route: `schema` stays 1, and servers have
+  nothing to change.
+  - Annex A.1: such a client may place an `nsp`, `nsz`, `xci` or `xcz` of the
+    first Switch with no `requires` in a launcher's folder, chosen by its user
+    (`L-A.1-7`, `L-A.1-8`), under a name that keeps a game, its updates and
+    add-ons together (`L-A.1-9`), through a `.part` file, in parts above 4 GiB
+    on FAT32 (`L-A.1-10`, `L-A.1-11`); it replaces an older version once the new
+    one is checked (`L-A.1-12`) and says when no launcher reads the format
+    (`L-A.1-13`). Vectors: `vectors/launcher-placement.json`.
+  - The parts of a `nup` may also be a folder `….nup` holding `00`, `01` and so
+    on, when the user's launcher reads that form and not `….nup.001`
+    (`L-A.1-4`). Vectors: the same file, under `nup_folder`.
 - Next (not numbered yet): one account's devices together (§ 28, family `groups`, scope `groups`, a service of
   § 5.12): `POST` and `DELETE` under `/v1/groups/{homebrew}`, documents sealed by `lantern-group-e2e-1` from the save
   key, `limits.groups_new` (`L-28-1` to `L-28-39`). Additions only: `schema` stays 1. Advice in Annex B.30; threats

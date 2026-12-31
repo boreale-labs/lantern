@@ -577,6 +577,8 @@ CLIENT_RULES = [
     ("22.6", ["L-22.6-14", "L-22.6-15", "L-22.6-16"], "Each server's limits hold for it alone; one uid, one server; two at once"),
     ("A.1", ["L-A.1-2", "L-A.1-3", "L-A.1-4", "L-A.1-5"],
      "A nup is placed under /Games/, through a .part file, in parts under 4 GiB on FAT32, replaced once checked"),
+    ("A.1", ["L-A.1-7", "L-A.1-8", "L-A.1-9", "L-A.1-10", "L-A.1-11", "L-A.1-12", "L-A.1-13"],
+     "A package placed for a launcher: no requires, a folder the user agreed to, .part, parts on FAT32"),
     ("A.7", ["L-A.7-2", "L-A.7-3"], "A browser client: over HTTPS, to servers its browser trusts, no warning accepted"),
     ("A.7", ["L-A.7-4"], "A browser client's key: WebCrypto, not extractable, in IndexedDB; no cookie"),
     ("A.7", ["L-A.7-5", "L-A.7-6"], "A static library read without preflights; a download checked before it is "
