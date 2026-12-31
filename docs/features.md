@@ -76,6 +76,9 @@ The protocol's features, version by version, moved out of the README. [SPEC.md](
     sums and build provenance attestations (below);
   - a suite that reads the mirrors' bytes (`--fetch-mirrors`) and fills a
     peer's slots, and unit tests that run in a few minutes.
+- **Next (not numbered yet)**: a Switch client that cannot install may place an `nsp`, `nsz`, `xci` or `xcz`
+  of the first Switch, with no `requires`, in the folder of a launcher its user chose (Annex A.1). Nothing changes
+  for servers.
 - **Next (not numbered yet)**: the Switch's `nup`, a package that a launcher on the console runs from the SD
   card: the format `nup`, the `requires` token `sd-launcher`, and how a client places it (under `/Games/`, in parts
   under 4 GiB on FAT32) instead of installing it. A **Switch 2 Edition** (program id `04…001`) is listed as the

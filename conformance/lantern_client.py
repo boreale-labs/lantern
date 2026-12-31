@@ -71,6 +71,7 @@ for the conformance suite to apply to what a server serves.
   program_console(), what a Switch program states; consoles_of() and
   console_check(), what a client says before a download and after it;
   pick_for_console(), the package of a homebrew a console takes;
+- packages placed for a launcher (Annex A.1): launcher_placeable() and launcher_files();
 - placed packages (Annex A.1): nup_files(), where a client writes a `nup` and in
   which parts.
 
@@ -674,6 +675,31 @@ def nup_files(title, app_id, version_code, size, fat32):
         parts.append({"path": f"{base}.{n:03d}", "size": take})
         left, n = left - take, n + 1
     return parts
+
+
+LAUNCHER_FORMATS = ("nsp", "nsz", "xci", "xcz")
+
+
+def launcher_placeable(app, can_install):
+    """Whether a client may place an app for a launcher instead of installing it (SPEC.md Annex A.1, L-A.1-7)."""
+    return (not can_install and app["format"] in LAUNCHER_FORMATS and not app.get("requires")
+            and app["app_id"].startswith("01") and "switch1" in (app.get("consoles") or ["switch1"]))
+
+
+def launcher_files(folder, title, app_id, version_code, fmt, size, fat32):
+    """Where a client places a package for a launcher (SPEC.md Annex A.1, L-A.1-8 to L-A.1-11): [{"path", "size"}],
+    one file, or on FAT32 above NUP_PART the parts `00`, `01`… of a folder of that name. `title` is the base game's.
+    The file, or the folder of parts, is written as `….part` first, which is not in this list."""
+    suffix = f" [{app_id}][v{version_code}].{fmt}"
+    name = NUP_FORBIDDEN.sub("", title).strip(" .")
+    while len(name.encode()) > 255 - len(suffix.encode()) - len(".part"):
+        name = name[:-1]
+    name = name.rstrip(" .") or "game"
+    base = f"{folder.rstrip('/')}/{name}{suffix}"
+    if not fat32 or size <= NUP_PART:
+        return [{"path": base, "size": size}]
+    count = (size + NUP_PART - 1) // NUP_PART
+    return [{"path": f"{base}/{n:02d}", "size": min(NUP_PART, size - n * NUP_PART)} for n in range(count)]
 
 
 def prefer_variant(variants, console=None):
