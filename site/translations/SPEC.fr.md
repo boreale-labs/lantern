@@ -590,8 +590,8 @@ sans jeton. [L-4.2-1]
   là où le serveur l'accepte : `message_levels`, `message_displays`,
   `message_actions`, `message_rich`, `message_image` et `message_views`
   (§ 5.9) ; avec `app_backups`, `app_backup_size`, `app_backups_kept` et,
-  quand il n'en accepte plus de nouvelle, `app_backups_new` à `false`
-  (§ 9.5) ; avec `telemetry`, `telemetry_size`, `telemetry_days` et, quand un
+  quand il n'en accepte plus de nouvelle, `app_backups_new` à `false` et,
+  quand il demande ce qu'elles contiennent, `app_backup_parts` (§ 9.5) ; avec `telemetry`, `telemetry_size`, `telemetry_days` et, quand un
   historique a une fin, `telemetry_history_days`, et avec l'usage `rankings`,
   `rankings_accounts` (§ 5.10) ; avec `pickups`, `pickup_days`,
   `pickups_per_console` et `pickups_per_account` (§ 23.3).
@@ -3422,9 +3422,13 @@ propriétaire.
   et `device_id` son identifiant (§ 5.8), qui distingue deux consoles d'un même
   nom. Un appareil qui s'appaire de nouveau est un autre appareil : ses
   sauvegardes antérieures restent, sous l'identifiant qu'il avait.
+- `parts` et `app_version`, facultatifs : ce que la sauvegarde contient et la
+  version de l'app qui l'a faite, quand son utilisateur a accepté de le dire
+  (**Ce qu'une sauvegarde contient**, plus bas).
 - Ceci, et ce que dit toute requête (une adresse, une heure), est tout ce qu'a
   le serveur. Un client MUST NOT lui envoyer autre chose sur une sauvegarde,
-  comme un titre, un nom de profil ou une note. [L-9.5-3]
+  comme un titre, un nom de profil ou une note, hormis ses parties et la version
+  de son app, comme le dit **Ce qu'une sauvegarde contient**. [L-9.5-3]
 - Un serveur MUST lister les sauvegardes du compte de l'appelant, et celles
   d'aucun autre, administrateurs compris : ils n'ont aucune route ici.
   [L-9.5-4]
@@ -3444,7 +3448,7 @@ sauvegarde d'un jeu, donne ainsi des octets qui ne s'ouvrent pas. Les règles du
 lecteur et du client du § 9.4 valent ici (`L-9.4-1` à `L-9.4-3`, `L-9.4-7` à
 `L-9.4-11`) : une nouvelle clé de fichier pour chaque sauvegarde, pour qu'aucune
 clé et aucun nonce ne servent jamais deux fois ; rien de restauré d'une
-sauvegarde qui ne s'ouvre pas en entier ; la clé jamais envoyée. La clé de
+sauvegarde qui ne s'ouvre pas, en entier ou comme le dit **Lire une partie** ; la clé jamais envoyée. La clé de
 sauvegarde est aléatoire : elle n'est jamais faite à partir d'un mot de passe,
 d'un code PIN ni de quoi que ce soit qu'une personne a choisi. Vecteurs de
 test : `vectors/app-backups.json`.
@@ -3477,6 +3481,88 @@ pas d'envoi reprenable : une telle sauvegarde est petite.
   et n'abandonne rien.
 - Une sauvegarde effacée MUST donner `404` immédiatement, et ses octets ne sont
   pas gardés. [L-9.5-11] Supprimer le compte les efface toutes (§ 5.7).
+
+**Lire une partie.** Une app dont la sauvegarde contient plusieurs sortes de
+données peut laisser son utilisateur en restaurer certaines sans télécharger le
+reste. Le serveur sert le fichier comme le dit le § 6.6, `Range` compris, et ne
+sait rien de ce que contient une plage ; il voit quelles plages sont lues.
+
+Chaque bloc du schéma s'ouvre seul. Une sauvegarde de `size` octets (celle de
+l'entrée) a *n* = ⌈(`size` − 88) / 65 552⌉ blocs, et le bloc *i*, à partir de 0,
+commence à l'octet 88 + 65 552 × *i*, sur 65 552 octets sauf le dernier, qui
+finit le fichier.
+
+- Un client MAY lire l'en-tête et quelques blocs d'une sauvegarde de son app au
+  lieu de la sauvegarde entière. Celui qui le fait MUST tirer *n* de `size`,
+  ouvrir le bloc *n* − 1 comme celui marqué dernier avant de restaurer quoi que
+  ce soit, et ne rien restaurer de la sauvegarde quand l'en-tête, ce bloc ou un
+  bloc lu ne s'ouvre pas. [L-9.5-24] Une sauvegarde tronquée, ou plus longue
+  qu'elle n'était, est ainsi refusée comme le serait une sauvegarde entière.
+- Il MUST NOT restaurer une partie sans pouvoir dire qu'elle est entière : chaque
+  bloc qui en contient un octet ouvert, et une empreinte de la partie, lue dans la
+  sauvegarde, égale à ce qu'il a lu. [L-9.5-25] La façon dont une sauvegarde dit
+  où sont ses parties est le format de l'app (annexe B.17).
+
+**Ce qu'une sauvegarde contient, quand son utilisateur le dit.** Par défaut le
+serveur ne sait rien de ce qu'une sauvegarde contient. Son propriétaire peut
+demander à connaître les sortes de données qu'elle contient et la version de
+l'app ; seul l'utilisateur les donne, et la sauvegarde reste chiffrée.
+`limits.app_backup_parts` dit comment le serveur demande :
+
+| `limits.app_backup_parts` | Le client | Une sauvegarde envoyée sans |
+|---|---|---|
+| absent : le serveur n'en prend pas | ne propose rien, n'envoie rien | gardée |
+| `optional` | propose, rien de coché | gardée |
+| `proposed` | peut montrer la case cochée, en disant que le serveur le propose | gardée |
+| `required` | dit que sans elles il ne peut pas sauvegarder sur ce serveur | refusée, `403` `forbidden` |
+
+Un client lit comme absente une valeur qu'il ne connaît pas. Elles partent dans
+deux en-têtes de la requête qui envoie la sauvegarde :
+
+```
+Lantern-App-Backup-Parts: activity, settings
+Lantern-App-Version: 1.5.0
+```
+
+Le premier est une liste, séparée par des virgules, de 1 à 32 identifiants, sans
+répétition, chacun de la forme `[a-z][a-z0-9_]{0,31}` ; le second, 1 à 64 octets
+d'ASCII imprimable. L'entrée les rend dans `parts`, une liste, et `app_version`.
+
+- Un client MUST NOT envoyer l'un des deux en-têtes sans que
+  `limits.app_backup_parts` de la poignée de main soit l'une des trois valeurs et
+  que son utilisateur ait accepté, pour ce serveur. [L-9.5-26] Il MUST dire, là où
+  il demande, que le serveur lira les sortes de données de la sauvegarde et la
+  version de l'app, et nommer ces sortes. [L-9.5-27]
+- Quand elles sont requises et que son utilisateur refuse, un client MUST NOT
+  envoyer de sauvegarde à ce serveur, et continue d'offrir de restaurer et
+  d'effacer ce qu'il garde, et tout le reste du serveur. [L-9.5-28] Quand le
+  serveur en vient à demander plus strictement qu'au moment de la réponse
+  (`optional`, puis `proposed`, puis `required`), il MUST redemander avant la
+  sauvegarde suivante, et ce que l'utilisateur a refusé reste tu jusqu'à sa
+  réponse. [L-9.5-29] Son utilisateur arrête quand il veut : les sauvegardes déjà
+  envoyées gardent ce qui en a été dit jusqu'à leur abandon ou leur effacement.
+- L'identifiant d'une partie nomme une sorte de données (`activity`, `settings`) :
+  un client MUST NOT y mettre le nom d'un jeu, d'une personne ou d'un profil, ni
+  un nombre ou une taille. [L-9.5-30] Un client MUST envoyer les deux en-têtes ou
+  aucun. [L-9.5-31]
+- Un serveur dont `limits.app_backup_parts` est l'une des trois valeurs MUST
+  garder avec l'entrée ce que disent les en-têtes et le rendre dans `parts` et
+  `app_version`. [L-9.5-32] Il MUST répondre `400`, sans rien garder, à un en-tête
+  d'une autre forme ou à l'un des deux sans l'autre. [L-9.5-37]
+- À `required`, un serveur MUST répondre `403` `forbidden` à une sauvegarde
+  envoyée sans eux, et n'en rien garder. [L-9.5-33] L'exigence ne porte que sur
+  les nouvelles sauvegardes : un serveur MUST NOT refuser pour elle autre chose,
+  comme lister, donner ou effacer des sauvegardes, l'appairage ou une autre
+  famille. [L-9.5-34] Un client qui reçoit ce `403` relit la poignée de main.
+- Un serveur qui ne donne pas `limits.app_backup_parts` MUST ignorer les deux
+  en-têtes, sans rien en garder. [L-9.5-35] Celui qui cesse de le donner MUST
+  effacer les parties et versions qu'il gardait ; les sauvegardes restent.
+  [L-9.5-36]
+
+Les mêmes octets envoyés de nouveau donnent l'entrée que le serveur a
+(`L-9.5-9`) : une sauvegarde envoyée sans ses parties n'en reçoit pas ensuite. Un
+client plus ancien que ceci ne peut pas sauvegarder sur un serveur qui les
+requiert.
 
 **Ce que fait un client.**
 
@@ -3521,7 +3607,8 @@ change. Il peut supprimer une sauvegarde, en retenir une, ou en redonner une
 plus ancienne.
 
 Ces sauvegardes sont pour leur seul utilisateur, et ne disent au serveur rien
-de ce qu'elles contiennent. Ce qu'une personne accepte de laisser lire à un
+de ce qu'elles contiennent hormis les sortes de données et la version de l'app,
+quand leur utilisateur le dit. Ce qu'une personne accepte de laisser lire à un
 serveur est une autre affaire, avec une famille et un consentement à part : un
 client MUST NOT prendre le consentement à l'un pour le consentement à l'autre.
 [L-9.5-21] Elles ne sont pas dans l'activité du compte (§ 5.8), que la liste ne
@@ -7067,6 +7154,13 @@ de l'appareil.
 
 ### B.17 Les sauvegardes propres d'une app
 
+- Pour qu'une partie se restaure seule (§ 9.5), donner à chaque partie ses propres
+  entrées entières, compresser chaque entrée plutôt que le tout, et mettre un
+  index là où on le trouve depuis l'en-tête ou la fin, avec le SHA-256 de chaque
+  entrée.
+- Quand le serveur demande ce que contient une sauvegarde, s'en tenir à une case
+  sous l'interrupteur : « Laisser Living room shelf voir les sortes de données
+  qu'elle contient : activité, réglages, profils. Pas leur contenu. »
 - Dire en un écran ce qui part, où et qui peut le lire : « Une copie de votre
   historique de jeu, chiffrée sur cette console, sur Living room shelf. Le
   serveur ne peut pas la lire. Sans votre phrase de récupération, personne ne le

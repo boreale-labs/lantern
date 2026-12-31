@@ -310,6 +310,7 @@ REQS = {
     # An app's own backups (checks_app_backups.py).
     "app-backups.limits": ["L-9.5-7"], "app-backups.list": ["L-9.5-4"],
     "app-backups.refused": ["L-9.5-5", "L-9.5-6", "L-9.5-7"], "app-backups.cycle": ["L-9.5-8", "L-9.5-9", "L-9.5-11"],
+    "app-backups.parts": ["L-9.5-32", "L-9.5-33", "L-9.5-35", "L-9.5-37"],
     "app-backups.closed": ["L-9.5-22"], "app-backups.kept": ["L-9.5-7"], "app-backups.erase": ["L-9.5-10", "L-9.5-11"],
     # Games left for a console, and the pages a site links to (checks_pickups.py).
     "pickups.limits": ["L-23.3-4"], "pickups.list": ["L-23.1-6"], "pickups.consoles": ["L-23.1-4"],
@@ -462,7 +463,13 @@ CLIENT_RULES = [
      "server, large and long enough, with a rounded rate and one cause at most"),
     ("6.5", ["L-6.5-1", "L-6.5-2"], "A section keeps its order; one of a kind that is not known is a shelf like another"),
     ("9.5", ["L-9.5-2", "L-9.5-3", "L-9.5-12", "L-9.5-20", "L-9.5-21", "L-9.5-23"],
-     "An app's backup goes only to the server its user chose, which offers it and takes new ones, with nothing said of it in clear"),
+     "An app's backup goes only to the server its user chose, which offers it and takes new ones, with nothing said of it in clear"
+     " but what its user agreed to"),
+    ("9.5", ["L-9.5-24", "L-9.5-25"], "A part is restored only from a backup whose last chunk opens, and a part that is "
+     "whole"),
+    ("9.5", ["L-9.5-26", "L-9.5-27", "L-9.5-28", "L-9.5-29", "L-9.5-30", "L-9.5-31"],
+     "Its kinds of data and version are said only when the user agreed, asked again when the server asks more, and name "
+     "no game or person"),
     ("9.5", ["L-9.5-13", "L-9.5-14"], "No token or key in a backup; its version, date and console inside it"),
     ("9.5", ["L-9.5-15", "L-9.5-16", "L-9.5-17"],
      "The phrase is asked for before another key is made, and shown before the first backup under a new one"),
@@ -578,6 +585,8 @@ UNSEEN = {
     "L-5.10-53": "a title in any language that says how many is for people to see", "L-5.10-54": "the suite does not last a week",
     "L-5.10-56": "what its owner turns off is known to them alone", "L-5.10-57": "where a section comes from is seen inside the server",
     "L-9.5-1": "whether a server's owner turned a family on is known to them alone",
+    "L-9.5-34": "a device of the suite's own is held to nothing it could be refused",
+    "L-9.5-36": "what a server erases when its owner asks no more is known to them alone",
     "L-23-1": "what its owner can turn off is known to them alone",
     "L-23-2": "the suite has no second account, and leaves nothing for a real console",
     "L-23.2-3": "a rating cap needs a game of the library that is above it, and a console of the suite's own",
@@ -1184,6 +1193,8 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
                        "digest gives 400; too large, 413", self.c_app_backups_refused)
             self.check("app-backups.cycle", "9.5", "A backup: kept as sent, once however often it is sent, read back, "
                        "erased", self.c_app_backups_cycle)
+            self.check("app-backups.parts", "9.5", "What a backup holds: kept and given back when asked, ignored "
+                       "otherwise", self.c_app_backups_parts)
             self.check("app-backups.kept", "9.5", "Beyond limits.app_backups_kept, the oldest goes",
                        self.c_app_backups_kept)
             self.check("app-backups.erase", "9.5", "All of a homebrew's erased at once (204), no other's",

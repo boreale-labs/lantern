@@ -445,7 +445,8 @@ DELTAS_MAX = 64 << 20
 CORS_METHODS = "GET, HEAD, POST, PUT, PATCH, DELETE"
 CORS_HEADERS = ("Authorization", "Content-Type", "Content-Digest", "Signature", "Signature-Input", "Accept-Schema",
                 "Lantern-Platform", "Lantern-Save-Kind", "Lantern-Save-Slot", "Lantern-Game-Version",
-                "Lantern-Profile", "Lantern-Note", "Lantern-Save-Encryption", "Upload-Offset", "If-Match",
+                "Lantern-Profile", "Lantern-Note", "Lantern-Save-Encryption", "Lantern-App-Backup-Parts",
+                "Lantern-App-Version", "Upload-Offset", "If-Match",
                 "If-None-Match", "If-Range", "Range", "Last-Event-ID", "Lantern-Queue")
 MAINTENANCE_LONGEST = 86400     # seconds of a maintenance without an end (SPEC.md § 4.4)
 MAINTENANCE_GRACE = 900         # seconds for which the files begun before it go on
@@ -481,6 +482,9 @@ KEY_ID = re.compile(r"^[0-9a-f]{16}$")
 APP_E2E_SCHEME = "lantern-app-e2e-1"
 APP_E2E_MAGIC = b"LTNAPP01"
 APP_BACKUP_LEAST = 104          # a header, and an empty chunk's tag
+APP_BACKUP_PARTS = ("optional", "proposed", "required")    # limits.app_backup_parts; None: none is taken
+APP_PART_ID = re.compile(r"[a-z][a-z0-9_]{0,31}\Z")
+APP_VERSION = re.compile(r"[!-~](?:[ -~]{0,62}[!-~])?\Z")
 APP_BACKUP_SIZE = 8 << 20       # limits.app_backup_size (1 to 64 MiB)
 APP_BACKUPS_KEPT = 10           # limits.app_backups_kept: per homebrew, platform and device
 APP_BACKUPS_TOTAL = 256 << 20   # bytes kept per account: 413 beyond, nothing dropped for it
@@ -2637,11 +2641,12 @@ class AppBackups:
     belongs to) and data/, the bytes as sent. An index of a newer schema, or one this server cannot read, makes
     the family unavailable, and is never written over."""
 
-    PUBLIC = ("platform", "homebrew", "backup_id", "created", "size", "sha256", "device", "device_id", "encryption")
+    PUBLIC = ("platform", "homebrew", "backup_id", "created", "size", "sha256", "device", "device_id", "encryption",
+              "parts", "app_version")
 
-    def __init__(self, folder, size=APP_BACKUP_SIZE, kept=APP_BACKUPS_KEPT, total=APP_BACKUPS_TOTAL, new=True):
+    def __init__(self, folder, size=APP_BACKUP_SIZE, kept=APP_BACKUPS_KEPT, total=APP_BACKUPS_TOTAL, new=True, parts=None):
         self.folder = Path(folder)
-        self.size, self.kept, self.total, self.new = size, kept, total, new
+        self.size, self.kept, self.total, self.new, self.parts = size, kept, total, new, parts
         self.lock = threading.RLock()
         self.path = self.folder / "index.json"
         doc = read_versioned(self.path, "apps' backups index")
@@ -2657,7 +2662,18 @@ class AppBackups:
 
     def limits(self):
         return {"app_backup_size": self.size, "app_backups_kept": self.kept,
-                **({} if self.new else {"app_backups_new": False})}
+                **({} if self.new else {"app_backups_new": False}),
+                **({"app_backup_parts": self.parts} if self.parts else {})}
+
+    def forget_parts(self):
+        """A server that asks no more what backups hold erases what it was told (SPEC.md § 9.5)."""
+        with self.lock:
+            told = [e for e in self.index["backups"] if isinstance(e, dict) and ("parts" in e or "app_version" in e)]
+            for e in told:
+                e.pop("parts", None)
+                e.pop("app_version", None)
+            if told:
+                self.write()
 
     def data(self, backup_id):
         return self.folder / "data" / f"{backup_id}.bin"
@@ -2720,6 +2736,19 @@ def archive_check(start, path, encryption):
                               "was discarded.")
     elif not zipfile.is_zipfile(path):
         raise bad_request("A save is a zip archive; this one was discarded.")
+
+
+def app_parts_headers(parts, version):
+    """{"parts", "app_version"} of Lantern-App-Backup-Parts and Lantern-App-Version (SPEC.md § 9.5), {} without
+    them; 400 for one without the other, or of another form."""
+    if parts is None and version is None:
+        return {}
+    ids = [p.strip(" \t") for p in (parts or "").split(",")]
+    if (version is None or not APP_VERSION.match(version) or not 1 <= len(ids) <= 32 or len(set(ids)) != len(ids)
+            or not all(APP_PART_ID.match(p) for p in ids)):
+        raise bad_request("Lantern-App-Backup-Parts is 1 to 32 ids, each once, and goes with Lantern-App-Version, "
+                          "1 to 64 printable characters (SPEC.md § 9.5).")
+    return {"parts": ids, "app_version": version}
 
 
 def encryption_of(value, wanted=E2E_SCHEME):
@@ -5011,6 +5040,13 @@ class Handler(BaseHTTPRequestHandler):
         if header is None:
             raise bad_request("An app's backup is encrypted on the device: Lantern-Save-Encryption is required.")
         encryption = encryption_header(header, APP_E2E_SCHEME)
+        told = {}
+        if backups.parts:
+            told = app_parts_headers(self.headers.get("Lantern-App-Backup-Parts"),
+                                     self.headers.get("Lantern-App-Version"))
+            if backups.parts == "required" and not told:
+                raise Problem(403, "forbidden", "Forbidden", "This server keeps a backup of an app only when it is "
+                              "told what kinds of data it holds: allow it in the app, or update the app.")
         data = self.body(backups.size)
         if not hmac.compare_digest(hashlib.sha256(data).digest(), digest):
             raise digest_mismatch("The body's SHA-256 is not the one Content-Digest gives.")
@@ -5019,7 +5055,7 @@ class Handler(BaseHTTPRequestHandler):
                               "kept.")
         entry, new = backups.add(self.account["name"], data, {
             "platform": platform, "homebrew": homebrew, "device": self.record.get("device") or "?",
-            "device_id": self.device(), "encryption": encryption})
+            "device_id": self.device(), "encryption": encryption, **told})
         self.send_doc(201 if new else 200, {"schema": 1, **entry})
 
     def app_backup_one(self, query, homebrew, backup_id):
@@ -6836,6 +6872,8 @@ class LanternServer(ThreadingHTTPServer):
         self.companion_limiter = Limiter(companions.PER_HOUR, 3600)
         self.saves = saves if saves is not None else Saves(library.root / ".lantern-saves")
         self.app_backups = app_backups
+        if app_backups is not None and not app_backups.parts:
+            app_backups.forget_parts()
         self.rescan, self.quiet = rescan, quiet
         self.tokens = Tokens(library)
         self.telemetry = telemetry.Telemetry(library.root / ".lantern-telemetry.json",
@@ -7069,6 +7107,9 @@ def main(argv=None):
                    help="keep the backups that apps make of their own data, encrypted on the device, for the accounts "
                         "with the scope app_backups (SPEC.md § 9.5); closed: only read and erase those kept; "
                         "off by default")
+    p.add_argument("--app-backup-parts", choices=APP_BACKUP_PARTS,
+                   help="ask what kinds of data an app's backup holds and the app's version, when its user agrees "
+                        "(SPEC.md § 9.5); off by default, and what was kept is then erased")
     p.add_argument("--telemetry", metavar="USES",
                    help="take what consoles tell about themselves once their user agreed (SPEC.md § 5.10), for these "
                         f"uses, comma-separated: {', '.join(telemetry.USES)}. Off by default")
@@ -7257,7 +7298,8 @@ def main(argv=None):
     saves = Saves(args.saves or Path(args.library) / ".lantern-saves")
     if not saves.available:
         log(f"{saves.path}: save backups unavailable (an index this server cannot read or write)")
-    app_backups = AppBackups(saves.folder / "app-backups", new=args.app_backups == "open") \
+    app_backups = AppBackups(saves.folder / "app-backups", new=args.app_backups == "open",
+                             parts=args.app_backup_parts) \
         if args.app_backups else None
     if app_backups is not None and not app_backups.available:
         log(f"{app_backups.path}: apps' backups unavailable (an index this server cannot read or write)")

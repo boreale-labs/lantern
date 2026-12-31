@@ -98,6 +98,43 @@ class AppBackups(Case):
         self.assertEqual((self.erase(path), self.srv.get(ROUTE + path, self.lea)[0], self.erase(path)), (204, 404, 404))
         self.assertEqual(list((self.srv.server.app_backups.folder / "data").iterdir()), [])
 
+    def test_a_part_read_by_ranges(self):
+        """L-9.5-24: the header and the last chunk, by ranges, open."""
+        self.start()
+        data = sealed(bytes(70000))
+        path = f"{ROUTE}/{APP}/{self.ok(self.send(data), 201)['backup_id']}"
+        head = self.srv.get(path, self.lea, headers={"Range": f"bytes=0-{e2e.HEADER - 1}"})
+        start, end = e2e.chunk_range(len(data), 1)
+        last = self.srv.get(path, self.lea, headers={"Range": f"bytes={start}-{end}"})
+        self.assertEqual((head[0], last[0]), (206, 206))
+        self.assertEqual(len(e2e.open_chunks(KEY, head[2], len(data), {1: last[2]}, APP)[1]), 70000 - e2e.CHUNK)
+
+    def test_what_it_holds(self):
+        """L-9.5-32, L-9.5-33, L-9.5-35, L-9.5-36, L-9.5-37: asked or not, and erased when asked no more."""
+        told = {"Lantern_App_Backup_Parts": "activity, settings", "Lantern_App_Version": "1.5.0"}
+        for level in (None, "optional", "proposed", "required"):
+            with self.subTest(level):
+                self.start(parts=level)
+                self.assertEqual(self.hello()["limits"].get("app_backup_parts"), level)
+                bare = self.send(sealed())[0]
+                self.assertEqual(bare, 403 if level == "required" else 201)
+                entry = self.ok(self.send(sealed(), **told), 201)
+                self.assertEqual(entry.get("parts"), ["activity", "settings"] if level else None)
+                self.assertEqual(entry.get("app_version"), "1.5.0" if level else None)
+                self.assertEqual(self.send(sealed(), Lantern_App_Version="1.5.0")[0],
+                                 400 if level else 201)
+                self.assertEqual(self.erase(f"/{APP}/{entry['backup_id']}"), 204)
+                code, report = run_suite(self.srv.url, "--token", self.lea)
+                self.assertEqual(code, 0, report)
+                self.assertRegex(report, r"PASS  § \S+\s+app-backups.parts ")
+        backups = self.srv.server.app_backups
+        entry = self.ok(self.send(sealed(), **told), 201)
+        backups.parts = None
+        backups.forget_parts()
+        kept = next(i for i in self.listed() if i["backup_id"] == entry["backup_id"])
+        self.assertNotIn("parts", kept)
+        self.assertNotIn("app_version", kept)
+
     def test_each_account_its_own(self):
         """L-9.5-4: not another's, nor an administrator's to see."""
         self.start()
@@ -242,6 +279,27 @@ class Vectors(unittest.TestCase):
                                    b["homebrew"])
                 self.assertEqual((len(data), hashlib.sha256(data).hexdigest()), (b["size"], b["sha256"]))
                 self.assertEqual(e2e.decrypt(key, data, b["homebrew"]), content)
+
+    def test_partial(self):
+        by_name = {b["name"]: b for b in self.doc["backups"]}
+        for p in self.doc["partial"]:
+            with self.subTest(p["name"]):
+                b = by_name[p["backup"]]
+                key = bytes.fromhex(b["save_key"])
+                data = e2e.encrypt(key, bytes(i % 251 for i in range(b["content"]["size"])),
+                                   bytes.fromhex(b["file_key"]), bytes.fromhex(b["wrap_nonce"]), b["homebrew"])
+                if p["name"] == "A chunk given for another":
+                    one = e2e.chunk_range(len(data), 0)[1] + 1
+                    data = data[:e2e.HEADER] + data[one:].ljust(one - e2e.HEADER, b"\0") + data[one:]
+                elif p["size"] > len(data):
+                    data += bytes(p["size"] - len(data))
+                chunks = {int(i): data[a:z + 1] for i, (a, z) in p["ranges"].items()}
+                if p["opens"]:
+                    opened = e2e.open_chunks(key, data[:e2e.HEADER], p["size"], chunks, b["homebrew"])
+                    self.assertEqual({str(i): hashlib.sha256(c).hexdigest() for i, c in opened.items()}, p["sha256"])
+                else:
+                    with self.assertRaises(e2e.Refused):
+                        e2e.open_chunks(key, data[:e2e.HEADER], p["size"], chunks, b["homebrew"])
 
     def test_refused(self):
         for r in self.doc["refused"]:
