@@ -264,7 +264,7 @@ class SuiteAgainstReference(unittest.TestCase):
         self.assertIn("Levels reached (SPEC.md § 17, draft 0.11): Lantern Core +titles +homebrew +saves +cheats "
                       "+requests +account +messages +admin +events +peers +sync +encrypted_saves +app_backups "
                       "+telemetry +pickups +deltas +offline\n", report)
-        self.assertIn("4 backup(s) deleted", report)                     # two in clear, two encrypted (§ 9.4)
+        self.assertIn("17 backup(s) deleted", report)   # two in clear, two encrypted (§ 9.4), 13 of the lineage (§ 9.6)
         self.assertIn("for another architecture", report)                # the Linux port's packages, read
         self.assertIn("posted, replaced and deleted", report)
         self.assertFalse((srv.root / "cheats" / "switch").exists())         # nor a cheat set

@@ -234,7 +234,7 @@ body, `Lantern-Platform`, `Accept-Schema`, `If-None-Match`, `If-Match` or
   naming one by one each header asked that this text gives a client:
   `Authorization`, `Content-Type`, `Content-Digest`, `Signature`,
   `Signature-Input`, `Accept-Schema`, `Lantern-Platform`, the headers of a
-  backup (§ 9.2, § 9.4, § 9.5), `Upload-Offset`, `If-Match`, `If-None-Match`,
+  backup (§ 9.2, § 9.4, § 9.5, § 9.6), `Upload-Offset`, `If-Match`, `If-None-Match`,
   `If-Range`, `Range` and `Last-Event-ID`, [L-2.5-3] and `Lantern-Queue`
   with the family `queue` (§ 25). The Fetch standard's
   `*` does not cover `Authorization`, which is named. A server SHOULD give
@@ -442,7 +442,7 @@ without a token. [L-4.2-1]
  "peers": {"key": "<base64 of 32 bytes>", "grant_lifetime": 600},
  "offline": {"lifetime": 604800, "peers": true},
  "limits": {"page_size": 500, "save_body": 8388608,
-            "save_size": 1073741824, "saves_kept_per_title": 10,
+            "save_size": 1073741824, "saves_kept_per_title": 10, "save_lineage": true, "saves_total_size": 2147483648,
             "heartbeat": 15, "event_streams": 2, "wait": 60,
             "activity_days": 30, "message_size": 2048,
             "messages_per_minute": 10, "messages_per_day": 100,
@@ -486,9 +486,11 @@ without a token. [L-4.2-1]
   `created` may differ from the server's clock.
 - `limits`: `page_size`, the most items on a page (§ 6.2), 1 to 1000; with `saves`,
   `save_body`, the largest save a single request takes (§ 9.2),
-  `save_size`, the largest save at all (§ 9.3), and
+  `save_size`, the largest save at all (§ 9.3),
   `saves_kept_per_title`, how many backups the server keeps per title,
-  platform and account before it drops the oldest (§ 9.1); with `events`,
+  platform and account before it drops the oldest (§ 9.1), `save_lineage`,
+  `true` where it keeps what each backup was made from (§ 9.6), and
+  `saves_total_size`, the most bytes an account's backups take in all; with `events`,
   `heartbeat`, `event_streams` and `wait` (§ 18.4); with `sync`,
   `sync_items` (§ 20.5); with `account`, `activity_days` (§ 5.8);
   with `messages`, and to a caller with the scope `admin` when the server has
@@ -3059,7 +3061,8 @@ order of the titles is the server's), where a save is: [L-9.1-1]
 - The archive is a zip whose content the profile gives (Annex A); an
   encrypted backup's bytes are that zip, encrypted (§ 9.4).
 - The server keeps at most `limits.saves_kept_per_title` backups per title,
-  platform and account, and drops the oldest beyond it.
+  platform and account, and drops the oldest beyond it, but for what § 9.6
+  has it keep.
 - `GET` and `DELETE <base>/v1/saves/{title_id}/{save_id}`: the archive, as
   a file (§ 6.6), and its removal, which MUST answer `204`, the backup then
   giving `404`. [L-9.1-3]
@@ -3453,6 +3456,118 @@ family and a consent of its own: a client MUST NOT take the consent to one for
 the consent to the other. [L-9.5-21] They are not in the account's activity
 (§ 5.8), which the list would only repeat, and no event tells of them.
 
+### 9.6 Saves between consoles (`limits.save_lineage`)
+
+One person plays on several consoles. So that a client can tell which backup
+is the newer one, and when two consoles each went their own way, a backup
+says what it was made from, and, encrypted, whose it is and what it holds. A
+server with `limits.save_lineage` `true` keeps both. It compares nothing and
+merges nothing: the clients read, and the person decides.
+
+**What a backup says.** Two fields of a save entry (§ 9.1), both optional:
+
+- `parents`: the `save_id`s of the backups it was made from, 8 at most. An
+  empty list says that it starts a line of its own. A backup made after play
+  on a restored or already sent one names that one; a backup that settles a
+  choice between several names each of them. Absent, the backup says nothing
+  of its line.
+- `sealed`: what the client says of it that the server cannot read, in
+  Base64, only on an encrypted backup (§ 9.4).
+
+They go in the upload's document (§ 9.3), or in the headers of a request of
+§ 9.2: `Lantern-Save-Parents`, the ids separated by commas, or `none` for an
+empty list, and `Lantern-Save-Sealed`.
+
+- A server with `limits.save_lineage` MUST keep `parents` and `sealed` as
+  sent and give them back with the entry, a parent that names a backup it no
+  longer has, dropped or erased, among them. [L-9.6-1]
+- It MUST answer `400`, keeping nothing, to `parents` of more than 8 ids, or
+  with an id twice or of no id's form, and to a `sealed` on a backup without
+  an `encryption`, above 1,536 characters, not Base64, shorter than 104 bytes
+  or whose first 16 bytes are not `LTNSEAL1` and the backup's key id.
+  [L-9.6-2]
+
+**What is kept.** Of the backups of one title, platform and account, a
+**head** is one that has `parents` and that no other names among its own. Two
+heads or more may be two consoles that each went on from the same place.
+
+- Beyond `limits.saves_kept_per_title`, a server with `limits.save_lineage`
+  drops the oldest it may drop. It MUST NOT drop, to make room, a head, nor
+  the newest backup that each device sent; it then keeps more than that
+  number. [L-9.6-3] Its user may still erase any of them (§ 9.1).
+- Such a server MUST give `limits.saves_total_size`, not below
+  `limits.save_size`. [L-9.6-4]
+- A server that gives `limits.saves_total_size` MUST answer `413`
+  `too_large` to a backup that would take the account's backups beyond it,
+  once those the limit per title drops are gone: at the request that sends it
+  (§ 9.2), at the opening of an upload, and at its last chunk, keeping
+  nothing of it and dropping no other backup to make room under that bound.
+  [L-9.6-5] A client says that the server is full, and that its user
+  can erase backups.
+
+**The sealed block, scheme `lantern-save-seal-1`.** § 9.4's
+`lantern-save-e2e-1`, byte for byte, with the same save key and key id, but
+for two things:
+
+- bytes 0–7 are `LTNSEAL1`;
+- the wrapping key is 32 bytes of HKDF(info `lantern-save-seal-1 wrap `, then
+  the platform, a space and the `title_id`, in ASCII), such as
+  `lantern-save-seal-1 wrap switch 0100ABCD00010000`.
+
+What it encrypts is a JSON document of 1,024 bytes at most:
+
+```json
+{"schema": 1, "sha256": "…", "parents": ["s_03"],
+ "person": "5f0c…", "name": "Lea", "content_sha256": "…"}
+```
+
+- `sha256`: of the backup's bytes as sent, the entry's.
+- `parents`: the entry's.
+- `person`, for a save of kind `account`: 32 lower-case hex digits, drawn at
+  random once for each person, the same on every console where they play.
+  A person says on each console which of its profiles they are.
+- `name`, optional: the profile's name.
+- `content_sha256`: the digest of what the save holds, below.
+
+- A client MUST make `person` from a secure random source, never from an
+  account or hardware identifier. [L-9.6-6] It makes a new file key and wrap
+  nonce for each block (`L-9.4-3`).
+- A reader MUST ignore a block that does not open with the key of its backup,
+  platform and title, or whose `sha256` or `parents` are not the entry's: a
+  server cannot move one to another backup, nor change a line, unseen. A block
+  of a higher `schema` is read as absent. [L-9.6-7]
+
+**What a save holds.** The same files give the same `content_sha256` on any
+console, whatever the zip or the encryption: the SHA-256 of, for each file of
+the save, in the order of their paths' UTF-8 bytes, its path from the save's
+root (names joined by `/`), a zero byte, its size in ASCII decimal, a zero
+byte, and the 32 bytes of its SHA-256. Folders count for nothing. Test vectors:
+`vectors/save-lineage.json`, with those of the block.
+
+**What a client concludes.** It reads the backups of one person, `kind` and
+`slot` of a title, and remembers for each console's save its **base**: the
+backup last sent from it or written into it. Here every backup that no other
+names is a head, one without `parents` too: it may be newer all the same.
+
+- The only head is the base: there is nothing newer.
+- The only head was made from the base, through `parents`: a newer save
+  exists. The client may offer it.
+- Otherwise (several heads, no base, or a line it cannot follow back to the
+  base), it cannot know which the person wants.
+
+- A client MUST NOT write a backup into a console unless its user asks for
+  that write. [L-9.6-8]
+- Where it cannot know, or the console's save changed since its base and a
+  newer one exists, it MUST show each choice, the console's own save among
+  them, with the console that sent it, its date and its size, and let its user
+  choose; it erases none of the others by itself. [L-9.6-9]
+- The backup sent after a choice MUST name in `parents` every head shown, up
+  to 8, the newest first, so that the choice is not asked again. [L-9.6-10]
+
+**What the server still sees.** With what § 9.4 leaves in clear, which backup
+was made from which, so when a person's consoles went their own ways. It does
+not see who the person is nor whether two saves hold the same.
+
 ## 10. Cheats (feature `cheats`)
 
 - `GET <base>/v1/cheats?platform=&title_id=&build_id=` →
@@ -3555,7 +3670,7 @@ that status. [L-12-2] Its `type` is the code's page,
 | 409 | `conflict` | An upload's offset that is not the server's (with `Upload-Offset`); a cheat set or an account that exists already (§ 10, § 5.7); an account that cannot be deleted (§ 5.7); a sync write of another generation (§ 20.4); a decision on a request no longer open (§ 11); a `client_id` used for another message (§ 5.9) or for other pickups (§ 23.2); a step a pickup cannot take (§ 23.3); a pass without a place, or with none left (§ 25.4); a card for the `peer` of another device (§ 27.5) |
 | 410 | `gone` | An expired cursor, `since` token, event id, sync revision, pairing (with the member `pairing`, § 5.2), invitation or file id; telemetry its user stopped (§ 5.10) |
 | 412 | `precondition_failed` | A sync write whose `If-Match` is not the collection's (§ 20.4) |
-| 413 | `too_large` | A save or a chunk above the server's limit; a sync collection full (§ 20.5); a message above `limits.message_size` (§ 5.9); an app's backup above `limits.app_backup_size`, or an account full of them (§ 9.5); telemetry above `limits.telemetry_size` (§ 5.10) |
+| 413 | `too_large` | A save or a chunk above the server's limit; a sync collection full (§ 20.5); a message above `limits.message_size` (§ 5.9); an app's backup above `limits.app_backup_size`, or an account full of them (§ 9.5); an account full of save backups (§ 9.6); telemetry above `limits.telemetry_size` (§ 5.10) |
 | 416 | `bad_request` | A range outside the file (with `Content-Range: bytes */<size>`) |
 | 422 | `unsupported_schema`, `digest_mismatch` | A request document of a schema the server cannot read; a body whose SHA-256 is not the one announced |
 | 429 | `slow_down` | Too many requests, messages, invitations to a companion (§ 26.2), pairing attempts, polls, event streams or downloads from a peer (with `Retry-After`) |
@@ -3587,6 +3702,7 @@ A client MUST bound what it reads. [L-13-1] A server MUST stay within:
 | A homebrew's `packages` | 16 |
 | A homebrew's `console_packages`, a package's `consoles` | 8 |
 | An app's backup (§ 9.5) | `limits.app_backup_size`, 64 MiB at most |
+| A save's `parents`; its `sealed`, decoded (§ 9.6) | 8 ids; 1,152 bytes |
 | `Lantern-App-Backup-Parts`, `Lantern-App-Version` (§ 9.5) | 32 ids of 32 characters; 64 bytes |
 | A message's `body` (§ 5.9) | `limits.message_size`, 4 KiB at most |
 | A message's `rich`, `actions`, `image` (§ 5.9) | `limits.message_rich` blocks, 64 at most, each 32 items, each 64 runs; 3 buttons, 4 choices, a label 80 bytes, a `url` 512 bytes; `limits.message_image`, 512 KiB at most, 1280 by 720 pixels |
@@ -6897,6 +7013,24 @@ device's own zone.
 - A server's page shows the same time left for the code it was given, and,
   once approved, whether the console collected its access.
 
+### B.28 Saves between consoles
+
+- Before writing into a console, keep a copy of its save on the card and read
+  it back; write nothing where that fails. Leave a mark until the written save
+  has been checked file by file against the archive, and offer the copy again
+  if the mark is still there at the next start.
+- Neither copy nor write a save while its game runs.
+- Send nothing when the `content_sha256` is the base's.
+- Encrypt what is sent between consoles (§ 9.4), and leave `profile` and
+  `note` out: the name is in the sealed block.
+- Ask before writing a save of kind `device` on another console than its own,
+  saying that it is shared by every profile; never write a `bcat` one there.
+- Warn before writing a game known to punish it (an online ban, or a save tied
+  to its console), and before writing a save from a newer version of the game
+  than the one installed (`L-9.1-2`).
+- On a console whose save the client has never seen, show the choice of
+  `L-9.6-9` rather than the newest backup alone.
+
 ## Annex C — The road to 1.0
 
 Not normative: what this text needs before its version 1.0, when `/v1/`
@@ -7765,3 +7899,11 @@ None. The well-known URI suffixes `lantern` (§ 4.2), `lantern-title` and `lante
     `L-9.5-25`). The scheme `lantern-app-e2e-1` is unchanged. Vectors: `partial` in `vectors/app-backups.json`.
   - An older client sends neither header, and gets `403` from a server that requires them. An older server ignores
     them and keeps none.
+- Next (not numbered yet): saves between consoles. Additions only: `schema` stays 1, and no route is new.
+  - `limits.save_lineage`, a save's `parents` and `sealed`, with the headers `Lantern-Save-Parents` and
+    `Lantern-Save-Sealed`; what a server then keeps beyond the limit per title, `limits.saves_total_size`, the
+    scheme `lantern-save-seal-1`, the digest of what a save holds and what a client concludes (§ 9.6,
+    `L-9.6-1` to `L-9.6-10`). A client writes a backup into a console only when its user asks. Advice in
+    Annex B.28. Vectors: `vectors/save-lineage.json`.
+  - `lantern-save-e2e-1` is unchanged. An older client ignores all of it, and its backups are no head: they
+    rotate as before, but for each device's newest. An older server ignores the two fields.

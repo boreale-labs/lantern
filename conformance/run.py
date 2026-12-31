@@ -118,6 +118,7 @@ import checks_v06
 import checks_v07
 import checks_v09
 import checks_v11
+import lantern_e2e as e2e
 import lantern_client as client
 import static_check
 
@@ -231,6 +232,7 @@ REQS = {
     "saves.limits": ["L-4.2-8"], "saves.list": ["L-9.1-1"], "saves.no-platform": ["L-4.3-4"],
     "saves.upload": ["L-9.3-2", "L-9.3-3"], "saves.read": ["L-9.1-1", "L-6.6-2"], "saves.upload-digest": ["L-9.3-4"],
     "saves.upload-too-large": ["L-9.3-1"], "saves.single": ["L-9.2-1"], "saves.cleanup": ["L-9.1-3"],
+    "saves.lineage": ["L-9.6-1", "L-9.6-2", "L-9.6-4"], "saves.heads": ["L-9.6-3"],
     "schema.refused": ["L-3.2-6"], "versions.accept-schema": ["L-3.2-7"],
     "errors.unknown-route": ["L-12-3"], "discovery.reply": ["L-4.1-1"],
     "signatures.unsigned": ["L-5.4-6"], "signatures.invalid": ["L-5.4-6"], "signatures.stale": ["L-5.4-6"],
@@ -408,6 +410,12 @@ CLIENT_RULES = [
      "A port's data is checked (presence, accepted hashes, one alternative) before launch, never fetched"),
     ("8.7", ["L-8.7-2"], "Requirements are checked before a package is offered"),
     ("9.1", ["L-9.1-2"], "A save is not restored on an older game without a warning"),
+    ("9.6", ["L-9.6-5"], "An account full of save backups gets 413 and loses none (filling it takes too much to send)"),
+    ("9.6", ["L-9.6-6", "L-9.6-7"],
+     "A person's identifier is drawn at random; a sealed block that does not match its backup is ignored"),
+    ("9.6", ["L-9.6-8", "L-9.6-9", "L-9.6-10"],
+     "A save is written into a console only when its user asks; a choice is shown, and the backup after it names "
+     "the heads"),
     ("12", ["L-12-4"], "A code the client does not know is read by its status"),
     ("13", ["L-13-1"], "What a client reads is bounded"),
     ("9.4", ["L-9.4-1", "L-9.4-2", "L-9.4-3"],
@@ -1170,6 +1178,10 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
                            self.c_save_too_large)
                 self.check("saves.single", "9.2", "One request: Content-Digest required, checked, then kept",
                            self.c_save_single)
+                self.check("saves.lineage", "9.6", "With save_lineage: parents and sealed kept, malformed ones "
+                           "refused, the account's bound given", self.c_save_lineage)
+                self.check("saves.heads", "9.6", "With save_lineage: beyond the limit per title, a head is kept",
+                           self.c_save_heads)
                 self.level = "encrypted_saves"
                 if mine["encrypted_saves"]:
                     self.check("e2e.upload", "9.4", "An encrypted backup: uploaded and sent in one request, kept as "
@@ -2630,11 +2642,11 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
             z.writestr("lantern-conformance/save.dat", secrets.token_bytes(size))
         return out.getvalue()
 
-    def open_upload(self, data, sha256=None, size=None):
-        platform, tid = self.save_title()
+    def open_upload(self, data, sha256=None, size=None, title=None, more=None):
+        platform, tid = title or self.save_title()
         body = {"schema": 1, "size": len(data) if size is None else size,
                 "sha256": sha256 or hashlib.sha256(data).hexdigest(), "kind": "account", "game_version_code": 0,
-                "profile": "Lea", "slot": "lantern-conformance", "note": "Lantern conformance"}
+                "profile": "Lea", "slot": "lantern-conformance", "note": "Lantern conformance", **(more or {})}
         return self.http.request("POST", self.api(f"/v1/saves/{quote(tid, safe='')}/uploads"), body=body,
                                  platform=platform)
 
@@ -2782,6 +2794,88 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
         if r.status == 201 and r.is_json and isinstance(r.json(), dict) and r.json().get("save_id"):
             doc = r.json()
             self.created.append((doc.get("platform"), doc.get("title_id"), doc["save_id"]))
+
+    def lineage(self):
+        """The limits of a server that keeps what backups were made from; Skip for another."""
+        limits = self.hello.get("limits") or {}
+        if limits.get("save_lineage") is not True:
+            raise Skip("limits.save_lineage is not true")
+        return limits
+
+    def send_save(self, title, data, **more):
+        """The answer to the last chunk of `data` sent in an upload, or to the opening when it is refused."""
+        r = self.open_upload(data, title=title, more=more)
+        if r.status != 201:
+            return r
+        doc, offset = r.json(), 0
+        self.uploads.append(doc["upload"])
+        while offset < len(data):
+            part = data[offset:offset + doc["chunk_size"]]
+            r = self.patch(doc["upload"], offset, part)
+            offset += len(part)
+            if offset < len(data):
+                expect(r.status == 204, f"{r} for a chunk, expected 204" + problem_detail(r))
+        self.uploads.remove(doc["upload"])
+        self.keep(r)
+        return r
+
+    def kept_save(self, title, **more):
+        r = self.send_save(title, self.save_archive(50), **more)
+        expect(r.status == 201, f"{r}, expected 201" + problem_detail(r))
+        self.validate(r.json(), "save", str(r))
+        return r.json()
+
+    def listed_saves(self, title):
+        platform, tid = title
+        _, doc = self.get_json(self.api(f"/v1/saves?title_id={quote(tid, safe='')}"), "saves", platform=platform)
+        return {s["save_id"]: s for s in doc["saves"]}
+
+    def c_save_lineage(self):
+        limits = self.lineage()
+        total = limits.get("saves_total_size")
+        expect(isinstance(total, int) and not isinstance(total, bool) and total >= limits.get("save_size", 1),
+               f"limits.saves_total_size {total!r}: not below save_size")
+        title = self.own_title(self.sample_platform())
+        first = self.kept_save(title, parents=[])
+        second = self.kept_save(title, parents=[first["save_id"], "lantern-conformance-gone"])
+        listed = self.listed_saves(title)
+        expect(listed.get(first["save_id"], {}).get("parents") == [], "parents [] is not given back")
+        expect(listed.get(second["save_id"], {}).get("parents") == second["parents"]
+               == [first["save_id"], "lantern-conformance-gone"], "parents are not given back as sent")
+        for what, more in (("9 parents", {"parents": [f"s{i}" for i in range(9)]}),
+                           ("a parent twice", {"parents": ["s1", "s1"]}),
+                           ("sealed on a backup in clear", {"sealed": base64.b64encode(b"LTNSEAL1" + bytes(100)).decode()})):
+            r = self.send_save(title, self.save_archive(50), **more)
+            expect(r.status == 400, f"{what}: {r}, expected 400" + problem_detail(r))
+        if not self.features(self.hello).get("encrypted_saves"):
+            return "parents kept"
+        key, block = secrets.token_bytes(32), b'{"schema":1}'
+        sealed = base64.b64encode(e2e.seal(key, title[0], title[1], block, secrets.token_bytes(32),
+                                           secrets.token_bytes(24))).decode()
+        data = e2e.encrypt(key, self.save_archive(50), secrets.token_bytes(32), secrets.token_bytes(24))
+        encryption = {"scheme": e2e.SCHEME, "key_id": e2e.key_id(key)}
+        r = self.send_save(title, data, encryption=encryption, sealed=sealed, parents=[second["save_id"]])
+        expect(r.status == 201, f"{r}, expected 201" + problem_detail(r))
+        expect(self.listed_saves(title)[r.json()["save_id"]].get("sealed") == sealed, "sealed is not given back as sent")
+        return "parents and sealed kept"
+
+    def c_save_heads(self):
+        kept = self.lineage().get("saves_kept_per_title")
+        if not isinstance(kept, int) or kept > 20:
+            raise Skip(f"limits.saves_kept_per_title {kept}: too many to send")
+        title = self.own_title(self.sample_platform())
+        base = self.kept_save(title, parents=[])["save_id"]
+        fork = self.kept_save(title, parents=[base])["save_id"]
+        tip = base
+        for _ in range(kept):
+            tip = self.kept_save(title, parents=[tip])["save_id"]
+        listed = self.listed_saves(title)
+        # What the server dropped is not the cleanup's to delete.
+        self.created = [c for c in self.created if c[1] != title[1] or c[2] in listed]
+        expect(fork in listed, "a head, a backup no other names as parent, was dropped to make room")
+        expect(tip in listed, "the newest backup was dropped")
+        expect(base not in listed, f"the oldest backup, no head, is still there beyond {kept} per title")
+        return f"{len(listed)} kept, the older head among them"
 
     def c_save_cleanup(self):
         problems = []
