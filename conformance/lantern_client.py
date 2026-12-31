@@ -656,12 +656,19 @@ NUP_FORBIDDEN = re.compile(r'[/\\:"*?<>|\x00-\x1f\x7f]')
 NUP_PART = 4294967295       # a file on FAT32 holds 4 GiB - 1 bytes at most
 
 
-def nup_files(title, app_id, version_code, size, fat32):
+def _folder_parts(base, size):
+    count = (size + NUP_PART - 1) // NUP_PART
+    return [{"path": f"{base}/{n:02d}", "size": min(NUP_PART, size - n * NUP_PART)} for n in range(count)]
+
+
+def nup_files(title, app_id, version_code, size, fat32, as_folder=False):
     """Where a client writes a `nup` (SPEC.md Annex A.1, L-A.1-2, L-A.1-4): [{"path", "size"}], one file, or
     on FAT32 parts of NUP_PART bytes at most, `.001`, `.002`… in order. The file is written as `….part` first
-    (L-A.1-3), which is not in this list."""
+    (L-A.1-3), which is not in this list. With `as_folder`, the parts are `00`, `01`… in a folder of that name,
+    for a launcher that reads no `.001`."""
     suffix = f" [{app_id}][v{version_code}].nup"
-    budget = 255 - len(suffix.encode()) - (4 if fat32 and size > NUP_PART else 0)
+    split = fat32 and size > NUP_PART
+    budget = 255 - len(suffix.encode()) - (len(".part") if split and as_folder else 4 if split else 0)
     name = NUP_FORBIDDEN.sub("", title).strip(" .")
     while len(name.encode()) > budget:
         name = name[:-1]
@@ -669,6 +676,8 @@ def nup_files(title, app_id, version_code, size, fat32):
     base = f"/Games/{name}{suffix}"
     if not fat32 or size <= NUP_PART:
         return [{"path": base, "size": size}]
+    if as_folder:
+        return _folder_parts(base, size)
     parts, left, n = [], size, 1
     while left > 0:
         take = min(left, NUP_PART)
@@ -686,20 +695,25 @@ def launcher_placeable(app, can_install):
             and app["app_id"].startswith("01") and "switch1" in (app.get("consoles") or ["switch1"]))
 
 
-def launcher_files(folder, title, app_id, version_code, fmt, size, fat32):
+def launcher_files(folder, title, app_id, version_code, fmt, size, fat32, as_folder=False):
     """Where a client places a package for a launcher (SPEC.md Annex A.1, L-A.1-8 to L-A.1-11): [{"path", "size"}],
-    one file, or on FAT32 above NUP_PART the parts `00`, `01`… of a folder of that name. `title` is the base game's.
-    The file, or the folder of parts, is written as `….part` first, which is not in this list."""
+    one file, or on FAT32 above NUP_PART the parts, `.001`, `.002`… or, with `as_folder`, `00`, `01`… in a folder of
+    that name, whichever the launcher reads. `title` is the base game's. What is written keeps `.part` until the
+    whole is checked, which these paths do not show."""
     suffix = f" [{app_id}][v{version_code}].{fmt}"
+    split = fat32 and size > NUP_PART
+    extra = len(".part") + (len(".001") if split and not as_folder else 0)
     name = NUP_FORBIDDEN.sub("", title).strip(" .")
-    while len(name.encode()) > 255 - len(suffix.encode()) - len(".part"):
+    while len(name.encode()) > 255 - len(suffix.encode()) - extra:
         name = name[:-1]
     name = name.rstrip(" .") or "game"
     base = f"{folder.rstrip('/')}/{name}{suffix}"
-    if not fat32 or size <= NUP_PART:
+    if not split:
         return [{"path": base, "size": size}]
+    if as_folder:
+        return _folder_parts(base, size)
     count = (size + NUP_PART - 1) // NUP_PART
-    return [{"path": f"{base}/{n:02d}", "size": min(NUP_PART, size - n * NUP_PART)} for n in range(count)]
+    return [{"path": f"{base}.{n + 1:03d}", "size": min(NUP_PART, size - n * NUP_PART)} for n in range(count)]
 
 
 def prefer_variant(variants, console=None):

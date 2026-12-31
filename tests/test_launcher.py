@@ -27,25 +27,33 @@ class Placement(unittest.TestCase):
         """L-A.1-9, L-A.1-11: the vectors' names and parts are what the reference gives."""
         for c in VECTOR["cases"]:
             got = client.launcher_files(c["folder"], c["title"], c["app_id"], c["version_code"], c["format"],
-                                        c["size"], c["fat32"])
+                                        c["size"], c["fat32"], c["as_folder"])
             self.assertEqual(got, c["files"], c["name"])
 
     def test_shape(self):
-        """L-A.1-8, L-A.1-9, L-A.1-11: under the folder, names that leave room for .part, parts 00, 01… that add up."""
+        """L-A.1-8, L-A.1-9, L-A.1-11: directly in the folder, names that leave room for .part, parts in order."""
         for c in VECTOR["cases"]:
             files = c["files"]
             self.assertEqual(sum(f["size"] for f in files), c["size"], c["name"])
-            names = {f["path"][len(c["folder"]):].split("/")[0] for f in files}
-            self.assertEqual(len(names), 1, c["name"])
-            self.assertLessEqual(len((names.pop() + ".part").encode()), 255, c["name"])
             for f in files:
                 self.assertTrue(f["path"].startswith(c["folder"]), c["name"])
                 self.assertIsNone(client.path_problem(f["path"]), c["name"])
+                below = f["path"][len(c["folder"]):].split("/")
+                self.assertEqual(len(below), 2 if c["as_folder"] and len(files) > 1 else 1, c["name"])
+                for part in below:
+                    self.assertLessEqual(len((part + ".part").encode()), 255, c["name"])
                 if c["fat32"]:
                     self.assertLessEqual(f["size"], client.NUP_PART, c["name"])
             if len(files) > 1:
-                self.assertEqual([f["path"].rsplit("/", 1)[1] for f in files],
-                                 [f"{i:02d}" for i in range(len(files))], c["name"])
+                ends = [f"{i:02d}" if c["as_folder"] else f".{i + 1:03d}" for i in range(len(files))]
+                self.assertTrue(all(f["path"].endswith(e) for f, e in zip(files, ends)), c["name"])
+
+    def test_nup_folder(self):
+        """L-A.1-4: a nup's parts as a folder of 00, 01…"""
+        for c in VECTOR["nup_folder"]:
+            got = client.nup_files(c["title"], c["app_id"], c["version_code"], c["size"], c["fat32"], as_folder=True)
+            self.assertEqual(got, c["files"], c["name"])
+            self.assertEqual(sum(f["size"] for f in got), c["size"], c["name"])
 
 
 if __name__ == "__main__":

@@ -597,24 +597,34 @@ def launcher_vectors():
                    for name, a, can in eligible]
     folder = "/Launcher/games/"
     cases = [
-        ("A base game", "Frostline Tales", base, 0, "nsp", 6 * gib, False),
-        ("Its update, under the base game's name", "Frostline Tales", base[:-3] + "800", 65536, "nsz", gib, True),
-        ("FAT32, under the limit: one file", "Frostline Tales", base, 0, "xci", 4 * gib - 1, True),
-        ("FAT32, one byte over: a folder of parts", "Frostline Tales", base, 0, "nsp", 4 * gib, True),
-        ("FAT32, three parts", "Frostline Tales", base, 0, "xci", 9 * gib, True),
-        ("Characters the file systems forbid are taken out", 'Dr. Who?: A "Game" <1>/2|3*', base, 0, "nsp", 10, True),
-        ("Nothing is left of the title", "??//::", base, 0, "nsp", 10, True),
-        ("A long title keeps room for .part", "x" * 300, base, 0, "nsp", 5 * gib, True),
+        ("A base game", "Frostline Tales", base, 0, "nsp", 6 * gib, False, False),
+        ("Its update, under the base game's name", "Frostline Tales", base[:-3] + "800", 65536, "nsz", gib, True, False),
+        ("FAT32, under the limit: one file", "Frostline Tales", base, 0, "xci", 4 * gib - 1, True, True),
+        ("FAT32, one byte over: numbered parts", "Frostline Tales", base, 0, "nsp", 4 * gib, True, False),
+        ("FAT32, one byte over: a folder of parts", "Frostline Tales", base, 0, "nsp", 4 * gib, True, True),
+        ("FAT32, three parts in a folder", "Frostline Tales", base, 0, "xci", 9 * gib, True, True),
+        ("Characters the file systems forbid are taken out", 'Dr. Who?: A "Game" <1>/2|3*', base, 0, "nsp", 10, True,
+         False),
+        ("Nothing is left of the title", "??//::", base, 0, "nsp", 10, True, False),
+        ("A long title keeps room for .001.part", "x" * 300, base, 0, "nsp", 5 * gib, True, False),
+        ("A long title, in a folder, keeps room for .part", "x" * 300, base, 0, "nsp", 5 * gib, True, True),
     ]
     out = []
-    for name, title, app_id, version, fmt, size, fat32 in cases:
-        files = client.launcher_files(folder, title, app_id, version, fmt, size, fat32)
+    for name, title, app_id, version, fmt, size, fat32, as_folder in cases:
+        files = client.launcher_files(folder, title, app_id, version, fmt, size, fat32, as_folder)
         out.append({"name": name, "folder": folder, "title": title, "app_id": app_id, "version_code": version,
-                    "format": fmt, "size": size, "fat32": fat32, "files": files})
+                    "format": fmt, "size": size, "fat32": fat32, "as_folder": as_folder, "files": files})
+    nups = []
+    for name, size in (("A nup for a launcher that reads a folder of parts", 9 * gib),
+                       ("A nup under the limit stays one file", gib)):
+        files = client.nup_files("Frostline Tales", base, 0, size, True, as_folder=True)
+        nups.append({"name": name, "title": "Frostline Tales", "app_id": base, "version_code": 0, "size": size,
+                     "fat32": True, "files": files})
     return doc("launcher-placement", "What a client that cannot install may place for a launcher, and where "
                "(SPEC.md Annex A.1, L-A.1-7 to L-A.1-11): `eligibility` says whether an app may be placed; `cases` "
-               "give the paths and sizes written under the folder the user agreed to, the file, or the folder of "
-               "parts, being written as `….part` first.", eligibility=eligibility, cases=out)
+               "give the paths and sizes written under the folder the user agreed to, in the form `as_folder` says, "
+               "what is written keeping `.part` until the whole is checked; `nup_folder` gives a `nup`'s parts in the "
+               "folder form (L-A.1-4).", eligibility=eligibility, cases=out, nup_folder=nups)
 
 
 def min_system_vectors():

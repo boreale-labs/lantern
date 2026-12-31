@@ -2,7 +2,7 @@
  "schema": 1,
  "about": "Lantern test vectors (https://lantern.boreale.dev/spec/). Fictional keys, tokens and names; MIT.",
  "vectors": "launcher-placement",
- "description": "What a client that cannot install may place for a launcher, and where (SPEC.md Annex A.1, L-A.1-7 to L-A.1-11): `eligibility` says whether an app may be placed; `cases` give the paths and sizes written under the folder the user agreed to, the file, or the folder of parts, being written as `….part` first.",
+ "description": "What a client that cannot install may place for a launcher, and where (SPEC.md Annex A.1, L-A.1-7 to L-A.1-11): `eligibility` says whether an app may be placed; `cases` give the paths and sizes written under the folder the user agreed to, in the form `as_folder` says, what is written keeping `.part` until the whole is checked; `nup_folder` gives a `nup`'s parts in the folder form (L-A.1-4).",
  "eligibility": [
   {
    "name": "A plain nsp, on a console that cannot install",
@@ -118,6 +118,7 @@
    "format": "nsp",
    "size": 6442450944,
    "fat32": false,
+   "as_folder": false,
    "files": [
     {
      "path": "/Launcher/games/Frostline Tales [0100ABCD00010000][v0].nsp",
@@ -134,6 +135,7 @@
    "format": "nsz",
    "size": 1073741824,
    "fat32": true,
+   "as_folder": false,
    "files": [
     {
      "path": "/Launcher/games/Frostline Tales [0100ABCD00010800][v65536].nsz",
@@ -150,10 +152,32 @@
    "format": "xci",
    "size": 4294967295,
    "fat32": true,
+   "as_folder": true,
    "files": [
     {
      "path": "/Launcher/games/Frostline Tales [0100ABCD00010000][v0].xci",
      "size": 4294967295
+    }
+   ]
+  },
+  {
+   "name": "FAT32, one byte over: numbered parts",
+   "folder": "/Launcher/games/",
+   "title": "Frostline Tales",
+   "app_id": "0100ABCD00010000",
+   "version_code": 0,
+   "format": "nsp",
+   "size": 4294967296,
+   "fat32": true,
+   "as_folder": false,
+   "files": [
+    {
+     "path": "/Launcher/games/Frostline Tales [0100ABCD00010000][v0].nsp.001",
+     "size": 4294967295
+    },
+    {
+     "path": "/Launcher/games/Frostline Tales [0100ABCD00010000][v0].nsp.002",
+     "size": 1
     }
    ]
   },
@@ -166,6 +190,7 @@
    "format": "nsp",
    "size": 4294967296,
    "fat32": true,
+   "as_folder": true,
    "files": [
     {
      "path": "/Launcher/games/Frostline Tales [0100ABCD00010000][v0].nsp/00",
@@ -178,7 +203,7 @@
    ]
   },
   {
-   "name": "FAT32, three parts",
+   "name": "FAT32, three parts in a folder",
    "folder": "/Launcher/games/",
    "title": "Frostline Tales",
    "app_id": "0100ABCD00010000",
@@ -186,6 +211,7 @@
    "format": "xci",
    "size": 9663676416,
    "fat32": true,
+   "as_folder": true,
    "files": [
     {
      "path": "/Launcher/games/Frostline Tales [0100ABCD00010000][v0].xci/00",
@@ -210,6 +236,7 @@
    "format": "nsp",
    "size": 10,
    "fat32": true,
+   "as_folder": false,
    "files": [
     {
      "path": "/Launcher/games/Dr. Who A Game 123 [0100ABCD00010000][v0].nsp",
@@ -226,6 +253,7 @@
    "format": "nsp",
    "size": 10,
    "fat32": true,
+   "as_folder": false,
    "files": [
     {
      "path": "/Launcher/games/game [0100ABCD00010000][v0].nsp",
@@ -234,7 +262,7 @@
    ]
   },
   {
-   "name": "A long title keeps room for .part",
+   "name": "A long title keeps room for .001.part",
    "folder": "/Launcher/games/",
    "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
    "app_id": "0100ABCD00010000",
@@ -242,6 +270,28 @@
    "format": "nsp",
    "size": 5368709120,
    "fat32": true,
+   "as_folder": false,
+   "files": [
+    {
+     "path": "/Launcher/games/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx [0100ABCD00010000][v0].nsp.001",
+     "size": 4294967295
+    },
+    {
+     "path": "/Launcher/games/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx [0100ABCD00010000][v0].nsp.002",
+     "size": 1073741825
+    }
+   ]
+  },
+  {
+   "name": "A long title, in a folder, keeps room for .part",
+   "folder": "/Launcher/games/",
+   "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "app_id": "0100ABCD00010000",
+   "version_code": 0,
+   "format": "nsp",
+   "size": 5368709120,
+   "fat32": true,
+   "as_folder": true,
    "files": [
     {
      "path": "/Launcher/games/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx [0100ABCD00010000][v0].nsp/00",
@@ -250,6 +300,44 @@
     {
      "path": "/Launcher/games/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx [0100ABCD00010000][v0].nsp/01",
      "size": 1073741825
+    }
+   ]
+  }
+ ],
+ "nup_folder": [
+  {
+   "name": "A nup for a launcher that reads a folder of parts",
+   "title": "Frostline Tales",
+   "app_id": "0100ABCD00010000",
+   "version_code": 0,
+   "size": 9663676416,
+   "fat32": true,
+   "files": [
+    {
+     "path": "/Games/Frostline Tales [0100ABCD00010000][v0].nup/00",
+     "size": 4294967295
+    },
+    {
+     "path": "/Games/Frostline Tales [0100ABCD00010000][v0].nup/01",
+     "size": 4294967295
+    },
+    {
+     "path": "/Games/Frostline Tales [0100ABCD00010000][v0].nup/02",
+     "size": 1073741826
+    }
+   ]
+  },
+  {
+   "name": "A nup under the limit stays one file",
+   "title": "Frostline Tales",
+   "app_id": "0100ABCD00010000",
+   "version_code": 0,
+   "size": 1073741824,
+   "fat32": true,
+   "files": [
+    {
+     "path": "/Games/Frostline Tales [0100ABCD00010000][v0].nup",
+     "size": 1073741824
     }
    ]
   }

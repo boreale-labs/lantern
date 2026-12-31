@@ -6738,9 +6738,12 @@ platforms are open: no profile yet (Annex A.8).
     so that an interrupted download leaves nothing that a launcher takes for a
     complete package; [L-A.1-3]
   - on a card in FAT32, which holds no file of 4 GiB or more, write parts
-    of 4 294 967 295 bytes at most, named `….nup.001`, `….nup.002`, and so
-    on, in order, in the same folder; the `sha256` stays that of the whole
-    file, checked as the parts are written; [L-A.1-4]
+    of 4 294 967 295 bytes at most, in order, in the form that the user's
+    launcher reads, since none is read by all: either files named
+    `….nup.001`, `….nup.002` and so on, in the same folder, or a folder named
+    `….nup` that holds `00`, `01` and so on, that folder then taking the
+    `.part` suffix (`L-A.1-3`); the `sha256` stays that of the whole file,
+    checked as the parts are written; [L-A.1-4]
   - replace the file of an older `version_code` of the same `app_id` only
     once the new one is complete and checked; [L-A.1-5]
 - **Placing a package for a launcher.** A client that cannot install packages
@@ -6759,19 +6762,22 @@ platforms are open: no profile yet (Annex A.8).
 
   Such a client MUST:
   - write there only once its user chose, or accepted, the folder the
-    launcher reads, and only under that folder; [L-A.1-8]
+    launcher reads, and directly in that folder, not in subfolders, which some
+    launchers do not read (a folder of parts aside); [L-A.1-8]
   - name the file `<name> [<app_id>][v<version_code>].<format>`, `<name>`
     being the title of the base game, for its updates and add-ons too, so that
     a launcher finds them together, cleaned as a `nup`'s (`L-A.1-2`) and cut
-    so that the name with `.part` added is 255 bytes at most (`game` when
-    nothing is left); [L-A.1-9]
+    so that no name written, its `.part` suffix included, is over 255 bytes
+    (`game` when nothing is left); [L-A.1-9]
   - write to a temporary file of the same card, named with the suffix
     `.part`, check the SHA-256 of the whole file, and only then rename it;
     [L-A.1-10]
-  - on a card in FAT32, write a package of more than 4 294 967 295 bytes as a
-    folder of that name holding its parts, `00`, `01` and so on, of
-    4 294 967 295 bytes at most, the folder itself named with the suffix
-    `.part` until the SHA-256 of the whole file is checked; [L-A.1-11]
+  - on a card in FAT32, write a package of more than 4 294 967 295 bytes in
+    parts, in either form of `L-A.1-4`, the one the launcher reads: files
+    named `<name>….<format>.001`, `.002` and so on, or a folder of that name
+    holding `00`, `01` and so on; until the SHA-256 of the whole file is
+    checked, what is written keeps the suffix `.part` (each file of the first
+    form, the folder of the second); [L-A.1-11]
   - replace what it placed for an older `version_code` of the same `app_id`
     only once the new one is complete and checked. [L-A.1-12]
 
@@ -7699,7 +7705,7 @@ A reading aid for § 15 and § 16, from the requirements that carry the weight. 
 - lets a message's button act only when pressed, never downloads on that press alone, and shows a link's whole host (`L-5.9-40`, `L-5.9-41`, `L-5.9-44`);
 - decides itself how much a message shows, and never over a game (`L-5.9-29` to `L-5.9-32`);
 - says when a message was chosen by telemetry and leads to stopping it, and tells which it showed only once its user agreed (`L-5.9-50`, `L-5.9-54` to `L-5.9-56`);
-- places a `nup` under `/Games/`, through a `.part` file, in parts under 4 GiB on FAT32, and replaces an older version only once the new one is checked (`L-A.1-2` to `L-A.1-5`);
+- places a `nup` under `/Games/`, through a `.part` file, in parts under 4 GiB on FAT32 in the form the launcher reads, and replaces an older version only once the new one is checked (`L-A.1-2` to `L-A.1-5`);
 - places a package for a launcher only when it has no `requires`, and only in a folder its user agreed to (`L-A.1-7`, `L-A.1-8`);
 - treats a mirror or a peer as untrusted and sends it no credential (`L-19.1-1`, `L-19.1-2`);
 - uses a permit only when its server does not answer, sends it only over a connection it checked or to a peer that its server vouches for, and erases it when the server refuses it (`L-27.5-7`, `L-27.5-8`, `L-27.6-1` to `L-27.6-4`);
@@ -8469,10 +8475,13 @@ None. The well-known URI suffixes `lantern` (§ 4.2), `lantern-title` and `lante
   - Annex A.1: such a client may place an `nsp`, `nsz`, `xci` or `xcz` of the
     first Switch with no `requires` in a launcher's folder, chosen by its user
     (`L-A.1-7`, `L-A.1-8`), under a name that keeps a game, its updates and
-    add-ons together (`L-A.1-9`), through a `.part` file, in a folder of parts
-    above 4 GiB on FAT32 (`L-A.1-10`, `L-A.1-11`); it replaces an older version
-    once the new one is checked (`L-A.1-12`) and says when no launcher reads the
-    format (`L-A.1-13`). Vectors: `vectors/launcher-placement.json`.
+    add-ons together (`L-A.1-9`), through a `.part` file, in parts above 4 GiB
+    on FAT32 (`L-A.1-10`, `L-A.1-11`); it replaces an older version once the new
+    one is checked (`L-A.1-12`) and says when no launcher reads the format
+    (`L-A.1-13`). Vectors: `vectors/launcher-placement.json`.
+  - The parts of a `nup` may also be a folder `….nup` holding `00`, `01` and so
+    on, when the user's launcher reads that form and not `….nup.001`
+    (`L-A.1-4`). Vectors: the same file, under `nup_folder`.
 - Next (not numbered yet): one account's devices together (§ 28, family `groups`, scope `groups`, a service of
   § 5.12): `POST` and `DELETE` under `/v1/groups/{homebrew}`, documents sealed by `lantern-group-e2e-1` from the save
   key, `limits.groups_new` (`L-28-1` to `L-28-39`). Additions only: `schema` stays 1. Advice in Annex B.30; threats
