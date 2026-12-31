@@ -520,10 +520,12 @@ paths:
     parameters: [ { name: homebrew, in: path, required: true, description: "The homebrew's own id (§ 8.1), in the server's library or not.", schema: { $ref: "schemas/v1/common.json#/$defs/homebrew_id" } }, { $ref: "#/components/parameters/Platform" }, { $ref: "#/components/parameters/PlatformQuery" } ]
     post:
       summary: Send an app's backup, encrypted on the device, up to limits.app_backup_size (§ 9.5, scope app_backups)
-      description: "A platform is required: Lantern-Platform or ?platform=, else 400. A backup in clear gives 400: its first 16 bytes are LTNAPP01 and the key id."
+      description: "A platform is required: Lantern-Platform or ?platform=, else 400. A backup in clear gives 400: its first 16 bytes are LTNAPP01 and the key id. Where limits.app_backup_parts is required, one without Lantern-App-Backup-Parts and Lantern-App-Version gives 403."
       parameters:
         - { name: Content-Digest, in: header, required: true, description: "sha-256=:<base64>: (RFC 9530), checked by the server.", schema: { type: string } }
         - { name: Lantern-Save-Encryption, in: header, required: true, description: "lantern-app-e2e-1; key_id=<16 hex digits>.", schema: { type: string, pattern: "^lantern-app-e2e-1; ?key_id=[0-9a-f]{16}$" } }
+        - { name: Lantern-App-Backup-Parts, in: header, description: "The kinds of data it holds, comma-separated, only where the handshake asks and the user agreed; with Lantern-App-Version (§ 9.5).", schema: { type: string, maxLength: 1100 } }
+        - { name: Lantern-App-Version, in: header, description: "The app's version, with Lantern-App-Backup-Parts (§ 9.5).", schema: { type: string, maxLength: 64 } }
       requestBody: { required: true, description: "The encrypted backup, scheme lantern-app-e2e-1.", content: { application/octet-stream: {} } }
       responses:
         "200": { description: "The entry of the same bytes, sent before by this device.", content: { application/json: { schema: { $ref: "schemas/v1/app-backup.json" } } } }

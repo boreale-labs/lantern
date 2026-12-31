@@ -894,13 +894,37 @@ def app_backup_vectors():
         raise AssertionError("an app's backup opened as a save's")
     except e2e.Refused:
         pass
+    two = e2e.encrypt(key, pattern(65636), file_key, wrap_nonce, ids[0])
+    one = len(two) - (100 + e2e.TAG)        # the header and the first chunk alone
+    partial = []
+    for name, size, read, data in [
+            ("The last chunk alone", len(two), [1], two), ("Both chunks", len(two), [0, 1], two),
+            ("The last chunk not read", len(two), [0], two), ("Said shorter, at a chunk's end", one, [0], two),
+            ("Said longer", len(two) + 20, [1], two + bytes(20)),
+            ("A chunk given for another", len(two), [0, 1],
+             two[:e2e.HEADER] + two[-(100 + e2e.TAG):].ljust(one - e2e.HEADER, b"\0") + two[one:])]:
+        chunks = {i: data[slice(*(lambda a, b: (a, b + 1))(*e2e.chunk_range(size, i)))] for i in read}
+        try:
+            opened = e2e.open_chunks(key, data[:e2e.HEADER], size, chunks, ids[0])
+        except e2e.Refused:
+            opened = None
+        assert (opened is not None) == (name in ("The last chunk alone", "Both chunks")), name
+        case = {"name": name, "backup": "Two chunks: 65,536 and 100 bytes", "size": size,
+                "ranges": {str(i): list(e2e.chunk_range(size, i)) for i in read}, "opens": opened is not None}
+        if opened is not None:
+            case["sha256"] = {str(i): hashlib.sha256(piece).hexdigest() for i, piece in opened.items()}
+        partial.append(case)
     return doc("app-backups", "An app's own backups, scheme lantern-app-e2e-1 (SPEC.md § 9.5): the wrapping key each "
                "homebrew's id gives (HKDF-SHA-256, empty salt, 32 bytes), with the key id, which is § 9.4's; backups "
                "made with the file key and wrap nonce given (content in hex, or of the size given, byte i being i % "
                "251), each chunk's tag; then bytes a reader refuses, made from the first backup by the operation said. "
                "The primitives, the recovery phrases and the QR texts are those of encrypted-saves.json. Fictional "
-               "keys; hex.", magic=e2e.APP_MAGIC.decode(), chunk=e2e.CHUNK, header=e2e.HEADER, wrapping=wraps,
-               backups=backups, refused=refused_docs)
+               "keys; hex. partial: a backup read in part (the header and the chunks of the ranges given, first and "
+               "last byte, size being what the entry says), and whether it opens, with each chunk's SHA-256; a case "
+               "that does not open is, said shorter or longer, the same file, or, for a chunk given for another, has "
+               "the last chunk's bytes at the first's place, padded with zeros.", magic=e2e.APP_MAGIC.decode(),
+               chunk=e2e.CHUNK, header=e2e.HEADER, wrapping=wraps, backups=backups, refused=refused_docs,
+               partial=partial)
 
 
 GRANT_SEED = hashlib.sha256(b"Lantern vectors' fictional grant key").digest()

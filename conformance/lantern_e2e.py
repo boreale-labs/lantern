@@ -206,6 +206,46 @@ def read_header(data, app=False):
     return data[8:16].hex(), data[16:40], data[40:88]
 
 
+def chunk_count(size):
+    """The chunks of an encrypted backup of `size` bytes; Refused when no backup has that size."""
+    body = size - HEADER
+    count = -(-body // (CHUNK + TAG))
+    if body < TAG or body - (count - 1) * (CHUNK + TAG) < TAG:
+        raise Refused(f"no backup is {size} bytes long")
+    return count
+
+
+def chunk_range(size, index):
+    """(first byte, last byte) of chunk `index` of an encrypted backup of `size` bytes, as a Range asks."""
+    start = HEADER + index * (CHUNK + TAG)
+    return start, min(size, start + CHUNK + TAG) - 1
+
+
+def open_chunks(save_key, head, size, chunks, homebrew):
+    """{index: bytes} of an app's backup read in part (SPEC.md § 9.5): `head` its header, `size` its entry's,
+    `chunks` {index: the bytes read}, the last chunk among them; Refused when one does not open."""
+    kid, wrap_nonce, wrapped = read_header(head, True)
+    if kid != key_id(save_key):
+        raise Refused(f"a backup of the key {kid}, not of {key_id(save_key)}")
+    head = head[:HEADER]
+    file_key = xchacha20poly1305_open(wrapping_key(save_key, homebrew), wrap_nonce, wrapped, head[:16])
+    if file_key is None:
+        raise Refused("the file key does not open")
+    count = chunk_count(size)
+    if count - 1 not in chunks:
+        raise Refused("the last chunk was not read: the backup may be cut")
+    out = {}
+    for index, sealed in chunks.items():
+        start, end = chunk_range(size, index)
+        if not 0 <= index < count or len(sealed) != end - start + 1:
+            raise Refused(f"chunk {index} is not of its size")
+        piece = xchacha20poly1305_open(file_key, chunk_nonce(index, index == count - 1), sealed, head)
+        if piece is None:
+            raise Refused(f"chunk {index} does not open")
+        out[index] = piece
+    return out
+
+
 def decrypt(save_key, data, homebrew=None):
     """The archive of an encrypted backup; Refused when its key id is another key's, its header or a chunk does
     not open, its last chunk is not marked last, or it goes on after it (SPEC.md § 9.4); or, with

@@ -498,7 +498,8 @@ without a token. [L-4.2-1]
   `message_actions`, `message_rich`, `message_image` and `message_views`
   (§ 5.9); with `app_backups`,
   `app_backup_size`, `app_backups_kept` and, where it takes no new one,
-  `app_backups_new` at `false` (§ 9.5); with `telemetry`, `telemetry_size`,
+  `app_backups_new` at `false` and, where it asks what they hold,
+  `app_backup_parts` (§ 9.5); with `telemetry`, `telemetry_size`,
   `telemetry_days` and, where a history has an end, `telemetry_history_days`,
   and with the use `rankings`, `rankings_accounts` (§ 5.10); with `pickups`,
   `pickup_days`, `pickups_per_console` and `pickups_per_account` (§ 23.3).
@@ -3272,9 +3273,13 @@ what the server kept is no longer given, and erasing it is the owner's choice.
   (§ 5.2), and `device_id` its id (§ 5.8), which tells apart two consoles of
   one name. A device that pairs again is another device: its earlier backups
   stay, under the id it had.
+- `parts` and `app_version`, optional: what the backup holds and by which
+  version of the app it was made, where its user agreed to say (**What a
+  backup holds**, below).
 - This, and what any request tells (an address, a time), is all the server
   has. A client MUST NOT send it anything else about a backup, such as a
-  title, a profile's name or a note. [L-9.5-3]
+  title, a profile's name or a note, but for its parts and its app's version,
+  as **What a backup holds** says. [L-9.5-3]
 - A server MUST list the caller's account's backups, and no other's,
   administrators included: they have no route here. [L-9.5-4]
 
@@ -3292,7 +3297,8 @@ A server that gives a backup of one homebrew for another's, or for a game's
 save, thus gives bytes that do not open. The reader's and the client's rules
 of § 9.4 hold here (`L-9.4-1` to `L-9.4-3`, `L-9.4-7` to `L-9.4-11`): a new
 file key for each backup, so that no key and nonce ever serve twice; nothing
-restored of a backup that does not open whole; the key never sent. The save
+restored of a backup that does not open, whole or as **Reading part of one**
+says; the key never sent. The save
 key is random: it is never made from a password, a PIN or anything a person
 chose. Test vectors: `vectors/app-backups.json`.
 
@@ -3321,6 +3327,84 @@ is no resumable upload: such a backup is small.
   when that is full, and drops nothing.
 - An erased backup MUST give `404` at once, and its bytes are not kept.
   [L-9.5-11] Deleting the account erases them all (§ 5.7).
+
+**Reading part of one.** An app whose backup holds several kinds of data may
+let its user restore some of them without downloading the rest. The server
+serves the file as § 6.6 says, `Range` included, and knows nothing of what a
+range holds; it does see which ranges are read.
+
+Each chunk of the scheme opens alone. Of a backup of `size` bytes (the
+entry's), there are *n* = ⌈(`size` − 88) / 65,552⌉ chunks, and chunk *i*,
+from 0, is at bytes 88 + 65,552 × *i* and on, 65,552 of them but for the last
+chunk, which ends the file.
+
+- A client MAY read the header and some chunks of one of its app's backups
+  rather than the whole. One that does MUST take *n* from `size`, open chunk
+  *n* − 1 as the one marked last before it restores anything, and restore
+  nothing of the backup when the header, that chunk or any chunk it read does
+  not open. [L-9.5-24] A backup cut short, or longer than it was, is thus
+  refused as a whole one would be.
+- It MUST NOT restore a part unless it can tell that the part is whole: every
+  chunk that holds a byte of it opened, and a digest of the part, read from
+  inside the backup, matching what it read. [L-9.5-25] How a backup says
+  where its parts are is the app's format (Annex B.17).
+
+**What a backup holds, when its user says.** By default the server knows
+nothing of what a backup holds. Its owner may ask to be told the kinds of
+data in it and the app's version; only its user gives them, and the backup
+stays encrypted all the same. `limits.app_backup_parts` says how the server
+asks:
+
+| `limits.app_backup_parts` | The client | A backup sent without them |
+|---|---|---|
+| absent: the server takes none | offers nothing, sends nothing | kept |
+| `optional` | offers, with nothing ticked | kept |
+| `proposed` | may show it ticked, saying that the server proposes it | kept |
+| `required` | says that without them it cannot back up on this server | refused, `403` `forbidden` |
+
+A client reads a value it does not know as absent. They go in two headers of
+the request that sends the backup:
+
+```
+Lantern-App-Backup-Parts: activity, settings
+Lantern-App-Version: 1.5.0
+```
+
+The first is a comma-separated list of 1 to 32 ids, each once, each of the
+form `[a-z][a-z0-9_]{0,31}`; the second, 1 to 64 bytes of printable ASCII. The
+entry gives them as `parts`, a list, and `app_version`.
+
+- A client MUST NOT send either header unless the handshake's
+  `limits.app_backup_parts` is one of the three values and its user agreed,
+  for this server. [L-9.5-26] It MUST say, where it asks, that the server will
+  read the kinds of data the backup holds and the app's version, and name
+  those kinds. [L-9.5-27]
+- Where they are required and its user refuses, a client MUST NOT send a
+  backup to this server, and goes on offering to restore and erase what it
+  keeps, and everything else of the server. [L-9.5-28] Where the server comes
+  to ask more strictly than when its user answered (`optional`, then
+  `proposed`, then `required`), it MUST ask again before the next backup, and
+  what its user refused stays unsaid until they answer. [L-9.5-29] Its user stops when they want: the backups already sent keep
+  what was said of them until they are dropped or erased.
+- A part's id names a kind of data (`activity`, `settings`): a client MUST NOT
+  put in it the name of a game, a person or a profile, nor a count or a size.
+  [L-9.5-30] A client MUST send both headers or neither. [L-9.5-31]
+- A server whose `limits.app_backup_parts` is one of the three values MUST
+  keep what the headers say with the entry and give it back as `parts` and
+  `app_version`. [L-9.5-32] It MUST answer `400`, keeping nothing, to a header
+  of another form or to one of the two without the other. [L-9.5-37]
+- At `required`, a server MUST answer `403` `forbidden` to a backup sent
+  without them, and keep nothing of it. [L-9.5-33] The requirement is on new
+  backups alone: a server MUST NOT refuse for it anything else, such as
+  listing, giving or erasing backups, pairing, or any other family.
+  [L-9.5-34] A client that gets this `403` reads the handshake again.
+- A server that gives no `limits.app_backup_parts` MUST ignore the two
+  headers, keeping nothing of them. [L-9.5-35] One that stops giving it MUST
+  erase the parts and versions it had kept; the backups stay. [L-9.5-36]
+
+The same bytes sent again give the entry the server has (`L-9.5-9`): a backup
+sent without its parts gets none afterwards. A client older than this cannot
+back up on a server that requires them.
 
 **What a client does.**
 
@@ -3358,10 +3442,13 @@ new backup, and erases the old ones.
 **What the server still sees.** Which homebrew, on which platform, from which
 device, when, how large, and which key id: two devices with one key are one
 person's. Sizes and times tell roughly how much an app holds and how often it
-changes. It may delete a backup, withhold one, or give an older one back.
+changes, and the ranges read, which part is restored. Where its user agreed, it
+also sees the kinds of data a backup holds and the app's version: that there
+is, say, a parental control, and which kinds were left out. It may delete a backup, withhold one, or give an older one back.
 
 These backups are for their user alone, and tell the server nothing of what
-they hold. What a person agrees to let a server read is another matter, with a
+they hold but the kinds of data and the app's version, when their user says
+so. What a person agrees to let a server read is another matter, with a
 family and a consent of its own: a client MUST NOT take the consent to one for
 the consent to the other. [L-9.5-21] They are not in the account's activity
 (§ 5.8), which the list would only repeat, and no event tells of them.
@@ -3462,7 +3549,7 @@ that status. [L-12-2] Its `type` is the code's page,
 |---|---|---|
 | 400 | `bad_request`, `key_required` | A malformed query or body, a parameter given twice, a body that is not I-JSON (§ 2.3, § 2.4); a cursor or `since` token the server never gave; a platform missing where one is needed; a message that is blank, holds a control character or has no one recipient (§ 5.9); an app's backup in clear (§ 9.5); a pairing without a device key, on a server that issues only bound tokens (§ 5.4) |
 | 401 | `unauthorized`, `signature_required`, `signature_invalid`, `signature_expired`, `signature_replayed` | No token where one is needed, or an unknown, revoked or expired one (with `WWW-Authenticate: Bearer`); a bound token without a signature (§ 5.4); a signature that does not verify or is not of the form § 5.4 gives; a signature's `created` outside the server's window; a signature's `nonce` seen before |
-| 403 | `forbidden`, `account_frozen`, `agreement_required` | A scope missing; an app's backup sent to a server that takes no new one (§ 9.5); telemetry none of whose uses the server makes (§ 5.10); a frozen account; a pairing without what the server requires, or a device that no longer meets it, with the member `asks` (§ 5.10); a peer's grant missing or not valid (§ 19.4); a permit that a holder does not take, a card its server does not give (§ 27); another device's `installed` (§ 20.4); `auto` from a capped console, another console's pickup (§ 23) |
+| 403 | `forbidden`, `account_frozen`, `agreement_required` | A scope missing; an app's backup sent to a server that takes no new one, or without the parts and version it requires (§ 9.5); telemetry none of whose uses the server makes (§ 5.10); a frozen account; a pairing without what the server requires, or a device that no longer meets it, with the member `asks` (§ 5.10); a peer's grant missing or not valid (§ 19.4); a permit that a holder does not take, a card its server does not give (§ 27); another device's `installed` (§ 20.4); `auto` from a capped console, another console's pickup (§ 23) |
 | 404 | `not_found` | |
 | 405 | `bad_request` | A method the route does not take (with `Allow`) |
 | 409 | `conflict` | An upload's offset that is not the server's (with `Upload-Offset`); a cheat set or an account that exists already (§ 10, § 5.7); an account that cannot be deleted (§ 5.7); a sync write of another generation (§ 20.4); a decision on a request no longer open (§ 11); a `client_id` used for another message (§ 5.9) or for other pickups (§ 23.2); a step a pickup cannot take (§ 23.3); a pass without a place, or with none left (§ 25.4); a card for the `peer` of another device (§ 27.5) |
@@ -3500,6 +3587,7 @@ A client MUST bound what it reads. [L-13-1] A server MUST stay within:
 | A homebrew's `packages` | 16 |
 | A homebrew's `console_packages`, a package's `consoles` | 8 |
 | An app's backup (§ 9.5) | `limits.app_backup_size`, 64 MiB at most |
+| `Lantern-App-Backup-Parts`, `Lantern-App-Version` (§ 9.5) | 32 ids of 32 characters; 64 bytes |
 | A message's `body` (§ 5.9) | `limits.message_size`, 4 KiB at most |
 | A message's `rich`, `actions`, `image` (§ 5.9) | `limits.message_rich` blocks, 64 at most, each 32 items, each 64 runs; 3 buttons, 4 choices, a label 80 bytes, a `url` 512 bytes; `limits.message_image`, 512 KiB at most, 1280 by 720 pixels |
 | `seen` (§ 5.9) | 100 ids |
@@ -3932,7 +4020,7 @@ registry by a pull request with its report.
 signed requests (§ 5.4), homebrew signatures (§ 8.4), a server's icon (§ 4.2), SPKI fingerprints
 (§ 5.3), paths (§ 8.2), `version_code` per profile (Annex A),
 requirements (§ 8.7), an app's `requires` and `includes` (§ 6.1, § 6.3), the consoles a package is made for (§ 6.1, § 8.2), rating caps (§ 5.6), what a client shows of a message (§ 5.9), telemetry (§ 5.10), what slows a download (§ 5.10, § 6.7), a maintenance (§ 4.4), the games left for a console (§ 23), links from a site (§ 24), a line (§ 25), a server's companions (§ 26), permits, proofs, cards and what was withdrawn (§ 27), encrypted backups and recovery
-phrases (§ 9.4), an app's own backups (§ 9.5), grants (§ 19.3) and their sources (§ 19.7), sync's merge rule (§ 20.4), canonical
+phrases (§ 9.4), an app's own backups and reading part of one (§ 9.5), grants (§ 19.3) and their sources (§ 19.7), sync's merge rule (§ 20.4), canonical
 JSON (§ 2.3), the static layout (§ 21.1), chunks and their indexes
 (§ 22) and one file from several servers (§ 22.6), each case with what a reader decides.
 
@@ -6564,6 +6652,12 @@ device's own zone.
 
 ### B.17 An app's own backups
 
+- To let a part be restored alone (§ 9.5), give each part whole entries of
+  their own, compress each entry rather than the whole, and put an index
+  where it can be found from the header or the end, with each entry's SHA-256.
+- Where the server asks what a backup holds, keep it to one box under the
+  switch: "Let Living room shelf see what kinds of data it holds: activity,
+  settings, profiles. Not their content."
 - Say in one screen what goes, where and who can read it: "A copy of your play
   history, encrypted on this console, on Living room shelf. The server cannot
   read it. Without your recovery phrase, nobody can." Then one switch, off.
@@ -7662,3 +7756,12 @@ None. The well-known URI suffixes `lantern` (§ 4.2), `lantern-title` and `lante
     have `agreed`. Advice in Annex B.18 and B.27. Vectors: `vectors/asks.json`.
   - An older client ignores `asks` and the body of a `202`, and cannot pair with a server that requires something. An
     older server gives neither: a client asks once paired, and counts the time from the first `expires`.
+- Next (not numbered yet): what an app's backup holds, when its user says, and restoring a part of one. Additions
+  only: `schema` stays 1, and no route is new.
+  - `limits.app_backup_parts` (`optional`, `proposed`, `required`) and, where the user agreed, the headers
+    `Lantern-App-Backup-Parts` and `Lantern-App-Version`, kept as the entry's `parts` and `app_version`
+    (`L-9.5-26` to `L-9.5-37`). `L-9.5-3` allows them, and them alone. Absent, a server takes none of it.
+  - A client may read the header, some chunks and the last one by ranges, and restore a part (`L-9.5-24`,
+    `L-9.5-25`). The scheme `lantern-app-e2e-1` is unchanged. Vectors: `partial` in `vectors/app-backups.json`.
+  - An older client sends neither header, and gets `403` from a server that requires them. An older server ignores
+    them and keeps none.

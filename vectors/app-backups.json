@@ -2,7 +2,7 @@
  "schema": 1,
  "about": "Lantern test vectors (https://lantern.boreale.dev/spec/). Fictional keys, tokens and names; MIT.",
  "vectors": "app-backups",
- "description": "An app's own backups, scheme lantern-app-e2e-1 (SPEC.md § 9.5): the wrapping key each homebrew's id gives (HKDF-SHA-256, empty salt, 32 bytes), with the key id, which is § 9.4's; backups made with the file key and wrap nonce given (content in hex, or of the size given, byte i being i % 251), each chunk's tag; then bytes a reader refuses, made from the first backup by the operation said. The primitives, the recovery phrases and the QR texts are those of encrypted-saves.json. Fictional keys; hex.",
+ "description": "An app's own backups, scheme lantern-app-e2e-1 (SPEC.md § 9.5): the wrapping key each homebrew's id gives (HKDF-SHA-256, empty salt, 32 bytes), with the key id, which is § 9.4's; backups made with the file key and wrap nonce given (content in hex, or of the size given, byte i being i % 251), each chunk's tag; then bytes a reader refuses, made from the first backup by the operation said. The primitives, the recovery phrases and the QR texts are those of encrypted-saves.json. Fictional keys; hex. partial: a backup read in part (the header and the chunks of the ranges given, first and last byte, size being what the entry says), and whether it opens, with each chunk's SHA-256; a case that does not open is, said shorter or longer, the same file, or, for a chunk given for another, has the last chunk's bytes at the first's place, padded with zeros.",
  "magic": "LTNAPP01",
  "chunk": 65536,
  "header": 88,
@@ -149,6 +149,95 @@
    "save_key": "392a8c10ab886703b2eae2d48b383195341285689a82579912dd225398671a31",
    "homebrew": "org.example.frostline",
    "data": "7b22736368656d61223a312c226d616465223a22323032362d31322d32325431393a33303a30305a222c22636f6e736f6c65223a224c6976696e6720726f6f6d20537769746368222c22656e7472696573223a5b5d7d",
+   "opens": false
+  }
+ ],
+ "partial": [
+  {
+   "name": "The last chunk alone",
+   "backup": "Two chunks: 65,536 and 100 bytes",
+   "size": 65756,
+   "ranges": {
+    "1": [
+     65640,
+     65755
+    ]
+   },
+   "opens": true,
+   "sha256": {
+    "1": "2f15f18ccf305e4cb9e98604257705ec2d5b2c53b1f8737c5c122860c5cf04a8"
+   }
+  },
+  {
+   "name": "Both chunks",
+   "backup": "Two chunks: 65,536 and 100 bytes",
+   "size": 65756,
+   "ranges": {
+    "0": [
+     88,
+     65639
+    ],
+    "1": [
+     65640,
+     65755
+    ]
+   },
+   "opens": true,
+   "sha256": {
+    "0": "4b640d85ab3ba30fd02c9fc9db4a8928f416322ad27022ea58a65aaee68a4df2",
+    "1": "2f15f18ccf305e4cb9e98604257705ec2d5b2c53b1f8737c5c122860c5cf04a8"
+   }
+  },
+  {
+   "name": "The last chunk not read",
+   "backup": "Two chunks: 65,536 and 100 bytes",
+   "size": 65756,
+   "ranges": {
+    "0": [
+     88,
+     65639
+    ]
+   },
+   "opens": false
+  },
+  {
+   "name": "Said shorter, at a chunk's end",
+   "backup": "Two chunks: 65,536 and 100 bytes",
+   "size": 65640,
+   "ranges": {
+    "0": [
+     88,
+     65639
+    ]
+   },
+   "opens": false
+  },
+  {
+   "name": "Said longer",
+   "backup": "Two chunks: 65,536 and 100 bytes",
+   "size": 65776,
+   "ranges": {
+    "1": [
+     65640,
+     65775
+    ]
+   },
+   "opens": false
+  },
+  {
+   "name": "A chunk given for another",
+   "backup": "Two chunks: 65,536 and 100 bytes",
+   "size": 65756,
+   "ranges": {
+    "0": [
+     88,
+     65639
+    ],
+    "1": [
+     65640,
+     65755
+    ]
+   },
    "opens": false
   }
  ]
