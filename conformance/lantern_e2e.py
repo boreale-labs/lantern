@@ -27,6 +27,7 @@ uses its system's or libsodium's XChaCha20-Poly1305.
 import hashlib
 import hmac
 import json
+import re
 import struct
 
 SCHEME = "lantern-save-e2e-1"
@@ -330,6 +331,18 @@ def read_block(save_key, entry, data):
     if block.get("sha256") != entry.get("sha256") or block.get("parents") != entry.get("parents"):
         return None
     return block
+
+
+def copy_of(block):
+    """The copy a sealed block names and the copies it was made from (SPEC.md § 9.6): (id or None, list or None).
+    A field of another form is absent, and the rest of the block stays read."""
+    def is_id(value):
+        return isinstance(value, str) and re.fullmatch("[0-9a-f]{32}", value) is not None
+
+    copy, parents = block.get("copy"), block.get("copy_parents")
+    if not (isinstance(parents, list) and len(parents) <= 8 and all(map(is_id, parents))):
+        parents = None
+    return copy if is_id(copy) else None, parents
 
 
 def content_sha256(files):

@@ -686,7 +686,7 @@ class SaveLineage(Live):
         return self.call("/api/lantern/v1/saves?platform=switch&title_id=0100ABCD00010000")[2]["saves"]
 
     def test_vectors(self):
-        """L-9.6-7: blocks read or ignored, what a save holds and what a client concludes, as the vectors give."""
+        """L-9.6-7, L-9.6-13: blocks read or ignored, the copy they name, what a save holds and what a client concludes, as the vectors give."""
         v = vector("save-lineage")
         key, entry = bytes.fromhex(v["save_key"]), v["sealed"]["entry"]
         block = e2e.read_block(key, entry, base64.b64decode(v["sealed"]["sealed"]))
@@ -698,6 +698,10 @@ class SaveLineage(Live):
             self.assertEqual(e2e.content_sha256(files), case["content_sha256"], case["name"])
         for case in v["cases"]:
             self.assertEqual(e2e.conclude(case["backups"], case["base"]), (case["concludes"], case["of"]), case["name"])
+        for case in v["copies"]:
+            block = e2e.read_block(key, entry, base64.b64decode(case["sealed"]))
+            self.assertEqual(block, json.loads(case["block"]), case["name"])
+            self.assertEqual(e2e.copy_of(block), (case["copy"], case["copy_parents"]), case["name"])
 
     def test_headers(self):
         """L-9.6-1, L-9.6-2: the headers of one request; none is an empty list; another form is refused."""

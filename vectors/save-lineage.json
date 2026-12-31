@@ -2,7 +2,7 @@
  "schema": 1,
  "about": "Lantern test vectors (https://lantern.boreale.dev/spec/). Fictional keys, tokens and names; MIT.",
  "vectors": "save-lineage",
- "description": "Saves between consoles (SPEC.md § 9.6). contents: the digest of a save's files (bytes in hex). sealed: a block of scheme lantern-save-seal-1 made with the key, file key and wrap nonce given, for the entry given; refused: blocks a reader ignores for the entry given (Base64). cases: what a client concludes of one person's backups, newest first, given its base: same, newer (of: the newer save_id) or ask (of: the heads). Fictional keys and names.",
+ "description": "Saves between consoles (SPEC.md § 9.6). contents: the digest of a save's files (bytes in hex). sealed: a block of scheme lantern-save-seal-1 made with the key, file key and wrap nonce given, for the entry given; refused: blocks a reader ignores for the entry given (Base64). cases: what a client concludes of one person's backups, newest first, given its base: same, newer (of: the newer save_id) or ask (of: the heads). copies: blocks for sealed.entry, under the same keys, and the copy and copy_parents a reader takes from each, null when absent. Fictional keys and names.",
  "save_key": "392a8c10ab886703b2eae2d48b383195341285689a82579912dd225398671a31",
  "contents": [
   {
@@ -256,6 +256,40 @@
     "s_2",
     "s_1"
    ]
+  }
+ ],
+ "copies": [
+  {
+   "name": "A copy and the one it was made from",
+   "block": "{\"schema\":1,\"sha256\":\"115cf9b77df5e87d680c88ab2f8bd877028f95793199971884b62ec6f106dda2\",\"parents\":[\"s_03\"],\"person\":\"5f0c9a1e7b3d4c2a8e6f1b9d0a4c7e35\",\"name\":\"Lea\",\"content_sha256\":\"da7cb029e2b2b2bdd40e0babc6efca7328a67a6c06e1e14c45f9afdc821a34f3\",\"copy\":\"9b1e4c07d2a85f36e0b7c1d94a6f2e58\",\"copy_parents\":[\"c04d8a1f6e3b297d5a0c8f4b1e7d2a96\"]}",
+   "sealed": "TFROU0VBTDEV1lz7qGobzsjJysvMzc7P0NHS09TV1tfY2drb3N3e38mxsUkBuNA7dA3EWsD+a3l0C2IviBqaeMvJtHr6gwB9WKFVr/p4n4zQe4Fz4xyDhewmF88SUV3kfEMCAULelBesgVGRGGsA47fRBMmqZo1Mmt1rpuzpFYUL5AarrReBwU1O6p2Feabx2oe8ACHIizub/px+2byF98BsKYz6augVcnjGz6cKW3ytt1l/+R3MZrPPJhwMVYY6segDzCrg6TzWnskNDMB0m/ivHQ7lydr54CSt6cHA9mE2YS1h9qH2LzMhb61iMyOdwK3xtCYRZrw333P50dtvoK5vfPHIveFjcehsMs9ZglLm1cawtJVTLdv238Nvco4dRoM69VMAugx53B05KrR4RPbXeDkKUENz8BZA5FLCC3s0bxTVK/YtIfWKZbgiladS2y2wBaNx1B1Wzm+TGI5ehFY1ff4kjOrQI9nLlLwhWBI9KEUrobzVy/wMMqm5FefGxwzEtOFA/vexD9TdwFPc4CT8eNAhD8OwnHFeb4UdHfFzau2dAVvZaZESi9c22qemjyy9/KAA0Ab2H7RlXuI=",
+   "copy": "9b1e4c07d2a85f36e0b7c1d94a6f2e58",
+   "copy_parents": [
+    "c04d8a1f6e3b297d5a0c8f4b1e7d2a96"
+   ]
+  },
+  {
+   "name": "A field added later is ignored",
+   "block": "{\"schema\":1,\"sha256\":\"115cf9b77df5e87d680c88ab2f8bd877028f95793199971884b62ec6f106dda2\",\"parents\":[\"s_03\"],\"person\":\"5f0c9a1e7b3d4c2a8e6f1b9d0a4c7e35\",\"name\":\"Lea\",\"content_sha256\":\"da7cb029e2b2b2bdd40e0babc6efca7328a67a6c06e1e14c45f9afdc821a34f3\",\"copy\":\"9b1e4c07d2a85f36e0b7c1d94a6f2e58\",\"copy_parents\":[],\"later\":1}",
+   "sealed": "TFROU0VBTDEV1lz7qGobzsjJysvMzc7P0NHS09TV1tfY2drb3N3e38mxsUkBuNA7dA3EWsD+a3l0C2IviBqaeMvJtHr6gwB9WKFVr/p4n4zQe4Fz4xyDhewmF88SUV3kfEMCAULelBesgVGRGGsA47fRBMmqZo1Mmt1rpuzpFYUL5AarrReBwU1O6p2Feabx2oe8ACHIizub/px+2byF98BsKYz6augVcnjGz6cKW3ytt1l/+R3MZrPPJhwMVYY6segDzCrg6TzWnskNDMB0m/ivHQ7lydr54CSt6cHA9mE2YS1h9qH2LzMhb61iMyOdwK3xtCYRZrw333P50dtvoK5vfPHIveFjcehsMs9ZglLm1cawtJVTLdv238Nvco4dRoM69VMAugx53B05KrR4RPbXeDkKUENz8BZA5FLCC3s0bxTVK/YtIfWKZbgiladS2y2wBaNx1B1Wzm+TGI5ehFY1ff4kjOrQI9nLlLwhWBI9KEUrobzVy/wMMqm5FefGxwzEtOFA/vexD6uS0gvZrCC/PNx1Qe43ualv2VOp8Jii+rlwh0A=",
+   "copy": "9b1e4c07d2a85f36e0b7c1d94a6f2e58",
+   "copy_parents": []
+  },
+  {
+   "name": "An identifier of another form is absent",
+   "block": "{\"schema\":1,\"sha256\":\"115cf9b77df5e87d680c88ab2f8bd877028f95793199971884b62ec6f106dda2\",\"parents\":[\"s_03\"],\"person\":\"5f0c9a1e7b3d4c2a8e6f1b9d0a4c7e35\",\"name\":\"Lea\",\"content_sha256\":\"da7cb029e2b2b2bdd40e0babc6efca7328a67a6c06e1e14c45f9afdc821a34f3\",\"copy\":\"9B1E4C07D2A85F36E0B7C1D94A6F2E58\",\"copy_parents\":[\"c04d8a1f6e3b297d5a0c8f4b1e7d2a96\"]}",
+   "sealed": "TFROU0VBTDEV1lz7qGobzsjJysvMzc7P0NHS09TV1tfY2drb3N3e38mxsUkBuNA7dA3EWsD+a3l0C2IviBqaeMvJtHr6gwB9WKFVr/p4n4zQe4Fz4xyDhewmF88SUV3kfEMCAULelBesgVGRGGsA47fRBMmqZo1Mmt1rpuzpFYUL5AarrReBwU1O6p2Feabx2oe8ACHIizub/px+2byF98BsKYz6augVcnjGz6cKW3ytt1l/+R3MZrPPJhwMVYY6segDzCrg6TzWnskNDMB0m/ivHQ7lydr54CSt6cHA9mE2YS1h9qH2LzMhb61iMyOdwK3xtCYRZrw333P50dtvoK5vfPHIveFjcehsMs9ZglLm1cawtJVTLdv238Nvco4dRoM69VMAugx53B05KrR4RPbXeDkKUENz8BZA5FLCC3s0bxTVK/YtIfWKZbgiladS2y2wBaNx1B1W7m+zGK5ehHY1Xf4krOrQA9nrlJwheBI9CEULoZzVy/wMMqm5FefGxwzEtOFA/vexD9TdwFPc4CT8eNAhD8OwnHFeb4UdHfFzau2dAVvZaZESi9c22jrt/VdAOUtiLaXq2MoRruE=",
+   "copy": null,
+   "copy_parents": [
+    "c04d8a1f6e3b297d5a0c8f4b1e7d2a96"
+   ]
+  },
+  {
+   "name": "A line of another form is absent",
+   "block": "{\"schema\":1,\"sha256\":\"115cf9b77df5e87d680c88ab2f8bd877028f95793199971884b62ec6f106dda2\",\"parents\":[\"s_03\"],\"person\":\"5f0c9a1e7b3d4c2a8e6f1b9d0a4c7e35\",\"name\":\"Lea\",\"content_sha256\":\"da7cb029e2b2b2bdd40e0babc6efca7328a67a6c06e1e14c45f9afdc821a34f3\",\"copy\":\"9b1e4c07d2a85f36e0b7c1d94a6f2e58\",\"copy_parents\":[\"c04d8a1f6e3b297d5a0c8f4b1e7d2a96\",7]}",
+   "sealed": "TFROU0VBTDEV1lz7qGobzsjJysvMzc7P0NHS09TV1tfY2drb3N3e38mxsUkBuNA7dA3EWsD+a3l0C2IviBqaeMvJtHr6gwB9WKFVr/p4n4zQe4Fz4xyDhewmF88SUV3kfEMCAULelBesgVGRGGsA47fRBMmqZo1Mmt1rpuzpFYUL5AarrReBwU1O6p2Feabx2oe8ACHIizub/px+2byF98BsKYz6augVcnjGz6cKW3ytt1l/+R3MZrPPJhwMVYY6segDzCrg6TzWnskNDMB0m/ivHQ7lydr54CSt6cHA9mE2YS1h9qH2LzMhb61iMyOdwK3xtCYRZrw333P50dtvoK5vfPHIveFjcehsMs9ZglLm1cawtJVTLdv238Nvco4dRoM69VMAugx53B05KrR4RPbXeDkKUENz8BZA5FLCC3s0bxTVK/YtIfWKZbgiladS2y2wBaNx1B1Wzm+TGI5ehFY1ff4kjOrQI9nLlLwhWBI9KEUrobzVy/wMMqm5FefGxwzEtOFA/vexD9TdwFPc4CT8eNAhD8OwnHFeb4UdHfFzau2dAVvZaZESi9dHkFB7d1C+yCAMLN010bTAHlY4sw==",
+   "copy": "9b1e4c07d2a85f36e0b7c1d94a6f2e58",
+   "copy_parents": null
   }
  ]
 }

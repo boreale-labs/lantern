@@ -422,6 +422,9 @@ CLIENT_RULES = [
     ("9.6", ["L-9.6-5"], "An account full of save backups gets 413 and loses none (filling it takes too much to send)"),
     ("9.6", ["L-9.6-6", "L-9.6-7"],
      "A person's identifier is drawn at random; a sealed block that does not match its backup is ignored"),
+    ("9.6", ["L-9.6-11", "L-9.6-12", "L-9.6-13", "L-9.6-14"],
+     "A copy keeps the identifier drawn for it and names the copies it was made from, in a block that stays within "
+     "its size; an ill-formed one does not cost the rest of the block"),
     ("9.6", ["L-9.6-8", "L-9.6-9", "L-9.6-10"],
      "A save is written into a console only when its user asks; a choice is shown, and the backup after it names "
      "the heads"),
