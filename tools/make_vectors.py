@@ -1836,6 +1836,30 @@ def asks_vectors():
          reads, ["system", "view"]),
     )
     pairings = [{"name": n, "asks": a, "reads": r, "answer": w, **client.pairing_plan(a, r, w)} for n, a, r, w in cases]
+    asked_services = {"required": ["app_backups"], "proposed": ["saves"]}
+    both = ["app_backups", "saves", "messages"]        # an app that has them
+    services = [{"name": n, "asks": a, "offers": o, "answer": w, **client.services_plan(a, o, w)} for n, a, o, w in (
+        ("No service named: each is optional", {"telemetry": asked}, both, None),
+        ("Only proposed: the client asks for its code", {"services": {"required": [], "proposed": ["saves"]}}, both, None),
+        ("Required, no answer yet: the screen first, no code", {"services": asked_services}, both, None),
+        ("Accepted: what is required goes in agreed_services, nothing else", {"services": asked_services}, both,
+         ["app_backups", "saves"]),
+        ("Refused: no code is asked for", {"services": asked_services}, both, ["saves"]),
+        ("A required service that the app does not offer is no refusal", {"services": asked_services}, ["saves"], None),
+        ("A required service of a later version: the app is older", {"services": {"required": ["wishes"], "proposed": []}},
+         both, None),
+        ("A required service that admits no requirement: the app is older",
+         {"services": {"required": ["messages"], "proposed": []}}, both, ["messages"]),
+        ("A proposed service of a later version is skipped", {"services": {"required": [], "proposed": ["wishes"]}},
+         both, None))]
+    service_requests = [{"name": n, "required": q, "scopes": sc, "agreed_services": a,
+                         "lacks": telemetry.services_lacking(q, sc, a),
+                         "status": 403 if telemetry.services_lacking(q, sc, a) else 200} for n, q, sc, a in (
+        ("All of it", ["app_backups"], ["library", "app_backups"], ["app_backups"]),
+        ("Without it", ["app_backups"], ["library", "app_backups"], []),
+        ("No agreed_services at all, as an older client sends", ["app_backups", "saves"], ["library", "saves"], None),
+        ("Its scope is not asked: not refused", ["app_backups"], ["library", "saves"], None),
+        ("Nothing is required, nothing is sent", [], ["library", "saves"], None))]
     required = ["system", "view", "history"]
     requests = [{"name": n, "required": q, "agreed": a, "lacks": telemetry.lacking(q, a),
                  "status": 403 if telemetry.lacking(q, a) else 200} for n, q, a in (
@@ -1887,12 +1911,15 @@ def asks_vectors():
                "whether it asks for a code (`pair`), what it sends in `agreed` (null: nothing), and `why` it never will "
                "(`older`: the server requires a choice that this version does not know; `refused`). `requests`: the "
                "required uses that a pairing request's `agreed` `lacks`, and the status of its answer: 403 is the code "
-               "`agreement_required`; a section never lacks. `devices`: whether a device `meets` what is `required`, by "
+               "`agreement_required`; a section never lacks. `services`: likewise for `asks.services` (§ 5.12), from the "
+               "services that the app `offers` and its user's `answer`, with what it sends in `agreed_services`. "
+               "`service_requests`: the required services that a pairing request with these `scopes` and "
+               "`agreed_services` `lacks`, and the status of its answer. `devices`: whether a device `meets` what is `required`, by "
                "the entries that it sent last (their uses in effect, their sections refused and stopped), and whether a "
                "server may hold it (`held`) at `now`, paired at `paired`, with the handshake's `held_from` (null: "
                "none) and a token that has the scope `account` or not. `polls`: what a client shows from a poll's "
                "status, its body (null: none) and the seconds left by its own count, `counted`: `state` and `left` (null once "
-               "it is over).", pairings=pairings, requests=requests, devices=devices, polls=polls)
+               "it is over).", pairings=pairings, requests=requests, services=services, service_requests=service_requests, devices=devices, polls=polls)
 
 
 def transfer_vectors():

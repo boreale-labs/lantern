@@ -289,6 +289,28 @@ def held(required, entries, paired, now, held_from=None, account=True):
     return bool(entries) or now - paired >= GRACE
 
 
+# --- Services (SPEC.md § 5.12) ---------------------------------------------
+
+REQUIRABLE = ("app_backups", "saves")       # the services that may be proposed or required in asks.services
+
+
+def services_chosen(required, proposed, offered):
+    """(`required`, `proposed`) as `asks.services` gives them; ValueError when the owner's choices do not stand: a
+    service that admits no level or is not offered (with new ones taken), or one in both (L-5.12-1)."""
+    required, proposed = list(required), list(proposed)
+    if not set(required) | set(proposed) <= set(offered) & set(REQUIRABLE):
+        raise ValueError("a service that the server does not offer, or that admits no level")
+    if set(required) & set(proposed):
+        raise ValueError("a service both required and proposed")
+    return [s for s in REQUIRABLE if s in required], [s for s in REQUIRABLE if s in proposed]
+
+
+def services_lacking(required, scopes, agreed):
+    """The required services whose scope a pairing request asks and its `agreed_services` lacks (L-5.12-9)."""
+    agreed = agreed if isinstance(agreed, list) else []
+    return [s for s in required if s in scopes and s not in agreed]
+
+
 # --- Rankings -------------------------------------------------------------
 
 def week_of(day):

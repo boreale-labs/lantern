@@ -587,14 +587,15 @@ without a token. [L-4.2-1]
   (§ 5.9); with `app_backups`,
   `app_backup_size`, `app_backups_kept` and, where it takes no new one,
   `app_backups_new` at `false` and, where it asks what they hold,
-  `app_backup_parts` (§ 9.5); with `telemetry`, `telemetry_size`,
+  `app_backup_parts` (§ 9.5); with `saves`, where it takes no new one,
+  `saves_new` at `false` (§ 9.1); with `telemetry`, `telemetry_size`,
   `telemetry_days` and, where a history has an end, `telemetry_history_days`,
   and with the use `rankings`, `rankings_accounts` (§ 5.10); with `pickups`,
   `pickup_days`, `pickups_per_console` and `pickups_per_account` (§ 23.3).
 - `telemetry`, with the family `telemetry`: the sections the server wants, and
   what it does with them (§ 5.10).
 - `asks`, optional: what the server proposes to every device, and what it
-  requires of it before it pairs (§ 5.10). It MUST be the same for every
+  requires of it before it pairs (§ 5.10, § 5.12). It MUST be the same for every
   caller, with or without a token. [L-4.2-19]
 - `peers`, with the family `peers`: the public key of the server's grants
   and their lifetime (§ 19.3). `offline`, with the family `offline`: how long a
@@ -817,8 +818,9 @@ public one MAY, for what it gives beyond anonymous calls.
    is the device's public key (§ 5.4); `invitation`, a code of an
    invitation (§ 5.5); `app`, the client's own name and version,
    `{"name":"ExampleShelf", "version":"2.7.0"}`; `agreed`, what its user
-   agreed to of what the server requires (§ 5.10). The last four are
-   optional.
+   agreed to of what the server requires (§ 5.10); `agreed_services`, the
+   services its server requires that they agreed to (§ 5.12). The last five
+   are optional.
 2. The device shows the code, the address `verify`, and the short
    fingerprint of the server's key (§ 5.3). The user opens `verify` on
    another device, signs in there by the server's own means, enters the
@@ -1172,7 +1174,7 @@ with `cursor` and `page_size`.
 | `DELETE <base>/v1/admin/users/{name}?confirm=<name>` | Deletes the account → `204`: its devices, invitations and waiting pairings, its save backups, its apps' backups, requests, sync data, activity, messages, telemetry and pickups. |
 | `GET <base>/v1/admin/devices?user=` | The devices, one token each: `{"id":"d_…", "user":"lea", "device":"Lea's Switch", "scopes":[…], "created":"…", "bound":true, "key":"<short fingerprint>", "rating_cap":{…}, "invitation":"i_…", "expires":"…"}`, and, when the server knows them, `app` (§ 5.2) and `last_used` (§ 5.8). |
 | `DELETE <base>/v1/admin/devices/{id}` | Revokes the device's token → `204`. |
-| `GET <base>/v1/admin/pairings` | The pairings waiting for approval: `{"id":"pr_…", "code":"KQ4M-7TXD", "device":"Lea's Switch", "scopes":[…], "key":"<short fingerprint>", "created":"…", "expires":"…"}`, and `app` and `agreed` (§ 5.10) when the device gave them. |
+| `GET <base>/v1/admin/pairings` | The pairings waiting for approval: `{"id":"pr_…", "code":"KQ4M-7TXD", "device":"Lea's Switch", "scopes":[…], "key":"<short fingerprint>", "created":"…", "expires":"…"}`, and `app`, `agreed` (§ 5.10) and `agreed_services` (§ 5.12) when the device gave them. |
 | `POST <base>/v1/admin/pairings/{id}` | `{"schema":1, "decision":"approve", "user":"lea", "scopes":["library"], "rating_cap":{"age":12}}` → `204`; `"decision":"refuse"` → `204`, and the device's poll gets `410`. |
 | `GET <base>/v1/admin/invitations` | The invitations that can still be redeemed (§ 5.5). |
 | `POST <base>/v1/admin/invitations` | `{"schema":1, "user":"sam", "scopes":["library"], "expires":"2026-11-06T18:00:00Z", "devices":2, "rating_cap":{"age":12}, "note":"…"}` → `201` the invitation, with its `code` and `link`. |
@@ -2284,6 +2286,87 @@ Lifting a suspension gives back what the token had, and no more: the client
 reads the handshake again. A server MUST erase `suspension`, its reason
 with it, when it lifts it. [L-5.11-13]
 
+### 5.12 Services
+
+A **service** is a family that a server's owner offers beside the catalogue,
+and that the user of an app turns on and off, server by server: what a
+console keeps on the server or tells it, and what the server tells the
+person. The catalogue (library, titles, homebrew, requests, the line) is not
+one. A service bears its family's name:
+
+| Service | Turned on by its user | Levels a server may set | Closed to new ones |
+|---|---|---|---|
+| `app_backups` (§ 9.5) | before the first backup (`L-9.5-12`) | optional, proposed, required | `limits.app_backups_new` |
+| `saves` (§ 9) | before the app sends its first save | optional, proposed, required | `limits.saves_new` |
+| `telemetry` (§ 5.10) | by the agreement (`L-5.10-6`) | those of its choices, in `asks.telemetry`: it is never named in `asks.services` | empty `uses` (`L-5.10-5`) |
+| `messages` (§ 5.9) | on from pairing; its user may turn it off | optional | |
+
+A later version adds services, each with its levels. A server has each one at
+one **level**, the same for every account:
+
+| Level | How it is said | What it means |
+|---|---|---|
+| disabled | the family at 0 (§ 4.2) | not offered; a right that an account lacks does the same to it alone |
+| optional | in neither list below | as every service was before this section |
+| proposed | in `asks.services.proposed` | the app may show it as chosen, saying that the server proposes it |
+| required | in `asks.services.required` | a device that offers it does not pair without it |
+
+```json
+"asks": {"services": {"required": ["app_backups"], "proposed": ["saves"]}}
+```
+
+- A server MUST NOT name a service in `required` or `proposed` unless its
+  owner set it so, it offers it and takes new ones, and the table admits that
+  level for it; none is in both. [L-5.12-1] A server SHOULD let its owner
+  turn each service off and set its level. [L-5.12-2]
+
+**What a client does.** An app offers a service when it has it and asks for
+its scope (§ 5.2).
+
+- A client MUST NOT start sending for `saves` or `app_backups` before an act
+  of its user for that server, whether the service is proposed or required.
+  [L-5.12-3]
+- It MUST let its user turn each service off as easily as they turned it on,
+  for that server alone, the others going on. [L-5.12-4] An agreement is for
+  one server, one app and one service: agreeing to one MUST NOT be taken for
+  another. [L-5.12-5]
+- **Proposed.** It may show the line of a proposed service as made, saying
+  that the server proposes it; the act that closes the screen turns it on,
+  and refusing is as easy. A client skips a name in `proposed` that it does
+  not know.
+- **Required, before pairing.** A client that reads in `required` a service
+  it offers MUST ask its user before it asks for a code, on a screen that
+  names the server and says that to refuse is not to use it. [L-5.12-6] When
+  they refuse, it MUST NOT ask for a code. [L-5.12-13] One screen may ask this and
+  what § 5.10 requires. A required service that the app does not offer is not
+  asked and is no refusal. A client that reads in `required` a name that it
+  does not know, or one that admits no requirement in the table it knows,
+  MUST NOT pair, and says that the app is older than what this server asks.
+  [L-5.12-7]
+- `agreed_services`, in the pairing request (§ 5.2): the required services
+  that its user agreed to. A client MUST send it only to a server that
+  requires a service it offers, and only after that act. [L-5.12-8] A server
+  MUST answer `403` `agreement_required`, with `asks`, and give no code, to a
+  pairing request whose `scopes` name a required service that its
+  `agreed_services` lacks, an invitation's too. [L-5.12-9] Its approval page
+  shows `agreed_services` to whoever approves.
+- **A requirement is for pairing.** A server cannot tell what a console has
+  turned on, and MUST NOT hold a paired device for a service (as § 5.10 holds
+  one for telemetry). [L-5.12-10] To a device paired before a service became
+  required, it is a proposed one.
+- **Stopping what is required.** A client whose user turns off a service that
+  they agreed to at pairing, and that the server still requires, MUST say
+  first that this server requires it and that the app will no longer use the
+  server. [L-5.12-11] Once it is off, it MUST call nothing of that server but
+  the handshake, § 5.8, § 5.10 and the routes that erase what the service
+  kept, until they turn it on again. [L-5.12-12]
+
+An older client reads `asks.services` as a later member (`L-5.10-71`): it
+pairs with a server that only proposes, and not with one that requires a
+service; one that reads no `asks` at all gets `403` when it asks for a
+required service's scope. An older server names no service: each one is
+optional. Test vectors: `services` in `vectors/asks.json`.
+
 ## 6. Library (feature `library`)
 
 ### 6.1 App
@@ -3168,6 +3251,14 @@ order of the titles is the server's), where a save is: [L-9.1-1]
 
 Every route that writes a save needs a platform (§ 4.3).
 
+**Closed to new ones.** An owner who no longer wants new saves can close the
+family instead of turning it off, so that people keep those they have: it
+stays above 0, and `limits.saves_new` is `false` (absent, it is `true`). A
+server that says `false` MUST answer `403` `forbidden` to a save sent, in one
+request or by opening an upload, and still list, give and erase those it has.
+[L-9.1-4] A client MUST NOT send one there; it says that the server takes no
+more. [L-9.1-5]
+
 ### 9.2 In one request
 
 For a save of at most `limits.save_body` bytes:
@@ -3795,7 +3886,7 @@ that status. [L-12-2] Its `type` is the code's page,
 |---|---|---|
 | 400 | `bad_request`, `key_required` | A malformed query or body, a parameter given twice, a body that is not I-JSON (§ 2.3, § 2.4); a cursor or `since` token the server never gave; a platform missing where one is needed; a message that is blank, holds a control character or has no one recipient (§ 5.9); an app's backup in clear (§ 9.5); a pairing without a device key, on a server that issues only bound tokens (§ 5.4) |
 | 401 | `unauthorized`, `signature_required`, `signature_invalid`, `signature_expired`, `signature_replayed` | No token where one is needed, or an unknown, revoked or expired one (with `WWW-Authenticate: Bearer`); a bound token without a signature (§ 5.4); a signature that does not verify or is not of the form § 5.4 gives; a signature's `created` outside the server's window; a signature's `nonce` seen before |
-| 403 | `forbidden`, `account_frozen`, `agreement_required`, `https_required` | A plain HTTP request that the server does not take (§ 2.6); a scope missing; an app's backup sent to a server that takes no new one, or without the parts and version it requires (§ 9.5); telemetry none of whose uses the server makes (§ 5.10); a frozen account; a pairing without what the server requires, or a device that no longer meets it, with the member `asks` (§ 5.10); a peer's grant missing or not valid (§ 19.4); a permit that a holder does not take, a card its server does not give (§ 27); another device's `installed` (§ 20.4); `auto` from a capped console, another console's pickup (§ 23) |
+| 403 | `forbidden`, `account_frozen`, `agreement_required`, `https_required` | A plain HTTP request that the server does not take (§ 2.6); a scope missing; an app's backup or a save sent to a server that takes no new one, a backup without the parts and version it requires (§ 9.5); telemetry none of whose uses the server makes (§ 5.10); a frozen account; a pairing without what the server requires, or a device that no longer meets it, with the member `asks` (§ 5.10, § 5.12); a peer's grant missing or not valid (§ 19.4); a permit that a holder does not take, a card its server does not give (§ 27); another device's `installed` (§ 20.4); `auto` from a capped console, another console's pickup (§ 23) |
 | 404 | `not_found` | |
 | 405 | `bad_request` | A method the route does not take (with `Allow`) |
 | 409 | `conflict` | An upload's offset that is not the server's (with `Upload-Offset`); a cheat set or an account that exists already (§ 10, § 5.7); an account that cannot be deleted (§ 5.7); a sync write of another generation (§ 20.4); a decision on a request no longer open (§ 11); a `client_id` used for another message (§ 5.9) or for other pickups (§ 23.2); a step a pickup cannot take (§ 23.3); a pass without a place, or with none left (§ 25.4); a card for the `peer` of another device (§ 27.5) |
@@ -7167,6 +7258,13 @@ device's own zone.
 - On a console whose save the client has never seen, show the choice of
   `L-9.6-9` rather than the newest backup alone.
 
+### B.29 Services
+
+- Show a server's services together, on its page: one line each, among those
+  the app offers and the server has, saying on, off, proposed by this server
+  or required. Each line opens what that service asks and its settings.
+- Show no line for a service the server does not offer.
+
 ## Annex C — The road to 1.0
 
 Not normative: what this text needs before its version 1.0, when `/v1/`
@@ -8059,3 +8157,12 @@ None. The well-known URI suffixes `lantern` (§ 4.2), `lantern-title` and `lante
   - The error code `https_required` (§ 12).
   - `vectors/server-addresses.json`; the suite checks what a server shows of § 2.6, and the reference server has
     `--plain-http-lan`.
+- Next (not numbered yet): services. Additions only: `schema` stays 1, and no route is new.
+  - A new § 5.12: what a service is (`app_backups`, `saves`, `telemetry`, `messages`), its level (disabled,
+    optional, proposed, required) and `asks.services`; `agreed_services` in the pairing request; `403`
+    `agreement_required` without a required one; a paired device is never held for one (`L-5.12-1` to
+    `L-5.12-13`). Advice in Annex B.29. Vectors: `services` in `vectors/asks.json`.
+  - `limits.saves_new`: a server closed to new saves (`L-9.1-4`, `L-9.1-5`).
+  - Every level and setting from before keeps its meaning; a server that names no service leaves each optional.
+    An older client skips what is proposed and does not pair where a service is required. An older server gives
+    neither.

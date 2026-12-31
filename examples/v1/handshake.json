@@ -82,6 +82,7 @@
     "bearer_only": true,
     "skew": 300
   },
+  "asks": {"services": {"required": [], "proposed": ["saves"]}},
   "limits": {
     "page_size": 500,
     "save_body": 8388608,

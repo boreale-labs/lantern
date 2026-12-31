@@ -204,8 +204,8 @@ REQS = {
     "pairing.offered": ["L-5.2-1", "L-4.2-5"], "pairing.code": ["L-5.2-5", "L-5.2-6", "L-5.2-7"],
     "pairing.verify-complete": ["L-5.2-10", "L-5.2-11"], "pairing.verify-page": ["L-5.3-2"],
     "pairing.waiting": ["L-5.2-3"], "pairing.state": ["L-5.2-19"],
-    "handshake.asks": ["L-4.2-19", "L-5.10-65", "L-5.10-66", "L-5.10-68"],
-    "pairing.agreement": ["L-5.10-73", "L-5.10-74"], "pairing.slow-down": ["L-5.2-9"], "pairing.unknown": ["L-5.2-3"],
+    "handshake.asks": ["L-4.2-19", "L-5.10-65", "L-5.10-66", "L-5.10-68", "L-5.12-1"],
+    "pairing.agreement": ["L-5.10-73", "L-5.10-74", "L-5.12-9"], "pairing.slow-down": ["L-5.2-9"], "pairing.unknown": ["L-5.2-3"],
     "pairing.key": ["L-5.4-1", "L-5.4-11", "L-5.4-12", "L-5.4-13", "L-5.4-15"], "pairing.bearer-only": ["L-5.4-1"],
     "apps.first-page": ["L-3.2-5"], "features": ["L-4.2-4", "L-4.2-7", "L-4.2-8"],
     "features.anonymous": ["L-4.2-4", "L-4.2-7"],
@@ -374,6 +374,13 @@ CLIENT_RULES = [
      "code, no code and nothing sent when refused or when the app is older, agreed sent to that server alone"),
     ("5.10", ["L-5.10-79", "L-5.10-80", "L-5.10-81"], "Stopping what is required is said first, then nothing is called but "
      "the handshake, the account and telemetry; each app of a shared token has its own agreement"),
+    ("5.12", ["L-5.12-3", "L-5.12-4", "L-5.12-5"], "A service is turned on by its user, server by server, and off as "
+     "easily; agreeing to one is not agreeing to another"),
+    ("5.12", ["L-5.12-6", "L-5.12-7", "L-5.12-8", "L-5.12-13"], "Where a service is required: asked before the code, no code when "
+     "refused or when the app is older, agreed_services sent to that server alone"),
+    ("5.12", ["L-5.12-11", "L-5.12-12"], "Turning off a required service is said first, then nothing is called but the "
+     "handshake, the account, telemetry and what erases"),
+    ("9.1", ["L-9.1-5"], "No new save is sent to a server closed to them"),
     ("5.2", ["L-5.2-17"], "The user names their device; the name proposed tells two apart, never a hardware identifier"),
     ("5.3", ["L-5.3-1"], "The device shows the short fingerprint of the key it sees, next to the code"),
     ("5.3", ["L-5.3-3", "L-5.3-4"], "The key compared at pairing is pinned; a changed key fails"),
@@ -605,6 +612,8 @@ UNSEEN = {
     "L-5.10-53": "a title in any language that says how many is for people to see", "L-5.10-54": "the suite does not last a week",
     "L-5.10-56": "what its owner turns off is known to them alone", "L-5.10-57": "where a section comes from is seen inside the server",
     "L-9.5-1": "whether a server's owner turned a family on is known to them alone",
+    "L-5.12-2": "what an owner can set is known to them alone", "L-5.12-10": "the suite cannot tell a held device from one that holds nothing",
+    "L-9.1-4": "whether a server's owner closed saves to new ones is for them alone to do",
     "L-9.5-34": "a device of the suite's own is held to nothing it could be refused",
     "L-9.5-36": "what a server erases when its owner asks no more is known to them alone",
     "L-23-1": "what its owner can turn off is known to them alone",
@@ -1714,8 +1723,19 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
         expect(anon.get("asks") == asks, "asks differs without a token: a device reads it before it pairs")
         if asks is None:
             raise Skip("the handshake has no asks: the server proposes and requires nothing")
+        services = asks.get("services")
+        if isinstance(services, dict):
+            required, proposed = services.get("required") or [], services.get("proposed") or []
+            expect(set(required) <= set(client.SERVICES_REQUIRABLE), f"asks.services.required names "
+                   f"{sorted(set(required) - set(client.SERVICES_REQUIRABLE))}, which admits no requirement")
+            expect("telemetry" not in proposed and "messages" not in proposed,
+                   "asks.services.proposed names a service that admits no level there")
+            expect(not set(required) & set(proposed),
+                   f"both required and proposed: {sorted(set(required) & set(proposed))}")
         said = asks.get("telemetry")
         if not isinstance(said, dict):
+            if isinstance(services, dict):
+                return f"services: {len(services.get('required') or [])} required"
             raise Skip("asks has no telemetry")
         offered = said["sections"] + said["uses"]
         for key in ("required", "proposed"):
@@ -1737,9 +1757,20 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
     def c_pairing_agreement(self):
         said = client.asks_read(self.hello.get("asks"))
         uses = [c for c in said["required"] if c in client.TELEMETRY_USES]
-        if not uses:
+        services = ((self.hello.get("asks") or {}).get("services") or {}).get("required") or []
+        services = [s for s in services if s in client.SERVICES_REQUIRABLE]
+        if not uses and not services:
             raise Skip("the server requires nothing")
         bare = PAIRING
+        if services:
+            bare = {**PAIRING, "scopes": sorted(set(PAIRING["scopes"]) | set(services))}
+            r = self.http.request("POST", self.api("/v1/pairing"), auth="none", body={**bare, "agreed": uses})
+            self.expect_problem(r, [403], {"agreement_required"})
+            bare = {**bare, "agreed_services": services}
+            if not uses:
+                r = self.http.request("POST", self.api("/v1/pairing"), auth="none", body=bare)
+                expect(r.status == 200, f"{r} with the required services, expected 200" + problem_detail(r))
+                return "refused without " + ", ".join(services)
         for lacking in ([], uses[1:]):
             r = self.http.request("POST", self.api("/v1/pairing"), auth="none", body={**bare, "agreed": lacking})
             self.expect_problem(r, [403], {"agreement_required"})

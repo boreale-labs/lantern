@@ -210,7 +210,7 @@ paths:
   /v1/pairing:
     post:
       summary: Ask to pair a device, or redeem an invitation (§ 5.2, § 5.5)
-      description: "Without a token. The user approves the code on the server's side (its verify page, verify_complete from a QR code, or an admin app), never on the device. With key, the token is bound to it (§ 5.4); a server that issues only bound tokens answers 400 key_required without one. With invitation, the pairing is approved at once; an unknown, expired, revoked or used up invitation gives 410. With agreed, what its user agreed to of what the server requires (the handshake's asks, § 5.10); a server that requires something answers 403 agreement_required, with asks, to a request that lacks a use it requires."
+      description: "Without a token. The user approves the code on the server's side (its verify page, verify_complete from a QR code, or an admin app), never on the device. With key, the token is bound to it (§ 5.4); a server that issues only bound tokens answers 400 key_required without one. With invitation, the pairing is approved at once; an unknown, expired, revoked or used up invitation gives 410. With agreed, what its user agreed to of what the server requires (the handshake's asks, § 5.10); a server that requires something answers 403 agreement_required, with asks, to a request that lacks a use it requires. With agreed_services, the required services that its user agreed to (asks.services, § 5.12); likewise 403 to a request that asks the scope of a required service and lacks it."
       security: [ {} ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: "schemas/v1/pairing-request.json" } } } }
       responses:
