@@ -4,8 +4,8 @@ Seul le texte anglais fait foi. Pour la mettre à jour : traduire ce qui a
 changé dans SPEC.md depuis `commit`, puis donner ici le nouveau commit et la
 somme SHA-256 de SPEC.md à ce commit (sha256sum SPEC.md).
 language: fr
-commit: cc7b9ba59336810b5b78d5ebb0633074f2ebf5ff
-sha256: fb5d2a4c85abf377c43f8cc7538f0688574e35d87245319d401beda1816b1bac
+commit: 5f3e59f17bdab3fbcffbbba2a5b8267b3e4a3783
+sha256: 26e79f54c4db6f5aa070188d34caff0d76acb1d432973b05a84fb7dbea974caa
 banner: Traduction informative ; seul le texte anglais fait foi.
 english: Lire le texte anglais, qui fait référence
 source: SPEC.fr.md sur GitHub
@@ -592,7 +592,7 @@ sans jeton. [L-4.2-1]
               "peers": 1, "sync": 0, "encrypted_saves": 1, "deltas": 1,
               "account": 1, "messages": 1, "app_backups": 0,
               "telemetry": 0, "pickups": 0, "queue": 1, "offline": 1,
-              "companions": 0},
+              "companions": 0, "groups": 0},
  "pages": ["title"],
  "auth": {"bearer_only": true, "skew": 300},
  "peers": {"key": "<base64 of 32 bytes>", "grant_lifetime": 600},
@@ -623,13 +623,15 @@ sans jeton. [L-4.2-1]
 - `pages`, facultatif : les pages vers lesquelles un site web peut mener, `title` et
   `share` (§ 24). Il MUST être le même pour chaque appelant ; [L-4.2-18] un lecteur
   saute un nom qu'il ne connaît pas.
-- `account.state` : `anonymous` (pas de jeton), `active`, ou `frozen` (le
-  compte existe mais ne peut rien faire ; `motd` dit pourquoi). Sans jeton,
+- `account.state` : `anonymous` (pas de jeton), `active`, ou `frozen` (cet
+  accès est suspendu, § 5.11). Sans jeton,
   la poignée de main MUST répondre `200` avec `account.state` `anonymous`.
   [L-4.2-3]
+- `account.suspension`, facultatif, avec `frozen` seulement : pourquoi l'accès
+  est suspendu et jusqu'à quand (§ 5.11).
 - `account.scopes` : ce que cet appelant peut faire : `library`, `saves`,
   `cheats`, `cheats.write`, `requests`, `admin`, `sync.read`, `sync.write`,
-  `account`, `messages`, `app_backups`, `pickups`. `library` couvre toutes les lectures
+  `account`, `messages`, `app_backups`, `pickups`, `groups`. `library` couvre toutes les lectures
   du catalogue : apps, titres et homebrews. Une version ultérieure ajoute des
   portées : un lecteur MUST ignorer celle qu'il ne connaît pas, dans tout
   document qui en liste, et lire le reste. [L-4.2-10]
@@ -662,12 +664,17 @@ sans jeton. [L-4.2-1]
   `message_actions`, `message_rich`, `message_image` et `message_views`
   (§ 5.9) ; avec `app_backups`, `app_backup_size`, `app_backups_kept` et,
   quand il n'en accepte plus de nouvelle, `app_backups_new` à `false` et,
-  quand il demande ce qu'elles contiennent, `app_backup_parts` (§ 9.5) ; avec `telemetry`, `telemetry_size`, `telemetry_days` et, quand un
+  quand il demande ce qu'elles contiennent, `app_backup_parts` (§ 9.5) ; avec `saves`,
+  quand il n'en accepte plus de nouvelle, `saves_new` à `false` (§ 9.1) ; avec `groups`,
+  quand il n'accepte plus de nouveau membre, `groups_new` à `false` (§ 28) ; avec `telemetry`, `telemetry_size`, `telemetry_days` et, quand un
   historique a une fin, `telemetry_history_days`, et avec l'usage `rankings`,
   `rankings_accounts` (§ 5.10) ; avec `pickups`, `pickup_days`,
   `pickups_per_console` et `pickups_per_account` (§ 23.3).
 - `telemetry`, avec la famille `telemetry` : les sections que veut le serveur,
   et ce qu'il en fait (§ 5.10).
+- `asks`, facultatif : ce que le serveur propose à chaque appareil, et ce qu'il
+  exige de lui avant qu'il s'appaire (§ 5.10, § 5.12). Il MUST être le même pour
+  chaque appelant, avec ou sans jeton. [L-4.2-19]
 - `peers`, avec la famille `peers` : la clé publique des autorisations
   (grants) du serveur et leur durée de vie (§ 19.3). `offline`, avec la famille
   `offline` : combien de temps vaut un laissez-passer, et si les consoles les
@@ -677,7 +684,8 @@ sans jeton. [L-4.2-1]
   `account.state` `anonymous` et toutes les fonctionnalités à 0 sauf
   `pairing` et `signatures`, pour qu'un client puisse afficher le nom du
   serveur et s'appairer. La poignée de main d'un compte gelé a toutes les
-  fonctionnalités à 0 sauf ces deux-là. Un jeton erroné MUST donner `401`
+  fonctionnalités à 0 sauf ces deux-là, et `messages` là où le serveur les garde
+  ouverts (§ 5.11). Un jeton erroné MUST donner `401`
   ici comme ailleurs (§ 5.1) : seule son absence donne ce document.
   [L-4.2-6]
 - Une route d'une famille à 0 MUST répondre `404` (le serveur ne la propose
@@ -879,7 +887,7 @@ Conseils en annexe B.21. Vecteurs de test : `vectors/maintenance.json`.
   `error="invalid_token"` quand un jeton a été envoyé). De même pour un
   `Authorization` d'un autre schéma. [L-5.1-5] Un jeton valide sans la
   portée requise MUST donner `403` `forbidden` ; celui d'un compte gelé,
-  `403` `account_frozen`. [L-5.1-6]
+  `403` `account_frozen`, sauf sur les routes que le § 5.11 laisse ouvertes. [L-5.1-6]
 - Un jeton ne détient jamais une portée que son compte ne détient pas :
   quand les portées d'un compte sont réduites, celles de ses jetons le sont
   aussi.
@@ -901,8 +909,10 @@ MAY le proposer, pour ce qu'il accorde au-delà des appels anonymes.
    "poll":"<base>/v1/pairing/p_…", "interval":5, "expires":600}`. `key`
    est la clé publique de l'appareil (§ 5.4) ; `invitation`, le code d'une
    invitation (§ 5.5) ; `app`, le nom et la version du client lui-même,
-   `{"name":"ExampleShelf", "version":"2.7.0"}`. Les trois derniers sont
-   facultatifs.
+   `{"name":"ExampleShelf", "version":"2.7.0"}` ; `agreed`, ce que son
+   utilisateur a accepté de ce que le serveur exige (§ 5.10) ;
+   `agreed_services`, les services exigés par son serveur qu'il a acceptés
+   (§ 5.12). Les cinq derniers sont facultatifs.
 2. L'appareil affiche le code, l'adresse `verify` et l'empreinte courte de
    la clé du serveur (§ 5.3). L'utilisateur ouvre `verify` sur un autre
    appareil, s'y connecte par les moyens propres du serveur, saisit le code,
@@ -956,6 +966,26 @@ MAY le proposer, pour ce qu'il accorde au-delà des appels anonymes.
   une liste d'appareils. Il ne prouve rien : un serveur MUST NOT accorder ni
   refuser quoi que ce soit à cause de lui. [L-5.2-18]
 
+**Pendant l'attente.** Un appareil qui affiche un code dit où en est
+l'appairage, et combien de temps le code vit encore :
+
+- Un `202` MAY avoir un corps, `{"schema":1, "state":"waiting", "expires":412}` :
+  `state` vaut `waiting` tant que personne n'a donné le code du côté du serveur,
+  puis `seen` pendant qu'on décide ; `expires`, les secondes qui restent au code.
+  Un serveur qui en donne un MUST donner les deux, et n'y dire ni qui a donné le
+  code ni d'où. [L-5.2-19] Un client lit un `202` sans corps, ou avec un `state`
+  qu'il ne connaît pas, comme `waiting` : une version ultérieure ajoute des
+  états.
+- Un `410` à une adresse d'interrogation dont le serveur se souvient encore
+  SHOULD dire de quelle fin il s'agit, dans le membre `pairing` de son problème
+  (§ 12) : `refused` ou `expired`. [L-5.2-20] Celui d'un appairage déjà retiré,
+  ou que le serveur ne connaît pas, n'en a aucun.
+- Un client SHOULD montrer l'état en mots et le temps restant, qu'il compte avec
+  sa propre horloge depuis le dernier `expires` lu, jamais depuis une date :
+  l'horloge d'une console peut être fausse. [L-5.2-21] À la fin, il arrête
+  d'interroger, dit de quelle fin il s'agit quand le serveur le lui a dit, et
+  propose un nouveau code. Annexe B.27.
+
 **Avec un QR code.** `verify_complete` est `verify` avec le code dans sa
 requête (le `verification_uri_complete` de la RFC 8628), pour que
 l'utilisateur n'ait pas à le saisir :
@@ -1007,7 +1037,16 @@ seul.
 ce serveur, conserve sa clé privée avec le jeton, et envoie la clé publique
 avec sa demande d'appairage, `"key": {"alg": "ed25519", "public_key":
 "<base64 of its 32 bytes>"}`. Le serveur lie à cette clé le jeton qu'il
-délivre. Un appareil qui s'appaire de nouveau crée une nouvelle clé.
+délivre.
+
+**S'appairer de nouveau.** Un client garde la clé qu'il a faite pour un serveur
+après la disparition du jeton, pour qu'une suspension ne se lève pas en
+s'appairant de nouveau (§ 5.11). Un appareil qui s'appaire de nouveau avec ce
+serveur SHOULD envoyer la même clé. [L-5.4-17] Un client MUST NOT utiliser une
+clé pour deux serveurs : il ne réutilise une clé que pour le serveur pour
+lequel il l'a faite, le même `uid` joint à la même origine ou avec la clé du
+serveur qu'il y a épinglée (§ 5.3). [L-5.4-18] Effacer les données de l'app
+l'efface, et l'appairage suivant en fait une nouvelle.
 
 - Un serveur qui délivre des jetons MUST proposer cette fonctionnalité : il
   accepte `key` à l'appairage, y lie le jeton et vérifie les signatures
@@ -1271,11 +1310,11 @@ pages, comme au § 6.2 : `{"schema":1, "items":[…], "total":3,
 |---|---|
 | `GET <base>/v1/admin/users` | Les comptes : `{"name":"lea", "state":"active", "scopes":["library","saves"], "devices":2, "created":"…"}`. |
 | `POST <base>/v1/admin/users` | `{"schema":1, "name":"sam", "scopes":["library"]}` → `201` le compte ; `409` `conflict` quand le nom est pris. |
-| `PATCH <base>/v1/admin/users/{name}` | `{"schema":1, "state":"frozen"}`, ou `"active"`, et `scopes` → `200` le compte. |
+| `PATCH <base>/v1/admin/users/{name}` | `{"schema":1, "state":"frozen"}`, ou `"active"`, et `scopes` → `200` le compte. Avec `"frozen"`, `suspension` (§ 5.11). |
 | `DELETE <base>/v1/admin/users/{name}?confirm=<name>` | Supprime le compte → `204` : ses appareils, invitations et appairages en attente, ses sauvegardes, les sauvegardes de ses apps, ses demandes, ses données de synchronisation, son activité, ses messages, sa télémétrie et ses retraits. |
 | `GET <base>/v1/admin/devices?user=` | Les appareils, un jeton chacun : `{"id":"d_…", "user":"lea", "device":"Lea's Switch", "scopes":[…], "created":"…", "bound":true, "key":"<short fingerprint>", "rating_cap":{…}, "invitation":"i_…", "expires":"…"}`, et, quand le serveur les connaît, `app` (§ 5.2) et `last_used` (§ 5.8). |
 | `DELETE <base>/v1/admin/devices/{id}` | Révoque le jeton de l'appareil → `204`. |
-| `GET <base>/v1/admin/pairings` | Les appairages en attente d'approbation : `{"id":"pr_…", "code":"KQ4M-7TXD", "device":"Lea's Switch", "scopes":[…], "key":"<short fingerprint>", "created":"…", "expires":"…"}`, et `app` quand l'appareil l'a donné. |
+| `GET <base>/v1/admin/pairings` | Les appairages en attente d'approbation : `{"id":"pr_…", "code":"KQ4M-7TXD", "device":"Lea's Switch", "scopes":[…], "key":"<short fingerprint>", "created":"…", "expires":"…"}`, et `app`, `agreed` (§ 5.10) et `agreed_services` (§ 5.12) quand l'appareil les a donnés. |
 | `POST <base>/v1/admin/pairings/{id}` | `{"schema":1, "decision":"approve", "user":"lea", "scopes":["library"], "rating_cap":{"age":12}}` → `204` ; `"decision":"refuse"` → `204`, et l'interrogation de l'appareil reçoit `410`. |
 | `GET <base>/v1/admin/invitations` | Les invitations encore utilisables (§ 5.5). |
 | `POST <base>/v1/admin/invitations` | `{"schema":1, "user":"sam", "scopes":["library"], "expires":"2026-11-06T18:00:00Z", "devices":2, "rating_cap":{"age":12}, "note":"…"}` → `201` l'invitation, avec son `code` et son `link`. |
@@ -1294,7 +1333,8 @@ pages, comme au § 6.2 : `{"schema":1, "items":[…], "total":3,
   passe ni d'empreinte de mot de passe dans aucun document de cette
   famille. [L-5.7-2]
 - Un appareil révoqué ou un compte gelé MUST perdre son accès
-  immédiatement, dès sa requête suivante. [L-5.7-3]
+  immédiatement, dès sa requête suivante, sauf ce que le § 5.11 laisse à un
+  suspendu. [L-5.7-3]
 - Une approbation MUST accorder au plus les portées que l'appareil a
   demandées et que son compte détient ; `user` est le compte de
   l'administrateur lui-même quand il est absent, et `scopes` les portées
@@ -1409,8 +1449,9 @@ dernière fois avec son jeton.
   effacé : ses sauvegardes, ses demandes et ses données de synchronisation
   restent ; seule la télémétrie envoyée par cet appareil s'en va (§ 5.10).
 - Un client qui se déconnecte MUST le demander d'abord au serveur, quoi que
-  dise `features.account`, puis effacer son jeton et sa clé privée quelle que
-  soit la réponse, ou sans réponse. [L-5.8-8] Sauf s'il a reçu `204` (ou
+  dise `features.account`, puis effacer son jeton quelle que
+  soit la réponse, ou sans réponse. [L-5.8-8] Il garde la clé qu'il a faite
+  pour ce serveur (§ 5.4). Sauf s'il a reçu `204` (ou
   `401` : le jeton était déjà mort), il SHOULD dire à son utilisateur que
   l'accès existe toujours sur le serveur, et où le retirer. [L-5.8-9] Ce qui
   est installé sur l'appareil, et ses sauvegardes, ne changent pas.
@@ -1967,8 +2008,10 @@ qui la famille est au-dessus de 0 :
   serveur, chaque section, chaque usage, combien de temps un historique est
   gardé, et qui le lit.
 - Un seul acte peut tout accepter, quand l'écran nomme tout. Là où les choix
-  sont montrés un par un, un client MUST NOT en montrer un comme déjà fait.
-  [L-5.10-7]
+  sont montrés un par un, un client MUST NOT en montrer un comme déjà fait,
+  sauf un que le serveur propose ou exige (**Ce qu'un serveur demande**,
+  ci-dessous), ce que dit alors sa ligne. [L-5.10-7] Rien n'est accepté avant
+  l'acte qui ferme l'écran.
 - Refuser MUST être aussi facile qu'accepter : sur le même écran, en un seul
   acte, montré avec le même poids. [L-5.10-8] Un client MUST NOT redemander ce
   que son utilisateur a refusé, à moins qu'il n'ouvre lui-même le réglage.
@@ -1989,6 +2032,101 @@ qui la famille est au-dessus de 0 :
 - Accepter la synchronisation, les sauvegardes, ou la télémétrie sur un autre
   serveur ou dans une autre app MUST NOT être tenu pour cet accord.
   [L-5.10-13]
+
+**Ce qu'un serveur demande.** Son propriétaire peut proposer un choix, une
+section ou un usage, ou l'exiger : aucun appareil n'utilise alors le serveur
+sans lui. La poignée de main le dit à chaque appelant, avant tout jeton
+(§ 4.2) :
+
+```json
+"asks": {"telemetry": {"sections": ["system", "apps", "play"],
+                       "uses": ["view", "statistics", "history"],
+                       "required": ["system", "view"], "proposed": ["play", "statistics"],
+                       "history_days": 365, "held_from": "2027-01-12T00:00:00Z"}}
+```
+
+- `sections` et `uses` sont ceux de `telemetry`, plus haut ; `history_days`,
+  avec `history`, et `rankings_accounts`, avec `rankings`, sont
+  `limits.telemetry_history_days` et `limits.rankings_accounts`, absents comme
+  eux. `required` et `proposed` nomment chacun certaines de ces sections et de
+  ces usages, et aucun n'est dans les deux. Un choix qui n'est dans aucun est
+  **facultatif**, comme tous l'étaient auparavant.
+- Un serveur qui propose ou exige un choix MUST donner `asks`, [L-5.10-65] avec
+  ce qu'un compte qui est à lui lit dans `telemetry` et dans `limits`.
+  [L-5.10-66] Il MUST NOT proposer ni exiger un choix que son propriétaire n'a
+  pas réglé ainsi : tant qu'il ne l'a pas fait, chaque choix est facultatif.
+  [L-5.10-67] Un serveur qui exige quelque chose MUST exiger au moins l'un de
+  `view`, `statistics`, `messages` et `rankings`, puisqu'un document en a
+  besoin d'un. [L-5.10-68]
+- **Proposé.** Un client peut montrer la ligne d'un choix proposé comme faite,
+  et y dit alors que le serveur le propose. Il ne demande rien de plus à son
+  utilisateur : un acte accepte toujours, un acte refuse, et ils se défont de
+  la même façon.
+- **Exigé, avant l'appairage.** Un client qui lit un `required` non vide MUST
+  interroger son utilisateur, comme le dit **L'accord**, avant de demander un
+  code, [L-5.10-69] sur un écran qui marque chaque choix exigé et dit qu'en
+  refuser un, c'est ne pas utiliser ce serveur. Quand il refuse, le client MUST
+  NOT demander de code, et n'envoie rien. [L-5.10-70] Une section exigée que
+  l'app ne lit pas reste non connue, ce qui n'est pas un refus.
+- Une version ultérieure ajoute des choix, et d'autres membres à `asks`, chacun
+  avec son propre `required`. Un client qui lit dans un `required` un choix
+  qu'il ne connaît pas, ou un `required` non vide dans un membre qu'il ne
+  connaît pas, ne peut pas l'accepter à la place de son utilisateur
+  (`L-5.10-4`) : il MUST NOT s'appairer, et dit que l'app est plus ancienne que
+  ce que ce serveur demande. [L-5.10-71] Ce qu'il ne connaît pas et qui n'est
+  pas exigé, il le saute.
+- `agreed`, dans la demande d'appairage (§ 5.2) : les choix exigés que son
+  utilisateur a acceptés, sans les sections que l'app ne lit pas. Un client
+  MUST ne l'envoyer qu'à un serveur qui exige quelque chose, et seulement après
+  cet acte. [L-5.10-72] Un serveur MUST répondre `403` `agreement_required`, et
+  ne donner aucun code, à une demande d'appairage dont `agreed` n'a pas un
+  usage qu'il exige, celle d'une invitation aussi ; [L-5.10-73] son problème a
+  le membre `asks`, tel que la poignée de main le donne. Il MUST NOT en refuser
+  une pour une section qui manque à `agreed`. [L-5.10-74] Sa page d'approbation
+  montre `agreed` à qui approuve. Une fois appairé, le client envoie aussitôt
+  son premier document.
+- **Y être tenu.** Un appareil **satisfait** à ce que son serveur exige quand il
+  a envoyé au moins une entrée, et que chaque entrée qu'il a envoyée en dernier
+  a chaque usage exigé en vigueur, et aucune section exigée refusée ou arrêtée.
+  Un serveur MAY retenir un appareil qui n'y satisfait pas. Il MUST alors
+  répondre `403` `agreement_required`, avec `asks`, à chaque appel de cet
+  appareil sauf la poignée de main, le § 5.8 et la présente section,
+  [L-5.10-75] pour que son utilisateur voie toujours ce que détient le serveur,
+  accepte de nouveau, l'efface, ou se déconnecte ; et MUST répondre comme
+  auparavant dès l'instant où l'appareil y satisfait de nouveau. [L-5.10-76]
+  Retenir n'efface rien et ne révoque rien.
+- Un jeton sans la portée `account` ne peut envoyer aucune entrée : un serveur
+  MUST NOT retenir son appareil, que rien ne libérerait. [L-5.10-83]
+- Un serveur MUST NOT retenir un appareil pour un choix qu'il ne fait que
+  proposer, ni parce qu'il n'a envoyé aucune entrée dans la journée qui suit son
+  appairage. [L-5.10-77] Quand un choix devient exigé, il MUST donner
+  `held_from`, un instant (§ 2.3), [L-5.10-78] et MUST NOT retenir avant cet
+  instant, pour ce choix, un appareil qui était déjà appairé. [L-5.10-82] Un
+  choix qui n'est plus exigé ne retient plus personne dès cet instant, et ce
+  qui avait été accepté demeure.
+- **Arrêter ce qui est exigé.** Arrêter reste aussi facile (`L-5.10-11`). Un
+  client MUST dire d'abord que ce serveur exige le choix, et que l'app
+  n'utilisera plus le serveur. [L-5.10-79] Une fois arrêté, et de même quand il
+  lit un choix exigé dans `stopped`, reçoit ce `410`, ou `403`
+  `agreement_required`, il MUST ne rien appeler de ce serveur sauf la poignée de
+  main, le § 5.8 et la présente section, [L-5.10-80] dit quel choix le serveur
+  exige et où l'accepter de nouveau, et ne demande pas de lui-même
+  (`L-5.10-32`).
+- **Exigé plus tard.** Un choix qui devient exigé est un ajout pour un
+  utilisateur qui n'a jamais répondu à son sujet : le client le lui demande
+  seul (`L-5.10-10`), dit à partir de quand le serveur y tient les appareils, et
+  ce qu'il avait accepté continue jusqu'à sa réponse. Pour qui l'a refusé, ce
+  n'en est pas un (`L-5.10-9`) : le client le dit comme ci-dessus, une fois
+  `held_from` passé.
+- Les apps d'un même auteur qui partagent un jeton sur une console (§ 5.8) ont
+  chacune leur propre accord (`L-5.10-13`) : l'une MUST NOT appeler le serveur,
+  sauf comme ci-dessus, avant que son utilisateur ait accepté pour elle ce que
+  le serveur exige. [L-5.10-81]
+- Un client plus ancien ne lit pas `asks` et n'envoie pas `agreed` : il
+  s'appaire avec un serveur qui n'exige rien, et reçoit `403` d'un serveur qui
+  exige, dont le `detail` dit de mettre l'app à jour. Un serveur plus ancien ne
+  donne pas d'`asks` : un client demande une fois appairé, comme auparavant.
+  Vecteurs de test : `vectors/asks.json`.
 
 **Un document.**
 
@@ -2322,7 +2460,234 @@ Vecteurs de test : `rankings` de `vectors/telemetry.json`.
 Aucun événement ne parle de la télémétrie, et elle n'est pas dans l'activité du
 compte.
 
+### 5.11 Suspension
+
+Qui fait tourner un serveur peut suspendre un accès et lever la suspension plus
+tard : un compte entier (`state` `frozen`, § 5.7), ou, par les moyens propres
+du serveur, un seul de ses appareils. Les deux se lisent de la même façon sur
+le réseau : la poignée de main donne `account.state` `frozen`, et une route qui
+a besoin de l'accès répond `403` `account_frozen`. Un appareil perdu ou donné
+est révoqué, non suspendu.
+
+**Ce que cela dit.** La poignée de main d'un jeton suspendu, et le compte au
+§ 5.7, peuvent donner `suspension` :
+
+```json
+{"of": "device", "reason": "Back after the holidays.", "language": "en",
+ "until": "2026-12-07T00:00:00Z"}
+```
+
+- `of` : `account` ou `device`, ce qui est suspendu. Un client lit une valeur
+  qu'il ne connaît pas comme `account`.
+- `reason`, facultatif : ce que la personne qui fait tourner le serveur a écrit
+  pour la personne suspendue ; `language`, facultatif, la langue dans laquelle
+  elle l'a écrit.
+- `until`, facultatif : quand le serveur lèvera la suspension de lui-même. Un
+  client le montre comme une date, et lit la poignée de main pour savoir si elle
+  a été levée : l'horloge d'une console peut être fausse.
+
+Les règles :
+
+- Un serveur MUST ne donner `suspension` qu'à un jeton dont il suspend l'accès,
+  et dans l'API d'administration (§ 5.7). [L-5.11-1]
+- Un serveur MUST ne mettre dans `reason` que ce que son opérateur a écrit pour
+  être lu par cette personne : jamais une note privée, une ligne de journal, le
+  nom d'une autre personne ou une adresse. [L-5.11-2]
+- `reason` est un texte brut d'au plus 512 octets d'UTF-8, avec le saut de ligne
+  pour seul caractère de contrôle : un serveur MUST en refuser un autre avec
+  `400`. [L-5.11-3]
+- Un serveur qui donne un `until` MUST lever la suspension à cet instant.
+  [L-5.11-4]
+- Un client SHOULD montrer la raison, comme les mots du serveur et non les
+  siens. [L-5.11-5] Il MUST la montrer en texte brut, borné, et n'ouvrir aucune
+  adresse qu'elle contient sans que son utilisateur le demande. [L-5.11-6]
+- Un serveur SHOULD aussi donner la raison comme `detail` de ses erreurs
+  `account_frozen`, pour un client antérieur à `suspension`. [L-5.11-7]
+
+**Les messages restent ouverts.** Une personne suspendue peut encore avoir à
+demander pourquoi, ou à répondre. Un serveur qui a des messages (§ 5.9) SHOULD
+les garder ouverts à un jeton suspendu qui détient la portée `messages`, sauf si
+son opérateur les a fermés pour cette suspension. [L-5.11-8] Alors
+`features.messages` est au-dessus de 0 dans sa poignée de main, avec les limites
+des messages, et les routes du compte au § 5.9 répondent comme pour un compte
+actif, limites comprises.
+
+- Un serveur MUST n'ouvrir à un jeton suspendu rien d'autre que la poignée de
+  main, la déconnexion (§ 5.8) et, là où il les garde ouverts, les messages du
+  compte : toutes les autres fonctionnalités restent à 0, les routes
+  d'administration du compte d'un administrateur et le flux d'événements
+  compris. [L-5.11-9]
+- Un serveur MUST traiter, dans ses messages, un jeton suspendu comme un jeton
+  sans la portée `library`, et omettre tous les boutons sauf `answer` et `link`.
+  [L-5.11-10]
+
+Un client propose les messages d'un accès suspendu quand `features.messages` le
+dit. Il n'a pas de flux d'événements : il les lit quand son utilisateur les
+ouvre.
+
+**S'appairer de nouveau.** La suspension d'un appareil retient sa clé.
+
+- Un serveur MUST NOT appairer un appareil dont la clé est celle d'un appareil
+  suspendu, ni par une approbation ni par une invitation, quel que soit le
+  compte, tant que dure la suspension, même après que cet appareil s'est
+  déconnecté. [L-5.11-11] Il répond à l'approbation par `409` `conflict` au
+  § 5.7, et à l'appairage par invitation par `403` `account_frozen`.
+- Une clé prouve seulement qu'un appareil l'a gardée : une app dont on a effacé
+  les données, ou une app modifiée, en fait une autre. La page d'approbation
+  d'un serveur SHOULD avertir qui approuve un appairage que le compte choisi est
+  suspendu, ou a un appareil suspendu. [L-5.11-12]
+
+Lever une suspension rend au jeton ce qu'il avait, et rien de plus : le client
+relit la poignée de main. Un serveur MUST effacer `suspension`, avec sa raison,
+quand il la lève. [L-5.11-13]
+
+### 5.12 Services
+
+Un **service** est une famille que le propriétaire d'un serveur propose à côté
+du catalogue, et que l'utilisateur d'une app active et désactive, serveur par
+serveur : ce qu'une console garde sur le serveur ou lui dit, et ce que le
+serveur dit à la personne. Le catalogue (bibliothèque, titres, homebrews,
+demandes, file) n'en est pas un. Un service porte le nom de sa famille :
+
+| Service | Activé par son utilisateur | Niveaux qu'un serveur peut fixer | Fermé aux nouveaux |
+|---|---|---|---|
+| `app_backups` (§ 9.5) | avant la première sauvegarde (`L-9.5-12`) | facultatif, proposé, exigé | `limits.app_backups_new` |
+| `saves` (§ 9) | avant que l'app envoie sa première sauvegarde | facultatif, proposé, exigé | `limits.saves_new` |
+| `telemetry` (§ 5.10) | par l'accord (`L-5.10-6`) | ceux de ses choix, dans `asks.telemetry` : il n'est jamais nommé dans `asks.services` | `uses` vide (`L-5.10-5`) |
+| `messages` (§ 5.9) | actif dès l'appairage ; son utilisateur peut le désactiver | facultatif | |
+| `groups` (§ 28) | avant le premier échange (`L-28-3`) | facultatif, proposé | `limits.groups_new` |
+
+Une version ultérieure ajoute des services, chacun avec ses niveaux. Un serveur
+a chacun à un seul **niveau**, le même pour tous les comptes :
+
+| Niveau | Comment il est dit | Ce que cela veut dire |
+|---|---|---|
+| désactivé | la famille à 0 (§ 4.2) | non proposé ; un droit qui manque à un compte fait de même pour lui seul |
+| facultatif | dans aucune des listes ci-dessous | comme était chaque service avant la présente section |
+| proposé | dans `asks.services.proposed` | l'app peut le montrer comme choisi, en disant que le serveur le propose |
+| exigé | dans `asks.services.required` | un appareil qui le propose ne s'appaire pas sans lui |
+
+```json
+"asks": {"services": {"required": ["app_backups"], "proposed": ["saves"]}}
+```
+
+- Un serveur MUST NOT nommer un service dans `required` ou `proposed` sans que
+  son propriétaire l'ait réglé ainsi, qu'il le propose et en prenne de nouveaux,
+  et que le tableau admette ce niveau pour lui ; aucun n'est dans les deux.
+  [L-5.12-1] Un serveur SHOULD laisser son propriétaire désactiver chaque
+  service et en fixer le niveau. [L-5.12-2]
+
+**Ce que fait un client.** Une app propose un service quand elle l'a et demande
+sa portée (§ 5.2).
+
+- Un client MUST NOT commencer à envoyer pour `saves`, `app_backups` ou
+  `groups` avant un acte de son utilisateur pour ce serveur, que le service soit
+  proposé ou exigé. [L-5.12-3]
+- Il MUST laisser son utilisateur désactiver chaque service aussi facilement
+  qu'il l'a activé, pour ce serveur seul, les autres continuant. [L-5.12-4] Un
+  accord vaut pour un serveur, une app et un service : en accepter un MUST NOT
+  être tenu pour en accepter un autre. [L-5.12-5]
+- **Proposé.** Il peut montrer la ligne d'un service proposé comme faite, en
+  disant que le serveur le propose ; l'acte qui ferme l'écran l'active, et
+  refuser est aussi facile. Un client saute, dans `proposed`, un nom qu'il ne
+  connaît pas.
+- **Exigé, avant l'appairage.** Un client qui lit dans `required` un service
+  qu'il propose MUST interroger son utilisateur avant de demander un code, sur
+  un écran qui nomme le serveur et dit que refuser, c'est ne pas l'utiliser.
+  [L-5.12-6] Quand il refuse, le client MUST NOT demander de code. [L-5.12-13]
+  Un même écran peut demander cela et ce que le § 5.10 exige. Un service exigé
+  que l'app ne propose pas n'est pas demandé et n'est pas un refus. Un client
+  qui lit dans `required` un nom qu'il ne connaît pas, ou un nom qui n'admet pas
+  d'exigence dans le tableau qu'il connaît, MUST NOT s'appairer, et dit que
+  l'app est plus ancienne que ce que ce serveur demande. [L-5.12-7]
+- `agreed_services`, dans la demande d'appairage (§ 5.2) : les services exigés
+  que son utilisateur a acceptés. Un client MUST ne l'envoyer qu'à un serveur
+  qui exige un service qu'il propose, et seulement après cet acte. [L-5.12-8] Un
+  serveur MUST répondre `403` `agreement_required`, avec `asks`, et ne donner
+  aucun code, à une demande d'appairage dont les `scopes` nomment un service
+  exigé qui manque à son `agreed_services`, celle d'une invitation aussi.
+  [L-5.12-9] Sa page d'approbation montre `agreed_services` à qui approuve.
+- **Une exigence porte sur l'appairage.** Un serveur ne peut pas savoir ce
+  qu'une console a activé, et MUST NOT retenir un appareil appairé pour un
+  service (comme le § 5.10 en retient un pour la télémétrie). [L-5.12-10] Pour
+  un appareil appairé avant qu'un service ne devienne exigé, c'est un service
+  proposé.
+- **Arrêter ce qui est exigé.** Un client dont l'utilisateur désactive un
+  service qu'il a accepté à l'appairage, et que le serveur exige encore, MUST
+  dire d'abord que ce serveur l'exige et que l'app n'utilisera plus le serveur.
+  [L-5.12-11] Une fois désactivé, il MUST ne rien appeler de ce serveur sauf la
+  poignée de main, le § 5.8, le § 5.10 et les routes qui effacent ce que le
+  service gardait, jusqu'à ce qu'on le réactive. [L-5.12-12]
+
+Un client plus ancien lit `asks.services` comme un membre ultérieur
+(`L-5.10-71`) : il s'appaire avec un serveur qui ne fait que proposer, et pas
+avec un serveur qui exige un service ; un client qui ne lit pas du tout `asks`
+reçoit `403` quand il demande la portée d'un service exigé. Un serveur plus
+ancien ne nomme aucun service : chacun est facultatif. Vecteurs de test :
+`services` dans `vectors/asks.json`.
+
+**Ce qu'une app peut encore désactiver.** D'autres familles ont aussi une face
+sur un appareil. Ce ne sont pas des services au sens ci-dessus : un serveur ne
+leur fixe aucun niveau, aucune n'est jamais nommée dans `asks.services`, et
+l'appairage ne demande rien à leur sujet.
+
+| Ce que l'utilisateur désactive | Familles |
+|---|---|
+| Les jeux | `library`, `changes` |
+| Les fiches des jeux et leurs images | `titles` |
+| Les homebrews | `homebrew` |
+| Les codes de triche | `cheats` |
+| Les demandes | `requests` |
+| Les jeux laissés à cette console | `pickups` |
+| Les souhaits et les suivis | `sync` |
+| Les classements | `sections` |
+| Les miroirs et les consoles proches | `peers` |
+| Continuer sans le serveur | `offline` |
+| Les compagnons du serveur | `companions` |
+
+- Une app qui en a une SHOULD laisser son utilisateur la désactiver pour ce
+  serveur seul, et la réactiver aussi facilement. [L-5.12-14] Chacune est active
+  dès l'appairage ; ce qu'une section demande à son utilisateur avant le premier
+  usage vaut toujours (§ 19.4, § 20.1, § 27.5).
+- Tant qu'une est désactivée, l'app SHOULD n'appeler aucune de ses routes sur ce
+  serveur, et n'en montrer aucune de ses entrées. [L-5.12-15] Pour `pickups`,
+  elle dit d'abord qu'elle n'en accepte aucun (§ 23.1).
+- En désactiver une SHOULD ne rien effacer sur l'appareil, pour que la
+  réactiver suffise. [L-5.12-16]
+
+Ce qu'un serveur impose, comme sa file (§ 25), et ce qui n'a pas de face sur un
+appareil n'ont pas d'interrupteur.
+
 ## 6. Bibliothèque (fonctionnalité `library`)
+
+Un serveur MAY ne proposer aucune bibliothèque : il garde des sauvegardes, sert
+des homebrews ou fait le relais entre les appareils d'une personne, et ne
+détient aucun jeu. Son `features.library` vaut alors 0 pour chaque appelant, et
+il est conforme comme un autre (§ 17).
+
+- Un tel serveur MUST donner 0 dans `features` à `changes` et à `sections`
+  aussi, qui sont des parties de la bibliothèque, [L-6-1] et MUST répondre `404`
+  `not_found` sur les routes des § 6.2 à § 6.5, jamais `401` ni `403` à un jeton
+  qu'il accepte. [L-6-2] Un client antérieur à ce paragraphe voit ainsi ce qui
+  est absent, et aucun accès perdu.
+- Il MUST NOT retirer à un compte la portée `library` pour cette raison :
+  [L-6-3] la portée couvre les homebrews et le reste du catalogue (§ 4.2), et
+  dit à un client que le compte n'y est pour rien.
+- Les fichiers que nomme une autre famille, comme les paquets d'un homebrew,
+  MUST être toujours servis comme le dit le § 6.6. [L-6-4]
+
+Pour un client, `features.library` à 0 pour un appelant dont les
+`account.scopes` contiennent `library` dit que ce serveur n'a pas de
+bibliothèque. Sans cette portée, ce compte ne peut pas en lire une, et un compte
+gelé ne lit rien (§ 5.11).
+
+- Un client MUST NOT présenter un serveur sans bibliothèque comme une erreur, ni
+  comme une limite posée au compte. [L-6-5]
+- Il SHOULD ne montrer aucun jeu pour ce serveur, plutôt qu'une liste vide.
+  [L-6-6]
+- Il MUST NOT rien effacer de l'appareil pour cette raison : les jeux installés,
+  le serveur avec son jeton et sa clé épinglée, et ce que son utilisateur a
+  choisi pour lui restent tous. [L-6-7]
 
 ### 6.1 App
 
@@ -2420,8 +2785,9 @@ contenu additionnel.
   qui le précèdent. Ce n'est pas `arch` (§ 8.2) : un paquet sans `arch` tourne
   partout, un paquet sans `consoles` ne dit rien.
   - Un serveur MUST ne le donner que quand le paquet lui-même l'énonce, comme
-    le dit le profil, jamais d'après le nom d'un fichier, un identifiant ou une
-    marque absente. [L-6.1-10] Il MUST NOT le donner sur une plateforme dont le
+    le dit le profil, ou, pour le paquet d'un homebrew, quand son éditeur le
+    fait (§ 8.2, `L-8.2-14`) ; jamais d'après le nom d'un fichier, un identifiant
+    ou une marque absente. [L-6.1-10] Il MUST NOT le donner sur une plateforme dont le
     profil ne nomme aucune console. [L-6.1-11]
   - Un client MUST lire son absence comme « inconnu », jamais comme la première
     console de la plateforme, et installe alors comme il le ferait sans le
@@ -2976,7 +3342,17 @@ paquet MAY porter `consoles`, celles pour lesquelles il est fait, selon les
 règles de celui d'une app (§ 6.1, `L-6.1-10` à `L-6.1-15`). Un serveur MUST ne
 donner le `consoles` d'une archive que quand chaque programme qu'elle contient
 énonce la même chose : un programme qui n'énonce rien, à côté d'un qui énonce,
-laisse le champ absent. [L-8.2-10] Un auteur qui compile la même version pour
+laisse le champ absent. [L-8.2-10]
+
+Un serveur MAY aussi donner `consoles` à un paquet dont aucun programme n'en
+énonce, d'après ce que l'éditeur de ce fichier dit par ailleurs : un fichier
+qu'un catalogue de homebrews liste pour la première Switch seule est
+`["switch1"]`. Un serveur qui le fait MUST donner toutes les consoles pour
+lesquelles l'éditeur liste ce même fichier, et aucune autre. [L-8.2-14] Un client
+MAY lister à part les entrées qui n'ont aucun paquet pour sa console ; il MUST
+NOT alors les cacher sans un moyen de les atteindre. [L-8.2-15]
+
+Un auteur qui compile la même version pour
 chaque console a une seule entrée : `package` contient un build, et
 `console_packages` les autres, du même `build`.
 
@@ -3263,6 +3639,14 @@ la plus récente à la plus ancienne pour chaque titre (l'ordre des titres
   sauvegarde donnant ensuite `404`. [L-9.1-3]
 
 Toute route qui écrit une sauvegarde exige une plateforme (§ 4.3).
+
+**Fermé aux nouvelles.** Un propriétaire qui ne veut plus de nouvelles
+sauvegardes peut fermer la famille au lieu de la désactiver, pour que les gens
+gardent celles qu'ils ont : elle reste au-dessus de 0, et `limits.saves_new` vaut
+`false` (absent, il vaut `true`). Un serveur qui dit `false` MUST répondre `403`
+`forbidden` à une sauvegarde envoyée, en une requête ou en ouvrant un envoi, et
+liste, donne et efface toujours celles qu'il a. [L-9.1-4] Un client MUST NOT en
+envoyer une là ; il dit que le serveur n'en accepte plus. [L-9.1-5]
 
 ### 9.2 En une seule requête
 
@@ -3955,13 +4339,13 @@ le tableau donne pour ce statut. [L-12-2] Son `type` est la page du code,
 |---|---|---|
 | 400 | `bad_request`, `key_required` | Une requête ou un corps mal formés, un paramètre donné deux fois, un corps qui n'est pas en I-JSON (§ 2.3, § 2.4) ; un curseur ou un jeton `since` que le serveur n'a jamais donné ; une plateforme manquante là où il en faut une ; un message vide, qui contient un caractère de contrôle ou n'a pas de destinataire unique (§ 5.9) ; la sauvegarde d'une app en clair (§ 9.5) ; un appairage sans clé d'appareil, sur un serveur qui ne délivre que des jetons liés (§ 5.4) |
 | 401 | `unauthorized`, `signature_required`, `signature_invalid`, `signature_expired`, `signature_replayed` | Pas de jeton là où il en faut un, ou un jeton inconnu, révoqué ou expiré (avec `WWW-Authenticate: Bearer`) ; un jeton lié sans signature (§ 5.4) ; une signature qui ne se vérifie pas ou n'a pas la forme que donne le § 5.4 ; le `created` d'une signature hors de la fenêtre du serveur ; le `nonce` d'une signature déjà vu |
-| 403 | `forbidden`, `account_frozen`, `https_required` | Une requête en HTTP en clair que le serveur n'accepte pas (§ 2.6) ; une portée manquante ; la sauvegarde d'une app envoyée à un serveur qui n'en accepte plus de nouvelle (§ 9.5) ; une télémétrie dont le serveur ne fait aucun des usages (§ 5.10) ; un compte gelé ; l'autorisation d'un pair absente ou non valide (§ 19.4) ; un laissez-passer qu'un dépositaire n'accepte pas, une carte que son serveur ne donne pas (§ 27) ; l'`installed` d'un autre appareil (§ 20.4) ; `auto` d'une console plafonnée, le retrait d'une autre console (§ 23) |
+| 403 | `forbidden`, `account_frozen`, `agreement_required`, `https_required` | Une requête en HTTP en clair que le serveur n'accepte pas (§ 2.6) ; une portée manquante ; la sauvegarde d'une app, une sauvegarde ou le premier document d'un groupe envoyés à un serveur qui n'en accepte plus de nouveaux, une sauvegarde d'app sans les parties et la version qu'il exige (§ 9.5) ; une télémétrie dont le serveur ne fait aucun des usages (§ 5.10) ; un compte gelé ; un appairage sans ce que le serveur exige, ou un appareil qui n'y satisfait plus, avec le membre `asks` (§ 5.10, § 5.12) ; l'autorisation d'un pair absente ou non valide (§ 19.4) ; un laissez-passer qu'un dépositaire n'accepte pas, une carte que son serveur ne donne pas (§ 27) ; l'`installed` d'un autre appareil (§ 20.4) ; `auto` d'une console plafonnée, le retrait d'une autre console (§ 23) |
 | 404 | `not_found` | |
 | 405 | `bad_request` | Une méthode que la route n'accepte pas (avec `Allow`) |
 | 409 | `conflict` | Le décalage d'un envoi qui n'est pas celui du serveur (avec `Upload-Offset`) ; un lot de codes de triche ou un compte qui existe déjà (§ 10, § 5.7) ; un compte qui ne peut pas être supprimé (§ 5.7) ; une écriture de synchronisation d'une autre génération (§ 20.4) ; une décision sur une demande qui n'est plus ouverte (§ 11) ; un `client_id` utilisé pour un autre message (§ 5.9) ou pour d'autres retraits (§ 23.2) ; un passage qu'un retrait ne peut pas faire (§ 23.3) ; un passe sans place, ou quand il n'en reste aucun (§ 25.4) ; une carte pour le `peer` d'un autre appareil (§ 27.5) |
-| 410 | `gone` | Un curseur, un jeton `since`, un identifiant d'événement, une révision de synchronisation, un appairage, une invitation ou un identifiant de fichier expirés ; une télémétrie que son utilisateur a arrêtée (§ 5.10) |
+| 410 | `gone` | Un curseur, un jeton `since`, un identifiant d'événement, une révision de synchronisation, un appairage (avec le membre `pairing`, § 5.2), une invitation ou un identifiant de fichier expirés ; une télémétrie que son utilisateur a arrêtée (§ 5.10) |
 | 412 | `precondition_failed` | Une écriture de synchronisation dont le `If-Match` n'est pas celui de la collection (§ 20.4) |
-| 413 | `too_large` | Une sauvegarde ou un morceau au-delà de la limite du serveur ; une collection de synchronisation pleine (§ 20.5) ; un message au-delà de `limits.message_size` (§ 5.9) ; la sauvegarde d'une app au-delà de `limits.app_backup_size`, ou un compte qui en est plein (§ 9.5) ; une télémétrie au-delà de `limits.telemetry_size` (§ 5.10) |
+| 413 | `too_large` | Une sauvegarde ou un morceau au-delà de la limite du serveur ; une collection de synchronisation pleine (§ 20.5) ; un message au-delà de `limits.message_size` (§ 5.9) ; la sauvegarde d'une app au-delà de `limits.app_backup_size`, ou un compte qui en est plein (§ 9.5) ; un compte plein de sauvegardes (§ 9.6) ; le document d'un groupe, ou les groupes d'un appareil, au-delà des limites du § 28 ; une télémétrie au-delà de `limits.telemetry_size` (§ 5.10) |
 | 416 | `bad_request` | Une plage hors du fichier (avec `Content-Range: bytes */<size>`) |
 | 422 | `unsupported_schema`, `digest_mismatch` | Un document de requête d'un schéma que le serveur ne sait pas lire ; un corps dont le SHA-256 n'est pas celui annoncé |
 | 429 | `slow_down` | Trop de requêtes, de messages, d'invitations à un compagnon (§ 26.2), de tentatives d'appairage, d'interrogations, de flux d'événements ou de téléchargements depuis un pair (avec `Retry-After`) |
@@ -3994,6 +4378,9 @@ ces limites : [L-13-2]
 | Les `packages` d'un homebrew | 16 |
 | Les `console_packages` d'un homebrew, le `consoles` d'un paquet | 8 |
 | La sauvegarde d'une app (§ 9.5) | `limits.app_backup_size`, 64 Mio au plus |
+| Les `parents` d'une sauvegarde ; son `sealed`, décodé (§ 9.6) | 8 identifiants ; 1 152 octets |
+| Le document scellé d'un groupe, décodé ; documents par appareil et par homebrew ; homebrews par appareil (§ 28) | 16 384 octets ; 16 ; 8 |
+| `Lantern-App-Backup-Parts`, `Lantern-App-Version` (§ 9.5) | 32 identifiants de 32 caractères ; 64 octets |
 | Le `body` d'un message (§ 5.9) | `limits.message_size`, 4 Kio au plus |
 | Les `rich`, `actions`, `image` d'un message (§ 5.9) | `limits.message_rich` blocs, 64 au plus, de 32 éléments chacun, de 64 runs chacun ; 3 boutons, 4 choix, un libellé de 80 octets, une `url` de 512 octets ; `limits.message_image`, 512 Kio au plus, 1280 sur 720 pixels |
 | `seen` (§ 5.9) | 100 identifiants |
@@ -4069,6 +4456,8 @@ lire, pour qu'un client ne les revalide jamais. [L-14-5]
   semaine, et l'arrêter l'efface (§ 5.10). Les classements que voient les
   utilisateurs sont comptés à partir de ceux qui l'ont accepté, et ne disent ni
   qui ni combien.
+- Ce que les appareils d'un compte se disent par le serveur est scellé avec une
+  clé qu'il n'a jamais ; il voit qui passe, et quand (§ 28).
 - Un fichier pris sur un miroir ou un pair est vérifié comme s'il venait du
   serveur ; un pair, ou un miroir qui en demande une, ne sert que des
   fichiers, par leur empreinte, aux détenteurs d'une autorisation (§ 19). Un
@@ -4177,6 +4566,20 @@ trafic).
   mise à jour ou mentir sur la fiche d'un jeu ou ses classifications (un
   plafond de classification se fie aux classifications du serveur, § 5.6),
   et conserve les sauvegardes telles qu'elles sont envoyées.
+
+**Ce qu'un serveur relaie entre les appareils d'un compte** (§ 28).
+
+- Protégé : il ne peut ni lire ni fabriquer un document, ni en prêter un à un
+  autre appareil, nom ou tour ; un plus ancien redonné est en dessous de ce que
+  le lecteur a pris.
+- Non protégé : il peut retenir des documents, que les lecteurs voient comme un
+  membre absent, et il apprend quand chaque appareil passe. Un lecteur qui a
+  perdu sa trace, comme après une réinstallation, peut reprendre un vieux
+  document, mais jamais comme la preuve qu'un membre est là. Qui détient la clé
+  des sauvegardes et un accès au compte peut écrire sous son propre appareil, et
+  n'est membre qu'une fois qu'un utilisateur l'a confirmé ; n'importe quel
+  appareil du compte qui a la portée peut effacer ce que tous ont laissé, et les
+  autres l'envoient alors de nouveau.
 
 **Un jeton ou un appareil volé.**
 
@@ -4442,7 +4845,7 @@ l'intérieur d'un serveur) sont listées par identifiant sur la
 Avec un jeton, elle n'écrit que ce qu'elle supprime ensuite : des
 sauvegardes, les sauvegardes d'une app, la télémétrie d'une console qui
 n'existe pas, un lot de codes de triche, une demande, des éléments de
-synchronisation, un jeu laissé à son propre appareil, les appareils qu'elle appaire et les invitations qu'elle
+synchronisation, les documents d'un groupe, un jeu laissé à son propre appareil, les appareils qu'elle appaire et les invitations qu'elle
 crée (ce que l'activité d'un compte en retient demeure, § 5.8), et, avec
 `--admin-writes`, un compte à elle, qu'elle supprime ensuite (§ 5.7), ses
 messages avec lui (§ 5.9). Avec `--static`, elle vérifie une bibliothèque statique (§ 21) au
@@ -4465,7 +4868,7 @@ suite ; `server/peer.py` est un pair de référence.
 
 | Niveau | Contenu |
 |---|---|
-| `Lantern Core` | Transport, versions et poignée de main (§ 2–4) ; jetons, appairage et requêtes signées quand elle délivre des jetons (§ 5.1–5.4) ; la bibliothèque, ce qui manque, les changements et les sections quand ils sont proposés, et les fichiers (§ 6), avec leur file quand elle est proposée (§ 25) ; les compagnons quand ils sont proposés (§ 26) ; erreurs, limites et mise en cache (§ 12–14) |
+| `Lantern Core` | Transport, versions et poignée de main (§ 2–4) ; jetons, appairage et requêtes signées quand elle délivre des jetons (§ 5.1–5.4) ; la bibliothèque quand elle est proposée, avec ce qui manque, les changements et les sections quand ils sont proposés, et les fichiers (§ 6), avec leur file quand elle est proposée (§ 25) ; les compagnons quand ils sont proposés (§ 26) ; erreurs, limites et mise en cache (§ 12–14) |
 | `+titles` | Titres (§ 7) |
 | `+homebrew` | Homebrews, paquets, manifestes, signatures, portages et exigences (§ 8) |
 | `+saves` | Sauvegardes (§ 9) |
@@ -4484,10 +4887,14 @@ suite ; `server/peer.py` est un pair de référence.
 | `+telemetry` | Télémétrie : ce que dit le serveur, un document gardé, refusé, arrêté et effacé, et jamais remis ; les classements qu'on en tire (§ 5.10) |
 | `+pickups` | Jeux laissés à une console : ce que chacune accepte, laisser, refus, états, annuler (§ 23) |
 | `+deltas` | Mises à jour différentielles : les index de morceaux, leur route et les morceaux qu'ils nomment (§ 22) |
+| `+groups` | Les appareils d'un même compte ensemble : des documents gardés tels qu'envoyés, refusés en clair, limités, effacés, et refusés à un jeton qui n'y a pas droit (§ 28) |
 | `Lantern Static` | Une bibliothèque statique : son organisation, ses documents et ses fichiers (§ 21), sans les routes d'un serveur |
 
+Un serveur sans bibliothèque (§ 6) atteint `Lantern Core` comme un autre.
+
 La suite affiche les niveaux qu'atteint un serveur : un niveau est atteint
-quand sa famille est proposée à l'appelant, qu'aucun de ses contrôles
+quand sa famille est proposée à l'appelant (`Lantern Core` demande la portée
+`library` là où il n'y a pas de bibliothèque), qu'aucun de ses contrôles
 n'échoue, et qu'aucun n'a été laissé de côté faute de jeton ou de portée
 (exécutez-la avec un jeton qui détient toutes les portées, et anonymement
 sur un serveur public). Chaque niveau d'un serveur exige `Lantern Core` ;
@@ -6663,6 +7070,256 @@ C'est le prix de la famille, qu'un serveur SHOULD dire à son propriétaire là 
 
 Conseils en annexe B.26. Vecteurs de test : `vectors/offline.json`.
 
+## 28. Les appareils d'un même compte ensemble (fonctionnalité `groups`, portée `groups`)
+
+Plusieurs appareils d'un même compte peuvent agir comme un seul : les consoles
+d'un foyer qui partagent le temps de jeu d'une journée, par exemple. Chacun
+tient les autres informés de ce qu'il sait. Cette famille est la boîte aux
+lettres entre eux : un appareil y laisse des documents pour les autres et prend
+les leurs. Le serveur garde le dernier de chacun, scellé avec une clé qu'il n'a
+jamais, et n'en lit aucun. C'est un autre chemin vers le même but que le broker
+d'un foyer, et une app peut employer les deux à la fois.
+
+Un **groupe** est ce que les appareils d'un même compte gardent ici pour un
+homebrew, nommé par son identifiant (§ 8.1). Le serveur n'a pas besoin d'avoir
+ce homebrew dans sa bibliothèque. Il ne connaît aucune liste de membres : quels
+appareils une app compte ensemble, c'est ce que disent les documents, et ce que
+son utilisateur y a confirmé.
+
+C'est un service (§ 5.12) : désactivé tant que son propriétaire ne l'a pas
+activé, puis facultatif ou proposé, jamais exigé.
+
+| Route | Rôle |
+|---|---|
+| `POST <base>/v1/groups/{homebrew}` | Un échange : envoie ce qui a changé, prend ce que les autres ont envoyé. |
+| `DELETE <base>/v1/groups/{homebrew}/devices/current` | Efface ce que l'appareil appelant y garde → `204`, même quand il n'y avait rien. |
+| `DELETE <base>/v1/groups/{homebrew}` | Efface ce que tous les appareils du compte y gardent → `204`. |
+
+- Un serveur MUST garder cette famille à 0 tant que son propriétaire ne l'a pas
+  activée. [L-28-1] Elle est au-dessus de 0 pour le jeton d'un compte actif qui
+  détient la portée `groups`, lié à une clé d'appareil (§ 5.4). Un serveur
+  MUST NOT la proposer à un jeton au porteur seul, ni sans la famille
+  `encrypted_saves`, dont la clé des sauvegardes scelle les documents. [L-28-2]
+- Un client MUST NOT y envoyer quoi que ce soit avant un acte de son
+  utilisateur, pour ce serveur (`L-5.12-3`). [L-28-3] Là où il le demande, il
+  MUST dire ce que le serveur apprend : quels appareils participent, quand
+  chacun passe, donc les heures où quelqu'un joue, et la taille de ce qu'ils
+  laissent. [L-28-4]
+- **Fermé aux nouveaux.** Avec `limits.groups_new` à `false`, un serveur MUST
+  répondre `403` `forbidden` au document d'un appareil qui n'en garde aucun pour
+  ce homebrew, et continuer avec les autres. [L-28-5] Absent, il vaut `true`.
+- Les routes de la famille ne prennent pas de plateforme : un groupe peut en
+  couvrir plusieurs.
+
+**L'échange.**
+
+```http
+POST /api/lantern/v1/groups/org.example.frostline
+```
+
+```json
+{"schema": 1, "since": "g_81",
+ "documents": [{"name": "presence", "seq": 1799000120, "sealed": "TFROR1JQMDEL…"}]}
+```
+
+répond `200` :
+
+```json
+{"schema": 1, "since": "g_84",
+ "devices": [
+   {"device_id": "d_4kP9", "current": true,
+    "documents": [{"name": "presence", "seq": 1799000120}]},
+   {"device_id": "d_9xQ2", "current": false, "seen": "2026-12-22T19:30:00Z",
+    "documents": [{"name": "presence", "seq": 1799000101, "sealed": "TFROR1JQMDEL…"}]}]}
+```
+
+- `documents`, dans la requête, en contient de 0 à 16 ; chacun remplace celui que
+  le serveur garde pour cet appareil, ce homebrew et ce `name`. `name` est
+  `[a-z][a-z0-9_]{0,31}` ; `seq`, un entier de 1 à 2^53−1 ; `sealed`, le base64
+  des octets scellés (ci-dessous).
+- `since` est ce qu'une réponse précédente a donné ; un client l'omet pour tout
+  lire. Un serveur qui ne le connaît plus donne tout, sans erreur.
+- `devices` liste d'abord l'appareil appelant, `current` à `true`, même quand il
+  ne garde rien, puis chaque autre appareil du compte qui garde quelque chose
+  pour ce homebrew, que quelque chose ait changé ou non. `documents`, pour
+  l'appareil appelant, nomme ce que le serveur garde de lui, avec chaque `seq`
+  et sans `sealed` ; pour un autre, ceux enregistrés depuis `since`, entiers.
+  `seen`, son dernier passage, à la minute près, est la parole du serveur : il ne
+  prouve rien.
+
+Les règles du serveur :
+
+- Il MUST garder, pour chaque compte, homebrew, appareil et nom, le dernier
+  document qu'il a pris, tel qu'envoyé, et aucun plus ancien. [L-28-6]
+- Un document dont le `seq` n'est pas au-dessus de celui qui est gardé MUST être
+  ignoré, non refusé : une requête renvoyée après une réponse perdue ne change
+  rien. [L-28-7]
+- Il MUST lister les appareils du compte de l'appelant, et ceux d'aucun autre
+  compte, administrateurs compris : ils n'ont pas de route ici. [L-28-8]
+- Il MUST répondre `400` `bad_request` à un document dont le `sealed` fait moins
+  de 56 octets ou ne commence pas par `LTNGRP01`, ou à un nom, un `seq` ou un
+  membre d'une autre forme, et ne rien garder de la requête. [L-28-9] Il MUST
+  répondre `413` `too_large` à un document scellé de plus de 16 384 octets, à
+  celui qui donnerait à un appareil plus de 16 noms pour un homebrew, ou plus de
+  8 homebrews. [L-28-10]
+- Il SHOULD prendre un échange toutes les 10 secondes d'un appareil avant de
+  répondre `429`. [L-28-11]
+- Il MUST effacer ce que garde un appareil quand l'appareil se déconnecte ou que
+  son accès est révoqué, ce que garde un compte quand le compte est supprimé, et
+  tout quand son propriétaire désactive la famille. [L-28-12] Il MUST NOT
+  effacer un document pour son âge avant 30 jours sans passage de son appareil.
+  [L-28-13]
+- Il garde les documents d'un appareil suspendu (§ 5.11) et lui répond `403`,
+  comme partout. Rien de tout cela n'est dans l'activité du compte (§ 5.8), et
+  aucun événement n'en parle.
+
+**La clé de groupe.** Les documents sont scellés avec une clé tirée de la clé des
+sauvegardes du § 9.4, que l'utilisateur porte d'un appareil à l'autre par sa
+phrase de récupération : la **clé de groupe** est 32 octets de HKDF-SHA-256 (RFC
+5869), sel vide, info `lantern-group-e2e-1 wrap ` suivie de l'identifiant du
+homebrew, en ASCII (l'info finit par une espace, puis l'identifiant).
+L'identifiant de clé est celui du § 9.4. Une app dont l'échange est fait par un
+autre processus que celui que voit son utilisateur, comme un processus en
+arrière-plan, ne donne à ce processus que la clé de groupe et l'identifiant de
+clé.
+
+- Un client MUST NOT envoyer la clé de groupe à un serveur ni à un pair,
+  [L-28-14] ni donner la clé des sauvegardes ou sa phrase à un processus qui ne
+  fait qu'échanger. [L-28-15]
+
+**Un document scellé, `lantern-group-e2e-1`.**
+
+| Octets | Contenu |
+|---|---|
+| 0–7 | `LTNGRP01`, en ASCII |
+| 8–15 | les 8 octets de l'identifiant de clé |
+| 16–39 | le nonce : 24 octets aléatoires |
+| 40– | le texte clair scellé par la clé de groupe avec XChaCha20-Poly1305 (§ 9.4), puis son étiquette de 16 octets |
+
+Les données additionnelles sont les octets 0–39, puis, en ASCII, l'identifiant du
+homebrew, le `device_id` de l'appareil qui envoie, le `name` et le `seq` en
+décimal, chacun sauf le dernier suivi d'un saut de ligne. Un serveur ne peut
+donc pas donner un document pour celui d'un autre appareil, d'un autre nom, d'un
+autre homebrew ou d'un autre tour.
+
+Le texte clair est un objet JSON :
+
+```json
+{"schema": 1, "member": "5a0c3e11", "doc": {"schema": 1, "…": "…"}}
+```
+
+- `member` est le nom que l'app elle-même donne à l'appareil, de 1 à 32 de
+  `[0-9a-z_-]`, le même quel que soit le canal qui porte ses documents. Il est
+  scellé : le serveur ne le lit jamais.
+- `doc` est le document de l'app, avec son propre `schema`, ou `null` quand l'app
+  l'a retiré. Ce que contient un nom est l'affaire de l'app.
+- Le document nommé `presence` est celui du présent texte : à la place de `doc`,
+  il a `every`, les secondes jusqu'au prochain échange de l'émetteur, de 30 à
+  900.
+
+Les règles :
+
+- Un client MUST faire un nouveau nonce, d'une source aléatoire sûre, à chaque
+  scellement. [L-28-16] Il MUST NOT mettre un mot de passe, un code PIN, un jeton
+  ou une clé dans un document. [L-28-17]
+- Un client MUST écarter un document qui ne s'ouvre pas, ou dont l'identifiant de
+  clé n'est pas celui de sa clé, et n'en rien prendre. [L-28-18] Pour un autre
+  identifiant de clé, il SHOULD demander à son utilisateur la phrase de
+  récupération de l'appareil qui l'a envoyé. [L-28-19]
+- Il MUST lire `schema` comme le dit le § 3.2 : un texte clair ou un `doc` plus
+  récent est comme absent, sans erreur, et il n'écrit jamais par-dessus.
+  [L-28-20] Il saute un nom qu'il ne connaît pas.
+
+**Les tours, et ce qu'un serveur pourrait rejouer.** Un serveur ne peut ni
+fabriquer ni changer un document, mais il peut en retenir un, ou en redonner un
+vieux.
+
+- Le `seq` d'un appareil pour un nom MUST être au-dessus de tous ceux qu'il a
+  envoyés pour ce nom, et au moins égal à l'heure Unix de son horloge en
+  secondes. [L-28-21] Un appareil qui a perdu sa trace repart ainsi au-dessus de
+  ce qu'il avait envoyé. Celui dont la propre entrée montre un `seq` plus haut
+  que celui qu'il connaît envoie au-dessus de celui-là.
+- Un client MUST garder, pour chaque membre et chaque nom, le plus haut `seq`
+  qu'il a pris, d'un redémarrage à l'autre, et ne rien prendre en dessous.
+  [L-28-22] Il les oublie quand son utilisateur retire ce membre.
+- Un client MUST envoyer une nouvelle `presence` à chaque échange, [L-28-23] et
+  ne juger qu'à sa `presence` si un membre est là. Un membre est **absent** tant
+  que sa `presence` n'a pas pris un `seq` plus haut que celui qu'un échange
+  antérieur du lecteur a donné, depuis le dernier démarrage du lecteur, et
+  redevient absent dès qu'aucun plus haut n'est venu pendant trois fois son
+  `every`, et au moins 180 secondes, à l'horloge du lecteur. [L-28-24] Ce que
+  donne un premier échange ne dit rien : cela peut être de n'importe quel âge,
+  une console éteinte depuis des heures ou une vieille copie redonnée. `seen` et
+  la réponse du serveur n'en disent rien non plus.
+- Un client MUST renvoyer, avec un `seq` plus haut, un de ses documents qu'une
+  réponse ne liste pas au `seq` envoyé en dernier : un serveur peut l'avoir
+  perdu ou effacé. [L-28-40]
+- Une app MUST NOT faire qu'un membre absent vaille plus pour l'utilisateur
+  qu'un membre présent : ce qu'elle ne peut pas savoir, elle le compte du côté
+  sûr. [L-28-25]
+
+**Qui est un membre.** Qui détient la clé des sauvegardes et un accès au compte
+peut sceller un document et se nommer comme il veut.
+
+- Un client MUST n'appliquer rien d'un membre que son utilisateur n'a pas
+  confirmé, sauf ce qui demande cette confirmation ; [L-28-26] il ne prend aucun
+  document qui porte son propre `member`. [L-28-27]
+- Le `device_id` sous lequel un client prend pour la première fois le document
+  d'un membre confirmé est celui de ce membre. Il MUST NOT prendre ceux de ce
+  membre d'un autre avant que son utilisateur ait confirmé le membre de nouveau.
+  [L-28-28] Il SHOULD alors dire que l'appareil a changé. [L-28-39]
+- Un membre qui manque à `devices` n'a rien envoyé : un client MUST NOT retirer
+  un membre pour cela, ni effacer ce qu'il sait. [L-28-29]
+
+Retirer un appareil du groupe de l'app empêche les autres de le compter, pas de
+lire : il détient toujours la clé des sauvegardes. Révoquer son accès sur le
+serveur (§ 5) fait les deux, pour la suite.
+
+**Deux canaux.** Une app qui échange aussi ces documents par un autre chemin,
+comme le broker d'un foyer, a une seule vue de chaque membre.
+
+- Un client MUST compter chaque membre une seule fois, par `member`, et ne
+  jamais additionner ce que deux canaux disent de lui. [L-28-30] Il prend la
+  plus récente de deux copies d'après ce que dit le document lui-même, jamais
+  d'après le canal ; d'un compte qui ne fait que croître sur une période, comme
+  les minutes jouées dans une journée, il MUST garder le plus grand qu'il a pris
+  pour cette période. [L-28-31] Un membre n'est absent que lorsqu'il est absent
+  sur tous les canaux. [L-28-32]
+
+**Quand le serveur ne répond pas, ou dit non.** Ne pas joindre le serveur et
+s'entendre dire d'arrêter sont deux choses.
+
+- Le serveur **retire** le service à un appareil par un `403` `forbidden` ou
+  `account_frozen`, un `401` `unauthorized`, ou une poignée de main, prise avec
+  ce jeton, qui a `features.groups` à 0 ; mais pas par le `403` de
+  `limits.groups_new`, pour un appareil qui n'a jamais participé. Un client MUST
+  alors cesser d'appliquer ce qu'il sait par ce seul canal, et le dire.
+  [L-28-33]
+- Tout le reste (pas de réseau, une connexion TLS qui échoue, `429`, `5xx`, une
+  maintenance, un `401` `signature_expired` ou un autre code de signature) est
+  un serveur hors d'atteinte : un client MUST NOT le prendre pour un retrait.
+  [L-28-34] Ses membres deviennent absents, comme ci-dessus.
+
+**Ce que fait un client.**
+
+- Tant que ce qu'il partage est en cours d'usage, comme un jeu à l'écran, il
+  SHOULD échanger toutes les 60 secondes ; sinon toutes les 300 secondes ; et
+  aussitôt quand l'usage commence et quand l'appareil se réveille. [L-28-35] Il
+  SHOULD NOT échanger plus souvent que toutes les 30 secondes sinon. [L-28-36]
+- Il MUST NOT allumer un réseau pour un échange. [L-28-37]
+- Il MUST laisser son utilisateur désactiver le service (`L-5.12-4`), derrière
+  ce qui garde ce qu'il change, et effacer alors ce que l'appareil garde là, ou
+  dire qu'il n'a pas pu. [L-28-38]
+
+**Ce que le serveur voit encore.** Le compte, quels appareils participent, quel
+homebrew, quand chacun passe et à quelle fréquence, donc quand quelqu'un joue,
+l'identifiant de clé, les noms et les tailles des documents. Pas ce qu'ils
+contiennent : aucune minute, aucune limite, aucun nom de personne ni de jeu. Il
+peut retenir un document ou en donner un vieux : les règles ci-dessus bornent ce
+que cela change à ce que fait un lien perdu.
+
+Vecteurs de test : `vectors/groups.json`.
+
 ## Annexe A — Profils de plateforme
 
 Un profil dit, pour une plateforme, ce que le cœur laisse ouvert. Il donne :
@@ -7494,8 +8151,20 @@ de l'appareil.
   son utilisateur arrête : « Vos jeux quittent les listes au prochain comptage,
   dans la semaine. »
 - Trois boutons de même taille : *Tout activer*, *Choisir*, *Non merci*. Dans
-  *Choisir*, chaque ligne commence à « Non ». Fermer l'écran vaut « plus tard » :
-  le montrer encore une fois, puis le laisser dans les réglages.
+  *Choisir*, chaque ligne commence à « Non », sauf celles que le serveur propose,
+  qui commencent à « Oui » sous les mots « Proposé par ce serveur », et celles
+  qu'il exige, verrouillées sous « Exigé par ce serveur ». Fermer l'écran vaut
+  « plus tard » : le montrer encore une fois, puis le laisser dans les réglages.
+- Là où le serveur exige quelque chose, montrer l'écran avant le code, et nommer
+  le troisième bouton d'après ce qu'il fait : *Refuser et ne pas me connecter*.
+  Dire sous les lignes exigées : « Ce serveur n'accepte que les consoles qui
+  partagent ceci. Refuser n'envoie rien. » Là où l'app ne lit rien d'une section
+  exigée, le dire sur sa ligne au lieu de la demander.
+- Avant d'arrêter un choix exigé : « Ce serveur l'exige. L'arrêter efface ce que
+  le serveur détient, et cette app n'utilisera plus ce serveur. » Quand le
+  serveur exige quelque chose de plus, le nommer seul, avec la date à partir de
+  laquelle il y tient les consoles, et proposer *Accepter*, *Plus tard* et
+  *Me déconnecter*.
 - Ignorer un bouton déjà enfoncé à l'ouverture de l'écran.
 - Là où un contrôle parental protège l'application, mettre l'écran derrière son
   code PIN.
@@ -7678,6 +8347,30 @@ de l'appareil.
 - Sur le serveur, montrer au propriétaire, à côté du réglage, combien de temps peut durer un
   droit retiré, et quand chaque miroir a demandé pour la dernière fois ce qui a été retiré.
 
+### B.27 Pendant qu'un appareil s'appaire
+
+- Montrer le code, l'empreinte et le QR code immobiles, et ne jamais les cacher
+  derrière ce qui bouge : une animation dit que la console attend, pas quoi
+  taper.
+- Dire l'état en mots en dessous : « En attente de la saisie de ce code sur la
+  page du serveur », puis, à `seen`, « Code saisi. Approuvez cette console sur la
+  page du serveur », puis « Connecté ». Un anneau ou une barre qui se vide montre
+  le temps restant, avec les minutes et les secondes à côté ; sous une minute, le
+  dire aussi en mots.
+- Compter le temps avec une horloge qui ne saute pas (le temps depuis le
+  démarrage, pas la date), et reprendre l'`expires` du serveur à chaque `202` qui
+  en a un.
+- À la fin, arrêter l'animation : « Ce code a expiré » ou « Refusé sur le
+  serveur », avec un seul bouton, *Nouveau code*. Ne demander aucun nouveau code
+  sans cet appui : une console laissée sur cet écran en demanderait toute la
+  nuit.
+- Là où la plateforme laisse l'écran s'assombrir, le garder allumé tant qu'un
+  code est affiché.
+- Respecter le réglage système qui réduit les animations : le temps restant est
+  alors un simple nombre.
+- La page d'un serveur montre le même temps restant pour le code qu'on lui a
+  donné, et, une fois approuvé, si la console a retiré son accès.
+
 ### B.28 Sauvegardes entre consoles
 
 - Avant d'écrire dans une console, gardez une copie de sa sauvegarde sur la
@@ -7697,6 +8390,38 @@ de l'appareil.
   d'une version du jeu plus récente que celle installée (`L-9.1-2`).
 - Sur une console dont le client n'a jamais vu la sauvegarde, montrez le choix
   de `L-9.6-9` plutôt que la seule sauvegarde la plus récente.
+
+### B.29 Services
+
+- Montrer ensemble les services d'un serveur, sur sa page : une ligne chacun,
+  parmi ceux que l'app propose et que le serveur a, disant activé, désactivé,
+  proposé par ce serveur ou exigé. Chaque ligne ouvre ce que demande ce service
+  et ses réglages.
+- Ne montrer aucune ligne pour un service que le serveur ne propose pas.
+- La même page porte les interrupteurs des autres familles (§ 5.12), une ligne
+  pour chacune que l'app a et que le serveur propose, active tant que
+  l'utilisateur n'a pas dit autrement. Une ligne pour les jeux n'apparaît que là
+  où il y a une bibliothèque.
+- Sur un serveur sans bibliothèque, la page dit ce que le serveur propose. Ne
+  rien dire des jeux qu'il n'a pas.
+
+### B.30 Le temps de jeu d'un foyer
+
+Ce qu'une app qui partage le temps de jeu d'une journée entre consoles par le
+§ 28 doit prévoir en plus :
+
+- Échanger les mêmes documents que par ses autres canaux, pour que seul le
+  transport diffère, et les fusionner par l'identifiant de la console.
+- Un réglage du temps de jeu, changé sur n'importe quelle console du groupe, est
+  celui de tout le groupe. Un code parental est propre à chaque console et ne la
+  quitte jamais.
+- Une console injoignable garde une réserve de jeu, 15 minutes sauf si le parent
+  en règle une autre : les autres la mettent de côté pour elle, et elle ne joue
+  pas plus que cela au-delà de ce qu'elle savait en dernier.
+- Une console à qui le service est retiré revient à la limite entière de la
+  journée et dit pourquoi à l'écran : un foyer peut alors la jouer plus d'une
+  fois, ce qu'une réserve n'empêcherait pas, et tiendrait un enfant au réglage
+  d'un adulte.
 
 ## Annexe C — La route vers la 1.0
 
@@ -7806,6 +8531,7 @@ Chaque mot est celui du texte ; la section qui le suit le définit.
 - **Source locale** (*seed*) : des octets d'une version plus ancienne qu'un client détient et dont il prend des blocs pour reconstituer un fichier plus récent (§ 22.3).
 - **Bibliothèque statique** : une bibliothèque servie en fichiers qui ne changent que quand on les réécrit (§ 21).
 - **Télémétrie** : ce qu'une console dit d'elle-même à un serveur, pour que le serveur le lise, une fois que son utilisateur a accepté (§ 5.10).
+- **Demandes du serveur** (`asks`) : ce que le propriétaire d'un serveur propose à chaque appareil ou exige de lui, dit dans la poignée de main avant tout jeton ; un appareil qui refuse ce qui est exigé ne s'appaire pas (§ 5.10).
 - **Jeton** (*token*) : le secret qu'un appareil détient pour un serveur, que l'utilisateur peut révoquer depuis le serveur (§ 5.1).
 - **`uid`** : l'UUID qui identifie un serveur et ne change jamais (§ 4.2).
 
@@ -8408,6 +9134,13 @@ Aucun. Les suffixes d'URI bien connue `lantern` (§ 4.2), `lantern-title` et `la
     identifiants.
   - Vecteurs : `vectors/app-requires.json`, `vectors/nup-placement.json` (les
     noms et les parties).
+- À venir (pas encore numéroté) : la suspension (§ 5.11). `schema` reste à 1.
+  - `account.suspension` dans la poignée de main et dans l'API d'administration : ce qui est suspendu, pourquoi,
+    jusqu'à quand.
+  - Un accès suspendu peut garder ses messages, et rien d'autre (`L-5.11-8` à `L-5.11-10`) ; auparavant, toutes les
+    fonctionnalités étaient à 0.
+  - Un client garde sa clé d'appareil par serveur, même après s'être déconnecté, et la renvoie (`L-5.4-17`,
+    `L-5.4-18`) ; `L-5.8-8` ne l'efface plus. Un serveur n'appaire aucune clé d'un appareil suspendu (`L-5.11-11`).
 - À venir (pas encore numéroté) : qui fait tourner un serveur, et son propre
   compte. Des ajouts seulement : `schema` reste à 1.
   - `about` dans la poignée de main (§ 4.2, `L-4.2-11` à `L-4.2-17`) : le
@@ -8718,6 +9451,33 @@ Aucun. Les suffixes d'URI bien connue `lantern` (§ 4.2), `lantern-title` et `la
     sert, `L-7.1-6`), `also_on` (autres boutiques) et `credits` (de qui viennent un texte ou une image, `L-7.1-7`,
     `L-7.1-8`). Tous facultatifs.
   - Un client plus ancien les ignore. Un serveur plus ancien n'en donne aucun.
+- À venir (pas encore numéroté) : ce qu'un serveur demande à un appareil, et un appairage qui dit où il en est.
+  Ajouts seulement : `schema` reste à 1, et aucune route n'est nouvelle.
+  - Le `asks` de la poignée de main, pour chaque appelant (`L-4.2-19`) : les sections et les usages de télémétrie que
+    le serveur propose, et ceux qu'il exige (§ 5.10, `L-5.10-65` à `L-5.10-83`). Un client interroge avant le code là
+    où quelque chose est exigé, envoie `agreed` avec sa demande d'appairage, et ne demande aucun code quand son
+    utilisateur refuse. Un serveur refuse un appairage sans ce qu'il exige, `403` avec le nouveau code
+    `agreement_required`, et peut retenir un appareil qui n'y satisfait plus, sauf pour la poignée de main, le compte
+    et la télémétrie ; `held_from` laisse aux appareils appairés avant une date le temps de satisfaire à ce qui a été
+    ajouté.
+  - `L-5.10-7` est élargie par là : une ligne que le serveur propose ou exige peut être montrée comme faite, quand
+    elle le dit.
+  - Appairage (§ 5.2) : un `202` peut dire `state` (`waiting`, `seen`) et les secondes qui restent (`L-5.2-19`) ; un
+    `410` peut dire `refused` ou `expired` dans le membre `pairing` (`L-5.2-20`) ; un client montre les deux
+    (`L-5.2-21`). Les appairages du § 5.7 ont `agreed`. Conseils aux annexes B.18 et B.27. Vecteurs :
+    `vectors/asks.json`.
+  - Un client plus ancien ignore `asks` et le corps d'un `202`, et ne peut pas s'appairer avec un serveur qui exige
+    quelque chose. Un serveur plus ancien ne donne ni l'un ni l'autre : un client demande une fois appairé, et compte
+    le temps depuis le premier `expires`.
+- À venir (pas encore numéroté) : ce que contient la sauvegarde d'une app, quand son utilisateur le dit, et la
+  restauration d'une partie. Ajouts seulement : `schema` reste à 1, et aucune route n'est nouvelle.
+  - `limits.app_backup_parts` (`optional`, `proposed`, `required`) et, là où l'utilisateur a accepté, les en-têtes
+    `Lantern-App-Backup-Parts` et `Lantern-App-Version`, gardés comme les `parts` et `app_version` de l'entrée
+    (`L-9.5-26` à `L-9.5-37`). `L-9.5-3` les permet, et eux seuls. Absent, un serveur n'en prend rien.
+  - Un client peut lire l'en-tête, quelques morceaux et le dernier par plages, et restaurer une partie (`L-9.5-24`,
+    `L-9.5-25`). Le schéma `lantern-app-e2e-1` ne change pas. Vecteurs : `partial` dans `vectors/app-backups.json`.
+  - Un client plus ancien n'envoie aucun des deux en-têtes, et reçoit `403` d'un serveur qui les exige. Un serveur
+    plus ancien les ignore et n'en garde aucun.
 - À venir (pas encore numéroté) : les sauvegardes entre consoles. Ajouts seulement : `schema` reste à 1, et aucune
   route n'est nouvelle.
   - `limits.save_lineage`, les `parents` et `sealed` d'une sauvegarde, avec les en-têtes `Lantern-Save-Parents` et
@@ -8725,6 +9485,9 @@ Aucun. Les suffixes d'URI bien connue `lantern` (§ 4.2), `lantern-title` et `la
     le schéma `lantern-save-seal-1`, l'empreinte de ce que contient une sauvegarde et ce qu'un client conclut
     (§ 9.6, `L-9.6-1` à `L-9.6-10`). Un client n'écrit une sauvegarde dans une console que quand la personne le
     demande. Conseils à l'annexe B.28. Vecteurs : `vectors/save-lineage.json`.
+  - Le bloc scellé peut nommer la copie elle-même, `copy` et `copy_parents`, pour qu'une copie garde son identité
+    d'une console ou d'un serveur à l'autre (`L-9.6-11` à `L-9.6-14`). Le `schema` du bloc reste 1, et un lecteur
+    qui ne connaît pas ces champs les ignore.
   - `lantern-save-e2e-1` ne change pas. Un client plus ancien ignore tout cela, et ses sauvegardes ne sont pas des
     têtes : elles tournent comme avant, sauf la plus récente de chaque appareil. Un serveur plus ancien ignore les
     deux champs.
@@ -8736,3 +9499,36 @@ Aucun. Les suffixes d'URI bien connue `lantern` (§ 4.2), `lantern-title` et `la
   - Le code d'erreur `https_required` (§ 12).
   - `vectors/server-addresses.json` ; la suite vérifie ce qu'un serveur montre du § 2.6, et le serveur de
     référence a `--plain-http-lan`.
+- À venir (pas encore numéroté) : un paquet Switch placé pour un lanceur, pour
+  un client qui ne sait pas installer. Aucun champ ni route nouveaux : `schema`
+  reste à 1, et les serveurs n'ont rien à changer.
+  - Annexe A.1 : un tel client peut placer un `nsp`, `nsz`, `xci` ou `xcz` de la
+    première Switch sans `requires` dans le dossier d'un lanceur, choisi par son
+    utilisateur (`L-A.1-7`, `L-A.1-8`), sous un nom qui garde ensemble un jeu,
+    ses mises à jour et ses contenus additionnels (`L-A.1-9`), en passant par un
+    fichier `.part`, en parties au-delà de 4 Gio en FAT32 (`L-A.1-10`,
+    `L-A.1-11`) ; il remplace une version plus ancienne une fois la nouvelle
+    vérifiée (`L-A.1-12`) et le dit quand aucun lanceur ne lit le format
+    (`L-A.1-13`). Vecteurs : `vectors/launcher-placement.json`.
+  - Les parties d'un `nup` peuvent aussi être un dossier `….nup` contenant `00`,
+    `01`, et ainsi de suite, quand le lanceur de l'utilisateur lit cette forme
+    et non `….nup.001` (`L-A.1-4`). Vecteurs : le même fichier, sous
+    `nup_folder`.
+- À venir (pas encore numéroté) : les appareils d'un même compte ensemble (§ 28, famille `groups`, portée
+  `groups`, un service du § 5.12) : `POST` et `DELETE` sous `/v1/groups/{homebrew}`, des documents scellés par
+  `lantern-group-e2e-1` à partir de la clé des sauvegardes, `limits.groups_new` (`L-28-1` à `L-28-39`). Ajouts
+  seulement : `schema` reste à 1. Conseils à l'annexe B.30 ; menaces au § 16. Vecteurs : `vectors/groups.json`.
+- À venir (pas encore numéroté) : les services. Ajouts seulement : `schema` reste à 1, et aucune route n'est
+  nouvelle.
+  - Un nouveau § 5.12 : ce qu'est un service (`app_backups`, `saves`, `telemetry`, `messages`), son niveau
+    (désactivé, facultatif, proposé, exigé) et `asks.services` ; `agreed_services` dans la demande d'appairage ;
+    `403` `agreement_required` sans un service exigé ; un appareil appairé n'est jamais retenu pour un
+    (`L-5.12-1` à `L-5.12-13`). Conseils à l'annexe B.29. Vecteurs : `services` dans `vectors/asks.json`.
+  - `limits.saves_new` : un serveur fermé aux nouvelles sauvegardes (`L-9.1-4`, `L-9.1-5`).
+  - Un serveur peut ne proposer aucune bibliothèque (§ 6, `L-6-1` à `L-6-7`) et atteint tout de même
+    `Lantern Core`.
+  - Les autres familles qui ont une face sur un appareil peuvent être désactivées dans une app, comme un SHOULD
+    (§ 5.12, `L-5.12-14` à `L-5.12-16`).
+  - Chaque niveau et réglage d'avant garde son sens ; un serveur qui ne nomme aucun service laisse chacun
+    facultatif. Un client plus ancien saute ce qui est proposé et ne s'appaire pas là où un service est exigé. Un
+    serveur plus ancien ne donne ni l'un ni l'autre.
