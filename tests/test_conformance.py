@@ -140,7 +140,8 @@ class Running:
             with urllib.request.urlopen(req, context=self.client_tls) as r:
                 return r.status, r.headers, r.read()
         except urllib.error.HTTPError as e:
-            return e.code, e.headers, e.read()
+            with e:
+                return e.code, e.headers, e.read()
 
     def get(self, path, token=None, headers=None):
         return self.request(path, token, headers)
@@ -352,6 +353,7 @@ class PairForCI(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError) as unsigned:
             urllib.request.urlopen(urllib.request.Request(url, headers={"Authorization": "Bearer " + token}), timeout=10)
         self.assertEqual(unsigned.exception.code, 401)
+        unsigned.exception.close()
         self.assertEqual(hello["features"]["requests"], 1)
         users = json.loads((work / "users.json").read_text())
         self.assertTrue(users["users"][0]["password"].startswith("scrypt$"))     # only its hash is kept

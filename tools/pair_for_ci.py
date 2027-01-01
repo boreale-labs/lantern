@@ -55,7 +55,8 @@ def call(url, data=None, form=None, timeout=10, headers=None):
         with urllib.request.urlopen(urllib.request.Request(url, data=body, headers=headers), timeout=timeout) as r:
             return r.status, r.read()
     except urllib.error.HTTPError as e:
-        return e.code, e.read()
+        with e:
+            return e.code, e.read()
 
 
 def start(library, workdir, port, cors=(), about=None):

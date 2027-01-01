@@ -60,7 +60,7 @@ it is behind, is just as welcome.
   python3 tools/check_schemas.py
   python3 tools/make_vectors.py --check
   python3 tools/diagrams.py check   # figures/, the figures as files; `write` makes them again
-  python3 -m unittest discover -s tests
+  python3 -m unittest discover -s tests   # or, as CI does, in parallel: pytest tests -n auto (pytest, pytest-xdist)
   actionlint
   python3 tools/build_site.py build && python3 tools/check_site.py build
   ruff check .   # pip install ruff==0.16.9; its rules are in ruff.toml

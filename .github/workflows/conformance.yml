@@ -33,9 +33,15 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --quiet -r tools/requirements.txt
+      # In parallel, a process per CPU: every test has its own folder and ports. pytest
+      # runs them here only; `python3 -m unittest discover -s tests` runs them too.
       - name: Unit tests (server and suite)
-        run: '"$RUNNER_TEMP/venv/bin/python" -m unittest discover -s tests -v'
+        run: |
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet "pytest==9.2.0" "pytest-xdist==3.9.0"
+          "$RUNNER_TEMP/venv/bin/python" -m pytest tests -q -n auto -p no:cacheprovider \
+            --durations 10 --junitxml "$RUNNER_TEMP/unit.xml"
       - name: The suite against the reference server, anonymously
+        shell: bash   # pipefail: the suite's verdict, not tee's
         run: |
           # A game large enough to hold the peer's slots, and an app whose mirror is the folder itself.
           python3 tests/library.py "$RUNNER_TEMP/library" --large --mirror http://127.0.0.1:8070/ \
@@ -60,22 +66,31 @@ jobs:
           # Discovery on its own port, UDP 47115 (SPEC.md § 4.1).
           "$RUNNER_TEMP/venv/bin/python" conformance/run.py http://127.0.0.1:8080/ --discover 127.0.0.1 \
             --dns-sd 127.0.0.1:15353 --peer http://127.0.0.1:8090/lantern --peer-discover-port 47116 --fetch-mirrors \
-            --origin https://app.example.org
+            --origin https://app.example.org | tee "$RUNNER_TEMP/public.txt"
       - name: The suite against a private reference server, with a token holding every scope
+        shell: bash
         run: |
           # A fictional account, paired through /pair; the server keeps running in the background.
           token=$(python3 tools/pair_for_ci.py --library "$RUNNER_TEMP/library" --workdir "$RUNNER_TEMP/private" --port 8081 \
             --cors-origin https://app.example.org --about "$RUNNER_TEMP/about/about.json")
           echo "::add-mask::$token"
           "$RUNNER_TEMP/venv/bin/python" conformance/run.py http://127.0.0.1:8081/ --token "$token" \
-            --key "$RUNNER_TEMP/private/device.key" --admin-writes --origin https://app.example.org
+            --key "$RUNNER_TEMP/private/device.key" --admin-writes --origin https://app.example.org | tee "$RUNNER_TEMP/private.txt"
       - name: The library as a static library, against the suite
+        shell: bash
         run: |
           python3 -m server --library "$RUNNER_TEMP/library" --export "$RUNNER_TEMP/static" --page-size 4 \
             --about "$RUNNER_TEMP/about/about.json"
-          "$RUNNER_TEMP/venv/bin/python" conformance/run.py --static "$RUNNER_TEMP/static"
+          "$RUNNER_TEMP/venv/bin/python" conformance/run.py --static "$RUNNER_TEMP/static" | tee "$RUNNER_TEMP/static.txt"
       - name: The fuzz harness, a longer run
         run: python3 tests/fuzz.py --iterations 5000 --seed "${{ github.run_id }}"
+      - name: Summary
+        if: always()
+        run: |
+          python3 tools/ci_summary.py tests "$RUNNER_TEMP/unit.xml" \
+            --suite "public server" "$RUNNER_TEMP/public.txt" \
+            --suite "private server" "$RUNNER_TEMP/private.txt" \
+            --suite "static library" "$RUNNER_TEMP/static.txt" >> "$GITHUB_STEP_SUMMARY"
       - name: The private server's log
         if: failure()
         run: cat "$RUNNER_TEMP/private/server.log" || true

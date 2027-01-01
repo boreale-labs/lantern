@@ -423,6 +423,7 @@ class Peers(Live):
         sha = next(iter(held))
         grant = self.call(f"/api/lantern/v1/grants/sha256/{sha}")[2]["grant"]
         conn = http.client.HTTPConnection("127.0.0.1", p.server_address[1], timeout=10)
+        self.addCleanup(conn.close)
 
         def get(path, headers=None, method="GET"):
             conn.request(method, path, headers=headers or {})
