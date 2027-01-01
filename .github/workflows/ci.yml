@@ -70,7 +70,7 @@ jobs:
           "$RUNNER_TEMP/venv/bin/reuse" lint
       - name: ruff
         run: |
-          "$RUNNER_TEMP/venv/bin/pip" install --quiet "ruff==0.16.9"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet "ruff==0.17.8"
           "$RUNNER_TEMP/venv/bin/ruff" check .
 
   suite:
