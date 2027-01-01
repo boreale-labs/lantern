@@ -212,6 +212,7 @@ REQS = {
     "pairing.key": ["L-5.4-1", "L-5.4-11", "L-5.4-12", "L-5.4-13", "L-5.4-15"], "pairing.bearer-only": ["L-5.4-1"],
     "apps.first-page": ["L-3.2-5"], "features": ["L-4.2-4", "L-4.2-7", "L-4.2-8"],
     "features.anonymous": ["L-4.2-4", "L-4.2-7"],
+    "features.no-library": ["L-6-1", "L-6-2"],
     "apps.pages": ["L-6.2-2", "L-6.2-3"], "apps.sha256": ["L-6.1-1"], "apps.platforms": ["L-4.2-2"],
     "apps.page-size": ["L-6.2-5", "L-6.2-6"], "apps.bad-cursor": ["L-6.2-4"], "apps.filters": ["L-6.2-1"], "apps.etag": ["L-14-1"],
     "platforms.filter": ["L-4.3-1"], "platforms.query": ["L-4.3-5"], "platforms.unknown": ["L-4.3-2"],
@@ -228,7 +229,7 @@ REQS = {
     "homebrew.manifests": ["L-8.2-2", "L-8.2-4", "L-8.2-5"],
     "homebrew.kinds": ["L-8.1-2", "L-8.2-7", "L-8.2-9", "L-8.2-11", "L-8.3-7", "L-6.1-11"], "homebrew.consoles-first": ["L-8.2-12"], "homebrew.filters": ["L-8.5-1", "L-8.5-2"],
     "homebrew.requires": ["L-8.7-1", "L-8.7-3"], "homebrew.ports": ["L-8.6-1", "L-8.6-2"],
-    "homebrew.packages": ["L-8.2-3", "L-6.6-2", "L-6.1-10", "L-8.2-10"], "homebrew.signatures": ["L-8.4-1", "L-8.4-5"], "homebrew.updates": ["L-8.5-3"],
+    "homebrew.packages": ["L-8.2-3", "L-6.6-2", "L-6.1-10", "L-8.2-10", "L-6-4"], "homebrew.signatures": ["L-8.4-1", "L-8.4-5"], "homebrew.updates": ["L-8.5-3"],
     "homebrew.updates-platform": ["L-4.3-4"], "homebrew.unknown": ["L-8.1-4"],
     "cheats.sets": ["L-10-1"], "cheats.text": ["L-6.6-2"], "cheats.unknown": ["L-10-2"], "cheats.write": ["L-10-4"],
     "cheats.write-cycle": ["L-10-3"],
@@ -386,6 +387,10 @@ CLIENT_RULES = [
      "refused or when the app is older, agreed_services sent to that server alone"),
     ("5.12", ["L-5.12-11", "L-5.12-12"], "Turning off a required service is said first, then nothing is called but the "
      "handshake, the account, telemetry and what erases"),
+    ("5.12", ["L-5.12-14", "L-5.12-15", "L-5.12-16"], "What else a server offers can be turned off, server by server, "
+     "without erasing anything on the device"),
+    ("6", ["L-6-5", "L-6-6", "L-6-7"], "A server with no library: no error, no limited access, no empty list of games, "
+     "nothing erased on the device"),
     ("9.1", ["L-9.1-5"], "No new save is sent to a server closed to them"),
     ("5.2", ["L-5.2-17"], "The user names their device; the name proposed tells two apart, never a hardware identifier"),
     ("5.3", ["L-5.3-1"], "The device shows the short fingerprint of the key it sees, next to the code"),
@@ -609,6 +614,7 @@ UNSEEN = {
     "L-27.5-4": "what a server does not say is known to it alone", "L-27.5-5": "whether a peer's user allowed it is the device's",
     "L-27.5-6": "as is whom they allowed", "L-27.5-9": "the suite does not change what a server's owner set",
     "L-27.7-1": "what a server tells its owner is on its own pages",
+    "L-6-3": "which scopes an owner gave an account is known to them alone",
     "L-25-1": "a mirror, a peer and a static library have no line to show",
     "L-25.1-4": "the suite cannot tell whether a line is open when it is refused",
     "L-25.1-6": "a line opens and a turn ends when others come, not the suite", "L-25.1-7": "what a server measures is seen inside it alone",
@@ -958,6 +964,21 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
     def features(self, hello):
         return {f: hello.get("features", {}).get(f, 0) for f in FAMILIES} if hello else {f: 0 for f in FAMILIES}
 
+    def no_library(self):
+        """Whether this server has no library (SPEC.md § 6): none offered to a caller whose scopes would read one."""
+        return not self.features(self.hello)["library"] and "library" in self.scopes() \
+            and self.hello["account"]["state"] != "frozen"
+
+    def c_no_library(self):
+        mine = self.features(self.hello)
+        on = [f for f in ("changes", "sections") if mine[f]]
+        expect(not on, f"parts of the library still offered: {', '.join(on)}")
+        for method, path, body in (("GET", "/v1/apps", None), ("POST", "/v1/apps/missing", BODIES["library"][1]),
+                                   ("GET", "/v1/changes", None)):
+            r = self.http.request(method, self.api(path), body=body, platform="switch")
+            self.expect_problem(r, [404], {"not_found"})
+        return "library, changes and sections at 0, their routes 404"
+
     def scopes(self):
         return set(((self.hello or {}).get("account") or {}).get("scopes") or [])
 
@@ -1050,6 +1071,9 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
                 self.check(f"features.{family}", "4.2", f"Feature {family} ({mine[family]}) is honoured",
                            lambda f=family: self.c_feature(f, "token", mine[f]))
         self.level = "core"
+        if self.no_library():
+            self.check("features.no-library", "6", "No library: its parts at 0 too, and its routes 404 not_found",
+                       self.c_no_library)
         if self.args.token is not None:
             self.check("features.anonymous", "4.2", "Without credentials, features are honoured too",
                        self.c_features_anonymous)
@@ -1552,7 +1576,8 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
         out = {}
         for level in LEVELS:
             mine_results = [r for r in self.results if r[5] == level]
-            offered = mine["library"] if level == "core" else mine[level]
+            # Lantern Core asks for no library (SPEC.md § 17): the scope that would read one is enough.
+            offered = (mine["library"] or self.no_library()) if level == "core" else mine[level]
             if self.in_maintenance():
                 why = "the server is in maintenance"
             elif not offered:
@@ -1854,6 +1879,8 @@ class Suite(checks_maintenance.Maintenance, checks_v05.NewFamilies, checks_v06.S
             return self.c_feature_deltas(auth, level)
         if family == "peers" and level and not self.sample:
             raise Skip("no app to ask a grant for")
+        if family == "titles" and level and self.no_library():
+            raise Skip("no app to ask the sheet of")
         r, schema = self.probe(family, auth)
         if not level:
             expect(r.status in (401, 403, 404), f"{r}: feature at 0, expected 401, 403 or 404")

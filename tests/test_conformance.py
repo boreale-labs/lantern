@@ -73,7 +73,7 @@ class Running:
     def __init__(self, users=None, handler=ls.Handler, discovery=False, tls=False, large=False, mirror=None,
                  folder=None, cors=(), about=None, activity_days=ls.ACTIVITY_DAYS,
                  messages=None, app_backups=False, telemetry=None, pickups=None, share=(), queue=None, companions=(), offline=None, saves=None,
-                 services=None, groups=None):
+                 services=None, groups=None, games=True):
         """`large` and `mirror`: library.make()'s; `folder`: where to make the library, else in a folder of its
         own; `cors`: the origins whose pages may read it (SPEC.md § 2.5); `about`: what ls.read_about() gives of
         who runs it (§ 4.2), "library" for library.about()'s; `messages`: ls.Messages's own arguments;
@@ -90,7 +90,7 @@ class Running:
             users_path = Path(self.tmp.name) / "users.json"
             users_path.write_text(json.dumps(users), encoding="utf-8")
         self.state = Path(self.tmp.name) / "state.json"
-        self.lib = ls.Library(self.root, self.state, deltas=(ls.DELTAS_MIN, 1 << 20))
+        self.lib = ls.Library(self.root, self.state, deltas=(ls.DELTAS_MIN, 1 << 20), games=games)
         context = spki = None
         self.cafile = None
         if tls:

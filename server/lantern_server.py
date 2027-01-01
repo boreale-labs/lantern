@@ -279,6 +279,9 @@ Games left for a console (SPEC.md § 23): for an account with the scopes pickups
 and library; kept in the state file ("pickups", server/pickups.py), 30 days.
 --no-pickups turns them off.
 
+No library (SPEC.md § 6): --no-library offers no game, nor changes, sections,
+titles, requests or pickups; homebrew, saves and the rest go on.
+
 Links from a web site (SPEC.md § 24): with accounts, /.well-known/lantern-title
 shows a game, and leaves it for the consoles that its user ticks; with
 --share-origin ORIGIN (again for more), /.well-known/lantern-share sends the
@@ -405,7 +408,10 @@ OFFERED = {"library": 1, "titles": 1, "changes": 1, "homebrew": 1, "saves": 1, "
            "requests": 1, "admin": 1, "events": 1, "peers": 1, "sync": 1, "encrypted_saves": 1,
            "deltas": 1, "account": 1, "messages": 1, "app_backups": 1, "telemetry": 1,
            "sections": 1, "pickups": 1, "queue": 1, "companions": 1, "offline": 1, "groups": 1}  # the schema written
-SCOPE_OF = {"library": "library", "titles": "library", "changes": "library", "homebrew": "library",
+# The families that a server with no library offers to nobody (--no-library): a server must do so for the first
+# three (SPEC.md § 6); this one knows no title, takes no request and keeps no pickup without a game.
+OF_GAMES = ("library", "changes", "sections", "titles", "requests", "pickups")
+SCOPE_OF = {"files": "library", "library": "library", "titles": "library", "changes": "library", "homebrew": "library",
             "deltas": "library",
             "saves": "saves", "cheats": "cheats", "cheats.write": "cheats.write", "requests": "requests",
             "admin": "admin", "peers": "library", "sync": "sync.read", "sync.write": "sync.write",
@@ -414,7 +420,7 @@ SCOPE_OF = {"library": "library", "titles": "library", "changes": "library", "ho
             "pickups": "pickups", "queue": "library", "companions": "library", "offline": "library",
             "groups": "groups"}
 # The family of features (SPEC.md § 4.2) whose routes a finer name stands for in ROUTES.
-FAMILY_OF = {"cheats.write": "cheats", "sync.write": "sync", "account.read": "account"}
+FAMILY_OF = {"files": "library", "cheats.write": "cheats", "sync.write": "sync", "account.read": "account"}
 # Events (SPEC.md § 18): who may read each event, by the scope it needs; ready, maintenance and
 # shutdown go to every stream.
 EVENT_SCOPES = {"library": "library", "request": "requests", "save": "saves", "pairing": "admin", "sync": "sync.read",
@@ -1384,8 +1390,10 @@ class Library:
 
     cut_before = {}     # a file's SHA-256 -> its chunk index, for every library of this process: made once
 
-    def __init__(self, root, state_path, deltas=(DELTAS_MIN, DELTAS_MAX)):
-        """`deltas`: (min, max), the sizes of the files cut into chunks (SPEC.md § 22); max 0 for none."""
+    def __init__(self, root, state_path, deltas=(DELTAS_MIN, DELTAS_MAX), games=True):
+        """`deltas`: (min, max), the sizes of the files cut into chunks (SPEC.md § 22); max 0 for none. `games`:
+        False for a server with no library (SPEC.md § 6), which reads no app of its folder."""
+        self.games = games
         self.root = Path(root).resolve()
         self.state_path = Path(state_path)
         self.lock = threading.RLock()
@@ -1595,7 +1603,7 @@ class Library:
             self.dirty = False
             self.media_next = {}
             apps, entries = {}, {}
-            for path in sorted(self.root.rglob("*")):
+            for path in sorted(self.root.rglob("*")) if self.games else ():
                 rel = path.relative_to(self.root).as_posix()
                 parts = Path(rel).parts
                 if path.suffix.lower()[1:] not in APP_EXT or any(p.startswith(".") for p in parts) \
@@ -4121,7 +4129,7 @@ class Handler(BaseHTTPRequestHandler):
         ("requests", ("GET", "HEAD"), "requests", "requests_list"),
         ("requests", ("POST",), "requests", "request_post"),
         ("requests/{}", ("DELETE",), "requests", "request_delete"),
-        ("files/{}", ("GET", "HEAD"), "library", "file"),
+        ("files/{}", ("GET", "HEAD"), "files", "file"),     # homebrew's too, with no library
         ("queue", ("GET", "HEAD", "DELETE"), "queue", "queue"),
         ("queue/pass", ("PUT",), "queue", "queue_pass"),
         ("companions", ("GET", "HEAD"), "companions", "companions_list"),
@@ -4315,6 +4323,8 @@ class Handler(BaseHTTPRequestHandler):
             if not self.server.accounts.pairing:
                 raise not_found("This server does not pair.")
             return
+        if family in OF_GAMES and not self.server.library.games:       # SPEC.md § 6, L-6-2
+            raise not_found("This server has no library.")
         if family in ("saves", "encrypted_saves") and not self.server.saves.available:
             raise not_found("Save backups are unavailable on this server for now.")
         if family == "deltas" and not self.server.library.deltas[1]:
@@ -7313,6 +7323,9 @@ def main(argv=None):
     p.add_argument("--rate-limit", action="append", default=[], metavar="[ACCOUNT=]KIB",
                    help="send files at so many KiB per second at most, in all or to that account; each answer it slows "
                         "says so (SPEC.md § 6.7). May be given several times; none by default")
+    p.add_argument("--no-library", action="store_true",
+                   help="offer no game (SPEC.md § 6): no library, nor its changes, sections, titles, requests and pickups; "
+                        "homebrew, saves and the rest go on")
     p.add_argument("--no-pickups", action="store_true",
                    help="take no game left for a console (SPEC.md § 23), which the accounts with the scope pickups may do "
                         "by default")
@@ -7465,8 +7478,10 @@ def main(argv=None):
     if args.deltas_max < 0:
         p.error("--deltas-max is 0 or more")
     library = Library(args.library, args.state or Path(args.library) / ".lantern-state.json",
-                      deltas=(DELTAS_MIN, args.deltas_max))
+                      deltas=(DELTAS_MIN, args.deltas_max), games=not args.no_library)
     if args.export:
+        if args.no_library:
+            p.error("--export writes a library: not with --no-library")
         if not 1 <= args.page_size <= 1000:
             p.error("--page-size is 1 to 1000")
         try:
