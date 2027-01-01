@@ -107,7 +107,8 @@ python3 -m server.peer --folder ~/switch-sd --server https://shelf.example.org/ 
 - `--app-backups open` keeps the backups that apps make of their own data, encrypted
   on the device (§ 9.5); it is off by default. `--app-backups closed` takes no
   new one, and still gives and erases those it has.
-- `--no-pickups` turns off the games left for a console (§ 23). With accounts, the server has the page of a game that a web
+- `--no-pickups` turns off the games left for a console (§ 23). `--no-library` makes it a server with no library (§ 6): no game, no
+  changes, sections, titles, requests or pickups; homebrew, saves and the rest go on. With accounts, the server has the page of a game that a web
   site may link to (§ 24.1); `--share-origin ORIGIN`, again for more, names a site that a person may send the list of
   their games to from its other page (§ 24.2). It has no session: each page asks for the name and the password.
 - `--maintenance TEXT` puts it in maintenance (§ 4.4), from `--maintenance-start TIME` (now) to `--maintenance-end TIME` (a day

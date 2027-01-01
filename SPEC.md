@@ -2370,7 +2370,64 @@ service; one that reads no `asks` at all gets `403` when it asks for a
 required service's scope. An older server names no service: each one is
 optional. Test vectors: `services` in `vectors/asks.json`.
 
+**What else an app may turn off.** Other families have a face on a device too.
+They are not services in the sense above: a server sets no level for them, none
+is ever named in `asks.services`, and pairing asks nothing about them.
+
+| What the user turns off | Families |
+|---|---|
+| Games | `library`, `changes` |
+| Game sheets and their images | `titles` |
+| Homebrew | `homebrew` |
+| Cheats | `cheats` |
+| Requests | `requests` |
+| Games left for this console | `pickups` |
+| Wishes and follows | `sync` |
+| Rankings | `sections` |
+| Mirrors and consoles nearby | `peers` |
+| Going on without the server | `offline` |
+| The server's companions | `companions` |
+
+- An app that has one of these SHOULD let its user turn it off for that server
+  alone, and on again as easily. [L-5.12-14] Each is on from pairing; what a
+  section asks its user before the first use still holds (§ 19.4, § 20.1,
+  § 27.5).
+- While one is off, the app SHOULD call none of its routes on that server, nor
+  show any of its entries. [L-5.12-15] For `pickups`, it first says that it
+  accepts none (§ 23.1).
+- Turning one off SHOULD erase nothing on the device, so that turning it on
+  again is enough. [L-5.12-16]
+
+What a server imposes, such as its line (§ 25), and what has no face on a
+device have no switch.
+
 ## 6. Library (feature `library`)
+
+A server MAY offer no library: it keeps saves, serves homebrew or relays
+between a person's devices, and holds no game. Its `features.library` is then 0
+for every caller, and it is conformant like any other (§ 17).
+
+- Such a server MUST give 0 in `features` to `changes` and `sections` too,
+  which are parts of the library, [L-6-1] and MUST answer `404` `not_found` on
+  the routes of § 6.2 to § 6.5, never `401` or `403` to a token it takes.
+  [L-6-2] A client older than this paragraph thus sees what is absent, and no
+  access that was lost.
+- It MUST NOT take the scope `library` from an account for that reason:
+  [L-6-3] the scope covers the homebrew and the rest of the catalogue (§ 4.2),
+  and tells a client that the account is not the reason.
+- The files that another family names, such as a homebrew's packages, MUST
+  still be served as § 6.6 says. [L-6-4]
+
+To a client, `features.library` at 0 for a caller whose `account.scopes` hold
+`library` says that this server has no library. Without that scope, this
+account may not read one, and a frozen account reads nothing (§ 5.11).
+
+- A client MUST NOT present a server with no library as an error, nor as a
+  limit set on the account. [L-6-5]
+- It SHOULD show no games for that server, rather than an empty list. [L-6-6]
+- It MUST erase nothing from the device on that ground: the games installed,
+  the server with its token and its pinned key, and what its user chose for it
+  all stay. [L-6-7]
 
 ### 6.1 App
 
@@ -4344,7 +4401,7 @@ reference peer.
 
 | Level | What |
 |---|---|
-| `Lantern Core` | Transport, versions and the handshake (§ 2–4); tokens, pairing and signed requests when it issues tokens (§ 5.1–5.4); the library, what is missing, changes and sections when offered, and files (§ 6), with their line when offered (§ 25); companions when offered (§ 26); errors, limits and caching (§ 12–14) |
+| `Lantern Core` | Transport, versions and the handshake (§ 2–4); tokens, pairing and signed requests when it issues tokens (§ 5.1–5.4); the library when offered, with what is missing, changes and sections when offered, and files (§ 6), with their line when offered (§ 25); companions when offered (§ 26); errors, limits and caching (§ 12–14) |
 | `+titles` | Titles (§ 7) |
 | `+homebrew` | Homebrew, packages, manifests, signatures, ports and requirements (§ 8) |
 | `+saves` | Save backups (§ 9) |
@@ -4365,8 +4422,11 @@ reference peer.
 | `+groups` | One account's devices together: documents kept as sent, refused in clear, limited, erased, and refused to a token that may not (§ 28) |
 | `Lantern Static` | A static library: its layout, documents and files (§ 21), without the routes a server has |
 
+A server with no library (§ 6) reaches `Lantern Core` like any other.
+
 The suite prints the levels a server reaches: a level is reached when its
-family is offered to the caller, none of its checks fails, and none was
+family is offered to the caller (`Lantern Core` asks for the scope `library`
+where there is no library), none of its checks fails, and none was
 left out for want of a token or a scope (run it with a token that holds
 every scope, and anonymously on a public server). Every level of a server
 needs `Lantern Core`; `Lantern Static` stands alone, for a static library
@@ -7558,6 +7618,11 @@ device's own zone.
   the app offers and the server has, saying on, off, proposed by this server
   or required. Each line opens what that service asks and its settings.
 - Show no line for a service the server does not offer.
+- The same page holds the switches of the other families (§ 5.12), one line for
+  each that the app has and the server offers, on until the user says otherwise.
+  A line for games appears only where there is a library.
+- On a server with no library, the page says what the server does offer. Say
+  nothing of the games it does not have.
 
 ### B.30 A household's play time
 
@@ -8492,6 +8557,9 @@ None. The well-known URI suffixes `lantern` (§ 4.2), `lantern-title` and `lante
     `agreement_required` without a required one; a paired device is never held for one (`L-5.12-1` to
     `L-5.12-13`). Advice in Annex B.29. Vectors: `services` in `vectors/asks.json`.
   - `limits.saves_new`: a server closed to new saves (`L-9.1-4`, `L-9.1-5`).
+  - A server may offer no library (§ 6, `L-6-1` to `L-6-7`) and still reaches `Lantern Core`.
+  - The other families with a face on a device may be turned off in an app, as a SHOULD (§ 5.12, `L-5.12-14` to
+    `L-5.12-16`).
   - Every level and setting from before keeps its meaning; a server that names no service leaves each optional.
     An older client skips what is proposed and does not pair where a service is required. An older server gives
     neither.

@@ -141,6 +141,8 @@ The protocol's features, version by version, moved out of the README. [SPEC.md](
   other and list the same SHA-256 hold the same file, so a client can go on with one when the other stops, or read both
   at once, each chunk checked by one index, each server getting its own credentials alone and never learning of the
   other. Additions only: `schema` stays 1.
+- **Next, not numbered yet**: a server may offer no library and still reach `Lantern Core` (§ 6), and an app lets
+  its user turn off what else a server offers, server by server (§ 5.12). Additions only: `schema` stays 1.
 - **What 0.12 adds**: a server at home may be reached in plain HTTP on the local network, off by default on the
   server and chosen by the person after a warning, never for a public address, with tokens bound to a device key
   only (§ 2.6).
