@@ -265,6 +265,13 @@ class Peer(ThreadingHTTPServer):
         self.active, self.lock = 0, threading.Lock()
         self.limiter = ls.Limiter(*RATE)
 
+    def handle_error(self, request, client_address):
+        """As the server's own: a caller that went away, or that offers no TLS of 1.2 or later, is not an
+        error of this peer."""
+        if isinstance(sys.exc_info()[1], (ConnectionResetError, BrokenPipeError, ssl.SSLError)):
+            return
+        super().handle_error(request, client_address)
+
     def take(self):
         with self.lock:
             if self.active >= self.slots:
@@ -347,6 +354,7 @@ def asker(url, base, token, seed, context=None):
                                         timeout=timeout) as r:
                 return r.status, json.loads(r.read() or b"null"), parsedate_to_datetime(r.headers["Date"]).timestamp()
         except urllib.error.HTTPError as e:
+            e.close()
             return e.code, None, None
         except (OSError, ValueError, TypeError):
             return None, None, None

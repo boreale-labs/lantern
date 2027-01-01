@@ -98,6 +98,10 @@ jobs:
     runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools   # the summary's script
       - name: Every job passed, or had nothing to check
         env:
           NEEDS: ${{ toJSON(needs) }}
@@ -108,6 +112,9 @@ jobs:
             <<<"$NEEDS" | tee "$RUNNER_TEMP/results.txt"
           test -s "$RUNNER_TEMP/results.txt"
           ! grep -q '^FAILED' "$RUNNER_TEMP/results.txt"
+      - name: Summary
+        if: always()
+        run: python3 tools/ci_summary.py run "$RUNNER_TEMP/results.txt" >> "$GITHUB_STEP_SUMMARY"
 
   # Never on a pull request, whose site is only built and checked: it has no Pages artifact.
   deploy:

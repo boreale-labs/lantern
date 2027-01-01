@@ -31,7 +31,7 @@ jobs:
     permissions:
       contents: read
       pages: read   # asked by the reusable workflow (the site's address)
-    uses: boreale-labs/boreale-site/.github/workflows/site.yml@71be2b8c382e64cf1818068003ccda57bb49af79   # main after boreale-site#80
+    uses: boreale-labs/boreale-site/.github/workflows/site.yml@5f76f53d9d2bc9570a9ebdee896290c76b8c238a   # main after boreale-site#85
     with:
       # The specification's drafts are SPEC.md at their commits (git show): the whole history.
       fetch_depth: 0
@@ -42,6 +42,8 @@ jobs:
       axe_english: true
       timeout_minutes: 45
       layout_timeout_minutes: 25
+      # The layout check, the longest of the run, split between four machines.
+      shards: 4
       check: |
         # Their links, catalogs and Content-Security-Policy.
         python3 tools/check_site.py build
