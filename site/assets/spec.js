@@ -63,6 +63,9 @@
     const line = innerHeight * 0.3;
     let found = headings[0];
     for (const h of headings) {
+      // a block wholly above the line: its headings are read, without laying out what is in it
+      const part = h.closest('.spec-part');
+      if (part && part.getBoundingClientRect().bottom <= line) { found = h; continue; }
       if (h.getBoundingClientRect().top <= line) found = h; else break;
     }
     if (!found || found === active) return;
@@ -204,12 +207,13 @@
   const scrollers = [...article.querySelectorAll('.table, pre, .dg-scroll')];
   for (const el of scrollers) {
     el.addEventListener('scroll', () => edges(el), { passive: true });
-    edges(el);
   }
+  // The observer calls once for each when it is first drawn: measuring them all now would lay out the whole text.
   if ('ResizeObserver' in window) {
     const watch = new ResizeObserver((entries) => entries.forEach((e) => edges(e.target)));
     scrollers.forEach((el) => watch.observe(el));
   } else {
+    scrollers.forEach(edges);
     addEventListener('resize', () => scrollers.forEach(edges));
   }
 

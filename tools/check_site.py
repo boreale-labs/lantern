@@ -232,6 +232,9 @@ def main() -> None:
     errors = boreale.check_catalogs(ROOT / "site" / "i18n")
     found, pages = check.pages(site, boreale.Site("lantern", os.environ.get("SITE_URL")), chrome=True)
     errors += found
+    errors += check.llms(site, boreale.Site("lantern", os.environ.get("SITE_URL")))
+    if not (site / "llms.txt").exists():
+        errors.append("llms.txt: missing")
 
     try:
         ElementTree.parse(site / "sitemap.xml")

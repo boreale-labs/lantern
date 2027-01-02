@@ -58,6 +58,7 @@ import scene  # noqa: E402  (tools/scene.py: the place the home page opens on)
 import shots  # noqa: E402  (tools/shots.py: the home page's two screens of an app that speaks Lantern)
 import requirements as spec_requirements  # noqa: E402  (tools/requirements.py)
 import boreale_site as boreale  # noqa: E402  (library/boreale-site)
+from boreale_site.product import json_ld  # noqa: E402
 from boreale_site import landscape  # noqa: E402
 from boreale_site import CODES, LANGUAGES, OG_LOCALES, fill, folder  # noqa: E402
 
@@ -552,7 +553,9 @@ def spec_body(spec: dict, catalog: dict, lang: str = "en", source: str = f"{REPO
     # The print button is hidden until site/assets/spec.js runs: the browser's own print gives the PDF.
     printing = f'<button type="button" class="spec-print" hidden>{html.escape(catalog["spec_print"])}</button>'
     side = (search_form(catalog, root) if search else "") + toc_html(spec, catalog["spec_toc"], lang) + printing
-    text = "\n".join(html_ + "\n" + section_nav(spec["parts"], i, catalog, ui) for i, (_, _, html_) in enumerate(spec["parts"]))
+    # Each top-level section in its own block, so that the browser lays out only those near the screen (site.css).
+    text = "\n".join(f'<div class="spec-part">\n{html_}\n{section_nav(spec["parts"], i, catalog, ui)}\n</div>'
+                     for i, (_, _, html_) in enumerate(spec["parts"]))
     text = put_diagrams(text, catalog, spec["sections"], drawn, ui, meta)
     return (f'{annex_cards(spec, catalog, lang) if cards else ""}'
             f'<div class="spec-layout" data-ui="{ui}" {texts}>\n<div class="spec-side">\n{side}\n</div>\n'
@@ -1461,6 +1464,39 @@ def default_crumbs(page: str, path: str, catalog: dict) -> list:
     return []
 
 
+PUBLISHER = {"@type": "Organization", "name": "Boréale", "url": "https://boreale.dev/",
+             "sameAs": ["https://github.com/boreale-labs"]}
+
+
+def structured_data(language: str, catalog: dict, path: str, page: str, title: str, description: str,
+                    crumbs: list, spec: dict, translation: dict | None) -> str:
+    """What a page is, for search engines: the site on its home, the specification's text as a technical article
+    (a draft, its date and licence read from SPEC.md), any other page as a web page; and its breadcrumb, the
+    one the page shows. Data blocks, which the Content-Security-Policy leaves alone."""
+    url = SITE_URL + folder(language) + path
+    site = {"@type": "WebSite", "name": "Lantern", "url": SITE_URL}
+    data = {"@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description,
+            "url": url, "inLanguage": boreale.html_lang(language), "isPartOf": site, "publisher": PUBLISHER}
+    if path == "" and page == "home":
+        data.update({"@type": "WebSite", "name": "Lantern", "sameAs": [REPO]})
+        del data["isPartOf"]
+    elif path == "spec/":
+        status = spec["status"] or {}
+        data.update({"@type": "TechArticle", "headline": spec["title"], "version": DRAFT,
+                     "creativeWorkStatus": "Draft",
+                     "inLanguage": translation["lang"] if translation else "en"})
+        if status:
+            data.update({"dateModified": status["date"], "license": status["licence_href"]})
+    blocks_ = [data]
+    if crumbs:
+        home = SITE_URL + folder(language)
+        trail = [(catalog["nav_project"], home)] + [(label, home + href if href else url) for label, href in crumbs]
+        blocks_.append({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+            {"@type": "ListItem", "position": n, "name": label, "item": item}
+            for n, (label, item) in enumerate(trail, 1)]})
+    return "".join(json_ld(block) for block in blocks_).rstrip()
+
+
 def lost_page(template: str, language: str, catalog: dict, versions: dict) -> str:
     """404.html, the page not found. GitHub Pages serves the root's, the English one, at any address: its links start
     from the site's root, and boreale-site's lang.js sends a visitor reading another language to that language's."""
@@ -1476,7 +1512,7 @@ def lost_page(template: str, language: str, catalog: dict, versions: dict) -> st
         "share_image": LANTERN.share_image(language, catalog["title_home"]),
         "indexing": LANTERN.indexing(language, "", True), "theme": landscape.theme(), "skip": LANTERN.skip(catalog),
         "sky": LANTERN.sky(), "header": page_header(language, catalog, root, "", "lost", versions), "main_class": "",
-        "footer": page_footer(language, catalog, root), "audience": LANTERN.audience(root), "crumbs": "", "hero": hero_html,
+        "footer": page_footer(language, catalog, root), "audience": LANTERN.audience(root), "structured": "", "crumbs": "", "hero": hero_html,
         "spec_script": "", "body": "",
     })
     return LANTERN.links_out(fill(template, values))
@@ -1488,6 +1524,7 @@ def page_html(template: str, language: str, catalog: dict, path: str, page: str,
     root = "../" * depth
     extra = extra or {}
     hl = boreale.html_lang(language)
+    crumbs = extra["crumbs"] if "crumbs" in extra else default_crumbs(page, path, catalog)
     values = dict(catalog)
     values.update({
         "lang": hl, "root": root, "home": folder(language), "site": SITE_URL, "page": page,
@@ -1507,7 +1544,11 @@ def page_html(template: str, language: str, catalog: dict, path: str, page: str,
         "main_class": "" if page == "home" else ' class="wrap"',
         "footer": page_footer(language, catalog, root),
         "audience": LANTERN.audience(root),
-        "crumbs": crumbs_html(catalog, root, language, extra["crumbs"] if "crumbs" in extra else default_crumbs(page, path, catalog)),
+        "crumbs": crumbs_html(catalog, root, language, crumbs),
+        # none on a copy that points search engines at the English page (written_in())
+        "structured": "" if extra.get("noindex") or language not in (written_in(path) or [language]) else structured_data(
+            language, catalog, path, page, extra.get("title") or catalog[f"title_{page}"],
+            extra.get("description") or catalog[f"description_{page}"], crumbs, spec, extra.get("translation")),
         "hero": hero(page, catalog, root, language, spec, extra),
         "repo": REPO, "sdk_url": SDK_URL,
         "annex_d": spec["sections"].get("D", ""),
@@ -1808,6 +1849,20 @@ def main() -> None:
     (out / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         + "".join(entry(u) for u in urls) + "</urlset>\n", encoding="utf-8")
+    (out / "llms.txt").write_text(LANTERN.llms(
+        "Lantern",
+        f"An open, versioned protocol between the game library servers people run at home for their own games and "
+        f"the homebrews and apps that read them. Draft {DRAFT}: it may still change.",
+        {code: catalogs[code]["description_home"] for code, _, _, _ in LANGUAGES},
+        [("Specification", f"{SITE_URL}spec/", f"The protocol's text, draft {DRAFT}, in English: the normative one."),
+         ("Quick start", f"{SITE_URL}start/", "First requests against the demo library and against a server."),
+         ("Demo library", f"{SITE_URL}demo/", "A static library of fictional games to point a client at."),
+         ("Conformance", f"{SITE_URL}conformance/", "The levels, and how the suite decides."),
+         ("Error types", f"{SITE_URL}errors/", "Each error a server returns: status, code and when."),
+         ("Source", REPO, "The specification, schemas, OpenAPI description and conformance suite."),
+         ("SDK", SDK_URL, "Libraries that speak Lantern."),
+         ("Lantern Bridge", BRIDGE_URL, "A gateway that presents an existing library as a Lantern server.")]),
+        encoding="utf-8")
     (out / "feed.xml").write_text(atom_feed(changes_notes(SPEC.read_text(encoding="utf-8"))), encoding="utf-8")
     # The trapped libraries are for clients under test, not for search engines (their page says noindex too).
     (out / "robots.txt").write_text(f"User-agent: *\nAllow: /\nDisallow: /demo/trapped/\nSitemap: {SITE_URL}sitemap.xml\n",

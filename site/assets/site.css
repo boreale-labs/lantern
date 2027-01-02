@@ -133,6 +133,14 @@ main, .spec-layout > * { min-width: 0; }
 /* Running text: the specification, the error types, the privacy notice. */
 .prose { max-width: 76ch; }
 .prose > * + * { margin-top: 14px; }
+/* The specification, a block per top-level section (build_site.py): spaced as if the blocks were not there,
+   and laid out only near the screen. Only where the browser keeps the text still while a block above it takes
+   its real height (overflow-anchor), and never on paper. */
+.prose > :where(.spec-part) > * + * { margin-top: 14px; }
+.prose > .spec-part { margin-top: 0; }
+@supports (overflow-anchor: auto) {
+  @media screen { .spec-part { content-visibility: auto; contain-intrinsic-size: auto 2400px; } }
+}
 .prose h2 { max-width: none; margin-top: 72px; font-size: clamp(1.6rem, 3vw, 2.25rem); letter-spacing: -0.03em; }
 .prose h3 { margin-top: 40px; font-size: 1.3125rem; line-height: 1.3; letter-spacing: -0.02em; }
 .prose .anchor { color: inherit; text-decoration: none; }
