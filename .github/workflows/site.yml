@@ -31,7 +31,7 @@ jobs:
     permissions:
       contents: read
       pages: read   # asked by the reusable workflow (the site's address)
-    uses: boreale-labs/boreale-site/.github/workflows/site.yml@3b4fb5fe4831c1a98eec60ae694f5bbefc09c8a0   # main after boreale-site#90
+    uses: boreale-labs/boreale-site/.github/workflows/site.yml@c59f100da4942ca2b1748bd0e44c6a898990db7c   # main after #91
     with:
       # The specification's drafts are SPEC.md at their commits (git show): the whole history.
       fetch_depth: 0
