@@ -449,13 +449,19 @@ def section_nav(parts: list, i: int, catalog: dict, ui: str) -> str:
 
 # ---- The page around them.
 
+def written_in(path: str) -> list | None:
+    """The languages that have `path`'s page in their own words, None for all: the specification is in English and
+    in its translations, and the other languages show the English text (boreale-site's Site.indexing())."""
+    return [ENGLISH, *TRANSLATIONS] if path == "spec/" else None
+
+
 def indexing(language: str, path: str, alternate: bool, noindex: bool = False) -> str:
     """The canonical address and, for a page in every language, the others'; a page kept out of search
     engines (an earlier draft, the trapped libraries) says so."""
     if not alternate:
         lines = [f'<link rel="canonical" href="{LANTERN.address(language, path)}">']
     else:
-        lines = LANTERN.indexing(language, path).split("\n")
+        lines = LANTERN.indexing(language, path, languages=written_in(path)).split("\n")
     if noindex:
         lines.insert(0, '<meta name="robots" content="noindex">')
     return "\n".join(lines)
@@ -1661,6 +1667,10 @@ def main() -> None:
     urls = []
     written = 0
 
+    def untranslated(path: str) -> bool:
+        """Whether `path` is a page a language shows in English, which the sitemap leaves out."""
+        return any(path == folder(code) + "spec/" and code not in written_in("spec/") for code in CODES)
+
     def write(path: str, text: str, listed: bool = True) -> None:
         """A page; `listed`, in the sitemap (not an earlier draft, nor the trapped libraries)."""
         nonlocal written
@@ -1668,7 +1678,7 @@ def main() -> None:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(stacked(text), encoding="utf-8")
         written += 1
-        if listed:
+        if listed and not untranslated(path):
             urls.append(SITE_URL + path)
 
     # The figures as files of their own, in every language: what a figure's buttons download.
@@ -1784,9 +1794,20 @@ def main() -> None:
                 "h1": f"<code>{error['name']}</code>", "lede": (inline(error["when"], {}) or f"HTTP {error['status']}") + ".",
                 "description": f"The Lantern protocol's {error['code']} error: HTTP {error['status']}.",
                 "lang_path": "spec/", "crumbs": [(en["footer_errors"], "errors/"), (error["name"], None)]}))
+    # Each address dated by the last commit that touched the site's sources, the specification's by SPEC.md's too (a
+    # shallow clone dates none).
+    site_when = boreale.changed(ROOT, "site", "tools/build_site.py")
+    spec_when = boreale.changed(ROOT, "site", "tools/build_site.py", "SPEC.md")
+
+    def entry(url: str) -> str:
+        path = url[len(SITE_URL):]
+        spec_page = path.endswith("spec/") or path.startswith(("spec/", "errors/", "requirements/", "conformance/"))
+        when = spec_when if spec_page else site_when
+        return f"  <url><loc>{html.escape(url)}</loc>" + (f"<lastmod>{when}</lastmod>" if when else "") + "</url>\n"
+
     (out / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-        + "".join(f"  <url><loc>{html.escape(u)}</loc></url>\n" for u in urls) + "</urlset>\n", encoding="utf-8")
+        + "".join(entry(u) for u in urls) + "</urlset>\n", encoding="utf-8")
     (out / "feed.xml").write_text(atom_feed(changes_notes(SPEC.read_text(encoding="utf-8"))), encoding="utf-8")
     # The trapped libraries are for clients under test, not for search engines (their page says noindex too).
     (out / "robots.txt").write_text(f"User-agent: *\nAllow: /\nDisallow: /demo/trapped/\nSitemap: {SITE_URL}sitemap.xml\n",
